@@ -9,6 +9,9 @@ jobs:
       CI: "true"
       EXPO_NO_TELEMETRY: "1"
       NEXT_TELEMETRY_DISABLED: "1"
+      # Publishable client credential only (not a secret or service-role key).
+      OVERBACK_SMOKE_URL: "https://johhgogrpfauevaqjbbk.supabase.co"
+      OVERBACK_SMOKE_PUBLISHABLE_KEY: "sb_publishable_FJDWGe-7qPfuKnq41qRNOA_gjqq9jKu"
     steps:
       - checkout
       - run:
@@ -41,6 +44,7 @@ jobs:
               run_stage "Ensure lockfile remains unchanged" git diff --exit-code -- pnpm-lock.yaml || return $?
               run_stage "Expo dependency compatibility" pnpm --filter @overback/app exec expo install --check || return $?
               run_stage "TypeScript" pnpm typecheck || return $?
+              run_stage "Supabase public connectivity" node scripts/supabase-smoke.mjs || return $?
               run_stage "Build dashboard and Expo Web" pnpm build || return $?
               return 0
             }
