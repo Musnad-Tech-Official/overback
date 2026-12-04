@@ -1,0 +1,24 @@
+version: 2.1
+jobs:
+  verify:
+    docker:
+      - image: cimg/node:24.0
+    steps:
+      - checkout
+      - run:
+          name: Install pinned pnpm
+          command: npm install --global pnpm@12.26.0
+      - run:
+          name: Install dependencies (foundation lockfile bootstrap only)
+          command: |
+            if [ -f pnpm-lock.yaml ]; then pnpm install --frozen-lockfile; else pnpm install --no-frozen-lockfile; fi
+      - store_artifacts:
+          path: pnpm-lock.yaml
+          destination: pnpm-lock.yaml
+      - run: pnpm --filter @overback/app exec expo install --check
+      - run: pnpm typecheck
+      - run: pnpm build
+workflows:
+  verify:
+    jobs:
+      - verify

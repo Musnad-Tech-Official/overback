@@ -1,0 +1,15 @@
+{
+  "name": "overback",
+  "version": "0.0.1",
+  "private": true,
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "dev:app": "pnpm --filter @overback/app start",
+    "dev:dashboard": "pnpm --filter @overback/dashboard dev",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "build": "pnpm --filter @overback/dashboard build && pnpm --filter @overback/app export:web"
+  }
+}

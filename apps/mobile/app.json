@@ -1,0 +1,22 @@
+{
+  "expo": {
+    "name": "أوفر باك",
+    "slug": "overback",
+    "version": "0.0.1",
+    "scheme": "overback",
+    "userInterfaceStyle": "automatic",
+    "plugins": [
+      "expo-router"
+    ],
+    "ios": {
+      "bundleIdentifier": "com.musnadtech.overback"
+    },
+    "android": {
+      "package": "com.musnadtech.overback"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static"
+    }
+  }
+}

@@ -1,0 +1,1 @@
+export default function Home() {return <main><section><span className="brand">overback</span><h1>لوحة إدارة أوفر باك</h1><p>لوحة الإدارة قيد التجهيز. لا تتوفر عمليات إدارية قبل تفعيل المصادقة والصلاحيات.</p></section></main>;}

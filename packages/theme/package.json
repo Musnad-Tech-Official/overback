@@ -1,0 +1,8 @@
+{
+  "name": "@overback/theme",
+  "version": "0.0.1",
+  "private": true,
+  "exports": {
+    ".": "./index.ts"
+  }
+}
