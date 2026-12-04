@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+set -euo pipefail
+umask 077
+test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+test "$(git branch --show-current)" = "feat/03-auth-rbac" || test "${CIRCLE_BRANCH:-}" = "feat/03-auth-rbac"
+: "${VERCEL_TOKEN:?Configure protected deployment context}"
+: "${OVERBACK_WEB_PROJECT_ID:?Set exact web project ID}"
+: "${OVERBACK_DASHBOARD_PROJECT_ID:?Set exact dashboard project ID}"
+test "$OVERBACK_WEB_PROJECT_ID" != "$OVERBACK_DASHBOARD_PROJECT_ID"
+node --input-type=module <<'NODE'
+const org=process.env.VERCEL_ORG_ID;
+const headers={Authorization:"Bearer "+process.env.VERCEL_TOKEN};
+async function get(path) {
+  const r=await fetch("https://api.vercel.com"+path,{headers,redirect:"error",signal:AbortSignal.timeout(20000)});
+  if(!r.ok) throw new Error("Vercel target check: HTTP "+r.status);
+  return r.json();
+}
+const team=await get("/v2/teams/"+encodeURIComponent(org));
+// Fail closed unless an eligible plan is verified; do not purchase or upgrade anything.
+if(!["pro","enterprise"].includes(team.billing?.plan))throw new Error("Commercial-compatible Vercel plan not verified; preview deploy paused");
+for(const [id,name,root] of [[process.env.OVERBACK_WEB_PROJECT_ID,"overback-web","apps/mobile"],[process.env.OVERBACK_DASHBOARD_PROJECT_ID,"overback-dashboard","apps/dashboard"]]){
+  if(!/^prj_[A-Za-z0-9]+$/.test(id))throw new Error("Invalid project ID");
+  const p=await get("/v9/projects/"+encodeURIComponent(id)+"?teamId="+encodeURIComponent(org));
+  if(p.id!==id||p.accountId!==org||p.name!==name||p.rootDirectory!==root)throw new Error("Unexpected project identity or root: "+name);
+}
+console.log("Verified eligible team and both exact deployment targets");
+NODE
+tools_dir="$(mktemp -d)"
+source_dir="$(mktemp -d)"
+trap 'rm -rf "$tools_dir" "$source_dir"' EXIT
+env -u VERCEL_TOKEN npm install --global --prefix "$tools_dir" --no-audit --no-fund pnpm@12.26.0 vercel@65.12.0
+export PATH="$tools_dir/bin:$PATH"
+mkdir -p /tmp/overback-vercel-urls
+deploy_one(){
+  local id="$1" name="$2" work="$source_dir/$2" url
+  mkdir -p "$work"
+  git archive "$EXPECTED_SHA" | tar -x -C "$work"
+  (
+    cd "$work"
+    export VERCEL_PROJECT_ID="$id"
+    mkdir -p .vercel
+    node -e 'require("node:fs").writeFileSync(".vercel/project.json",JSON.stringify({orgId:process.env.VERCEL_ORG_ID,projectId:process.env.VERCEL_PROJECT_ID}))'
+    echo "Pulling preview environment: $name"
+    if ! vercel pull --yes --environment=preview >"$work/.vercel/pull.log" 2>&1; then echo "Vercel pull failed: $name (private logs not published)"; exit 1; fi
+    rm -f "$work/.vercel/pull.log"
+    # Preview configuration must be supplied in Vercel, not as secret-bearing build context.
+    echo "Building: $name"
+    env -u VERCEL_TOKEN vercel build
+    echo "Deploying prebuilt preview: $name"
+    url="$(vercel deploy --prebuilt --yes)"
+    DEPLOYMENT_URL="$url" node -e 'const u=new URL(process.env.DEPLOYMENT_URL);if(u.protocol!=="https:"||u.origin!==process.env.DEPLOYMENT_URL||!u.hostname.endsWith(".vercel.app"))process.exit(1)'
+    printf '%s\n' "$url" > "/tmp/overback-vercel-urls/$name.txt"
+    printf '%s: %s\n' "$name" "$url"
+  )
+}
+deploy_one "$OVERBACK_WEB_PROJECT_ID" overback-web
+deploy_one "$OVERBACK_DASHBOARD_PROJECT_ID" overback-dashboard

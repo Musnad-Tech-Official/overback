@@ -1,0 +1,7 @@
+{
+  "framework": null,
+  "buildCommand": "pnpm --filter @overback/app export:web",
+  "outputDirectory": "dist",
+  "installCommand": "pnpm install --frozen-lockfile",
+  "cleanUrls": true
+}

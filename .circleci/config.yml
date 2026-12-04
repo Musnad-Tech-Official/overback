@@ -155,6 +155,27 @@ jobs:
             '
 
 
+  deploy-vercel-preview:
+    docker:
+      - image: cimg/node:24.22.0
+    resource_class: medium
+    environment:
+      CI: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+      EXPO_NO_TELEMETRY: "1"
+      VERCEL_TELEMETRY_DISABLED: "1"
+      EXPECTED_SHA: "<< pipeline.git.revision >>"
+      VERCEL_ORG_ID: "team_n5e57F1PrYF4jhe0EJ0IhouJ"
+    steps:
+      - checkout
+      - run:
+          name: Deploy approved Overback preview builds
+          no_output_timeout: 20m
+          command: bash scripts/deploy-vercel-preview.sh
+      - store_artifacts:
+          path: /tmp/overback-vercel-urls
+          destination: preview-urls
+
 workflows:
   verify:
     jobs:
@@ -168,6 +189,20 @@ workflows:
             - verify:
                 - success
                 - failed
+          filters:
+            branches:
+              only: feat/03-auth-rbac
+      - approve-overback-preview:
+          type: approval
+          requires:
+            - verify
+          filters:
+            branches:
+              only: feat/03-auth-rbac
+      - deploy-vercel-preview:
+          context: OVERBACK_VERCEL_DEPLOY
+          requires:
+            - approve-overback-preview
           filters:
             branches:
               only: feat/03-auth-rbac
