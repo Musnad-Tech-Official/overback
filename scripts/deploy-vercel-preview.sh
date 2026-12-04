@@ -22,9 +22,9 @@ for(const [id,name,root] of [[process.env.OVERBACK_WEB_PROJECT_ID,"overback-web"
   if(!/^prj_[A-Za-z0-9]+$/.test(id))throw new Error("Invalid project ID");
   const p=await get("/v9/projects/"+encodeURIComponent(id)+"?teamId="+encodeURIComponent(org));
   if(p.id!==id||p.accountId!==org||p.name!==name||p.rootDirectory!==root||p.nodeVersion!=="24.x")throw new Error("Unexpected project identity, runtime or root: "+name);
-  if(!p.ssoProtection||p.ssoProtection.enabled===false||p.ssoProtection.deploymentType!=="all")throw new Error("All-deployments protection required: "+name);
+  // The user approved public prototype URLs. Application authentication/RLS remain mandatory.
 }
-console.log("Verified team and both protected preview targets");
+console.log("Verified team and both prototype preview targets");
 NODE
 tools_dir="$(mktemp -d)"
 source_dir="$(mktemp -d)"
@@ -57,7 +57,7 @@ const r=await fetch("https://api.vercel.com/v13/deployments/"+encodeURIComponent
 if(!r.ok)throw Error("Deployment verification HTTP "+r.status);
 const d=await r.json();
 if((d.projectId??d.project?.id)!==process.env.VERCEL_PROJECT_ID||d.url!==host||!["READY"].includes(d.readyState??d.state))throw Error("Unexpected deployment identity or state");
-if(d.target!=null&&d.target!=="preview")throw Error("Unexpected deployment environment; all-deployment protection retained");
+if(d.target!=null&&d.target!=="preview")throw Error("Unexpected deployment environment; stop and inspect");
 if(d.meta?.overbackCommit!==process.env.EXPECTED_SHA)throw Error("Deployment revision metadata mismatch");
 console.log("Verified preview environment, identity and commit metadata");
 NODE
