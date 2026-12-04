@@ -1,0 +1,3 @@
+# Foundation status
+
+Supabase project johhgogrpfauevaqjbbk is active (Mumbai, sabri organization). PostgreSQL 17.12 query succeeded; public schema has zero business tables. No migrations or business data applied. CircleCI passed installation with the committed lockfile, Expo compatibility, TypeScript, Next.js build and Expo Web build on b96f080. The main bootstrap conflict was resolved by retaining the tested tree on fd9495f. Public-client connectivity smoke is now included in the verification gate; await its actual result. Persistent auth and business schema belong to subsequent stages. No native device build or production deployment has been verified.

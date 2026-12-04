@@ -1,36 +1,171 @@
 version: 2.1
+# Verification has no reporting context. Only the isolated no-checkout reporter gets it.
 jobs:
   verify:
     docker:
-      - image: cimg/node:24.0
+      - image: cimg/node:24.22.0
+    resource_class: medium
+    environment:
+      CI: "true"
+      EXPO_NO_TELEMETRY: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+      # Publishable client credential only (not a secret or service-role key).
+      OVERBACK_SMOKE_URL: "https://johhgogrpfauevaqjbbk.supabase.co"
+      OVERBACK_SMOKE_PUBLISHABLE_KEY: "sb_publishable_FJDWGe-7qPfuKnq41qRNOA_gjqq9jKu"
     steps:
       - checkout
       - run:
-          name: Check workspace or bootstrap default branch
+          name: Run full platform verification and capture its exit status
+          no_output_timeout: 15m
           command: |
-            if [ ! -f package.json ]; then
-              if [ "$CIRCLE_BRANCH" = "main" ]; then
-                echo "CircleCI setup only: no application build performed. Run feat/02-foundation for full verification."
-                circleci-agent step halt
-              else
-                echo "Missing workspace package.json"
-                exit 1
-              fi
-            fi
-      - run:
-          name: Install pinned pnpm
-          command: npm install --global pnpm@12.26.0
-      - run:
-          name: Install dependencies (foundation lockfile bootstrap only)
-          command: |
-            if [ -f pnpm-lock.yaml ]; then pnpm install --frozen-lockfile; else pnpm install --no-frozen-lockfile; fi
+            set -uo pipefail
+            umask 077
+            mkdir -p /tmp/overback-ci-report /tmp/overback-lockfile
+            log=/tmp/overback-ci-report/raw.log
+            : > "$log"
+            stage=initialization
+            run_stage() {
+              stage="$1"; shift
+              printf '\n=== %s ===\n' "$stage" | tee -a "$log"
+              "$@" 2>&1 | tee -a "$log"
+              local -a codes=("${PIPESTATUS[@]}")
+              if [ "${codes[0]}" -ne 0 ]; then return "${codes[0]}"; fi
+              return "${codes[1]}"
+            }
+            checks() {
+              export PATH="$HOME/.overback-ci-tools/bin:$PATH"
+              run_stage "Install pinned pnpm" npm install --global --prefix "$HOME/.overback-ci-tools" --no-audit --no-fund pnpm@12.26.0 || return $?
+              run_stage "Verify pinned pnpm version" bash -c 'test "$(pnpm --version)" = "12.26.0"' || return $?
+              cd "$(git rev-parse --show-toplevel)" || return $?
+              run_stage "Check committed lockfile" git cat-file -e HEAD:pnpm-lock.yaml || return $?
+              run_stage "Check lockfile contents" test -s pnpm-lock.yaml || return $?
+              run_stage "Save generated lockfile" cp pnpm-lock.yaml /tmp/overback-lockfile/pnpm-lock.yaml || return $?
+              run_stage "Install locked dependencies" pnpm install --frozen-lockfile || return $?
+              run_stage "Ensure lockfile remains unchanged" git diff --exit-code -- pnpm-lock.yaml || return $?
+              run_stage "Expo dependency compatibility" pnpm --filter @overback/app exec expo install --check || return $?
+              run_stage "TypeScript" pnpm typecheck || return $?
+              run_stage "Supabase public connectivity" node scripts/supabase-smoke.mjs || return $?
+              run_stage "Build dashboard and Expo Web" pnpm build || return $?
+              return 0
+            }
+            rc=0
+            checks || rc=$?
+            printf '%s\n' "$rc" > /tmp/overback-ci-report/exit-code
+            printf '%s\n' "$stage" > /tmp/overback-ci-report/stage
+            git rev-parse HEAD > /tmp/overback-ci-report/sha
+            printf '%s\n' "${CIRCLE_BUILD_URL:-}" > /tmp/overback-ci-report/job-url
+            tail -c 100000 "$log" > /tmp/overback-ci-report/log.txt
+            rm -f "$log"
+            exit 0
+      - persist_to_workspace:
+          root: /tmp/overback-ci-report
+          paths:
+            - .
       - store_artifacts:
-          path: pnpm-lock.yaml
-          destination: pnpm-lock.yaml
-      - run: pnpm --filter @overback/app exec expo install --check
-      - run: pnpm typecheck
-      - run: pnpm build
+          path: /tmp/overback-lockfile
+          destination: foundation-lockfile
+      - run:
+          name: Preserve the actual verification exit status
+          command: |
+            rc="$(cat /tmp/overback-ci-report/exit-code)"
+            exit "$rc"
+  report-to-github:
+    docker:
+      - image: cimg/node:24.22.0
+    resource_class: small
+    environment:
+      REPORT_REPO: "Musnad-Tech-Official/overback"
+      REPORT_PR: "1"
+      REPORT_MODE: "foundation-code-gate"
+      EXPECTED_SHA: "<< pipeline.git.revision >>"
+    steps:
+      - attach_workspace:
+          at: /tmp/overback-ci-report
+      - run:
+          name: Publish bounded CI report to the private pull request
+          when: always
+          command: |
+            set -euo pipefail
+            node -e '
+            const fs = require("node:fs");
+            const root = "/tmp/overback-ci-report/";
+            function read(name, max) {
+              const file = root + name;
+              const s = fs.lstatSync(file);
+              if (!s.isFile() || s.size > max) throw new Error("Invalid report file: " + name);
+              return fs.readFileSync(file, "utf8");
+            }
+            const repo = process.env.REPORT_REPO;
+            const pr = process.env.REPORT_PR;
+            const sha = process.env.EXPECTED_SHA;
+            if (repo !== "Musnad-Tech-Official/overback" ||
+                pr !== "1" ||
+                !/^[a-f0-9]{40}$/.test(sha)) throw new Error("Invalid pipeline identity");
+            let rc = "255", stage = "Report capture unavailable", job = "", captureError = true;
+            try {
+              const capturedSha = read("sha",100).trim();
+              const capturedRc = read("exit-code",20).trim();
+              const capturedStage = read("stage",120).trim();
+              if (capturedSha !== sha || !/^\d{1,3}$/.test(capturedRc) || Number(capturedRc)>255 ||
+                  !/^[a-zA-Z0-9 _-]+$/.test(capturedStage)) throw new Error("Invalid capture metadata");
+              rc = capturedRc;
+              stage = capturedStage;
+              const candidate = read("job-url",1000).trim();
+              if (/^https:\/\/(?:app\.circleci\.com|circleci\.com)\/[a-zA-Z0-9_./?=&%#-]+$/.test(candidate)) job = candidate;
+              captureError = false;
+            } catch { console.error("Report workspace missing or invalid; attempting a connectivity report"); }
+            if (!process.env.GITHUB_REPORT_TOKEN) throw new Error("Reporting context is missing");
+            function sanitize(s) {
+              s = s.replaceAll(process.env.GITHUB_REPORT_TOKEN, "[redacted]");
+              return s.replace(/\x1b\[[0-?]*[ -/]*[@-~]/g,"")
+                .replace(/[\x00-\x08\x0b-\x1f\x7f]/g,"")
+                .split("\n").map(line=>{
+                  if (/(?:authorization|bearer|password|secret|api[_ -]?key|access[_ -]?token|refresh[_ -]?token|github_report_token|cookie|private[_ -]?key|https?:\/\/[^/\s]+@)/i.test(line)) return "[sensitive line omitted]";
+                  return line.replace(/(?:github_pat_|gh[pousr]_|sk[-_]|sb_secret_|AIza)[A-Za-z0-9_-]{8,}/g,"[redacted]")
+                    .replace(/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g,"[redacted]")
+                    .replace(/(?:[A-Za-z0-9+/_=-]{48,})/g,"[long value omitted]");
+                }).join("\n").slice(-12000);
+            }
+            const status = captureError ? "CAPTURE UNAVAILABLE" : rc === "0" ? "PASS" : "FAIL";
+            const mode = process.env.REPORT_MODE;
+            let log = "";
+            if (!captureError) { try { log = sanitize(read("log.txt",100000)); } catch { log = "Log excerpt unavailable."; } }
+            const fence = String.fromCharCode(96).repeat(3);
+            const safeLog = log.replaceAll(fence,"[code fence]");
+            const header = "## Overback CircleCI report — " + status + "\n\n" +
+              "- Mode: " + mode + "\n- Commit: " + sha + "\n- Last stage: " + stage + "\n- Exit: " + rc + "\n- Job: " + job + "\n";
+            const url = "https://api.github.com/repos/" + repo + "/issues/" + pr + "/comments";
+            async function post(body) {
+              const response = await fetch(url, {method:"POST",redirect:"error",signal:AbortSignal.timeout(20000),headers:{
+                Authorization:"Bearer " + process.env.GITHUB_REPORT_TOKEN,
+                Accept:"application/vnd.github+json",
+                "X-GitHub-Api-Version":"2022-11-28",
+                "Content-Type":"application/json"
+              },body:JSON.stringify({body})});
+              if (!response.ok) throw new Error("GitHub comment failed: HTTP " + response.status);
+              const result = await response.json();
+              console.log("Published report comment " + result.id);
+            }
+            (async()=>{
+              await post(header + (rc === "0" ? "\nChecks completed for the stated mode." : "\nBounded, redacted log excerpt:\n\n" + fence + "text\n" + safeLog + "\n" + fence));
+              if (captureError) { process.exitCode = 1; return; }
+            })().catch(e=>{ console.error(e.message); process.exitCode=1; });
+            '
+
+
 workflows:
   verify:
     jobs:
-      - verify
+      - verify:
+          filters:
+            branches:
+              only: feat/02-foundation
+      - report-to-github:
+          context: GITHUB_REPORT_TOKEN
+          requires:
+            - verify:
+                - success
+                - failed
+          filters:
+            branches:
+              only: feat/02-foundation
