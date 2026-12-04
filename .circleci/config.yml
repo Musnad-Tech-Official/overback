@@ -47,6 +47,7 @@ jobs:
               run_stage "Email auth unit tests" node --test scripts/email-auth.test.mjs || return $?
               run_stage "Customer profile unit tests" node --test scripts/customer-profile.test.mjs || return $?
               run_stage "Supabase public connectivity" node scripts/supabase-smoke.mjs || return $?
+              run_stage "Check deployment script syntax" bash -n scripts/deploy-vercel-preview.sh || return $?
               run_stage "Build dashboard and Expo Web" pnpm build || return $?
               return 0
             }
@@ -166,6 +167,8 @@ jobs:
       VERCEL_TELEMETRY_DISABLED: "1"
       EXPECTED_SHA: "<< pipeline.git.revision >>"
       VERCEL_ORG_ID: "team_n5e57F1PrYF4jhe0EJ0IhouJ"
+      OVERBACK_WEB_PROJECT_ID: "prj_sIv50axaiyYmcvIbAd489yQ1dzVl"
+      OVERBACK_DASHBOARD_PROJECT_ID: "prj_MHEkfnaqeP75OczR3Spb2b9bsO0v"
     steps:
       - checkout
       - run:

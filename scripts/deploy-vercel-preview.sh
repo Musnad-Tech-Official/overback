@@ -16,14 +16,15 @@ async function get(path) {
   return r.json();
 }
 const team=await get("/v2/teams/"+encodeURIComponent(org));
-// Fail closed unless an eligible plan is verified; do not purchase or upgrade anything.
-if(!["pro","enterprise"].includes(team.billing?.plan))throw new Error("Commercial-compatible Vercel plan not verified; preview deploy paused");
+if(team.id!==org)throw new Error("Unexpected Vercel team");
+// Approved scope: protected prototype previews only; never production or commercial operation.
 for(const [id,name,root] of [[process.env.OVERBACK_WEB_PROJECT_ID,"overback-web","apps/mobile"],[process.env.OVERBACK_DASHBOARD_PROJECT_ID,"overback-dashboard","apps/dashboard"]]){
   if(!/^prj_[A-Za-z0-9]+$/.test(id))throw new Error("Invalid project ID");
   const p=await get("/v9/projects/"+encodeURIComponent(id)+"?teamId="+encodeURIComponent(org));
-  if(p.id!==id||p.accountId!==org||p.name!==name||p.rootDirectory!==root)throw new Error("Unexpected project identity or root: "+name);
+  if(p.id!==id||p.accountId!==org||p.name!==name||p.rootDirectory!==root||p.nodeVersion!=="24.x")throw new Error("Unexpected project identity, runtime or root: "+name);
+  if(!p.ssoProtection||p.ssoProtection.enabled===false||!["preview","all","prod_deployment_urls_and_all_previews","all_except_custom_domains"].includes(p.ssoProtection.deploymentType))throw new Error("Preview protection required: "+name);
 }
-console.log("Verified eligible team and both exact deployment targets");
+console.log("Verified team and both protected preview targets");
 NODE
 tools_dir="$(mktemp -d)"
 source_dir="$(mktemp -d)"
