@@ -34,14 +34,11 @@ jobs:
               run_stage "Install pinned pnpm" npm install --global --prefix "$HOME/.overback-ci-tools" --no-audit --no-fund pnpm@12.26.0 || return $?
               run_stage "Verify pinned pnpm version" bash -c 'test "$(pnpm --version)" = "12.26.0"' || return $?
               cd "$(git rev-parse --show-toplevel)" || return $?
-              if git cat-file -e HEAD:pnpm-lock.yaml 2>/dev/null; then
-                run_stage "Check committed lockfile" test -s pnpm-lock.yaml || return $?
-              else
-                run_stage "Bootstrap dependency lockfile" pnpm install --lockfile-only --no-frozen-lockfile || return $?
-              fi
+              run_stage "Check committed lockfile" git cat-file -e HEAD:pnpm-lock.yaml || return $?
+              run_stage "Check lockfile contents" test -s pnpm-lock.yaml || return $?
               run_stage "Save generated lockfile" cp pnpm-lock.yaml /tmp/overback-lockfile/pnpm-lock.yaml || return $?
               run_stage "Install locked dependencies" pnpm install --frozen-lockfile || return $?
-              run_stage "Capture verified lockfile" cp pnpm-lock.yaml /tmp/overback-ci-report/pnpm-lock.yaml || return $?
+              run_stage "Ensure lockfile remains unchanged" git diff --exit-code -- pnpm-lock.yaml || return $?
               run_stage "Expo dependency compatibility" pnpm --filter @overback/app exec expo install --check || return $?
               run_stage "TypeScript" pnpm typecheck || return $?
               run_stage "Build dashboard and Expo Web" pnpm build || return $?
@@ -148,67 +145,13 @@ jobs:
             (async()=>{
               await post(header + (rc === "0" ? "\nChecks completed for the stated mode." : "\nBounded, redacted log excerpt:\n\n" + fence + "text\n" + safeLog + "\n" + fence));
               if (captureError) { process.exitCode = 1; return; }
-              if (rc !== "0") return;
-              const lock = read("pnpm-lock.yaml", 500000);
-              if (!/^lockfileVersion:/m.test(lock) || !/^importers:/m.test(lock) ||
-                  !/^  apps\/mobile:/m.test(lock) || !/^  apps\/dashboard:/m.test(lock) ||
-                  /(?:github_pat_|gh[pousr]_|sk_(?:live|test)_|sb_secret_|AIza)[A-Za-z0-9_-]{10,}/.test(lock) ||
-                  /https?:\/\/[^/\s]+@|(?:_authToken|authorization|password)\s*[:=]/i.test(lock) ||
-                  lock.includes(process.env.GITHUB_REPORT_TOKEN)) throw Error("Lockfile validation failed; not published");
-              const bytes = Buffer.from(lock, "utf8");
-              const gitBlob = require("node:crypto").createHash("sha1")
-                .update("blob " + bytes.length + "\0").update(bytes).digest("hex");
-              const b64 = bytes.toString("base64");
-              const count = Math.ceil(b64.length / 24000);
-              for (let i=0;i<count;i++) {
-                await post("## Overback lockfile transfer " + (i+1) + "/" + count +
-                  "\n\nCommit: " + sha + "\nGit blob: " + gitBlob +
-                  "\nBytes: " + bytes.length + "\n\n" + fence + "text\n" +
-                  b64.slice(i*24000,(i+1)*24000) + "\n" + fence);
-              }
             })().catch(e=>{ console.error(e.message); process.exitCode=1; });
             '
 
-  report-connectivity:
-    docker:
-      - image: cimg/base:stable
-    resource_class: small
-    environment:
-      EXPECTED_SHA: "<< pipeline.git.revision >>"
-    steps:
-      - run:
-          name: Test PR comment access without checkout or workspace
-          command: |
-            set -euo pipefail
-            umask 077
-            if [ -z "${GITHUB_REPORT_TOKEN:-}" ]; then
-              echo "Reporting context variable missing"
-              exit 1
-            fi
-            if ! [[ "$EXPECTED_SHA" =~ ^[a-f0-9]{40}$ ]]; then
-              echo "Invalid pipeline identity"
-              exit 1
-            fi
-            body="$(printf '{"body":"Overback CircleCI connectivity probe: reporter access confirmed for commit %s. This is not a build result."}' "$EXPECTED_SHA")"
-            status="$(curl --silent --show-error --max-time 30 --output /dev/null --write-out '%{http_code}' \
-              --request POST \
-              --header "Authorization: Bearer $GITHUB_REPORT_TOKEN" \
-              --header 'Accept: application/vnd.github+json' \
-              --header 'Content-Type: application/json' \
-              --header 'X-GitHub-Api-Version: 2022-11-28' \
-              --data "$body" \
-              'https://api.github.com/repos/Musnad-Tech-Official/overback/issues/1/comments')"
-            echo "GitHub comment HTTP status: $status"
-            test "$status" = "201"
 
 workflows:
   verify:
     jobs:
-      - report-connectivity:
-          context: GITHUB_REPORT_TOKEN
-          filters:
-            branches:
-              only: feat/02-foundation
       - verify:
           filters:
             branches:
