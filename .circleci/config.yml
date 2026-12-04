@@ -146,9 +146,46 @@ jobs:
             })().catch(e=>{ console.error(e.message); process.exitCode=1; });
             '
 
+  report-connectivity:
+    docker:
+      - image: cimg/base:stable
+    resource_class: small
+    environment:
+      EXPECTED_SHA: "<< pipeline.git.revision >>"
+    steps:
+      - run:
+          name: Test PR comment access without checkout or workspace
+          command: |
+            set -euo pipefail
+            umask 077
+            if [ -z "${GITHUB_REPORT_TOKEN:-}" ]; then
+              echo "Reporting context variable missing"
+              exit 1
+            fi
+            if ! [[ "$EXPECTED_SHA" =~ ^[a-f0-9]{40}$ ]]; then
+              echo "Invalid pipeline identity"
+              exit 1
+            fi
+            body="$(printf '{"body":"Overback CircleCI connectivity probe: reporter access confirmed for commit %s. This is not a build result."}' "$EXPECTED_SHA")"
+            status="$(curl --silent --show-error --max-time 30 --output /dev/null --write-out '%{http_code}' \
+              --request POST \
+              --header "Authorization: Bearer $GITHUB_REPORT_TOKEN" \
+              --header 'Accept: application/vnd.github+json' \
+              --header 'Content-Type: application/json' \
+              --header 'X-GitHub-Api-Version: 2022-11-28' \
+              --data "$body" \
+              'https://api.github.com/repos/Musnad-Tech-Official/overback/issues/1/comments')"
+            echo "GitHub comment HTTP status: $status"
+            test "$status" = "201"
+
 workflows:
   verify:
     jobs:
+      - report-connectivity:
+          context: GITHUB_REPORT_TOKEN
+          filters:
+            branches:
+              only: feat/02-foundation
       - verify:
           filters:
             branches:
