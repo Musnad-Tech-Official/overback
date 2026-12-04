@@ -154,7 +154,7 @@ workflows:
             branches:
               only: feat/02-foundation
       - report-to-github:
-          context: OVERBACK_GITHUB_REPORT_TOKEN
+          context: GITHUB_REPORT_TOKEN
           requires:
             - verify:
                 - success
