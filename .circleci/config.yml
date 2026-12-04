@@ -6,6 +6,18 @@ jobs:
     steps:
       - checkout
       - run:
+          name: Check workspace or bootstrap default branch
+          command: |
+            if [ ! -f package.json ]; then
+              if [ "$CIRCLE_BRANCH" = "main" ]; then
+                echo "CircleCI setup only: no application build performed. Run feat/02-foundation for full verification."
+                circleci-agent step halt
+              else
+                echo "Missing workspace package.json"
+                exit 1
+              fi
+            fi
+      - run:
           name: Install pinned pnpm
           command: npm install --global pnpm@12.26.0
       - run:
