@@ -30,7 +30,9 @@ jobs:
               return "${codes[1]}"
             }
             checks() {
-              run_stage "Install pinned pnpm" npm install --global pnpm@12.26.0 || return $?
+              export PATH="$HOME/.overback-ci-tools/bin:$PATH"
+              run_stage "Install pinned pnpm" npm install --global --prefix "$HOME/.overback-ci-tools" --no-audit --no-fund pnpm@12.26.0 || return $?
+              run_stage "Verify pinned pnpm version" bash -c 'test "$(pnpm --version)" = "12.26.0"' || return $?
               if [ -f pnpm-lock.yaml ]; then
                 run_stage "Install locked dependencies" pnpm install --frozen-lockfile || return $?
               else
