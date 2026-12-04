@@ -17,7 +17,7 @@ export function getAuthClient(): SupabaseClient {
 export function attachAuthRefresh() {
   const auth = getAuthClient().auth;
   if (Platform.OS === 'web') return () => {};
-  const update = (state: string) => { if (state === 'active') auth.startAutoRefresh(); else auth.stopAutoRefresh(); };
+  const update = (state: string | null | undefined) => { if (state === 'active') auth.startAutoRefresh(); else auth.stopAutoRefresh(); };
   update(AppState.currentState);
   const listener = AppState.addEventListener('change', update);
   return () => { listener.remove(); auth.stopAutoRefresh(); };
