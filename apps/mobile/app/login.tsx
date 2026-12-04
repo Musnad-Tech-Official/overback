@@ -5,6 +5,7 @@ import { Link } from 'expo-router';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { theme } from '@overback/theme';
 import { getAuthClient } from '../src/lib/auth-client';
+import { CustomerProfile } from '../src/components/customer-profile';
 
 export default function Login() {
   const colors = useColorScheme() === 'dark' ? theme.dark : theme.light;
@@ -43,7 +44,7 @@ export default function Login() {
     <View style={[styles.panel, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <Text accessibilityRole="header" style={[styles.title, {color:colors.text}]}>{session ? 'حسابي' : 'تسجيل الدخول'}</Text>
       {!ready ? <Text style={{color:colors.muted}}>جارٍ التحقق من الجلسة…</Text> : session ?
-        <><Text style={{color:colors.text,textAlign:'right'}}>تم تسجيل الدخول.</Text><Pressable accessibilityRole="button" disabled={busy} onPress={signOut} style={styles.button}><Text style={styles.buttonText}>تسجيل الخروج</Text></Pressable></> :
+        <><Text style={{color:colors.text,textAlign:'right'}}>تم تسجيل الدخول.</Text>{client.current && <CustomerProfile key={session.user.id} client={client.current} userId={session.user.id}/>}<Pressable accessibilityRole="button" disabled={busy} onPress={signOut} style={styles.button}><Text style={styles.buttonText}>تسجيل الخروج</Text></Pressable></> :
         <><Text style={{color:colors.text,textAlign:'right'}}>البريد الإلكتروني</Text><TextInput accessibilityLabel="البريد الإلكتروني" style={inputStyle} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" editable={!busy} maxLength={254}/>
         <Text style={{color:colors.text,textAlign:'right'}}>كلمة المرور</Text><TextInput accessibilityLabel="كلمة المرور" style={inputStyle} value={password} onChangeText={setPassword} secureTextEntry autoComplete="current-password" editable={!busy} maxLength={1024}/>
         <Pressable accessibilityRole="button" disabled={busy || !client.current || !email.trim() || !password} onPress={submit} style={[styles.button,{opacity:busy||!client.current||!email.trim()||!password?0.5:1}]}><Text style={styles.buttonText}>{busy?'جارٍ الاتصال…':'دخول'}</Text></Pressable></>}
