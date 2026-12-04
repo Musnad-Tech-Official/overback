@@ -1,5 +1,4 @@
--- Stage 03 candidate schema: review and test before applying as a versioned migration.
-begin;
+-- Stage 03: customer profiles and staff membership access.
 
 create table public.customer_profiles (
   user_id uuid primary key references auth.users(id) on delete cascade,
@@ -25,16 +24,15 @@ grant select on public.customer_profiles, public.staff_memberships to authentica
 grant insert (user_id, display_name), update (display_name) on public.customer_profiles to authenticated;
 
 create policy customer_read_own on public.customer_profiles
-  for select to authenticated using ((select auth.uid()) = user_id);
+  for select to authenticated using ((select auth.uid()) = user_id and coalesce((select auth.jwt()->>'is_anonymous'), 'false') = 'false');
 create policy customer_insert_own on public.customer_profiles
-  for insert to authenticated with check ((select auth.uid()) = user_id);
+  for insert to authenticated with check ((select auth.uid()) = user_id and coalesce((select auth.jwt()->>'is_anonymous'), 'false') = 'false');
 create policy customer_update_own on public.customer_profiles
-  for update to authenticated using ((select auth.uid()) = user_id)
-  with check ((select auth.uid()) = user_id);
+  for update to authenticated using ((select auth.uid()) = user_id and coalesce((select auth.jwt()->>'is_anonymous'), 'false') = 'false')
+  with check ((select auth.uid()) = user_id and coalesce((select auth.jwt()->>'is_anonymous'), 'false') = 'false');
 create policy staff_read_own on public.staff_memberships
-  for select to authenticated using ((select auth.uid()) = user_id);
+  for select to authenticated using (active and (select auth.uid()) = user_id and coalesce((select auth.jwt()->>'is_anonymous'), 'false') = 'false');
 
 -- No client INSERT, UPDATE, DELETE policy or grant for staff memberships.
 -- No public privileged RPC or automatic owner assignment.
 -- Provisioning, audit, and privileged staff management are separate work.
-commit;

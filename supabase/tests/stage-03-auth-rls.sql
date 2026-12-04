@@ -1,5 +1,5 @@
--- Run ONLY against a disposable local Supabase test database after applying the candidate schema.
--- Fixtures are rolled back; never run this file against production.
+-- Applied migration RLS assertions. Disposable local DB only; fixtures rolled back.
+-- The hosted prelaunch test used the same assertions in a guarded subtransaction.
 begin;
 insert into auth.users (id, email, aud, role)
 values
@@ -75,4 +75,16 @@ begin
   exception when insufficient_privilege then null;
   end;
 end $$;
+
+reset role;
+update public.staff_memberships set active=false where user_id='c0000000-0000-4000-8000-000000000002';
+set local role authenticated;
+do $ begin if (select count(*) from public.staff_memberships) <> 0 then raise exception 'inactive staff visible'; end if; end $;
+reset role;
+update public.staff_memberships set active=true where user_id='c0000000-0000-4000-8000-000000000002';
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"c0000000-0000-4000-8000-000000000002","role":"authenticated","is_anonymous":true}',true);
+do $ begin if (select count(*) from public.customer_profiles) <> 0 or (select count(*) from public.staff_memberships) <> 0 then raise exception 'anonymous session gained access'; end if; end $;
+reset role;
+
 rollback;
