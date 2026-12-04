@@ -41,6 +41,7 @@ jobs:
               fi
               run_stage "Save generated lockfile" cp pnpm-lock.yaml /tmp/overback-lockfile/pnpm-lock.yaml || return $?
               run_stage "Install locked dependencies" pnpm install --frozen-lockfile || return $?
+              run_stage "Capture verified lockfile" cp pnpm-lock.yaml /tmp/overback-ci-report/pnpm-lock.yaml || return $?
               run_stage "Expo dependency compatibility" pnpm --filter @overback/app exec expo install --check || return $?
               run_stage "TypeScript" pnpm typecheck || return $?
               run_stage "Build dashboard and Expo Web" pnpm build || return $?
@@ -147,6 +148,24 @@ jobs:
             (async()=>{
               await post(header + (rc === "0" ? "\nChecks completed for the stated mode." : "\nBounded, redacted log excerpt:\n\n" + fence + "text\n" + safeLog + "\n" + fence));
               if (captureError) { process.exitCode = 1; return; }
+              if (rc !== "0") return;
+              const lock = read("pnpm-lock.yaml", 500000);
+              if (!/^lockfileVersion:/m.test(lock) || !/^importers:/m.test(lock) ||
+                  !/^  apps\/mobile:/m.test(lock) || !/^  apps\/dashboard:/m.test(lock) ||
+                  /(?:github_pat_|gh[pousr]_|sk_(?:live|test)_|sb_secret_|AIza)[A-Za-z0-9_-]{10,}/.test(lock) ||
+                  /https?:\/\/[^/\s]+@|(?:_authToken|authorization|password)\s*[:=]/i.test(lock) ||
+                  lock.includes(process.env.GITHUB_REPORT_TOKEN)) throw Error("Lockfile validation failed; not published");
+              const bytes = Buffer.from(lock, "utf8");
+              const gitBlob = require("node:crypto").createHash("sha1")
+                .update("blob " + bytes.length + "\0").update(bytes).digest("hex");
+              const b64 = bytes.toString("base64");
+              const count = Math.ceil(b64.length / 24000);
+              for (let i=0;i<count;i++) {
+                await post("## Overback lockfile transfer " + (i+1) + "/" + count +
+                  "\n\nCommit: " + sha + "\nGit blob: " + gitBlob +
+                  "\nBytes: " + bytes.length + "\n\n" + fence + "text\n" +
+                  b64.slice(i*24000,(i+1)*24000) + "\n" + fence);
+              }
             })().catch(e=>{ console.error(e.message); process.exitCode=1; });
             '
 
