@@ -1,8 +1,7 @@
 name: Overback foundation CI
 on:
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize, reopened]
+  push:
+    branches: [feat/02-foundation]
   workflow_dispatch:
 permissions:
   contents: read
