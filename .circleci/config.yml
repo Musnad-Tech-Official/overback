@@ -75,8 +75,8 @@ jobs:
     resource_class: small
     environment:
       REPORT_REPO: "Musnad-Tech-Official/overback"
-      REPORT_PR: "1"
-      REPORT_MODE: "foundation-code-gate"
+      REPORT_PR: "2"
+      REPORT_MODE: "stage-03-code-gate"
       EXPECTED_SHA: "<< pipeline.git.revision >>"
     steps:
       - attach_workspace:
@@ -99,7 +99,7 @@ jobs:
             const pr = process.env.REPORT_PR;
             const sha = process.env.EXPECTED_SHA;
             if (repo !== "Musnad-Tech-Official/overback" ||
-                pr !== "1" ||
+                pr !== "2" ||
                 !/^[a-f0-9]{40}$/.test(sha)) throw new Error("Invalid pipeline identity");
             let rc = "255", stage = "Report capture unavailable", job = "", captureError = true;
             try {
@@ -159,7 +159,7 @@ workflows:
       - verify:
           filters:
             branches:
-              only: feat/02-foundation
+              only: feat/03-auth-rbac
       - report-to-github:
           context: GITHUB_REPORT_TOKEN
           requires:
@@ -168,4 +168,4 @@ workflows:
                 - failed
           filters:
             branches:
-              only: feat/02-foundation
+              only: feat/03-auth-rbac
