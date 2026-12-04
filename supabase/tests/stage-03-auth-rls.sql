@@ -4,7 +4,8 @@ begin;
 insert into auth.users (id, email, aud, role)
 values
  ('c0000000-0000-4000-8000-000000000001', 'stage03-a@example.invalid', 'authenticated', 'authenticated'),
- ('c0000000-0000-4000-8000-000000000002', 'stage03-b@example.invalid', 'authenticated', 'authenticated');
+ ('c0000000-0000-4000-8000-000000000002', 'stage03-b@example.invalid', 'authenticated', 'authenticated'),
+ ('c0000000-0000-4000-8000-000000000003', 'stage03-c@example.invalid', 'authenticated', 'authenticated');
 insert into public.customer_profiles (user_id,display_name) values
  ('c0000000-0000-4000-8000-000000000001','Test A'),
  ('c0000000-0000-4000-8000-000000000002','Test B');
@@ -55,6 +56,16 @@ begin
   exception when insufficient_privilege then null;
   end;
   begin
+    insert into public.customer_profiles (user_id,display_name) values ('c0000000-0000-4000-8000-000000000003','Forbidden');
+    raise exception 'cross-user insert allowed';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    update public.customer_profiles set user_id='c0000000-0000-4000-8000-000000000003';
+    raise exception 'client can modify owner id';
+  exception when insufficient_privilege then null;
+  end;
+  begin
     delete from public.customer_profiles;
     raise exception 'client can delete profiles';
   exception when insufficient_privilege then null;
@@ -79,12 +90,21 @@ end $$;
 reset role;
 update public.staff_memberships set active=false where user_id='c0000000-0000-4000-8000-000000000002';
 set local role authenticated;
-do $ begin if (select count(*) from public.staff_memberships) <> 0 then raise exception 'inactive staff visible'; end if; end $;
+do $$ begin if (select count(*) from public.staff_memberships) <> 0 then raise exception 'inactive staff visible'; end if; end $$;
 reset role;
 update public.staff_memberships set active=true where user_id='c0000000-0000-4000-8000-000000000002';
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"c0000000-0000-4000-8000-000000000002","role":"authenticated","is_anonymous":true}',true);
-do $ begin if (select count(*) from public.customer_profiles) <> 0 or (select count(*) from public.staff_memberships) <> 0 then raise exception 'anonymous session gained access'; end if; end $;
+do $$ begin if (select count(*) from public.customer_profiles) <> 0 or (select count(*) from public.staff_memberships) <> 0 then raise exception 'anonymous session gained access'; end if; end $$;
 reset role;
 
+set local role authenticated;
+select set_config('request.jwt.claim.sub','c0000000-0000-4000-8000-000000000003',true);
+select set_config('request.jwt.claims','{"sub":"c0000000-0000-4000-8000-000000000003","role":"authenticated"}',true);
+do $$
+begin
+  insert into public.customer_profiles(user_id,display_name) values ('c0000000-0000-4000-8000-000000000003','Test C');
+  if (select count(*) from public.customer_profiles) <> 1 then raise exception 'own profile insert failed'; end if;
+end $$;
+reset role;
 rollback;
