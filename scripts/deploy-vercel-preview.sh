@@ -22,7 +22,7 @@ for(const [id,name,root] of [[process.env.OVERBACK_WEB_PROJECT_ID,"overback-web"
   if(!/^prj_[A-Za-z0-9]+$/.test(id))throw new Error("Invalid project ID");
   const p=await get("/v9/projects/"+encodeURIComponent(id)+"?teamId="+encodeURIComponent(org));
   if(p.id!==id||p.accountId!==org||p.name!==name||p.rootDirectory!==root||p.nodeVersion!=="24.x")throw new Error("Unexpected project identity, runtime or root: "+name);
-  if(!p.ssoProtection||p.ssoProtection.enabled===false||!["preview","all","prod_deployment_urls_and_all_previews","all_except_custom_domains"].includes(p.ssoProtection.deploymentType))throw new Error("Preview protection required: "+name);
+  if(!p.ssoProtection||p.ssoProtection.enabled===false||p.ssoProtection.deploymentType!=="all")throw new Error("All-deployments protection required: "+name);
 }
 console.log("Verified team and both protected preview targets");
 NODE
@@ -48,8 +48,19 @@ deploy_one(){
     echo "Building: $name"
     env -u VERCEL_TOKEN vercel build
     echo "Deploying prebuilt preview: $name"
-    url="$(vercel deploy --prebuilt --yes)"
+    url="$(vercel deploy --prebuilt --environment=preview --meta overbackCommit="$EXPECTED_SHA" --yes)"
     DEPLOYMENT_URL="$url" node -e 'const u=new URL(process.env.DEPLOYMENT_URL);if(u.protocol!=="https:"||u.origin!==process.env.DEPLOYMENT_URL||!u.hostname.endsWith(".vercel.app"))process.exit(1)'
+    DEPLOYMENT_URL="$url" node --input-type=module <<'NODE'
+const host=new URL(process.env.DEPLOYMENT_URL).hostname;
+const org=process.env.VERCEL_ORG_ID;
+const r=await fetch("https://api.vercel.com/v13/deployments/"+encodeURIComponent(host)+"?teamId="+encodeURIComponent(org),{headers:{Authorization:"Bearer "+process.env.VERCEL_TOKEN},redirect:"error",signal:AbortSignal.timeout(20000)});
+if(!r.ok)throw Error("Deployment verification HTTP "+r.status);
+const d=await r.json();
+if((d.projectId??d.project?.id)!==process.env.VERCEL_PROJECT_ID||d.url!==host||!["READY"].includes(d.readyState??d.state))throw Error("Unexpected deployment identity or state");
+if(d.target!=null&&d.target!=="preview")throw Error("Unexpected deployment environment; all-deployment protection retained");
+if(d.meta?.overbackCommit!==process.env.EXPECTED_SHA)throw Error("Deployment revision metadata mismatch");
+console.log("Verified preview environment, identity and commit metadata");
+NODE
     printf '%s\n' "$url" > "/tmp/overback-vercel-urls/$name.txt"
     printf '%s: %s\n' "$name" "$url"
   )
