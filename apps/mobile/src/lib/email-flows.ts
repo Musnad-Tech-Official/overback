@@ -1,6 +1,16 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 export const validEmail = (v:string) => v.trim().length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim());
-export const validPassword = (v:string) => v.length >= 12 && new TextEncoder().encode(v).length <= 72;
+export function validPassword(v:string) {
+  const chars=Array.from(v);
+  if(chars.length<12||chars.length>72)return false;
+  let bytes=0;
+  for(const char of chars){
+    const cp=char.codePointAt(0)!;
+    if(cp>=0xd800&&cp<=0xdfff)return false;
+    bytes+=cp<=0x7f?1:cp<=0x7ff?2:cp<=0xffff?3:4;
+  }
+  return bytes<=72;
+}
 export const validCode = (v:string) => /^[0-9]{6,8}$/.test(v.trim());
 
 // Only use a fresh, nonpersistent publishable client for these operations.

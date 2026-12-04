@@ -44,6 +44,7 @@ jobs:
               run_stage "Ensure lockfile remains unchanged" git diff --exit-code -- pnpm-lock.yaml || return $?
               run_stage "Expo dependency compatibility" pnpm --filter @overback/app exec expo install --check || return $?
               run_stage "TypeScript" pnpm typecheck || return $?
+              run_stage "Email auth unit tests" node --test scripts/email-auth.test.mjs || return $?
               run_stage "Supabase public connectivity" node scripts/supabase-smoke.mjs || return $?
               run_stage "Build dashboard and Expo Web" pnpm build || return $?
               return 0

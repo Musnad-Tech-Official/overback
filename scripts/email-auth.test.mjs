@@ -1,0 +1,77 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as mobile from '../apps/mobile/src/lib/email-flows.ts';
+import * as dashboard from '../apps/dashboard/src/lib/email-flows.ts';
+
+const email='stage03@example.invalid', password='TestOnly!123456', code='123456';
+function mock(overrides={}){
+ const calls=[];
+ const user={email,email_confirmed_at:'2026-12-04T00:00:00Z',is_anonymous:false};
+ const methods={
+  signUp:async()=>({data:{session:null},error:null}),
+  verifyOtp:async()=>({data:{session:{user},user},error:null}),
+  updateUser:async()=>({error:null}),
+  signOut:async()=>({error:null}),
+  ...overrides
+ };
+ const auth=Object.fromEntries(Object.entries(methods).map(([name,fn])=>[name,async(...args)=>{calls.push([name,...args]);return fn(...args);}]));
+ return {client:{auth},calls};
+}
+for(const [name,flow] of [['mobile',mobile],['dashboard',dashboard]]){
+ test(name+' validates email, code and UTF-8 password bounds',()=>{
+  assert.equal(flow.validEmail(email),true);
+  assert.equal(flow.validEmail('a b@example.invalid'),false);
+  assert.equal(flow.validCode('12a456'),false);
+  assert.equal(flow.validCode('123456'),true);
+  assert.equal(flow.validPassword('short'),false);
+  assert.equal(flow.validPassword('🙂'.repeat(18)),true);
+  assert.equal(flow.validPassword('🙂'.repeat(19)),false);
+  assert.equal(flow.validPassword('x'.repeat(72)),true);
+  assert.equal(flow.validPassword('x'.repeat(73)),false);
+ });
+ test(name+' signup never accepts auto-confirmed session',async()=>{
+  const {client,calls}=mock({signUp:async()=>({data:{session:{}},error:null})});
+  assert.equal(await flow.registerEmail(client,email,password),'confirmation-required');
+  assert.deepEqual(calls.map(c=>c[0]),['signUp','signOut']);
+ });
+ test(name+' invalid signup does not call API',async()=>{
+  const {client,calls}=mock();
+  assert.equal(await flow.registerEmail(client,email,'weak'),'invalid');
+  assert.equal(calls.length,0);
+ });
+ test(name+' confirmation checks account and disposes temporary session',async()=>{
+  const {client,calls}=mock();
+  assert.equal(await flow.confirmEmail(client,email,code),true);
+  assert.equal(calls[0][1].type,'email');
+  assert.equal(calls[1][1].scope,'local');
+  const wrong=mock({verifyOtp:async()=>({data:{session:{},user:{email:'other@example.invalid',email_confirmed_at:'yes'}},error:null})});
+  assert.equal(await flow.confirmEmail(wrong.client,email,code),false);
+ });
+ test(name+' rejects invalid recovery and never changes password',async()=>{
+  const {client,calls}=mock({verifyOtp:async()=>({data:{session:null,user:null},error:{message:'invalid'}})});
+  assert.equal(await flow.resetEmailPassword(client,email,code,password),'invalid-code');
+  assert.deepEqual(calls.map(c=>c[0]),['verifyOtp']);
+ });
+ test(name+' refuses recovery with wrong or anonymous identity',async()=>{
+  for(const user of [{email:'other@example.invalid',email_confirmed_at:'yes'},{email,email_confirmed_at:'yes',is_anonymous:true},{email}]){
+   const {client,calls}=mock({verifyOtp:async()=>({data:{session:{},user},error:null})});
+   assert.equal(await flow.resetEmailPassword(client,email,code,password),'invalid-code');
+   assert.equal(calls.some(c=>c[0]==='updateUser'),false);
+  }
+ });
+ test(name+' recovery requires recovery OTP and revokes refresh sessions',async()=>{
+  const {client,calls}=mock();
+  assert.equal(await flow.resetEmailPassword(client,email,code,password),'changed');
+  assert.equal(calls[0][1].type,'recovery');
+  assert.equal(calls[1][0],'updateUser');
+  assert.equal(calls[2][1].scope,'global');
+  assert.equal(calls[3][1].scope,'local');
+ });
+ test(name+' update and revocation failures handled distinctly',async()=>{
+  const bad=mock({updateUser:async()=>({error:{message:'failure'}})});
+  assert.equal(await flow.resetEmailPassword(bad.client,email,code,password),'update-failed');
+  assert.equal(bad.calls.at(-1)[1].scope,'local');
+  const revoke=mock({signOut:async({scope})=>({error:scope==='global'?{message:'failure'}:null})});
+  assert.equal(await flow.resetEmailPassword(revoke.client,email,code,password),'changed-revoke-failed');
+ });
+}
