@@ -33,12 +33,14 @@ jobs:
               export PATH="$HOME/.overback-ci-tools/bin:$PATH"
               run_stage "Install pinned pnpm" npm install --global --prefix "$HOME/.overback-ci-tools" --no-audit --no-fund pnpm@12.26.0 || return $?
               run_stage "Verify pinned pnpm version" bash -c 'test "$(pnpm --version)" = "12.26.0"' || return $?
-              if [ -f pnpm-lock.yaml ]; then
-                run_stage "Install locked dependencies" pnpm install --frozen-lockfile || return $?
+              cd "$(git rev-parse --show-toplevel)" || return $?
+              if git cat-file -e HEAD:pnpm-lock.yaml 2>/dev/null; then
+                run_stage "Check committed lockfile" test -s pnpm-lock.yaml || return $?
               else
-                run_stage "Bootstrap dependency lockfile" pnpm install --no-frozen-lockfile || return $?
+                run_stage "Bootstrap dependency lockfile" pnpm install --lockfile-only --no-frozen-lockfile || return $?
               fi
               run_stage "Save generated lockfile" cp pnpm-lock.yaml /tmp/overback-lockfile/pnpm-lock.yaml || return $?
+              run_stage "Install locked dependencies" pnpm install --frozen-lockfile || return $?
               run_stage "Expo dependency compatibility" pnpm --filter @overback/app exec expo install --check || return $?
               run_stage "TypeScript" pnpm typecheck || return $?
               run_stage "Build dashboard and Expo Web" pnpm build || return $?
