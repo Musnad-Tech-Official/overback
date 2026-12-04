@@ -47,6 +47,7 @@ export default function Login() {
         <><Text style={{color:colors.text,textAlign:'right'}}>البريد الإلكتروني</Text><TextInput accessibilityLabel="البريد الإلكتروني" style={inputStyle} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" editable={!busy} maxLength={254}/>
         <Text style={{color:colors.text,textAlign:'right'}}>كلمة المرور</Text><TextInput accessibilityLabel="كلمة المرور" style={inputStyle} value={password} onChangeText={setPassword} secureTextEntry autoComplete="current-password" editable={!busy} maxLength={1024}/>
         <Pressable accessibilityRole="button" disabled={busy || !client.current || !email.trim() || !password} onPress={submit} style={[styles.button,{opacity:busy||!client.current||!email.trim()||!password?0.5:1}]}><Text style={styles.buttonText}>{busy?'جارٍ الاتصال…':'دخول'}</Text></Pressable></>}
+      {!session && ready && <Link href="/account-access" style={{color:colors.text,textAlign:'center'}}>إنشاء حساب أو استرداد كلمة المرور</Link>}
       {!!message && <Text accessibilityLiveRegion="polite" style={{color:colors.text,textAlign:'right'}}>{message}</Text>}
       <Link href="/" style={{color:colors.text,textAlign:'center'}}>متابعة تصفح المتجر</Link>
     </View>
