@@ -1,3 +1,4 @@
+import {Brand} from '../src/components/brand';
 import {useAppFont} from '../src/theme/typography';
 import { useState,useRef } from 'react';
 import {Screen,Card,Heading,Field,Button,Notice} from '../src/components/ui';
@@ -45,7 +46,7 @@ export default function AccountAccess(){
  }
  const fontFamily=useAppFont();
  const action=(label:string,onPress:()=>void)=><Button label={label} variant="ghost" disabled={busy} onPress={onPress}/>;
- return <Screen><Card>
+ return <Screen><Card><Brand/>
  <Heading>{titles[mode]}</Heading>
  {!enabled?<Notice>إنشاء الحسابات والاسترداد غير متاحين حالياً حتى تفعيل خدمة البريد.</Notice>:<>
  <Field label="البريد الإلكتروني" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" editable={!busy} maxLength={254}/>

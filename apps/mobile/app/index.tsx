@@ -1,20 +1,24 @@
-import {AppText as Text,useAppFont} from '../src/theme/typography';
-import {View,Pressable} from 'react-native';
-import {Link} from 'expo-router';
+import {AppText as Text} from '../src/theme/typography';
+import {View,useWindowDimensions} from 'react-native';
+import {useRouter} from 'expo-router';
 import {theme} from '@overback/theme';
 import {useTheme} from '../src/theme/theme-provider';
-import {Screen,Card,Heading} from '../src/components/ui';
+import {Screen,Card,Heading,Button} from '../src/components/ui';
+import {Brand} from '../src/components/brand';
+import {ThemePicker} from '../src/components/design-primitives';
 export default function Home(){
- const {colors,preference,setPreference}=useTheme();
- const fontFamily=useAppFont();
+ const {colors}=useTheme();const router=useRouter();const {width}=useWindowDimensions();
  return <Screen><Card>
- <View className="w-full" style={{gap:12}}>
- <View style={{alignSelf:'flex-end',backgroundColor:theme.brand.primary,borderRadius:18,padding:16}}><Text style={{color:theme.brand.onPrimary,fontSize:22,fontWeight:'700'}}>overback</Text></View>
- <Heading>أوفر باك</Heading>
- <Text style={{color:colors.muted,textAlign:'right',fontSize:16,lineHeight:24}}>كل ما تحتاجه، في مكان واحد.</Text>
- <Text style={{color:colors.muted,textAlign:'right'}}>المتجر قيد التجهيز.</Text>
- <Link href="/login" style={{backgroundColor:theme.brand.primary,color:theme.brand.onPrimary,fontFamily,textAlign:'center',padding:14,borderRadius:theme.radius.medium}}>تسجيل الدخول / حسابي</Link>
- <Text style={{color:colors.text,textAlign:'right',fontWeight:'700'}}>مظهر التطبيق</Text>
- <View style={{flexDirection:'row-reverse',gap:8,flexWrap:'wrap'}}>{([['system','النظام'],['light','فاتح'],['dark','داكن']] as const).map(([value,label])=><Pressable key={value} accessibilityRole="button" accessibilityState={{selected:preference===value}} onPress={()=>setPreference(value)} style={{padding:12,minHeight:48,borderRadius:12,borderWidth:1,borderColor:colors.border,backgroundColor:preference===value?theme.brand.primary:colors.background}}><Text style={{color:preference===value?theme.brand.onPrimary:colors.text}}>{label}</Text></Pressable>)}</View>
+ <View className="w-full" style={{gap:20}}>
+ <Brand/>
+ <View style={{backgroundColor:theme.brand.primary,borderRadius:24,padding:width<380?18:24,gap:12}}>
+ <Text style={{color:theme.brand.accent,fontWeight:'700',textAlign:'right'}}>مرحباً بك في أوفر باك</Text>
+ <Text style={{color:theme.brand.onPrimary,fontSize:30,fontWeight:'700',lineHeight:40,textAlign:'right'}}>كل ما تحتاجه، في مكان واحد</Text>
+ <Text style={{color:theme.brand.onPrimary,textAlign:'right',lineHeight:24}}>تجربة تسوّق يمنية حديثة.</Text>
+ </View>
+ <Heading>حسابك في أوفر باك</Heading>
+ <Text style={{color:colors.muted,textAlign:'right',lineHeight:24}}>تصفح المتجر عند توفر المنتجات، أو سجّل الدخول لإدارة حسابك.</Text>
+ <Button label="تسجيل الدخول / حسابي" onPress={()=>router.push('/login')}/>
+ <ThemePicker/>
  </View></Card></Screen>;
 }

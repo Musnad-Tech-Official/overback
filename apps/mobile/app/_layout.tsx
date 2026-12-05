@@ -1,6 +1,9 @@
 import '../global.css';
 import {useFonts,Tajawal_400Regular,Tajawal_700Bold} from '@expo-google-fonts/tajawal';
 import {TypographyProvider} from '../src/theme/typography';
+import {View} from 'react-native';
+import {BrandMark} from '../src/components/brand';
+import {theme} from '@overback/theme';
 import { useEffect } from 'react';
 import { Stack } from 'expo-router';
 import { ThemeProvider } from '../src/theme/theme-provider';
@@ -10,6 +13,6 @@ export default function RootLayout() {
   useEffect(() => {
     try { return attachAuthRefresh(); } catch { /* Missing setup is shown on sign-in screen. */ }
   }, []);
-  if(!loaded&&!error)return null;
+  if(!loaded&&!error)return <View style={{flex:1,alignItems:'center',justifyContent:'center',backgroundColor:theme.brand.primary}}><BrandMark size={120} inverse/></View>;
   return <TypographyProvider loaded={loaded}><ThemeProvider><Stack screenOptions={{headerShown:false}} /></ThemeProvider></TypographyProvider>;
 }

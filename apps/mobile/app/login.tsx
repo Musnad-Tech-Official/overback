@@ -1,3 +1,4 @@
+import {Brand} from '../src/components/brand';
 import {AppText as Text,useAppFont} from '../src/theme/typography';
 import { useEffect, useRef, useState } from 'react';
 import {Screen,Card,Heading,Field,Button,Notice} from '../src/components/ui';
@@ -40,7 +41,7 @@ export default function Login() {
     catch { setMessage('تعذر تسجيل الخروج.'); } finally { setBusy(false); }
   }
   const fontFamily=useAppFont();
-  return <Screen><Card>
+  return <Screen><Card><Brand/>
       <Heading>{session ? 'حسابي' : 'تسجيل الدخول'}</Heading>
       {!ready ? <Text style={{color:colors.muted,textAlign:'right'}}>جارٍ التحقق من الجلسة…</Text> : session ?
         <><Text style={{color:colors.text,textAlign:'right'}}>تم تسجيل الدخول.</Text>{client.current && <CustomerProfile key={session.user.id} client={client.current} userId={session.user.id}/>}<Button label="تسجيل الخروج" variant="secondary" busy={busy} onPress={signOut}/></> :

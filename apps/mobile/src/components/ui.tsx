@@ -20,12 +20,12 @@ export function Field({label,style,...props}:TextInputProps&{label:string}){
  const {colors}=useTheme();
  return <View style={{gap:6}}><AppText style={[styles.label,{color:colors.text}]}>{label}</AppText><AppTextInput {...props} accessibilityLabel={props.accessibilityLabel??label} placeholderTextColor={colors.muted} style={[styles.input,{backgroundColor:colors.background,borderColor:colors.border,color:colors.text,opacity:props.editable===false?.65:1},style]}/></View>;
 }
-type ButtonProps=Omit<PressableProps,'children'|'style'>&{label:string;variant?:'primary'|'secondary'|'ghost';busy?:boolean};
+type ButtonProps=Omit<PressableProps,'children'|'style'>&{label:string;variant?:'primary'|'accent'|'secondary'|'ghost'|'danger';busy?:boolean};
 export function Button({label,variant='primary',busy=false,disabled,...props}:ButtonProps){
  const {colors}=useTheme();
  const primary=variant==='primary';
- const color=primary?theme.brand.onPrimary:colors.link;
- return <Pressable {...props} accessibilityRole="button" accessibilityState={{disabled:!!disabled||busy,busy}} disabled={disabled||busy} style={({pressed})=>[styles.button,{backgroundColor:primary?theme.brand.primary:variant==='secondary'?colors.background:'transparent',borderColor:variant==='secondary'?colors.border:'transparent',opacity:disabled||busy?.55:pressed?.8:1}]}>{busy&&<ActivityIndicator color={color}/>}<AppText style={[styles.buttonText,{color}]}>{label}</AppText></Pressable>;
+ const color=primary?theme.brand.onPrimary:variant==='accent'?theme.brand.ink:variant==='danger'?colors.danger:colors.link;
+ return <Pressable {...props} accessibilityRole="button" accessibilityState={{disabled:!!disabled||busy,busy}} disabled={disabled||busy} style={({pressed})=>[styles.button,{backgroundColor:primary?theme.brand.primary:variant==='accent'?theme.brand.accent:variant==='danger'?colors.dangerSurface:variant==='secondary'?colors.background:'transparent',borderColor:variant==='secondary'?colors.border:'transparent',opacity:disabled||busy?.55:pressed?.8:1}]}>{busy&&<ActivityIndicator color={color}/>}<AppText style={[styles.buttonText,{color}]}>{label}</AppText></Pressable>;
 }
 export function Notice({children}:{children:ReactNode}){
  const {colors}=useTheme();

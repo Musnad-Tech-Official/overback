@@ -4,5 +4,5 @@ import {ThemeProvider} from '../components/theme-provider';
 import type { Metadata } from 'next';
 import type { ReactNode } from 'react';
 import './globals.css';
-export const metadata: Metadata = {title:'أوفر باك | الإدارة',robots:{index:false,follow:false}};
+export const metadata: Metadata = {title:'أوفر باك | الإدارة',robots:{index:false,follow:false},icons:{icon:'/overback-mark.svg'}};
 export default function Layout({children}:{children:ReactNode}) {return <html lang="ar" dir="rtl" suppressHydrationWarning><body><ThemeProvider>{children}</ThemeProvider></body></html>;}
