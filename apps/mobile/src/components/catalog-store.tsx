@@ -1,13 +1,14 @@
 import {useEffect,useState,useMemo} from 'react';
 import {useQuery,useInfiniteQuery,useQueryClient} from '@tanstack/react-query';
 import {catalogKeys,loadCatalogMeta,loadRates,loadOffers} from '@overback/api';
-import {ActivityIndicator,Image,Pressable,ScrollView,View} from 'react-native';
+import {ActivityIndicator,Pressable,ScrollView,View} from 'react-native';
 import {useRouter} from 'expo-router';
 import {createPublicClient} from '../lib/supabase';
 import {currencyLabels,stockLabel,formatCatalogPrice,normalizeCatalogSearch,type Offer} from '../lib/catalog';
 import {hydrateCatalog,useCatalogState,type Currency} from '../state/catalog-state';
 import {hydrateCart,useCartState} from '../state/cart-state';
 import {CartView} from './cart-view';
+import {ProductDetail} from './product-detail';
 import {useAuthStore} from '../state/app-state';
 import {useTheme} from '../theme/theme-provider';
 import {AppText} from '../theme/typography';
@@ -68,11 +69,6 @@ export function CatalogStore(){
  {picker==='region'?regions.map(r=><Button key={r.id} label={r.name_ar} variant={r.id===regionId?'primary':'secondary'} onPress={()=>{setRegion(r.id);setPicker(null);setSelected(null)}}/>):enabledCurrencies.map(c=><Button key={c.code} label={c.name_ar} variant={c.code===currency?'primary':'secondary'} onPress={()=>{setCurrency(c.code);setPicker(null);setSelected(null)}}/>)}
  {picker==='region'&&!regions.length&&label('لا توجد مناطق مفعّلة حالياً.')}
  </BottomSheet>
- <BottomSheet open={!!selected} title="تفاصيل المنتج" onClose={()=>setSelected(null)}>{selected&&<>
- {selected.image_url?<Image source={{uri:selected.image_url}} resizeMode="contain" style={{width:'100%',height:220,backgroundColor:colors.background,borderRadius:12}}/>:null}
- <AppText style={{color:colors.text,fontSize:22,fontWeight:'700',textAlign:'right'}}>{selected.product_name}</AppText>{label(selected.variant_name)}<AppText style={{color:colors.link,fontSize:20,fontWeight:'700',textAlign:'right'}}>{formatCatalogPrice(selected.display_price,selected.currency_code)}</AppText>{label(selected.description||'لم يُضف وصف لهذا المنتج بعد.')}{label(stockLabel(selected.in_stock))}{label('إتمام الطلب غير متاح حتى تفعيل نظام الطلبات.') }
- <Button label="إضافة إلى السلة" disabled={!cart.hydrated||selected.in_stock!==true} onPress={()=>{cart.add(selected.variant_id);changeTab('cart')}}/>
- <Button label={favorites.includes(selected.variant_id)?'إزالة من المفضلة':'حفظ في المفضلة'} variant="secondary" onPress={()=>toggleFavorite(selected.variant_id)}/>
- </>}</BottomSheet>
+ {selected&&<ProductDetail key={selected.product_id+':'+selected.variant_id+':'+selected.region_id+':'+selected.currency_code} initial={selected} client={client} regionName={region?.name_ar??''} favorites={favorites} onFavorite={toggleFavorite} onClose={()=>setSelected(null)} onCart={()=>changeTab('cart')}/>}
  </StoreLayout>;
 }

@@ -26,6 +26,8 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/tests/stage-08b-reservations-rollback.sql \
  -f supabase/migrations/20261205232602_stage_08c_cod_orders.sql \
  -f supabase/tests/stage-08c-cod-orders-rollback.sql \
+ -f supabase/proposals/stage-05-product-content.sql \
+ -f supabase/tests/stage-05-product-content-rollback.sql \
  -c 'rollback'
 echo 'Local PostgreSQL catalog and inventory contract checks passed; rolled back.'
 

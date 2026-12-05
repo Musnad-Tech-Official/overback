@@ -1,6 +1,6 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import type {Currency,CartLine} from '@overback/types';
-import {orderViewSchema,codOrderStatusSchema,orderActionSchema,checkoutHoldSchema,categorySchema,regionSchema,currencyOptionSchema,offerSchema,currencySchema,deliveryAreaSchema,customerAddressSchema,addressInputSchema,quoteSchema,checkoutLinesSchema,idSchema} from '@overback/validation';
+import {productContentSchema,deliveryAreaFeeSchema,orderViewSchema,codOrderStatusSchema,orderActionSchema,checkoutHoldSchema,categorySchema,regionSchema,currencyOptionSchema,offerSchema,currencySchema,deliveryAreaSchema,customerAddressSchema,addressInputSchema,quoteSchema,checkoutLinesSchema,idSchema} from '@overback/validation';
 export const PAGE_SIZE=24;
 export const OFFER_FIELDS='variant_id,product_id,category_id,category_name,product_name,variant_name,description,image_url,region_id,currency_code,price_yer,display_price,rate_id,in_stock';
 export const catalogKeys={meta:['catalog','meta'] as const,rates:(region:string|null)=>['catalog','rates',region] as const,offers:(options:unknown)=>['catalog','offers',options] as const,cart:(region:string|null,currency:Currency,ids:string[])=>['catalog','cart',region,currency,ids] as const};
@@ -84,4 +84,17 @@ export async function loadOrders(client:SupabaseClient,options:{userId?:string;p
  const {data,error}=await q;if(error)throw error;
  const rows=orderViewSchema.array().parse(data??[]);
  return {rows:rows.slice(0,size),more:rows.length>size};
+}
+
+export const productDetailKeys={detail:(productId:string,regionId:string,currency:Currency)=>['catalog','detail',productId,regionId,currency] as const};
+export async function loadProductDetail(client:SupabaseClient,productId:string,regionId:string,currency:Currency,signal:AbortSignal){
+ const id=idSchema.parse(productId),region=idSchema.parse(regionId);
+ const [offers,content,areas]=await Promise.all([
+  client.from('catalog_offers').select(OFFER_FIELDS).eq('product_id',id).eq('region_id',region).eq('currency_code',currencySchema.parse(currency)).order('variant_id').limit(200).abortSignal(signal),
+  client.from('catalog_products').select('id,gallery_urls,specifications').eq('id',id).eq('active',true).maybeSingle().abortSignal(signal),
+  client.from('delivery_areas').select('id,name_ar,fee_yer:fee_yer::text').eq('region_id',region).eq('active',true).order('name_ar').limit(100).abortSignal(signal)
+ ]);
+ if(offers.error||content.error||areas.error)throw Error('product detail load');
+ const variants=offerSchema.array().parse(offers.data??[]);const details=content.data===null?null:productContentSchema.parse(content.data);
+ return {variants,details,areas:deliveryAreaFeeSchema.array().parse(areas.data??[])};
 }

@@ -53,3 +53,9 @@ export const codOrderSummarySchema=z.object({id:idSchema,status:codOrderStatusSc
 
 export const orderAddressSchema=z.object({address_id:idSchema,recipient:z.string(),phone:z.string(),details:z.string(),area_id:idSchema,area_name:z.string(),region_id:idSchema,region_name:z.string()});
 export const orderViewSchema=z.object({id:idSchema,customer_id:idSchema,status:codOrderStatusSchema,payment_method:z.literal('cash_on_delivery'),currency_code:currencySchema,quote:quoteSchema,address_snapshot:orderAddressSchema,created_at:z.string(),customer_order_lines:z.array(z.object({variant_id:idSchema,product_name:z.string(),variant_name:z.string(),sku:z.string(),quantity:z.number().int().min(1).max(99)}))}).refine(o=>o.currency_code===o.quote.currency&&o.address_snapshot.address_id===o.quote.address_id&&o.address_snapshot.region_id===o.quote.region_id);
+
+export const catalogImageUrlSchema=z.string().max(2048).refine(v=>{try{const u=new URL(v);return u.protocol==='https:'&&v.startsWith('https://')&&!u.username&&!u.password&&!/\s/.test(v)}catch{return false}});
+export const productGallerySchema=z.array(catalogImageUrlSchema).max(8).refine(v=>new Set(v).size===v.length);
+export const productSpecsSchema=z.array(z.string().trim().min(3).max(300).regex(/^[^:\r\n]+:\s*\S[^\r\n]*$/)).max(30);
+export const productContentSchema=z.object({id:idSchema,gallery_urls:productGallerySchema,specifications:productSpecsSchema});
+export const deliveryAreaFeeSchema=z.object({id:idSchema,name_ar:z.string(),fee_yer:decimal});

@@ -1,4 +1,4 @@
-import {idSchema,wholeYER,deliveryFeeSchema,exchangeRateSchema} from '@overback/validation';
+import {catalogImageUrlSchema,productGallerySchema,productSpecsSchema,idSchema,wholeYER,deliveryFeeSchema,exchangeRateSchema} from '@overback/validation';
 export const sections=['regions','currencies','rates','categories','products','variants','prices','delivery'] as const;
 export type Section=typeof sections[number];
 export const tables:Record<Section,string>={regions:'pricing_regions',currencies:'currencies',rates:'current_exchange_rates',categories:'catalog_categories',products:'catalog_products',variants:'catalog_variants',prices:'catalog_prices',delivery:'delivery_areas'};
@@ -6,7 +6,7 @@ export const sectionLabels:Record<Section,string>={regions:'مناطق التس�
 export function sectionOf(value:unknown):Section{return sections.includes(value as Section)?value as Section:'products';}
 export function canManageCatalog(role:string){return role==='owner'||role==='admin';}
 export function validId(value:string){return idSchema.safeParse(value).success;}
-type Mutation={table:string;values:Record<string,string|number|boolean|null>;key?:Record<string,string>};
+type Mutation={table:string;values:Record<string,string|number|boolean|null|string[]>;key?:Record<string,string>};
 export function parseCatalogMutation(form:FormData):Mutation|null{
  const raw=form.get('section');if(typeof raw!=='string'||!sections.includes(raw as Section))return null;
  const section=raw as Section;
@@ -41,8 +41,11 @@ export function parseCatalogMutation(form:FormData):Mutation|null{
  if(section==='products'){
   const category_id=get('category_id'),description=get('description'),image=get('image_url');
   if(!validId(category_id)||!text(name,180)||!validActive||description.length>4000||image.length>2048)return null;
-  if(image){try{const u=new URL(image);if(u.protocol!=='https:'||u.username||u.password||/\s/.test(image))return null;}catch{return null;}}
-  return {table,key:idKey,values:{category_id,name_ar:name,description,image_url:image||null,active}};
+  if(image&&!catalogImageUrlSchema.safeParse(image).success)return null;
+  const lines=(key:string)=>get(key).split(/\r?\n/).map(v=>v.trim()).filter(Boolean);
+  const gallery=productGallerySchema.safeParse(lines('gallery_urls')),specs=productSpecsSchema.safeParse(lines('specifications'));
+  if(!gallery.success||!specs.success)return null;
+  return {table,key:idKey,values:{category_id,name_ar:name,description,image_url:image||null,active,...(form.has('gallery_urls')?{gallery_urls:gallery.data}:{}),...(form.has('specifications')?{specifications:specs.data}:{})}};
  }
  if(section==='variants'){
   const product_id=get('product_id'),sku=get('sku'),barcode=get('barcode');
