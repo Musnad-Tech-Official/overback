@@ -1,6 +1,7 @@
 'use server';
 import { redirect } from 'next/navigation';
 import { serverAuth, hasAuthConfig } from '../lib/server-auth';
+import { resolveStaffAccess } from '../lib/staff-access';
 
 export async function login(form: FormData) {
   if (!hasAuthConfig()) redirect('/?status=unavailable');
@@ -10,10 +11,8 @@ export async function login(form: FormData) {
   const client = await serverAuth();
   const { error } = await client.auth.signInWithPassword({email,password});
   if (error) redirect('/?status=invalid');
-  const {data:{user},error:userError} = await client.auth.getUser();
-  if (userError || !user || user.is_anonymous) { await client.auth.signOut({scope:'local'}); redirect('/?status=denied'); }
-  const membership = await client.from('staff_memberships').select('role,active').eq('user_id',user.id).eq('active',true).maybeSingle();
-  if (membership.error || !membership.data?.active) { await client.auth.signOut({scope:'local'}); redirect('/?status=denied'); }
+  const access = await resolveStaffAccess(client);
+  if (access.kind!=='allowed') { await client.auth.signOut({scope:'local'}); redirect('/?status=denied'); }
   redirect('/');
 }
 export async function logout() {

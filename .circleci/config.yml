@@ -46,6 +46,7 @@ jobs:
               run_stage "TypeScript" pnpm typecheck || return $?
               run_stage "Email auth unit tests" node --test scripts/email-auth.test.mjs || return $?
               run_stage "Customer profile unit tests" node --test scripts/customer-profile.test.mjs || return $?
+              run_stage "Staff access unit tests" node --test scripts/staff-access.test.mjs || return $?
               run_stage "Supabase public connectivity" node scripts/supabase-smoke.mjs || return $?
               run_stage "Check deployment script syntax" bash -n scripts/deploy-vercel-preview.sh || return $?
               run_stage "Build dashboard and Expo Web" pnpm build || return $?
