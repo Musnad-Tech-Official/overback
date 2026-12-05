@@ -6,14 +6,14 @@ import type {Session} from '@supabase/supabase-js';
 
 type IntroState={completed:boolean;hydrated:boolean;complete:()=>void;markHydrated:()=>void};
 // Only a non-sensitive onboarding preference is persisted. Supabase owns the session.
-const introStorage:StateStorage={
+export const deviceStorage:StateStorage={
  async getItem(name){try{return Platform.OS==='web'?(typeof window==='undefined'?null:window.localStorage.getItem(name)):await SecureStore.getItemAsync(name);}catch{return null;}},
  async setItem(name,value){try{if(Platform.OS==='web'){if(typeof window!=='undefined')window.localStorage.setItem(name,value);}else await SecureStore.setItemAsync(name,value);}catch{/* Storage denied: retain the in-memory preference. */}},
  async removeItem(name){try{if(Platform.OS==='web'){if(typeof window!=='undefined')window.localStorage.removeItem(name);}else await SecureStore.deleteItemAsync(name);}catch{/* Storage may be unavailable. */}}
 };
 export const useIntroStore=create<IntroState>()(persist(
  set=>({completed:false,hydrated:false,complete:()=>set({completed:true}),markHydrated:()=>set({hydrated:true})}),
- {name:'overback.onboarding.v1',storage:createJSONStorage(()=>introStorage),skipHydration:true,partialize:s=>({completed:s.completed}),merge:(persisted,current)=>({...current,completed:typeof persisted==='object'&&persisted!==null&&'completed' in persisted&&persisted.completed===true})}
+ {name:'overback.onboarding.v1',storage:createJSONStorage(()=>deviceStorage),skipHydration:true,partialize:s=>({completed:s.completed}),merge:(persisted,current)=>({...current,completed:typeof persisted==='object'&&persisted!==null&&'completed' in persisted&&persisted.completed===true})}
 ));
 let hydration:Promise<void>|undefined;
 export function hydrateIntro(){

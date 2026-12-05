@@ -146,8 +146,8 @@ create policy catalog_rate_public on public.current_exchange_rates for select to
 create view public.catalog_offers with (security_invoker=true) as
 select v.id as variant_id,p.id as product_id,c.id as category_id,c.name_ar as category_name,
  p.name_ar as product_name,v.name_ar as variant_name,p.description,p.image_url,pr.region_id,
- cu.code as currency_code,pr.price_yer,
- case when cu.code='YER' then pr.price_yer else round(pr.price_yer/nullif(fx.yer_per_unit,0),2) end as display_price,
+ cu.code as currency_code,pr.price_yer as price_sort,pr.price_yer::text as price_yer,
+ (case when cu.code='YER' then pr.price_yer else round(pr.price_yer/nullif(fx.yer_per_unit,0),2) end)::text as display_price,
  fx.rate_id,
  concat(p.name_ar,' ',v.name_ar,' ',c.name_ar,' ',v.sku) as search_text
 from public.catalog_prices pr join public.catalog_variants v on v.id=pr.variant_id
