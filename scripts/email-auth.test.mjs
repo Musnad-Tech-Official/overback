@@ -75,3 +75,22 @@ for(const [name,flow] of [['mobile',mobile],['dashboard',dashboard]]){
   assert.equal(await flow.resetEmailPassword(revoke.client,email,code,password),'changed-revoke-failed');
  });
 }
+
+for(const [name,flow] of [['mobile',mobile],['dashboard',dashboard]]){
+ test(name+' reports same password only after valid recovery OTP and disposes session',async()=>{
+  const {client,calls}=mock({updateUser:async()=>({error:{code:'same_password',message:'not for display'}})});
+  assert.equal(await flow.resetEmailPassword(client,email,'12345678',password),'same-password');
+  assert.deepEqual(calls.map(c=>c[0]),['verifyOtp','updateUser','signOut']);
+  assert.equal(calls.at(-1)[1].scope,'local');
+  assert.match(flow.recoveryFailureMessage('same-password'),/تطابق الحالية/);
+ });
+ test(name+' maps weak password and expired recovery without exposing provider details',async()=>{
+  const weak=mock({updateUser:async()=>({error:{code:'weak_password',message:'internal'}})});
+  assert.equal(await flow.resetEmailPassword(weak.client,email,code,password),'weak-password');
+  assert.match(flow.recoveryFailureMessage('weak-password'),/شروط الأمان/);
+  const invalid=mock({verifyOtp:async()=>({data:{session:null,user:null},error:{code:'otp_expired'}})});
+  assert.equal(await flow.resetEmailPassword(invalid.client,email,code,password),'invalid-code');
+  assert.match(flow.recoveryFailureMessage('invalid-code'),/منتهي الصلاحية/);
+  assert.deepEqual(invalid.calls.map(c=>c[0]),['verifyOtp']);
+ });
+}

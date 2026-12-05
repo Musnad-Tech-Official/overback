@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Link } from 'expo-router';
 import { theme } from '@overback/theme';
 import { createPublicClient } from '../src/lib/supabase';
-import { registerEmail,confirmEmail,resetEmailPassword,validEmail,validPassword,validCode } from '../src/lib/email-flows';
+import { registerEmail,confirmEmail,resetEmailPassword,recoveryFailureMessage,validEmail,validPassword,validCode } from '../src/lib/email-flows';
 type Mode='signup'|'confirm'|'recover'|'reset';
 const enabled=process.env.EXPO_PUBLIC_EMAIL_OTP_ENABLED==='true';
 const titles:Record<Mode,string>={signup:'إنشاء حساب',confirm:'تأكيد البريد الإلكتروني',recover:'استرداد كلمة المرور',reset:'تعيين كلمة مرور جديدة'};
@@ -38,7 +38,7 @@ export default function AccountAccess(){
    }else{
     const result=await resetEmailPassword(c,address,code,password);setCode('');setPassword('');setRepeat('');
     if(result==='changed'||result==='changed-revoke-failed'){setMode('recover');setMessage(result==='changed'?'تم تغيير كلمة المرور. عد إلى تسجيل الدخول.':'تم تغيير كلمة المرور، لكن تعذر التحقق من إنهاء الجلسات الأخرى.');}
-    else setMessage('تعذر تغيير كلمة المرور. اطلب رمزاً جديداً وحاول مرة أخرى.');
+    else setMessage(recoveryFailureMessage(result));
    }
   }catch{setMessage('تعذر إكمال الطلب. حاول مجدداً لاحقاً.');}
   finally{locked.current=false;setBusy(false);}
@@ -52,7 +52,7 @@ export default function AccountAccess(){
  {!enabled?<Text style={textStyle}>إنشاء الحسابات والاسترداد غير متاحين حالياً حتى تفعيل خدمة البريد.</Text>:<>
  <Text style={textStyle}>البريد الإلكتروني</Text><TextInput accessibilityLabel="البريد الإلكتروني" style={inputStyle} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" editable={!busy} maxLength={254}/>
  {(mode==='confirm'||mode==='reset')&&<><Text style={textStyle}>رمز التحقق</Text><TextInput accessibilityLabel="رمز التحقق" style={inputStyle} value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" editable={!busy} maxLength={8}/></>}
- {(mode==='signup'||mode==='reset')&&<><Text style={textStyle}>كلمة المرور</Text><TextInput accessibilityLabel="كلمة المرور" style={inputStyle} value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" editable={!busy} maxLength={72}/><Text style={textStyle}>تأكيد كلمة المرور</Text><TextInput accessibilityLabel="تأكيد كلمة المرور" style={inputStyle} value={repeat} onChangeText={setRepeat} secureTextEntry autoComplete="new-password" editable={!busy} maxLength={72}/></>}
+ {(mode==='signup'||mode==='reset')&&<><Text style={textStyle}>{mode==='reset'?'كلمة المرور الجديدة (مختلفة عن الحالية)':'كلمة المرور'}</Text><TextInput accessibilityLabel={mode==='reset'?'كلمة المرور الجديدة':'كلمة المرور'} style={inputStyle} value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" editable={!busy} maxLength={72}/><Text style={textStyle}>تأكيد كلمة المرور</Text><TextInput accessibilityLabel="تأكيد كلمة المرور" style={inputStyle} value={repeat} onChangeText={setRepeat} secureTextEntry autoComplete="new-password" editable={!busy} maxLength={72}/></>}
  {action(busy?'جارٍ الاتصال…':mode==='recover'?'إرسال رمز الاسترداد':titles[mode],()=>void submit())}
  {(mode==='confirm'||mode==='reset')&&action('إعادة إرسال الرمز',()=>void submit(true))}
  {mode!=='signup'&&action('إنشاء حساب جديد',()=>switchMode('signup'))}

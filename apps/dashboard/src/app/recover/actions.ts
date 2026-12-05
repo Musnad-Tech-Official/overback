@@ -15,6 +15,6 @@ export async function changePassword(form:FormData){
  const email=String(form.get('email')??'').trim(),code=String(form.get('code')??''),password=String(form.get('password')??'');
  if(!validEmail(email)||!validCode(code)||!validPassword(password)||password!==String(form.get('repeat')??''))redirect('/recover?status=invalid');
  let status='failed';
- try{const result=await resetEmailPassword(createPublicClient(),email,code,password);if(result==='changed'||result==='changed-revoke-failed')status=result;}catch{/* Generic error. */}
+ try{const result=await resetEmailPassword(createPublicClient(),email,code,password);if(result==='changed'||result==='changed-revoke-failed'||result==='same-password'||result==='weak-password'||result==='invalid-code')status=result;}catch{/* Generic error. */}
  redirect('/recover?status='+status);
 }

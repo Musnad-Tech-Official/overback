@@ -36,8 +36,23 @@ export async function resetEmailPassword(c:SupabaseClient,email:string,code:stri
   }
   try{
     const changed=await c.auth.updateUser({password});
-    if(changed.error)return 'update-failed';
+    if(changed.error){
+      if(changed.error.code==='same_password')return 'same-password';
+      if(changed.error.code==='weak_password')return 'weak-password';
+      return 'update-failed';
+    }
     try{const revoked=await c.auth.signOut({scope:'global'});return revoked.error?'changed-revoke-failed':'changed';}
     catch{return 'changed-revoke-failed';}
   }finally{await c.auth.signOut({scope:'local'}).catch(()=>{});}
+}
+
+// Only expose specific password failures after successful recovery OTP and identity checks.
+export function recoveryFailureMessage(status:string):string {
+  switch(status){
+    case 'same-password':return 'كلمة المرور الجديدة تطابق الحالية. اختر كلمة مرور مختلفة واطلب رمز استرداد جديداً.';
+    case 'weak-password':return 'كلمة المرور الجديدة لا تستوفي شروط الأمان. اختر كلمة أقوى واطلب رمزاً جديداً.';
+    case 'invalid-code':return 'رمز الاسترداد غير صالح أو منتهي الصلاحية. اطلب رمزاً جديداً.';
+    case 'invalid':return 'تحقق من البريد والرمز وشروط كلمة المرور.';
+    default:return 'تعذر تغيير كلمة المرور. اطلب رمزاً جديداً وحاول مرة أخرى.';
+  }
 }
