@@ -55,9 +55,10 @@ jobs:
               run_stage "Shared theme CSS synchronization" node scripts/sync-theme-css.mjs --check || return $?
               run_stage "Supabase public connectivity" node scripts/supabase-smoke.mjs || return $?
               run_stage "Check deployment script syntax" bash -n scripts/deploy-vercel-preview.sh || return $?
-              run_stage "Build dashboard and Expo Web" pnpm build || return $?
+              run_stage "Build dashboard and Expo Web" env EXPO_PUBLIC_DESIGN_GALLERY_ENABLED=true pnpm build || return $?
               run_stage "Arabic static web document regression" node --test scripts/web-document.test.mjs || return $?
               run_stage "Native splash prebuild regression" bash scripts/verify-native-splash.sh || return $?
+              run_stage "Prepare static browser QA output" bash -c 'mkdir -p /tmp/overback-ci-report/browser-qa && cp -a apps/mobile/dist /tmp/overback-ci-report/browser-qa/dist' || return $?
               return 0
             }
             rc=0
@@ -200,6 +201,31 @@ jobs:
 
 
 
+  web-browser-qa:
+    docker:
+      - image: mcr.microsoft.com/playwright:v1.64.1-noble
+    resource_class: medium
+    environment:
+      CI: "true"
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+    steps:
+      - checkout
+      - attach_workspace:
+          at: /tmp/overback-ci-report
+      - run:
+          name: Verify first launch and onboarding in Chromium
+          no_output_timeout: 5m
+          command: |
+            set -euo pipefail
+            test "$(cat /tmp/overback-ci-report/sha)" = "$(git rev-parse HEAD)"
+            export OVERBACK_BROWSER_TOOL_DIR="$(mktemp -d)"
+            trap 'rm -rf "$OVERBACK_BROWSER_TOOL_DIR"' EXIT
+            npm install --prefix "$OVERBACK_BROWSER_TOOL_DIR" --ignore-scripts --no-audit --no-fund playwright@1.64.1
+            node scripts/onboarding-browser-qa.mjs /tmp/overback-ci-report/browser-qa/dist
+      - store_artifacts:
+          path: /tmp/overback-browser-qa
+          destination: onboarding-browser-qa
+
 workflows:
   verify:
     jobs:
@@ -216,10 +242,17 @@ workflows:
           filters:
             branches:
               only: feat/03-auth-rbac
+      - web-browser-qa:
+          requires:
+            - verify
+          filters:
+            branches:
+              only: feat/03-auth-rbac
       - approve-overback-preview:
           type: approval
           requires:
             - verify
+            - web-browser-qa
           filters:
             branches:
               only: feat/03-auth-rbac
