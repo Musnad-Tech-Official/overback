@@ -49,6 +49,7 @@ jobs:
               run_stage "Staff access unit tests" node --test scripts/staff-access.test.mjs || return $?
               run_stage "Staff management unit tests" node --test scripts/staff-management.test.mjs || return $?
               run_stage "Shared theme unit tests" node --test scripts/theme.test.mjs || return $?
+              run_stage "Storefront preview unit tests" node --test scripts/store-preview.test.mjs || return $?
               run_stage "Brand assets validation" node --test scripts/brand-assets.test.mjs || return $?
               run_stage "Shared theme CSS synchronization" node scripts/sync-theme-css.mjs --check || return $?
               run_stage "Supabase public connectivity" node scripts/supabase-smoke.mjs || return $?
@@ -220,10 +221,6 @@ jobs:
 workflows:
   verify:
     jobs:
-      - native-splash-candidate:
-          filters:
-            branches:
-              only: feat/03-auth-rbac
       - verify:
           filters:
             branches:
