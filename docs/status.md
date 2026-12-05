@@ -1,5 +1,8 @@
 # Project status
 
-Stage 02 merged at 750570e. Stage 03 ongoing in draft PR #2. Hosted RLS migration applied and rollback-only assertions passed. CircleCI #50 passed earlier revision a071376. Two Vercel test deployments ready, not a commercial release. Brevo under review; user configured Resend default test sender. Signup and recovery email delivery observed; verified account count 1, customer profile count 1, staff count 0. Latest login request 200. Recovery OTP accepted; same_password policy rejected update; clear error mapping implemented in 5ca3127. Successful change to a different password remains unverified. Staff guard now centralized with explicit confirmed email and active recognized role checks; six additional mock tests, awaiting CI. First owner, audited staff management, multi-user live checks and native runtime remain. No automatic promotion, billing or merge.
-
-Staff access CI passed (32 tests). Hosted staff management/audit migration applied and rollback assertions passed. Dashboard owner-only /staff and five mock tests committed; UI build and end-to-end verification pending. No owner yet. No real memberships created.
+Stage 02 merged at 750570e. Stage 03 remains open in draft PR #2.
+- Hosted customer and staff RLS migration and owner-only staff management/audit migration applied; rollback tests passed.
+- Resend default sender delivers signup and recovery OTP to the account email; one confirmed account and profile. Domain verification pending. Password reset OTP verification passed, but changing to a different password is not yet verified.
+- First owner assigned with explicit operator approval. One active owner and one initial audit event verified in database. Bootstrap audit actor is the approved owner identity; actual action performed by the operator via SQL.
+- CircleCI on 1b6123d passed 37 tests and deployed both test applications. User screenshots confirm actual owner login and successful rendering of /staff with one owner and bootstrap audit record. Actual staff mutations in browser and multi-user denial remain unverified.
+- Interim staff select/form/table styling updated; no permission logic changed. New CI pending. Final dashboard visual system, native runtime, email domain, multi-user and recovery checks remain. No commercial release, merge or paid service authorized.

@@ -14,25 +14,25 @@ export default async function StaffPage({searchParams}:{searchParams:Promise<{st
  if(access.kind!=='allowed'||access.role!=='owner')redirect('/');
  const directory=await readStaffDirectory(client),{status}=await searchParams;
  const names=new Map(directory?.members.map(m=>[m.user_id,m.email??m.user_id])??[]);
- return <main><section style={{maxWidth:960,width:'100%'}}>
+ return <main className="staff-main"><section className="staff-panel">
  <span className="brand">overback</span><h1>إدارة الموظفين</h1><p>إضافة موظف مسجل ومؤكد أو تعديل دوره وحالته. لا يمكن تعديل عضوية المالك من هذه الصفحة.</p><p><a href="/">العودة إلى لوحة الإدارة</a></p>
  {typeof status==='string'&&Object.hasOwn(messages,status)&&<p role="status">{messages[status]}</p>}
  {!directory?<p role="alert">تعذر تحميل قائمة الموظفين. لا تتوفر عمليات التعديل الآن.</p>:<>
- <h2>إضافة أو تعديل عضوية</h2>
- <form action={saveStaff}>
- <label>البريد الإلكتروني للحساب<input name="email" type="email" required maxLength={254} autoComplete="off" dir="ltr"/></label>
+ <div className="staff-block"><h2>إضافة أو تعديل عضوية</h2>
+ <form action={saveStaff} className="staff-form">
+ <label className="staff-email">البريد الإلكتروني للحساب<input name="email" type="email" required maxLength={254} autoComplete="off" dir="ltr"/></label>
  <label>الدور<select name="role" required defaultValue="support">{manageableStaffRoles.map(role=><option key={role} value={role}>{staffRoleLabels[role]}</option>)}</select></label>
  <label>الحالة<select name="active" required defaultValue="true"><option value="true">نشط</option><option value="false">معطّل</option></select></label>
  <button>حفظ العضوية</button>
- </form>
- <h2>الموظفون ({directory.members.length})</h2>
- <div style={{overflowX:'auto'}}><table style={{width:'100%',textAlign:'right'}}><thead><tr><th>البريد</th><th>الدور</th><th>الحالة</th></tr></thead><tbody>
- {directory.members.map(m=><tr key={m.user_id}><td dir="ltr">{m.email??m.user_id}</td><td>{staffRoleLabels[m.role]}</td><td>{stateLabel(m.active)}</td></tr>)}
- </tbody></table></div>
- <h2>سجل التدقيق (آخر 50 تعديلاً)</h2>
- {directory.audit.length===0?<p>لا توجد تعديلات مسجلة بعد.</p>:<div style={{overflowX:'auto'}}><table style={{width:'100%',textAlign:'right'}}><thead><tr><th>الموظف</th><th>المنفذ</th><th>السابق</th><th>الجديد</th><th>الوقت</th></tr></thead><tbody>
+ </form></div>
+ <div className="staff-block"><h2>الموظفون ({directory.members.length})</h2>
+ <div className="staff-table-wrap" tabIndex={0} role="region" aria-label="جدول الموظفين"><table className="staff-table"><thead><tr><th>البريد</th><th>الدور</th><th>الحالة</th></tr></thead><tbody>
+ {directory.members.map(m=><tr key={m.user_id}><td dir="ltr">{m.email??m.user_id}</td><td>{staffRoleLabels[m.role]}</td><td><span className={m.active?"staff-state staff-state-active":"staff-state staff-state-disabled"}>{stateLabel(m.active)}</span></td></tr>)}
+ </tbody></table></div></div>
+ <div className="staff-block"><h2>سجل التدقيق (آخر 50 تعديلاً)</h2>
+ {directory.audit.length===0?<p>لا توجد تعديلات مسجلة بعد.</p>:<div className="staff-table-wrap" tabIndex={0} role="region" aria-label="جدول سجل التدقيق"><table className="staff-table"><thead><tr><th>الموظف</th><th>المنفذ</th><th>السابق</th><th>الجديد</th><th>الوقت</th></tr></thead><tbody>
  {directory.audit.map(a=><tr key={a.id}><td dir="ltr">{names.get(a.target_id)??a.target_id}</td><td dir="ltr">{names.get(a.actor_id)??a.actor_id}</td><td>{a.previous_role?staffRoleLabels[a.previous_role]:'جديد'} / {stateLabel(a.previous_active)}</td><td>{staffRoleLabels[a.new_role]} / {stateLabel(a.new_active)}</td><td>{dateLabel(a.created_at)}</td></tr>)}
- </tbody></table></div>}
+ </tbody></table></div>}</div>
  </>}
  </section></main>;
 }
