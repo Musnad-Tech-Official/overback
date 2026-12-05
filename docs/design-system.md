@@ -21,3 +21,5 @@ Mobile ToastProvider, controlled Dialog/BottomSheet/ConfirmDialog, password visi
 
 ## Responsive storefront foundation
 StoreLayout, StoreHeader, HeroBanner, SectionHeading, Surface and ProductGrid replace the single centered placeholder with a scalable page structure. Live home displays an honest catalog-unavailable state and real account navigation. The gated design gallery includes an interactive storefront preview with locally simulated tabs/favorites/cart; no server calls, no actual checkout. Native splash dependency remains unresolved; password reveal focus bug corrected. Browser/native visual review pending.
+
+The explicitly approved CircleCI preview build sets the public gallery flags for visual QA. Default ordinary builds keep the gallery disabled. The preview contains only component fixtures and local state; never customer or catalog records. No change to the production deploy path.

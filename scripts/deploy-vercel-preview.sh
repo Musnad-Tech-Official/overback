@@ -46,7 +46,8 @@ deploy_one(){
     rm -f "$work/.vercel/pull.log"
     # Preview configuration must be supplied in Vercel, not as secret-bearing build context.
     echo "Building: $name"
-    env -u VERCEL_TOKEN vercel build
+    # The approved preview builds expose the isolated, non-data design gallery for QA only.
+    env -u VERCEL_TOKEN EXPO_PUBLIC_DESIGN_GALLERY_ENABLED=true NEXT_PUBLIC_OVERBACK_DESIGN_GALLERY_ENABLED=true vercel build
     echo "Deploying prebuilt preview: $name"
     url="$(vercel deploy --prebuilt --environment=preview --meta overbackCommit="$EXPECTED_SHA" --yes)"
     DEPLOYMENT_URL="$url" node -e 'const u=new URL(process.env.DEPLOYMENT_URL);if(u.protocol!=="https:"||u.origin!==process.env.DEPLOYMENT_URL||!u.hostname.endsWith(".vercel.app"))process.exit(1)'
