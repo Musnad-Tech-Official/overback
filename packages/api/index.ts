@@ -1,6 +1,6 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import type {Currency,CartLine} from '@overback/types';
-import {checkoutHoldSchema,categorySchema,regionSchema,currencyOptionSchema,offerSchema,currencySchema,deliveryAreaSchema,customerAddressSchema,addressInputSchema,quoteSchema,checkoutLinesSchema,idSchema} from '@overback/validation';
+import {codOrderStatusSchema,orderActionSchema,checkoutHoldSchema,categorySchema,regionSchema,currencyOptionSchema,offerSchema,currencySchema,deliveryAreaSchema,customerAddressSchema,addressInputSchema,quoteSchema,checkoutLinesSchema,idSchema} from '@overback/validation';
 export const PAGE_SIZE=24;
 export const OFFER_FIELDS='variant_id,product_id,category_id,category_name,product_name,variant_name,description,image_url,region_id,currency_code,price_yer,display_price,rate_id,in_stock';
 export const catalogKeys={meta:['catalog','meta'] as const,rates:(region:string|null)=>['catalog','rates',region] as const,offers:(options:unknown)=>['catalog','offers',options] as const,cart:(region:string|null,currency:Currency,ids:string[])=>['catalog','cart',region,currency,ids] as const};
@@ -61,4 +61,13 @@ export async function loadActiveCheckout(client:SupabaseClient,signal:AbortSigna
 export async function releaseCheckout(client:SupabaseClient,holdId:string){
  const {data,error}=await client.rpc('overback_release_checkout',{p_hold:idSchema.parse(holdId)});
  if(error||data!==true)throw Error('hold release failed');
+}
+
+export async function placeCodOrder(client:SupabaseClient,holdId:string){
+ const {data,error}=await client.rpc('overback_place_cod_order',{p_hold:idSchema.parse(holdId)});
+ if(error)throw error;return idSchema.parse(data);
+}
+export async function changeOrder(client:SupabaseClient,orderId:string,action:'confirm'|'cancel'){
+ const {data,error}=await client.rpc('overback_change_order',{p_order:idSchema.parse(orderId),p_action:orderActionSchema.parse(action)});
+ if(error)throw error;return codOrderStatusSchema.parse(data);
 }

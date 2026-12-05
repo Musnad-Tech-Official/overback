@@ -46,3 +46,7 @@ export const receiptFormSchema=z.object({request_id:idSchema,supplier_id:idSchem
 });
 const countQty=z.string().regex(/^\d{1,10}$/).refine(v=>Number(v)<=1000000000);
 export const inventoryCountSchema=z.object({request_id:idSchema,lot_id:idSchema,operation:z.enum(['stocktake','damage']),expected_quantity:countQty,counted_quantity:countQty,reason:z.string().min(1).max(500)}).refine(v=>v.operation!=='damage'||Number(v.counted_quantity)<Number(v.expected_quantity));
+
+export const codOrderStatusSchema=z.enum(['pending_confirmation','confirmed','cancelled']);
+export const orderActionSchema=z.enum(['confirm','cancel']);
+export const codOrderSummarySchema=z.object({id:idSchema,status:codOrderStatusSchema,payment_method:z.literal('cash_on_delivery'),currency_code:currencySchema,total_yer:z.union([decimal,z.number().nonnegative().finite()]),total_display:z.union([decimal,z.number().nonnegative().finite()]),created_at:z.string()});

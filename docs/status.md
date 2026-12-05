@@ -35,3 +35,5 @@ Stage 08 exact CI-tested SQL applied on dedicated test Supabase as 2026120523031
 Stage 08b candidate: private timed FEFO checkout holds, shared inventory locks, reservation-aware quote and stock availability, inventory decrease guard, own release/idempotency. No live migration or enabled checkout UI; requires SQL and concurrent integration testing. TypeScript import extension fixed for Expo.
 
 Stage 08b candidate hardened with read-committed reservation, balance row version conflict, midnight guard, active-hold recovery, shared full-quote Zod/API and deterministic two-connection PostgreSQL race gate. CI required; no live activation, order conversion or customer UI enabled.
+
+Stage 08c candidate: COD order conversion from owned active hold, immutable price/FX/address/line snapshots, committed allocations survive hold timeout, idempotent order creation, RLS customer and authorized sales staff read, audited confirmation/cancellation and stock release. Not live; no UI enabled, manual transfer/fulfillment/accounting still pending. CI rollback tests added.
