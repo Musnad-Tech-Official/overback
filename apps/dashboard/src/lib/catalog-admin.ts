@@ -1,10 +1,11 @@
+import {idSchema,wholeYER,deliveryFeeSchema,exchangeRateSchema} from '@overback/validation';
 export const sections=['regions','currencies','rates','categories','products','variants','prices','delivery'] as const;
 export type Section=typeof sections[number];
 export const tables:Record<Section,string>={regions:'pricing_regions',currencies:'currencies',rates:'current_exchange_rates',categories:'catalog_categories',products:'catalog_products',variants:'catalog_variants',prices:'catalog_prices',delivery:'delivery_areas'};
 export const sectionLabels:Record<Section,string>={regions:'مناطق التسعير',currencies:'العملات',rates:'أسعار الصرف',categories:'التصنيفات',products:'المنتجات',variants:'المتغيرات',prices:'أسعار البيع',delivery:'مناطق ورسوم التوصيل'};
 export function sectionOf(value:unknown):Section{return sections.includes(value as Section)?value as Section:'products';}
 export function canManageCatalog(role:string){return role==='owner'||role==='admin';}
-export function validId(value:string){return /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value);}
+export function validId(value:string){return idSchema.safeParse(value).success;}
 type Mutation={table:string;values:Record<string,string|number|boolean|null>;key?:Record<string,string>};
 export function parseCatalogMutation(form:FormData):Mutation|null{
  const raw=form.get('section');if(typeof raw!=='string'||!sections.includes(raw as Section))return null;
@@ -21,7 +22,7 @@ export function parseCatalogMutation(form:FormData):Mutation|null{
   return {table,key:idKey,values:{name_ar:name,active,...(!id?{code}:{})}};
  }
  if(section==='delivery'){
-  const region_id=get('region_id'),fee=get('fee_yer');if(!validId(region_id)||!text(name,100)||!validActive||!/^\d{1,12}$/.test(fee))return null;
+  const region_id=get('region_id'),fee=get('fee_yer');if(!validId(region_id)||!text(name,100)||!validActive||!deliveryFeeSchema.safeParse(fee).success)return null;
   return {table,key:idKey,values:{name_ar:name,fee_yer:fee,active,...(!id?{region_id}:{})}};
  }
  if(section==='currencies'){
@@ -30,7 +31,7 @@ export function parseCatalogMutation(form:FormData):Mutation|null{
  }
  if(section==='rates'){
   const region_id=get('region_id'),currency_code=get('currency_code'),rate=get('yer_per_unit');
-  if(!validId(region_id)||!['SAR','USD'].includes(currency_code)||!/^\d{1,15}(\.\d{1,8})?$/.test(rate)||!/[1-9]/.test(rate))return null;
+  if(!validId(region_id)||!['SAR','USD'].includes(currency_code)||!exchangeRateSchema.safeParse(rate).success)return null;
   return {table,key:get('edit')==='true'?{region_id,currency_code}:undefined,values:{yer_per_unit:rate,...(get('edit')==='true'?{}:{region_id,currency_code})}};
  }
  if(section==='categories'){
@@ -49,6 +50,6 @@ export function parseCatalogMutation(form:FormData):Mutation|null{
   return {table,key:idKey,values:{name_ar:name,sku,barcode:barcode||null,active,...(!id?{product_id}:{})}};
  }
  const variant_id=get('variant_id'),region_id=get('region_id'),price=get('price_yer');
- if(!validId(variant_id)||!validId(region_id)||!validActive||!/^[1-9]\d{0,11}$/.test(price))return null;
+ if(!validId(variant_id)||!validId(region_id)||!validActive||!wholeYER.safeParse(price).success)return null;
  return {table,key:get('edit')==='true'?{variant_id,region_id}:undefined,values:{price_yer:price,active,...(get('edit')==='true'?{}:{variant_id,region_id})}};
 }

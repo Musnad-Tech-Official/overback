@@ -13,8 +13,13 @@
   },
   "dependencies": {
     "@expo-google-fonts/tajawal": "0.4.1",
+    "@overback/api": "workspace:*",
     "@overback/theme": "workspace:*",
+    "@overback/types": "workspace:*",
+    "@overback/utils": "workspace:*",
+    "@overback/validation": "workspace:*",
     "@supabase/supabase-js": "2.120.0",
+    "@tanstack/react-query": "5.108.0",
     "expo": "58.1.1",
     "expo-constants": "~58.0.16",
     "expo-font": "~58.0.12",

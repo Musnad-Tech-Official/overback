@@ -1,9 +1,10 @@
-import {useEffect,useState} from 'react';
+import {useQuery} from '@tanstack/react-query';
+import {catalogKeys,loadCartOffers} from '@overback/api';
 import {ActivityIndicator,View} from 'react-native';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {useCartState} from '../state/cart-state';
 import {cartTotals,MAX_QUANTITY} from '../lib/cart';
-import {formatCatalogPrice,type Offer} from '../lib/catalog';
+import {formatCatalogPrice} from '../lib/catalog';
 import type {Currency} from '../state/catalog-state';
 import {useTheme} from '../theme/theme-provider';
 import {AppText} from '../theme/typography';
@@ -13,20 +14,15 @@ import {Button} from './ui';
 import {CheckoutQuote} from './checkout-quote';
 export function CartView({client,regionId,currency,regionName,chooseRegion,continueShopping,signIn,signedIn}:{client:SupabaseClient|null;regionId:string|null;currency:Currency;regionName?:string;chooseRegion:()=>void;continueShopping:()=>void;signIn:()=>void;signedIn:boolean}){
  const {colors}=useTheme();const {lines,hydrated,setQuantity}=useCartState();
- const [retry,setRetry]=useState(0),[result,setResult]=useState<{key:string;offers:Offer[];error:boolean}|null>(null);
- const ids=lines.map(l=>l.variantId).join(',');const key=JSON.stringify([regionId,currency,ids,retry]);
- useEffect(()=>{let live=true;if(!hydrated||!regionId||!ids)return;
- if(!client){setResult({key,offers:[],error:true});return;}
- void (async()=>{try{const {data,error}=await client.from('catalog_offers').select('variant_id,product_id,category_id,category_name,product_name,variant_name,description,image_url,region_id,currency_code,price_yer,display_price,rate_id,in_stock').eq('region_id',regionId).eq('currency_code',currency).in('variant_id',ids.split(','));
- if(error)throw error;if(live)setResult({key,offers:(data??[]) as Offer[],error:false});}catch{if(live)setResult({key,offers:[],error:true});}})();
- return()=>{live=false};},[client,hydrated,regionId,currency,ids,key]);
+ const ids=lines.map(l=>l.variantId).sort();
+ const quote=useQuery({queryKey:catalogKeys.cart(regionId,currency,ids),enabled:hydrated&&!!regionId&&!!ids.length,staleTime:0,queryFn:({signal})=>{if(!client)throw Error('configuration');return loadCartOffers(client,regionId!,currency,ids,signal)}});
+ const current=quote.isFetching?null:{offers:quote.data??[],error:quote.isError};
  const label=(value:string)=> <AppText style={{color:colors.muted,textAlign:'right',lineHeight:22}}>{value}</AppText>;
  if(!hydrated)return <ActivityIndicator color={colors.link}/>;
  if(!lines.length)return <EmptyState title="سلتك فارغة" description="أضف المنتجات التي ترغب في شرائها." icon="cart" action={{label:'متابعة التسوق',onPress:continueShopping}}/>;
- const current=result?.key===key?result:null;
  const totals=cartTotals(lines,current&&!current.error?current.offers:[],currency);
  return <><SectionHeading title="سلة التسوق"/>{label(regionName?'التسعير: '+regionName:'اختر منطقة التسعير')}
- {!regionId?<Button label="اختيار المنطقة" onPress={chooseRegion}/>:!current?<ActivityIndicator color={colors.link}/>:current.error?<EmptyState title="تعذر تحديث الأسعار" description="لا يمكن تأكيد الأسعار حالياً." action={{label:'إعادة المحاولة',onPress:()=>setRetry(n=>n+1)}}/>:null}
+ {!regionId?<Button label="اختيار المنطقة" onPress={chooseRegion}/>:!current?<ActivityIndicator color={colors.link}/>:current.error?<EmptyState title="تعذر تحديث الأسعار" description="لا يمكن تأكيد الأسعار حالياً." action={{label:'إعادة المحاولة',onPress:()=>void quote.refetch()}}/>:null}
  {totals.rows.map(({line,offer,subtotal})=><Surface key={line.variantId}>
  <AppText style={{fontWeight:'700',color:colors.text,textAlign:'right'}}>{offer?offer.product_name+' · '+offer.variant_name:current&&!current.error?'منتج غير متاح في هذه المنطقة':'منتج محفوظ في السلة'}</AppText>
  {offer&&label(formatCatalogPrice(offer.display_price,currency))}
@@ -40,7 +36,7 @@ export function CartView({client,regionId,currency,regionName,chooseRegion,conti
  </Surface>)}
  <Surface><SectionHeading title="ملخص السلة"/>{totals.complete?label('إجمالي المنتجات: '+formatCatalogPrice(totals.display,currency)):label('لا يمكن حساب الإجمالي حتى تصبح كل المنتجات متاحة وتُحدّث الأسعار.')}
  {label('الإجمالي لا يشمل التوصيل. الكميات غير محجوزة بعد؛ يتم تأكيدها عند تفعيل الطلب.')}
- <Button label="تحديث الأسعار" variant="secondary" disabled={!regionId||!current} onPress={()=>setRetry(n=>n+1)}/>
+ <Button label="تحديث الأسعار" variant="secondary" disabled={!regionId||!current} onPress={()=>void quote.refetch()}/>
  {!signedIn?<Button label="تسجيل الدخول" onPress={signIn}/>:null}</Surface>
  {signedIn&&regionId&&totals.complete&&<CheckoutQuote key={regionId} regionId={regionId} currency={currency} lines={lines}/>}
  </>;

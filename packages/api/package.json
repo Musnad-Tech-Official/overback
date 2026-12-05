@@ -1,0 +1,13 @@
+{
+  "name": "@overback/api",
+  "version": "0.0.1",
+  "private": true,
+  "exports": {
+    ".": "./index.ts"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.0",
+    "@overback/types": "workspace:*",
+    "@overback/validation": "workspace:*"
+  }
+}
