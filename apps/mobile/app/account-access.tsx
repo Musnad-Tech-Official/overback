@@ -1,9 +1,7 @@
-import {AppText as Text,AppTextInput as TextInput} from '../src/theme/typography';
+import {useAppFont} from '../src/theme/typography';
 import { useState,useRef } from 'react';
-import { View,Pressable,StyleSheet,ScrollView } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {Screen,Card,Heading,Field,Button,Notice} from '../src/components/ui';
 import { Link } from 'expo-router';
-import { theme } from '@overback/theme';
 import {useTheme} from '../src/theme/theme-provider';
 import { createPublicClient } from '../src/lib/supabase';
 import { registerEmail,confirmEmail,resetEmailPassword,recoveryFailureMessage,validEmail,validPassword,validCode } from '../src/lib/email-flows';
@@ -45,26 +43,23 @@ export default function AccountAccess(){
   }catch{setMessage('تعذر إكمال الطلب. حاول مجدداً لاحقاً.');}
   finally{locked.current=false;setBusy(false);}
  }
- const inputStyle=[styles.input,{color:colors.text,borderColor:colors.border,backgroundColor:colors.background}];
- const textStyle={color:colors.text,textAlign:'right' as const};
- const action=(label:string,onPress:()=>void)=><Pressable accessibilityRole="button" disabled={busy} onPress={onPress} style={[styles.button,{opacity:busy?0.5:1}]}><Text style={styles.buttonText}>{label}</Text></Pressable>;
- return <SafeAreaView style={{flex:1,backgroundColor:colors.background}}><ScrollView contentContainerStyle={styles.root} keyboardShouldPersistTaps="handled">
- <View style={[styles.panel,{backgroundColor:colors.surface,borderColor:colors.border}]}>
- <Text accessibilityRole="header" style={[styles.title,textStyle]}>{titles[mode]}</Text>
- {!enabled?<Text style={textStyle}>إنشاء الحسابات والاسترداد غير متاحين حالياً حتى تفعيل خدمة البريد.</Text>:<>
- <Text style={textStyle}>البريد الإلكتروني</Text><TextInput accessibilityLabel="البريد الإلكتروني" style={inputStyle} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" editable={!busy} maxLength={254}/>
- {(mode==='confirm'||mode==='reset')&&<><Text style={textStyle}>رمز التحقق</Text><TextInput accessibilityLabel="رمز التحقق" style={inputStyle} value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" editable={!busy} maxLength={8}/></>}
- {(mode==='signup'||mode==='reset')&&<><Text style={textStyle}>{mode==='reset'?'كلمة المرور الجديدة (مختلفة عن الحالية)':'كلمة المرور'}</Text><TextInput accessibilityLabel={mode==='reset'?'كلمة المرور الجديدة':'كلمة المرور'} style={inputStyle} value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" editable={!busy} maxLength={72}/><Text style={textStyle}>تأكيد كلمة المرور</Text><TextInput accessibilityLabel="تأكيد كلمة المرور" style={inputStyle} value={repeat} onChangeText={setRepeat} secureTextEntry autoComplete="new-password" editable={!busy} maxLength={72}/></>}
- {action(busy?'جارٍ الاتصال…':mode==='recover'?'إرسال رمز الاسترداد':titles[mode],()=>void submit())}
+ const fontFamily=useAppFont();
+ const action=(label:string,onPress:()=>void)=><Button label={label} variant="ghost" disabled={busy} onPress={onPress}/>;
+ return <Screen><Card>
+ <Heading>{titles[mode]}</Heading>
+ {!enabled?<Notice>إنشاء الحسابات والاسترداد غير متاحين حالياً حتى تفعيل خدمة البريد.</Notice>:<>
+ <Field label="البريد الإلكتروني" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" editable={!busy} maxLength={254}/>
+ {(mode==='confirm'||mode==='reset')&&<Field label="رمز التحقق" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" editable={!busy} maxLength={8}/>}
+ {(mode==='signup'||mode==='reset')&&<><Field label={mode==='reset'?'كلمة المرور الجديدة (مختلفة عن الحالية)':'كلمة المرور'} value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" editable={!busy} maxLength={72}/><Field label="تأكيد كلمة المرور" value={repeat} onChangeText={setRepeat} secureTextEntry autoComplete="new-password" editable={!busy} maxLength={72}/></>}
+ <Button label={busy?'جارٍ الاتصال…':mode==='recover'?'إرسال رمز الاسترداد':titles[mode]} busy={busy} onPress={()=>void submit()}/>
  {(mode==='confirm'||mode==='reset')&&action('إعادة إرسال الرمز',()=>void submit(true))}
  {mode!=='signup'&&action('إنشاء حساب جديد',()=>switchMode('signup'))}
  {mode!=='confirm'&&action('لدي رمز تأكيد',()=>switchMode('confirm'))}
  {mode!=='recover'&&mode!=='reset'&&action('نسيت كلمة المرور',()=>switchMode('recover'))}
  {mode!=='reset'&&action('لدي رمز استرداد',()=>switchMode('reset'))}
  </>}
- {!!message&&<Text accessibilityLiveRegion="polite" style={textStyle}>{message}</Text>}
- <Link href="/login" style={{color:colors.text,textAlign:'center'}}>العودة إلى تسجيل الدخول</Link>
- <Link href="/" style={{color:colors.text,textAlign:'center'}}>متابعة تصفح المتجر</Link>
- </View></ScrollView></SafeAreaView>;
+ {!!message&&<Notice>{message}</Notice>}
+ <Link href="/login" style={{color:colors.link,fontFamily,textAlign:'center'}}>العودة إلى تسجيل الدخول</Link>
+ <Link href="/" style={{color:colors.link,fontFamily,textAlign:'center'}}>متابعة تصفح المتجر</Link>
+ </Card></Screen>;
 }
-const styles=StyleSheet.create({root:{flexGrow:1,justifyContent:'center',padding:24},panel:{width:'100%',maxWidth:theme.control.maxFormWidth,alignSelf:'center',borderRadius:theme.radius.large,borderWidth:1,padding:24,gap:12},title:{fontSize:28,fontWeight:'700'},input:{padding:12,borderWidth:1,borderRadius:10,minHeight:theme.control.minHeight,textAlign:'left'},button:{backgroundColor:theme.brand.primary,padding:14,borderRadius:theme.radius.medium},buttonText:{color:theme.brand.onPrimary,textAlign:'center',fontWeight:'700'}});

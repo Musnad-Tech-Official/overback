@@ -1,8 +1,7 @@
-import {AppText as Text,AppTextInput as TextInput} from '../theme/typography';
+import {AppText as Text} from '../theme/typography';
 import {useEffect,useRef,useState} from 'react';
-import {Pressable,StyleSheet} from 'react-native';
+import {Field,Button,Notice} from './ui';
 import type {SupabaseClient} from '@supabase/supabase-js';
-import {theme} from '@overback/theme';
 import {useTheme} from '../theme/theme-provider';
 import {readOwnProfile,saveOwnProfile,normalizeDisplayName} from '../lib/customer-profile';
 
@@ -29,11 +28,9 @@ export function CustomerProfile({client,userId}:{client:SupabaseClient;userId:st
   }
   return <>
     <Text style={{color:colors.text,textAlign:'right',fontWeight:'700'}}>ملفي الشخصي</Text>
-    {ready?<><Text style={{color:colors.text,textAlign:'right'}}>الاسم الظاهر</Text>
-      <TextInput accessibilityLabel="الاسم الظاهر" value={name} onChangeText={setName} maxLength={100} editable={!busy} style={[styles.input,{borderColor:colors.border,color:colors.text,backgroundColor:colors.background}]}/>
-      <Pressable accessibilityRole="button" disabled={busy} onPress={()=>void save()} style={[styles.button,{opacity:busy?0.5:1}]}><Text style={styles.label}>{busy?'جارٍ الحفظ…':'حفظ الاسم'}</Text></Pressable></>
-      :status?<Pressable accessibilityRole="button" onPress={()=>setReload(v=>v+1)}><Text style={{color:colors.text,textAlign:'right'}}>إعادة المحاولة</Text></Pressable>:<Text style={{color:colors.muted,textAlign:'right'}}>جارٍ تحميل الملف…</Text>}
-    {!!status&&<Text accessibilityLiveRegion="polite" style={{color:colors.text,textAlign:'right'}}>{status}</Text>}
+    {ready?<><Field label="الاسم الظاهر" value={name} onChangeText={setName} maxLength={100} editable={!busy} style={{textAlign:'right'}}/>
+      <Button label={busy?'جارٍ الحفظ…':'حفظ الاسم'} busy={busy} onPress={()=>void save()}/></>
+      :status?<Button label="إعادة المحاولة" variant="secondary" onPress={()=>setReload(v=>v+1)}/>:<Text style={{color:colors.muted,textAlign:'right'}}>جارٍ تحميل الملف…</Text>}
+    {!!status&&<Notice>{status}</Notice>}
   </>;
 }
-const styles=StyleSheet.create({input:{padding:12,borderWidth:1,borderRadius:10,minHeight:theme.control.minHeight,textAlign:'right'},button:{backgroundColor:theme.brand.primary,padding:14,borderRadius:theme.radius.medium},label:{color:theme.brand.onPrimary,textAlign:'center',fontWeight:'700'}});
