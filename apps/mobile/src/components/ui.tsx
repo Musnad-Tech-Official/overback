@@ -1,3 +1,5 @@
+import {useEffect,useState} from 'react';
+import {Icon} from './icons';
 import type {ReactNode} from 'react';
 import {ActivityIndicator,Pressable,ScrollView,View,StyleSheet,type PressableProps,type TextInputProps} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
@@ -16,9 +18,11 @@ export function Heading({children}:{children:ReactNode}){
  const {colors}=useTheme();
  return <AppText accessibilityRole="header" style={[styles.heading,{color:colors.text}]}>{children}</AppText>;
 }
-export function Field({label,style,...props}:TextInputProps&{label:string}){
+export function Field({label,style,secureTextEntry=false,...props}:TextInputProps&{label:string}){
  const {colors}=useTheme();
- return <View style={{gap:6}}><AppText style={[styles.label,{color:colors.text}]}>{label}</AppText><AppTextInput {...props} accessibilityLabel={props.accessibilityLabel??label} placeholderTextColor={colors.muted} style={[styles.input,{backgroundColor:colors.background,borderColor:colors.border,color:colors.text,opacity:props.editable===false?.65:1},style]}/></View>;
+ const [visible,setVisible]=useState(false),[focused,setFocused]=useState(false);
+ useEffect(()=>{if(!props.value||props.editable===false)setVisible(false);},[props.value,props.editable]);
+ return <View style={{gap:6}}><AppText style={[styles.label,{color:colors.text}]}>{label}</AppText><View style={{flexDirection:'row',alignItems:'center',borderRadius:theme.radius.medium,borderWidth:1,borderColor:focused?colors.link:colors.border,backgroundColor:colors.background,opacity:props.editable===false?.65:1}}><AppTextInput {...props} secureTextEntry={secureTextEntry&&!visible} accessibilityLabel={props.accessibilityLabel??label} placeholderTextColor={colors.muted} onFocus={e=>{setFocused(true);props.onFocus?.(e);}} onBlur={e=>{setFocused(false);setVisible(false);props.onBlur?.(e);}} style={[styles.input,{flex:1,minWidth:0,color:colors.text},style]}/>{secureTextEntry&&<Pressable accessibilityRole="button" accessibilityLabel={visible?'إخفاء كلمة المرور':'إظهار كلمة المرور'} disabled={props.editable===false} accessibilityState={{disabled:props.editable===false}} onPress={()=>setVisible(v=>!v)} style={{width:44,height:44,alignItems:'center',justifyContent:'center'}}><Icon name={visible?'eye-off':'eye'} size={20} color={colors.muted}/></Pressable>}</View></View>;
 }
 type ButtonProps=Omit<PressableProps,'children'|'style'>&{label:string;variant?:'primary'|'accent'|'secondary'|'ghost'|'danger';busy?:boolean};
 export function Button({label,variant='primary',busy=false,disabled,...props}:ButtonProps){
@@ -31,4 +35,4 @@ export function Notice({children}:{children:ReactNode}){
  const {colors}=useTheme();
  return <View style={[styles.notice,{backgroundColor:colors.background,borderColor:colors.border}]}><AppText accessibilityLiveRegion="polite" style={{textAlign:'right',color:colors.text,lineHeight:24}}>{children}</AppText></View>;
 }
-const styles=StyleSheet.create({screen:{flexGrow:1,justifyContent:'center',padding:theme.spacing.lg,gap:theme.spacing.md},card:{width:'100%',maxWidth:theme.control.maxFormWidth,alignSelf:'center',padding:theme.spacing.xl,borderRadius:theme.radius.large,borderWidth:1,gap:theme.spacing.md},heading:{fontSize:28,fontWeight:'700',textAlign:'right',writingDirection:'rtl'},label:{textAlign:'right',fontSize:16},input:{minHeight:theme.control.minHeight,borderRadius:theme.radius.medium,borderWidth:1,padding:12,fontSize:16,textAlign:'left'},button:{minHeight:theme.control.minHeight,borderRadius:theme.radius.medium,borderWidth:1,paddingHorizontal:16,paddingVertical:12,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:8},buttonText:{fontSize:16,fontWeight:'700',textAlign:'center'},notice:{padding:12,borderWidth:1,borderRadius:theme.radius.medium}});
+const styles=StyleSheet.create({screen:{flexGrow:1,justifyContent:'center',padding:theme.spacing.lg,gap:theme.spacing.md},card:{width:'100%',maxWidth:theme.control.maxFormWidth,alignSelf:'center',padding:theme.spacing.xl,borderRadius:theme.radius.large,borderWidth:1,gap:theme.spacing.md},heading:{fontSize:28,fontWeight:'700',textAlign:'right',writingDirection:'rtl'},label:{textAlign:'right',fontSize:16},input:{minHeight:theme.control.minHeight,borderRadius:theme.radius.medium,padding:12,fontSize:16,textAlign:'left'},button:{minHeight:theme.control.minHeight,borderRadius:theme.radius.medium,borderWidth:1,paddingHorizontal:16,paddingVertical:12,alignItems:'center',justifyContent:'center',flexDirection:'row',gap:8},buttonText:{fontSize:16,fontWeight:'700',textAlign:'center'},notice:{padding:12,borderWidth:1,borderRadius:theme.radius.medium}});

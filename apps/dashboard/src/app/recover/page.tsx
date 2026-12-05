@@ -1,3 +1,4 @@
+import {PasswordInput} from '../../components/ui/password-input';
 import {Brand} from '../../components/brand';
 import {Input} from '../../components/ui/input';
 import {Button} from '../../components/ui/button';
@@ -12,6 +13,6 @@ export default async function Recover({searchParams}:{searchParams:Promise<{stat
  return <main><section><Brand/><ThemeSwitch/><h1>استرداد كلمة المرور</h1>
  {!enabled?<p>خدمة الاسترداد غير متاحة حتى تفعيل البريد.</p>:<>
  <form action={requestCode}><label>البريد الإلكتروني<Input type="email" name="email" required maxLength={254} autoComplete="email" dir="ltr"/></label><Button type="submit">إرسال رمز الاسترداد</Button></form>
- <form action={changePassword}><label>البريد الإلكتروني<Input type="email" name="email" required maxLength={254} autoComplete="email" dir="ltr"/></label><label>رمز التحقق<Input name="code" required inputMode="numeric" pattern="[0-9]{6,8}" maxLength={8} autoComplete="one-time-code" dir="ltr"/></label><label>كلمة المرور الجديدة (مختلفة عن الحالية)<Input name="password" type="password" required minLength={12} maxLength={72} autoComplete="new-password" dir="ltr"/></label><label>تأكيد كلمة المرور<Input name="repeat" type="password" required minLength={12} maxLength={72} autoComplete="new-password" dir="ltr"/></label><Button type="submit">تغيير كلمة المرور</Button></form></>}
+ <form action={changePassword}><label>البريد الإلكتروني<Input type="email" name="email" required maxLength={254} autoComplete="email" dir="ltr"/></label><label>رمز التحقق<Input name="code" required inputMode="numeric" pattern="[0-9]{6,8}" maxLength={8} autoComplete="one-time-code" dir="ltr"/></label><label>كلمة المرور الجديدة (مختلفة عن الحالية)<PasswordInput name="password"  required minLength={12} maxLength={72} autoComplete="new-password" dir="ltr"/></label><label>تأكيد كلمة المرور<PasswordInput name="repeat"  required minLength={12} maxLength={72} autoComplete="new-password" dir="ltr"/></label><Button type="submit">تغيير كلمة المرور</Button></form></>}
  {typeof status==='string'&&Object.hasOwn(messages,status)&&<p role="status">{messages[status]}</p>}<a href="/">العودة إلى تسجيل الدخول</a></section></main>;
 }

@@ -15,3 +15,6 @@ Vector identity, app mark, shared runtime brand, semantic status palette, initia
 
 ## Storefront foundations
 Native launcher assets, adaptive foreground/monochrome and favicon are committed and referenced from Expo config. Splash image exists; native splash plugin is not installed yet. Shared SVG line icon set, RTL five-tab navigation, search field, controlled product card, and empty-state component are ready for integration. Product cards receive actual data and callbacks; no fixture catalog is wired into the live app. Dashboard gains reusable Table, Skeleton and EmptyState. Build and visual/device validation remain mandatory.
+
+## Interactive foundation batch
+Mobile ToastProvider, controlled Dialog/BottomSheet/ConfirmDialog, password visibility and focus styling; dashboard client ToastProvider, native HTML dialog, ConfirmDialog and PasswordInput. Design Gallery at /design-gallery is enabled only for local development or explicit EXPO_PUBLIC_DESIGN_GALLERY_ENABLED=true / OVERBACK_DESIGN_GALLERY_ENABLED=true (preview only). No data calls. CI validates actual PNG chunks, CRC, decompression, dimensions, alpha and SVG token consistency. These components still require visual/accessibility/device testing; native splash dependency remains pending.
