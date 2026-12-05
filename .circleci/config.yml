@@ -55,8 +55,8 @@ jobs:
               run_stage "Staff management unit tests" node --test scripts/staff-management.test.mjs || return $?
               run_stage "Shared theme unit tests" node --test scripts/theme.test.mjs || return $?
               run_stage "No retired mock business modules" node --test scripts/no-business-mocks.test.mjs || return $?
-              run_stage "Catalog functional unit tests" node --test scripts/catalog-admin.test.mjs scripts/catalog-client.test.mjs || return $?
-              run_stage "Catalog PostgreSQL authorization and pricing" bash scripts/verify-catalog-postgres.sh || return $?
+              run_stage "Catalog functional unit tests" node --test scripts/catalog-admin.test.mjs scripts/catalog-client.test.mjs scripts/inventory-admin.test.mjs || return $?
+              run_stage "Catalog and inventory PostgreSQL authorization" bash scripts/verify-catalog-postgres.sh || return $?
               run_stage "Onboarding route policy" node --test scripts/onboarding-policy.test.mjs || return $?
               run_stage "Brand assets validation" node --test scripts/brand-assets.test.mjs || return $?
               run_stage "Shared theme CSS synchronization" node scripts/sync-theme-css.mjs --check || return $?

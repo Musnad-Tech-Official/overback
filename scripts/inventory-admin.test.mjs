@@ -1,0 +1,10 @@
+import test from 'node:test';import assert from 'node:assert/strict';
+import {canManageInventory,parseSupplier,parseReceipt,parseCount} from '../apps/dashboard/src/lib/inventory-admin.ts';
+const id='12345678-1234-4234-8234-123456789abc';
+const form=values=>{const f=new FormData();for(const [k,v] of Object.entries(values)){for(const item of Array.isArray(v)?v:[v])f.append(k,item);}return f;};
+test('inventory roles restricted',()=>{for(const r of ['owner','admin','inventory'])assert.equal(canManageInventory(r),true);for(const r of ['accountant','courier','customer'])assert.equal(canManageInventory(r),false)});
+test('supplier validation rejects arbitrary ID and allows explicit disabled state',()=>{assert.equal(parseSupplier(form({id:'bad',name_ar:'test',active:'true'})),null);assert.equal(parseSupplier(form({name_ar:'test',active:'false'})).values.active,false)});
+const base={request_id:id,supplier_id:id,supplier_reference:'QA',variant_id:[id,id],lot_code:['A','B'],quantity:['10','5'],unit_cost_yer:['100.0001','160'],expires_on:['','2027-02-28']};
+test('receipt preserves precise strings and multiple lines',()=>{const r=parseReceipt(form(base));assert.equal(r.payload.lines.length,2);assert.equal(r.payload.lines[0].unit_cost_yer,'100.0001');assert.equal(r.payload.lines[0].expires_on,null)});
+test('invalid or duplicate receipt lines denied',()=>{for(const change of [{quantity:['0','5']},{lot_code:['A','A']},{unit_cost_yer:['1e4','100']},{expires_on:['','2027-02-30']},{quantity:['1']}])assert.equal(parseReceipt(form({...base,...change})),null)});
+test('damage only decreases and stocktake requires reason',()=>{const f={request_id:id,lot_id:id,operation:'damage',expected_quantity:'10',counted_quantity:'8',reason:'QA'};assert.equal(parseCount(form(f)).payload.counted_quantity,'8');assert.equal(parseCount(form({...f,counted_quantity:'12'})),null);assert.equal(parseCount(form({...f,reason:''})),null)});
