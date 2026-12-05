@@ -17,3 +17,5 @@ Design candidate passed on 6200ae0; transferred exact lockfile blob 5eb748da5a5a
 
 ## Delivery focus
 User requires real end-to-end business results and adherence to approved requirements. No hardcoded business demo data in runtime. Enter sample business records through authenticated Dashboard forms into the test database. Automated isolated test fixtures are not storefront data. Batch work by completed vertical slices, not repeated visual-only releases. Stage 04/05 candidate pending database review and verification; next stage inventory/purchasing after live catalog acceptance.
+
+Stage 04/05: verified schema now applied to the test Supabase project (20261205221249). Previous CI and database-contract checks passed; live catalog empty and guest write permissions denied. Retired fake business data removed. Current source must pass CI and approved test deployment, then actual authenticated Dashboard CRUD and client read acceptance. Do not treat this as a completed delivery stage.
