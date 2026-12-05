@@ -11,3 +11,11 @@ test('brand tokens and semantic palette contract',()=>{
  for(const v of [...Object.values(theme.light),...Object.values(theme.dark)])assert.match(v,/^#[0-9A-Fa-f]{6}$/);
  assert.ok(theme.control.minHeight>=44);
 });
+
+test('text contrast meets WCAG AA for core and semantic tokens',()=>{
+ const L=h=>{const rgb=h.slice(1).match(/../g).map(v=>parseInt(v,16)/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4);return rgb[0]*.2126+rgb[1]*.7152+rgb[2]*.0722;};
+ const ratio=(a,b)=>(Math.max(L(a),L(b))+.05)/(Math.min(L(a),L(b))+.05);
+ const pairs=[[theme.brand.onPrimary,theme.brand.primary],[theme.brand.ink,theme.brand.accent]];
+ for(const p of [theme.light,theme.dark])pairs.push([p.text,p.background],[p.text,p.surface],[p.muted,p.background],[p.muted,p.surface],[p.link,p.background],[p.link,p.surface],[p.success,p.successSurface],[p.danger,p.dangerSurface],[p.warning,p.warningSurface],[p.info,p.infoSurface]);
+ for(const [fg,bg] of pairs)assert.ok(ratio(fg,bg)>=4.5,fg+' on '+bg+' contrast '+ratio(fg,bg));
+});

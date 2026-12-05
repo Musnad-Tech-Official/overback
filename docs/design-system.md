@@ -18,3 +18,6 @@ Native launcher assets, adaptive foreground/monochrome and favicon are committed
 
 ## Interactive foundation batch
 Mobile ToastProvider, controlled Dialog/BottomSheet/ConfirmDialog, password visibility and focus styling; dashboard client ToastProvider, native HTML dialog, ConfirmDialog and PasswordInput. Design Gallery at /design-gallery is enabled only for local development or explicit EXPO_PUBLIC_DESIGN_GALLERY_ENABLED=true / OVERBACK_DESIGN_GALLERY_ENABLED=true (preview only). No data calls. CI validates actual PNG chunks, CRC, decompression, dimensions, alpha and SVG token consistency. These components still require visual/accessibility/device testing; native splash dependency remains pending.
+
+## Responsive storefront foundation
+StoreLayout, StoreHeader, HeroBanner, SectionHeading, Surface and ProductGrid replace the single centered placeholder with a scalable page structure. Live home displays an honest catalog-unavailable state and real account navigation. The gated design gallery includes an interactive storefront preview with locally simulated tabs/favorites/cart; no server calls, no actual checkout. Native splash dependency remains unresolved; password reveal focus bug corrected. Browser/native visual review pending.
