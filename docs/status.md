@@ -1,3 +1,5 @@
 # Project status
 
 Stage 02 merged at 750570e. Stage 03 ongoing in draft PR #2. Hosted RLS migration applied and rollback-only assertions passed. CircleCI #50 passed earlier revision a071376. Two Vercel test deployments ready, not a commercial release. Brevo under review; user configured Resend default test sender. Signup and recovery email delivery observed; verified account count 1, customer profile count 1, staff count 0. Latest login request 200. Recovery OTP accepted; same_password policy rejected update; clear error mapping implemented in 5ca3127. Successful change to a different password remains unverified. Staff guard now centralized with explicit confirmed email and active recognized role checks; six additional mock tests, awaiting CI. First owner, audited staff management, multi-user live checks and native runtime remain. No automatic promotion, billing or merge.
+
+Staff access CI passed (32 tests). Hosted staff management/audit migration applied and rollback assertions passed. Dashboard owner-only /staff and five mock tests committed; UI build and end-to-end verification pending. No owner yet. No real memberships created.

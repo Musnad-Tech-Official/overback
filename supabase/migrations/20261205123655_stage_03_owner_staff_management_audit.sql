@@ -52,10 +52,13 @@ begin
   if p_action is distinct from 'set' or p_email is null or char_length(btrim(p_email)) not between 3 and 254
     or p_role is null or p_role not in ('admin','accountant','inventory','sales','support','content','courier')
     or p_active is null then raise exception 'invalid_staff_input' using errcode='22023'; end if;
-  select u.id,(u.email_confirmed_at is not null and not u.is_anonymous
-     and (u.banned_until is null or u.banned_until<=now()))
-    into target,target_ok from auth.users u where lower(u.email)=lower(btrim(p_email));
-  if not found then raise exception 'staff_target_unavailable' using errcode='22023'; end if;
+  begin
+    select u.id,(u.email_confirmed_at is not null and not u.is_anonymous
+       and (u.banned_until is null or u.banned_until<=now()))
+      into strict target,target_ok from auth.users u where lower(u.email)=lower(btrim(p_email)) for share;
+  exception when no_data_found or too_many_rows then
+    raise exception 'staff_target_unavailable' using errcode='22023';
+  end;
   if target=actor then raise exception 'owner_change_forbidden' using errcode='42501'; end if;
   select role,active into old_role,old_active from public.staff_memberships where user_id=target for update;
   if old_role='owner' then raise exception 'owner_change_forbidden' using errcode='42501'; end if;

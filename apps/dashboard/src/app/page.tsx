@@ -9,7 +9,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{status?
   const client = await serverAuth();
   const access = await resolveStaffAccess(client);
   return <main><section><span className="brand">overback</span><h1>لوحة إدارة أوفر باك</h1>
-    {access.kind==='allowed' ? <><p>أهلاً بك. دورك: {staffRoleLabels[access.role]}</p><p>وحدات الإدارة قيد التنفيذ، ولا تتوفر عمليات إدارية بعد.</p><form action={logout}><button>تسجيل الخروج</button></form></> :
+    {access.kind==='allowed' ? <><p>أهلاً بك. دورك: {staffRoleLabels[access.role]}</p>{access.role==='owner'&&<p><a href="/staff">إدارة الموظفين وسجل التدقيق</a></p>}<p>بقية وحدات الإدارة قيد التنفيذ.</p><form action={logout}><button>تسجيل الخروج</button></form></> :
     access.kind==='denied' ? <><p role="alert">هذا الحساب غير مخول للوصول إلى لوحة الإدارة.</p><form action={logout}><button>تسجيل الخروج</button></form></> :
     <form action={login}><label>البريد الإلكتروني<input type="email" name="email" required maxLength={254} autoComplete="email" dir="ltr"/></label><label>كلمة المرور<input type="password" name="password" required maxLength={1024} autoComplete="current-password" dir="ltr"/></label><button>تسجيل الدخول</button></form>}
     {access.kind==='signed-out' && <p><a href="/recover">نسيت كلمة المرور؟</a></p>}
