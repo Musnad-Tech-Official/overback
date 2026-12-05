@@ -1,0 +1,50 @@
+export const sections=['regions','currencies','rates','categories','products','variants','prices'] as const;
+export type Section=typeof sections[number];
+export const tables:Record<Section,string>={regions:'pricing_regions',currencies:'currencies',rates:'current_exchange_rates',categories:'catalog_categories',products:'catalog_products',variants:'catalog_variants',prices:'catalog_prices'};
+export const sectionLabels:Record<Section,string>={regions:'مناطق التسعير',currencies:'العملات',rates:'أسعار الصرف',categories:'التصنيفات',products:'المنتجات',variants:'المتغيرات',prices:'أسعار البيع'};
+export function sectionOf(value:unknown):Section{return sections.includes(value as Section)?value as Section:'products';}
+export function canManageCatalog(role:string){return role==='owner'||role==='admin';}
+export function validId(value:string){return /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value);}
+type Mutation={table:string;values:Record<string,string|number|boolean|null>;key?:Record<string,string>};
+export function parseCatalogMutation(form:FormData):Mutation|null{
+ const raw=form.get('section');if(typeof raw!=='string'||!sections.includes(raw as Section))return null;
+ const section=raw as Section;
+ const get=(key:string)=>String(form.get(key)??'').trim();
+ const name=get('name_ar'),active=get('active')==='true',id=get('id');
+ const text=(s:string,max:number)=>s.length>0&&s.length<=max;
+ const validActive=['true','false'].includes(get('active'));
+ const idKey=id?{id}:undefined;
+ if(id&&!validId(id))return null;
+ const table=tables[section];
+ if(section==='regions'){
+  const code=get('code');if(!text(name,100)||!validActive||(!id&&!/^[a-z][a-z0-9_-]{1,39}$/.test(code)))return null;
+  return {table,key:idKey,values:{name_ar:name,active,...(!id?{code}:{})}};
+ }
+ if(section==='currencies'){
+  const code=get('currency_code');if(!['YER','SAR','USD'].includes(code)||!validActive||(code==='YER'&&!active))return null;
+  return {table,key:{code},values:{enabled:active}};
+ }
+ if(section==='rates'){
+  const region_id=get('region_id'),currency_code=get('currency_code'),rate=get('yer_per_unit');
+  if(!validId(region_id)||!['SAR','USD'].includes(currency_code)||!/^\d{1,15}(\.\d{1,8})?$/.test(rate)||!/[1-9]/.test(rate))return null;
+  return {table,key:get('edit')==='true'?{region_id,currency_code}:undefined,values:{yer_per_unit:rate,...(get('edit')==='true'?{}:{region_id,currency_code})}};
+ }
+ if(section==='categories'){
+  const sort=get('sort_order');if(!text(name,100)||!validActive||!/^\d{1,6}$/.test(sort)||Number(sort)>100000)return null;
+  return {table,key:idKey,values:{name_ar:name,sort_order:Number(sort),active}};
+ }
+ if(section==='products'){
+  const category_id=get('category_id'),description=get('description'),image=get('image_url');
+  if(!validId(category_id)||!text(name,180)||!validActive||description.length>4000||image.length>2048)return null;
+  if(image){try{const u=new URL(image);if(u.protocol!=='https:'||u.username||u.password||/\s/.test(image))return null;}catch{return null;}}
+  return {table,key:idKey,values:{category_id,name_ar:name,description,image_url:image||null,active}};
+ }
+ if(section==='variants'){
+  const product_id=get('product_id'),sku=get('sku'),barcode=get('barcode');
+  if((!id&&!validId(product_id))||!text(name,120)||!validActive||! /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(sku)||(barcode&&!/^[0-9A-Za-z_-]{1,64}$/.test(barcode)))return null;
+  return {table,key:idKey,values:{name_ar:name,sku,barcode:barcode||null,active,...(!id?{product_id}:{})}};
+ }
+ const variant_id=get('variant_id'),region_id=get('region_id'),price=get('price_yer');
+ if(!validId(variant_id)||!validId(region_id)||!validActive||!/^[1-9]\d{0,11}$/.test(price))return null;
+ return {table,key:get('edit')==='true'?{variant_id,region_id}:undefined,values:{price_yer:price,active,...(get('edit')==='true'?{}:{variant_id,region_id})}};
+}

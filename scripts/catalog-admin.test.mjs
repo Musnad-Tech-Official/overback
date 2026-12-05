@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {parseCatalogMutation,canManageCatalog} from '../apps/dashboard/src/lib/catalog-admin.ts';
+const id='12345678-1234-4234-8234-123456789abc';
+function form(fields){const f=new FormData();for(const [k,v] of Object.entries(fields))f.set(k,v);return f;}
+test('only owner/admin manages catalog',()=>{assert.equal(canManageCatalog('owner'),true);assert.equal(canManageCatalog('admin'),true);for(const role of ['customer','courier','inventory','accountant'])assert.equal(canManageCatalog(role),false);});
+test('base currency cannot be disabled',()=>{assert.equal(parseCatalogMutation(form({section:'currencies',currency_code:'YER',active:'false'})),null);});
+test('regional pricing validates exact whole positive YER and preserves compound key',()=>{const f={section:'prices',variant_id:id,region_id:id,active:'true',edit:'true',price_yer:'12500'};assert.deepEqual(parseCatalogMutation(form(f)),{table:'catalog_prices',key:{variant_id:id,region_id:id},values:{price_yer:'12500',active:true}});for(const value of ['0','-1','0.5','1e5','9999999999999'])assert.equal(parseCatalogMutation(form({...f,price_yer:value})),null);});
+test('rate input uses decimal strings without float conversion',()=>{const f={section:'rates',region_id:id,currency_code:'SAR',yer_per_unit:'100.12345678'};assert.equal(parseCatalogMutation(form(f)).values.yer_per_unit,'100.12345678');for(const value of ['0','0.00000000','-1','1e2','1.123456789'])assert.equal(parseCatalogMutation(form({...f,yer_per_unit:value})),null);});
+test('product image requires safe HTTPS and mutation allowlist',()=>{const f={section:'products',category_id:id,name_ar:'منتج',active:'false',description:'وصف',image_url:'https://example.com/image.png',role:'owner',user_id:id};const p=parseCatalogMutation(form(f));assert.equal(p.values.image_url,f.image_url);assert.equal('role' in p.values,false);for(const value of ['javascript:alert(1)','http://example.com/x','https://a:b@example.com/x'])assert.equal(parseCatalogMutation(form({...f,image_url:value})),null);});

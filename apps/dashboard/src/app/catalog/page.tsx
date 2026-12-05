@@ -1,0 +1,83 @@
+import Link from 'next/link';
+import {redirect} from 'next/navigation';
+import {AdminShell} from '../../components/admin-shell';
+import {Button} from '../../components/ui/button';
+import {Input} from '../../components/ui/input';
+import {Select} from '../../components/ui/select';
+import {Card} from '../../components/ui/card';
+import {Notice} from '../../components/ui/notice';
+import {Table} from '../../components/ui/table';
+import {Badge} from '../../components/ui/badge';
+import {hasAuthConfig,serverAuth} from '../../lib/server-auth';
+import {resolveStaffAccess,staffRoleLabels} from '../../lib/staff-access';
+import {canManageCatalog,sections,sectionOf,sectionLabels,tables,validId,type Section} from '../../lib/catalog-admin';
+import {saveCatalog} from './actions';
+export const dynamic='force-dynamic';
+type Row=Record<string,unknown>;
+const s=(r:Row|undefined,key:string)=>String(r?.[key]??'');
+const optionText=(r:Row)=>s(r,'name_ar')+(r.sku?' · '+s(r,'sku'):'');
+const isRecord=(v:unknown):v is Row=>typeof v==='object'&&v!==null&&!Array.isArray(v);
+const messages:Record<string,string>={saved:'تم الحفظ بنجاح.',invalid:'تحقق من القيم والحقول المطلوبة.',failed:'تعذر الحفظ. تحقق من الصلاحيات وعدم تكرار المعرف أو الرمز.'};
+const rowKey=(row:Row,section:Section)=>section==='currencies'?s(row,'code'):section==='rates'?s(row,'region_id')+':'+s(row,'currency_code'):section==='prices'?s(row,'variant_id')+':'+s(row,'region_id'):s(row,'id');
+const rowLabel=(row:Row,section:Section,regions:Row[],variants:Row[])=>{
+ if(section==='rates')return (regions.find(r=>r.id===row.region_id)?.name_ar??'—')+' / '+s(row,'currency_code');
+ if(section==='prices')return (variants.find(r=>r.id===row.variant_id)?.name_ar??'—')+' / '+(regions.find(r=>r.id===row.region_id)?.name_ar??'—');
+ return s(row,'name_ar');
+};
+export default async function CatalogPage({searchParams}:{searchParams:Promise<{section?:string;edit?:string;status?:string;page?:string}>}){
+ if(!hasAuthConfig())redirect('/');
+ const client=await serverAuth(),access=await resolveStaffAccess(client);
+ if(access.kind!=='allowed'||!canManageCatalog(access.role))redirect('/');
+ const params=await searchParams,section=sectionOf(params.section),edit=typeof params.edit==='string'?params.edit:'',page=Math.max(0,Math.min(10000,/^\d{1,5}$/.test(params.page??'')?Number(params.page):0));
+ const orderKey=section==='currencies'?'code':section==='rates'?'region_id':section==='prices'?'variant_id':'id';
+ let listing=client.from(tables[section]).select('*').order(orderKey);
+ if(section==='rates')listing=listing.order('currency_code');
+ if(section==='prices')listing=listing.order('region_id');
+ const needsRegion=section==='rates'||section==='prices',needsCategory=section==='products',needsProduct=section==='variants',needsVariant=section==='prices';
+ const empty={data:[],error:null};
+ const [list,regions,categories,products,variants]=await Promise.all([
+  listing.range(page*50,page*50+50),
+  needsRegion?client.from('pricing_regions').select('id,name_ar,active').order('name_ar').limit(1000):Promise.resolve(empty),
+  needsCategory?client.from('catalog_categories').select('id,name_ar,active').order('name_ar').limit(1000):Promise.resolve(empty),
+  needsProduct?client.from('catalog_products').select('id,name_ar,active').order('name_ar').limit(1000):Promise.resolve(empty),
+  needsVariant?client.from('catalog_variants').select('id,name_ar,sku,active').order('sku').limit(1000):Promise.resolve(empty),
+ ]);
+ const failed=[list,regions,categories,products,variants].some(r=>!!r.error);
+ const rows=(list.data??[]).filter(isRecord).slice(0,50),rs=(regions.data??[]).filter(isRecord),cs=(categories.data??[]).filter(isRecord),ps=(products.data??[]).filter(isRecord),vs=(variants.data??[]).filter(isRecord);
+ let existing=rows.find(r=>rowKey(r,section)===edit);
+ if(edit&&!existing&&!failed){
+  let q=client.from(tables[section]).select('*');const [first,second]=edit.split(':');
+  if(section==='currencies'&&['YER','SAR','USD'].includes(edit))q=q.eq('code',edit);
+  else if(section==='rates'&&validId(first??'')&&['SAR','USD'].includes(second??''))q=q.eq('region_id',first).eq('currency_code',second);
+  else if(section==='prices'&&validId(first??'')&&validId(second??''))q=q.eq('variant_id',first).eq('region_id',second);
+  else if(!['currencies','rates','prices'].includes(section)&&validId(edit))q=q.eq('id',edit);
+  else q=q.limit(0);
+  const {data}=await q.maybeSingle();if(isRecord(data))existing=data;
+ }
+ const editing=!!existing,canForm=!failed&&(!edit||editing)&&(section!=='currencies'||editing);
+ const field=(key:string,label:string,maxLength:number,props:{type?:string;required?:boolean;placeholder?:string;dir?:'ltr'|'rtl';defaultValue?:string}={})=><label key={key}>{label}<Input name={key} maxLength={maxLength} required={props.required!==false} type={props.type??'text'} dir={props.dir} placeholder={props.placeholder} defaultValue={s(existing,key)||props.defaultValue||''}/></label>;
+ const choice=(key:string,label:string,options:Row[],immutable=false)=><label key={key}>{label}{immutable&&editing?<><Input readOnly value={optionText(options.find(r=>r.id===existing?.[key])??{})||s(existing,key)}/><input type="hidden" name={key} value={s(existing,key)}/></>:<Select name={key} defaultValue={s(existing,key)} required><option value="" disabled>اختر…</option>{options.map(r=><option key={s(r,'id')} value={s(r,'id')}>{optionText(r)}{r.active===false?' (غير نشط)':''}</option>)}</Select>}</label>;
+ const currencyChoice=section==='currencies'||(section==='rates'&&editing)?<><input type="hidden" name="currency_code" value={s(existing,section==='currencies'?'code':'currency_code')}/><label>العملة<Input readOnly value={s(existing,section==='currencies'?'code':'currency_code')}/></label></>:<label>العملة<Select name="currency_code" required><option value="SAR">SAR — ريال سعودي</option><option value="USD">USD — دولار أمريكي</option></Select></label>;
+ return <AdminShell title="الكتالوج والتسعير" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog active="catalog">
+ <nav aria-label="أقسام إدارة الكتالوج" className="flex flex-wrap gap-2">{sections.map(n=><Button key={n} asChild variant={n===section?'default':'outline'}><Link href={'/catalog?section='+n} aria-current={n===section?'page':undefined}>{sectionLabels[n]}</Link></Button>)}</nav>
+ {typeof params.status==='string'&&messages[params.status]&&<Notice error={params.status!=='saved'}>{messages[params.status]}</Notice>}
+ {failed?<Notice error>تعذر تحميل الكتالوج. تحقق من تفعيل ترحيل قاعدة البيانات والاتصال.</Notice>:<>
+ {edit&&!existing&&<Notice error>السجل المطلوب غير متاح. <Link href={'/catalog?section='+section}>العودة للقائمة</Link></Notice>}
+ {canForm&&<Card className="grid gap-4"><div className="flex items-center justify-between flex-wrap gap-2"><h2 className="text-xl font-bold">{editing?'تعديل سجل':'إضافة سجل'} · {sectionLabels[section]}</h2>{editing&&<Button asChild variant="outline"><Link href={'/catalog?section='+section}>إلغاء التعديل</Link></Button>}</div>
+ <form action={saveCatalog} key={section+edit} className="grid gap-4 sm:grid-cols-2">
+ <input type="hidden" name="section" value={section}/><input type="hidden" name="edit" value={String(editing)}/>{existing?.id!=null&&<input type="hidden" name="id" value={s(existing,'id')}/>}
+ {section==='regions'&&<>{!editing&&field('code','رمز المنطقة (إنجليزي)',40,{dir:'ltr',placeholder:'taiz'})}{field('name_ar','اسم منطقة التسعير',100)}</>}
+ {section==='currencies'&&currencyChoice}
+ {section==='rates'&&<>{choice('region_id','منطقة التسعير',rs,true)}{currencyChoice}{field('yer_per_unit','ريال يمني مقابل وحدة أجنبية واحدة',24,{dir:'ltr',placeholder:'0.00'})}</>}
+ {section==='categories'&&<>{field('name_ar','اسم التصنيف',100)}{field('sort_order','ترتيب العرض',6,{dir:'ltr',defaultValue:'0'})}</>}
+ {section==='products'&&<>{choice('category_id','التصنيف',cs)}{field('name_ar','اسم المنتج',180)}<label className="sm:col-span-2">الوصف<textarea name="description" maxLength={4000} defaultValue={s(existing,'description')} className="min-h-24 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3"/></label>{field('image_url','رابط الصورة HTTPS (اختياري)',2048,{type:'url',required:false,dir:'ltr'})}</>}
+ {section==='variants'&&<>{choice('product_id','المنتج',ps,true)}{field('name_ar','اسم المتغير / المواصفات',120)}{field('sku','SKU — رمز المخزون',64,{dir:'ltr'})}{field('barcode','الباركود (اختياري)',64,{required:false,dir:'ltr'})}</>}
+ {section==='prices'&&<>{choice('variant_id','متغير المنتج',vs,true)}{choice('region_id','منطقة التسعير',rs,true)}{field('price_yer','سعر البيع بالريال اليمني',12,{dir:'ltr'})}</>}
+ {section!=='rates'&&<label>الحالة<Select name="active" defaultValue={String(section==='currencies'?existing?.enabled===true:existing?.active===true)}><option value="false" disabled={section==='currencies'&&existing?.code==='YER'}>غير نشط</option><option value="true">نشط</option></Select></label>}
+ <Button type="submit" className="sm:col-span-2">حفظ</Button></form></Card>}
+ <Card className="grid gap-4"><h2 className="text-xl font-bold">{sectionLabels[section]}</h2>{section==='prices'&&<p>الأسعار للعرض فقط حتى ربط المخزون وإتمام الطلب. لا تستخدم أسعار منطقة أخرى تلقائياً.</p>}{section==='rates'&&<p>تحديث الصرف يسجل قيمة تاريخية جديدة دون تعديل السجل القديم.</p>}
+ <Table label={sectionLabels[section]}><thead><tr><th>الاسم / المرجع</th><th>التفاصيل</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>{rows.map(r=><tr key={rowKey(r,section)}><td>{rowLabel(r,section,rs,vs)}</td><td>{section==='rates'?s(r,'yer_per_unit')+' ر.ي':section==='prices'?s(r,'price_yer')+' ر.ي':section==='variants'?s(r,'sku'):section==='regions'||section==='currencies'?s(r,'code'):section==='categories'?s(r,'sort_order'):'—'}</td><td>{section==='rates'?<Badge tone="neutral">مسجل</Badge>:<Badge tone={(section==='currencies'?r.enabled:r.active)?'success':'neutral'}>{(section==='currencies'?r.enabled:r.active)?'نشط':'غير نشط'}</Badge>}</td><td><Button asChild variant="outline"><Link href={'/catalog?section='+section+'&edit='+encodeURIComponent(rowKey(r,section))}>تعديل</Link></Button></td></tr>)}</tbody></Table>
+ {!rows.length&&<p>لا توجد سجلات حتى الآن.</p>}<div className="flex gap-2">{page>0&&<Button asChild variant="outline"><Link href={'/catalog?section='+section+'&page='+(page-1)}>السابق</Link></Button>}{(list.data?.length??0)>50&&<Button asChild variant="outline"><Link href={'/catalog?section='+section+'&page='+(page+1)}>التالي</Link></Button>}</div></Card>
+ </>}
+ </AdminShell>;
+}
