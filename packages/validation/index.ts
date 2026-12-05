@@ -49,4 +49,4 @@ export const inventoryCountSchema=z.object({request_id:idSchema,lot_id:idSchema,
 
 export const codOrderStatusSchema=z.enum(['pending_confirmation','confirmed','cancelled']);
 export const orderActionSchema=z.enum(['confirm','cancel']);
-export const codOrderSummarySchema=z.object({id:idSchema,status:codOrderStatusSchema,payment_method:z.literal('cash_on_delivery'),currency_code:currencySchema,total_yer:z.union([decimal,z.number().nonnegative().finite()]),total_display:z.union([decimal,z.number().nonnegative().finite()]),created_at:z.string()});
+export const codOrderSummarySchema=z.object({id:idSchema,status:codOrderStatusSchema,payment_method:z.literal('cash_on_delivery'),currency_code:currencySchema,total_yer:decimal,total_display:decimal,created_at:z.string()});
