@@ -1,8 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import {displayNameSchema} from '@overback/validation';
 
 export function normalizeDisplayName(value:string):string|null {
-  const name=value.trim();
-  return name.length>0&&Array.from(name).length<=100&&!/[\u0000-\u001f\u007f-\u009f]/.test(name)?name:null;
+  const parsed=displayNameSchema.safeParse(value);return parsed.success?parsed.data:null;
 }
 async function verifiedUserId(client:SupabaseClient,expectedUserId:string) {
   const {data:{user},error}=await client.auth.getUser();

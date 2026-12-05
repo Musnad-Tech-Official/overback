@@ -94,3 +94,5 @@ for(const [name,flow] of [['mobile',mobile],['dashboard',dashboard]]){
   assert.deepEqual(invalid.calls.map(c=>c[0]),['verifyOtp']);
  });
 }
+
+test('app and dashboard use identical shared auth implementation',()=>{assert.equal(mobile.registerEmail,dashboard.registerEmail);assert.equal(mobile.validPassword,dashboard.validPassword);assert.equal(mobile.validPassword('x'.repeat(12)+'\ud800'),false);});

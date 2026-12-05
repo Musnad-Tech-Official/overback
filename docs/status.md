@@ -29,3 +29,5 @@ Stage 08 candidate: delivery areas linked to price zones, independent fees, own-
 Architecture correction: TanStack Query 5.108.0 and Zod 4.6.7 pinned from Siraj lock metadata, shared packages types/api/validation/utils, provider, catalog infinite queries and cart queries, shared catalog validation and dashboard money/ID validation. Corrected stage 08 phone check from escaped plus to character class after CI failure. New frozen install/typecheck/SQL and browser checks pending; checkout and remaining form migrations not yet complete.
 
 Checkout address reads and writes now use shared API/Zod plus TanStack Query and mutations, private cache keyed by user and region with gcTime 0, quote scope tied to address/currency/cart. Remaining legacy auth/staff/inventory form validation and dashboard interactive query decisions are follow-up; new CI not yet verified.
+
+Stage 08 exact CI-tested SQL applied on dedicated test Supabase as 20261205230312_stage_08_delivery_quote; two RLS tables and anon restrictions verified. Shared Zod auth/profile/staff/inventory forms and unified email API introduced; fresh CI pending. Checkout still not a reservation/order.

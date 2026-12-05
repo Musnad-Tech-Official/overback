@@ -16,3 +16,32 @@ export const cartLineSchema=z.object({variantId:idSchema,quantity:z.number().int
 export const deliveryAreaSchema=z.object({id:idSchema,name_ar:z.string(),region_id:idSchema});
 export const customerAddressSchema=z.object({id:idSchema,area_id:idSchema,recipient:z.string(),details:z.string()});
 export const checkoutLinesSchema=cartLineSchema.array().min(1).max(30).refine(lines=>new Set(lines.map(l=>l.variantId)).size===lines.length);
+
+export const emailSchema=z.string().trim().max(254).regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/);
+export const otpSchema=z.string().trim().regex(/^[0-9]{6,8}$/);
+export const passwordSchema=z.string().refine(v=>{
+ const chars=Array.from(v);if(chars.length<12||chars.length>72)return false;
+ let bytes=0;for(const char of chars){const cp=char.codePointAt(0)!;if(cp>=0xd800&&cp<=0xdfff)return false;bytes+=cp<=0x7f?1:cp<=0x7ff?2:cp<=0xffff?3:4;}
+ return bytes<=72;
+});
+export const displayNameSchema=z.string().trim().refine(v=>v.length>0&&Array.from(v).length<=100&&!/[\u0000-\u001f\u007f-\u009f]/.test(v));
+export const managedStaffRoles=['admin','accountant','inventory','sales','support','content','courier'] as const;
+export const managedRoleSchema=z.enum(managedStaffRoles);
+export const staffRoleSchema=z.enum(['owner',...managedStaffRoles]);
+export const staffChangeSchema=z.object({email:emailSchema,role:managedRoleSchema,active:z.boolean()});
+export const staffDirectorySchema=z.object({
+ members:z.array(z.object({user_id:z.string(),email:z.string().nullable(),role:staffRoleSchema,active:z.boolean(),created_at:z.string()})),
+ audit:z.array(z.object({id:z.string(),actor_id:z.string(),target_id:z.string(),previous_role:staffRoleSchema.nullable(),previous_active:z.boolean().nullable(),new_role:staffRoleSchema,new_active:z.boolean(),created_at:z.string()}))
+});
+export const staffChangedSchema=z.object({changed:z.boolean()});
+const flag=z.enum(['true','false']).transform(s=>s==='true');
+const optionalId=z.union([idSchema,z.literal('')]).transform(s=>s||null);
+export const supplierFormSchema=z.object({id:optionalId,name_ar:z.string().min(1).max(160),phone:z.string().max(40).transform(s=>s||null),notes:z.string().max(2000),active:flag});
+const receiptQuantity=z.string().regex(/^[1-9]\d{0,6}$/).refine(v=>Number(v)<=1000000);
+const receiptCost=z.string().regex(/^\d{1,12}(\.\d{1,4})?$/).refine(v=>/[1-9]/.test(v));
+const expiry=z.string().refine(v=>{if(!v)return true;if(!/^\d{4}-\d{2}-\d{2}$/.test(v))return false;const d=new Date(v+'T00:00:00Z');return !Number.isNaN(d.valueOf())&&d.toISOString().slice(0,10)===v;}).transform(v=>v||null);
+export const receiptFormSchema=z.object({request_id:idSchema,supplier_id:idSchema,supplier_reference:z.string().min(1).max(120),
+ lines:z.array(z.object({variant_id:idSchema,lot_code:z.string().min(1).max(100),quantity:receiptQuantity,unit_cost_yer:receiptCost,expires_on:expiry})).min(1).max(50).refine(lines=>new Set(lines.map(l=>l.variant_id+'\u0000'+l.lot_code)).size===lines.length)
+});
+const countQty=z.string().regex(/^\d{1,10}$/).refine(v=>Number(v)<=1000000000);
+export const inventoryCountSchema=z.object({request_id:idSchema,lot_id:idSchema,operation:z.enum(['stocktake','damage']),expected_quantity:countQty,counted_quantity:countQty,reason:z.string().min(1).max(500)}).refine(v=>v.operation!=='damage'||Number(v.counted_quantity)<Number(v.expected_quantity));

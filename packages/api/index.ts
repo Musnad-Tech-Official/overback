@@ -45,3 +45,5 @@ export async function requestCheckoutQuote(client:SupabaseClient,addressId:strin
  if(quote.address_id!==addressId||quote.region_id!==regionId||quote.currency!==currency)throw Error('quote identity mismatch');
  return quote;
 }
+
+export * from './email-flows.ts';

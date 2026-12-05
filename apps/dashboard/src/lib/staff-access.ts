@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import {staffRoleSchema} from '@overback/validation';
 
 export const staffRoleLabels = {
   owner:'مالك المتجر', admin:'مدير', accountant:'محاسب', inventory:'المخزون',
@@ -11,7 +12,7 @@ export type StaffAccess =
   | {kind:'allowed';userId:string;role:StaffRole};
 
 export function isStaffRole(value:unknown):value is StaffRole {
-  return typeof value==='string' && Object.hasOwn(staffRoleLabels,value);
+  return staffRoleSchema.safeParse(value).success;
 }
 
 // Authorize on the server on each protected request. RLS still enforces row access.

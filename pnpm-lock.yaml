@@ -187,6 +187,9 @@ importers:
 
   apps/dashboard:
     dependencies:
+      '@overback/api':
+        specifier: workspace:*
+        version: link:../../packages/api
       '@overback/validation':
         specifier: workspace:*
         version: link:../../packages/validation
