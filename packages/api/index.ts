@@ -91,7 +91,7 @@ export async function loadProductDetail(client:SupabaseClient,productId:string,r
  const id=idSchema.parse(productId),region=idSchema.parse(regionId);
  const [offers,content,areas]=await Promise.all([
   client.from('catalog_offers').select(OFFER_FIELDS).eq('product_id',id).eq('region_id',region).eq('currency_code',currencySchema.parse(currency)).order('variant_id').limit(200).abortSignal(signal),
-  client.from('catalog_products').select('id,gallery_urls,specifications').eq('id',id).eq('active',true).maybeSingle().abortSignal(signal),
+  client.from('catalog_products').select('id,gallery_urls,specifications').eq('id',id).eq('active',true).abortSignal(signal).maybeSingle(),
   client.from('delivery_areas').select('id,name_ar,fee_yer:fee_yer::text').eq('region_id',region).eq('active',true).order('name_ar').limit(100).abortSignal(signal)
  ]);
  if(offers.error||content.error||areas.error)throw Error('product detail load');
