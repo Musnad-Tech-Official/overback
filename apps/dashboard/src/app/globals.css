@@ -44,3 +44,8 @@ form{display:grid;gap:14px}label{display:grid;gap:6px}input:not([data-slot=input
 .admin-content{display:grid;place-items:stretch;align-content:start;min-height:0;gap:16px;padding:24px 28px;max-width:1440px;margin-inline:auto}
 .admin-content .staff-block{padding:24px;margin:0}
 @media(max-width:760px){.admin-shell{grid-template-columns:minmax(0,1fr)}.admin-sidebar{position:static;height:auto;gap:12px;padding:12px 16px;border-inline-end:0;border-bottom:1px solid var(--border)}.admin-nav{display:flex;flex-wrap:wrap}.admin-sidebar-footer{display:flex;align-items:center;justify-content:space-between;gap:12px}.admin-header{padding:16px}.admin-content{padding:16px}.admin-content .staff-block{padding:16px}}
+
+/* Keep the mark legible on both theme surfaces. */
+.brand-graphic{display:block;flex:none;width:48px;height:48px}.brand-mark-light{display:block}.brand-mark-dark{display:none}:root.dark .brand-mark-light{display:none}:root.dark .brand-mark-dark{display:block}
+@media(prefers-color-scheme:dark){:root:not(.light) .brand-mark-light{display:none}:root:not(.light) .brand-mark-dark{display:block}}
+@media(max-width:420px){main:not(.admin-content){padding:12px}main:not(.admin-content)>section{padding:20px 16px}.admin-content{padding:12px}.admin-sidebar-footer{flex-wrap:wrap}.admin-sidebar-footer form{min-width:0}}

@@ -54,6 +54,7 @@ jobs:
               run_stage "Supabase public connectivity" node scripts/supabase-smoke.mjs || return $?
               run_stage "Check deployment script syntax" bash -n scripts/deploy-vercel-preview.sh || return $?
               run_stage "Build dashboard and Expo Web" pnpm build || return $?
+              run_stage "Arabic static web document regression" node --test scripts/web-document.test.mjs || return $?
               return 0
             }
             rc=0

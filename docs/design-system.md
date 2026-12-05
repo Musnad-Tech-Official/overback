@@ -26,3 +26,6 @@ The explicitly approved CircleCI preview build sets the public gallery flags for
 
 ## Narrow-screen refinements
 Product grids calculate columns and card width from measured container space; the shared pure layout function is covered by regression cases. Compact brand header prevents its actions competing with the wordmark, and narrow banners use a smaller decorative mark. Footer is constrained on wide displays; the navigation background and system status bar follow the theme. Visual and native checks remain pending.
+
+## Published document review
+Both e9627a5 preview gallery paths returned HTTP 200 through the Vercel integration. Dashboard HTML includes the rendered Arabic gallery and RTL attribute. Expo returns an initial document with JavaScript hydration resources and previously used lang=en; the new SDK 58 document wrapper sets lang=ar while preserving generated resources and current explicit layout direction. CI now checks exported HTML for language, root, script and favicon. Dashboard mark swaps in dark mode and narrow auth panels have smaller margins. HTTP response verification is not a browser interaction or native device test. Native splash integration remains pending.
