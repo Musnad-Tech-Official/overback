@@ -4,9 +4,9 @@ import Link from 'next/link';
 import {ThemeSwitch} from './theme-switch';
 import {Button} from './ui/button';
 import {logout} from '../app/actions';
-type Props={title:string;roleLabel:string;owner:boolean;catalog?:boolean;active:'home'|'staff'|'catalog';children:ReactNode};
-export function AdminShell({title,roleLabel,owner,catalog=false,active,children}:Props){
- const nav=[{href:'/',label:'نظرة عامة',id:'home'},...(catalog||owner?[{href:'/catalog',label:'الكتالوج والتسعير',id:'catalog'}]:[]),...(owner?[{href:'/staff',label:'إدارة الموظفين',id:'staff'}]:[])];
+type Props={title:string;roleLabel:string;owner:boolean;catalog?:boolean;inventory?:boolean;active:'home'|'staff'|'catalog'|'inventory';children:ReactNode};
+export function AdminShell({title,roleLabel,owner,catalog=false,inventory=false,active,children}:Props){
+ const nav=[{href:'/',label:'نظرة عامة',id:'home'},...(catalog||owner?[{href:'/catalog',label:'الكتالوج والتسعير',id:'catalog'}]:[]),...(inventory||owner?[{href:'/inventory',label:'المخزون والمشتريات',id:'inventory'}]:[]),...(owner?[{href:'/staff',label:'إدارة الموظفين',id:'staff'}]:[])];
  return <div className="admin-shell" dir="rtl">
  <aside className="admin-sidebar">
  <Link href="/" className="admin-brand"><Brand/></Link>

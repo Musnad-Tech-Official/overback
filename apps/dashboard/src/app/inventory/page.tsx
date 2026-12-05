@@ -1,0 +1,53 @@
+import {randomUUID} from 'node:crypto';
+import Link from 'next/link';
+import {redirect} from 'next/navigation';
+import {AdminShell} from '../../components/admin-shell';
+import {Button} from '../../components/ui/button';
+import {Input} from '../../components/ui/input';
+import {Select} from '../../components/ui/select';
+import {Card} from '../../components/ui/card';
+import {Notice} from '../../components/ui/notice';
+import {Table} from '../../components/ui/table';
+import {serverAuth,hasAuthConfig} from '../../lib/server-auth';
+import {resolveStaffAccess,staffRoleLabels} from '../../lib/staff-access';
+import {canManageInventory,inventoryTabs,inventoryTab,type InventoryTab} from '../../lib/inventory-admin';
+import {saveSupplier,postCount} from './actions';
+import {ReceiptForm} from './receipt-form';
+export const dynamic='force-dynamic';
+type Row=Record<string,unknown>;
+const isRow=(v:unknown):v is Row=>typeof v==='object'&&v!==null&&!Array.isArray(v);
+const s=(r:Row,k:string)=>String(r[k]??'');
+const titles:Record<InventoryTab,string>={balances:'أرصدة المخزون',suppliers:'الموردون',receipts:'استلام المشتريات',lots:'الدفعات والجرد والتالف',movements:'سجل الحركات'};
+const tables:Record<InventoryTab,string>={balances:'inventory_balances',suppliers:'inventory_suppliers',receipts:'purchase_receipts',lots:'inventory_lots',movements:'inventory_movements'};
+const messages:Record<string,string>={saved:'تم حفظ العملية بنجاح.',invalid:'تحقق من الحقول المطلوبة والكميات والتكلفة.',failed:'تعذر حفظ العملية. تحقق من البيانات والصلاحيات.',duplicate:'رقم فاتورة المورد مسجل مسبقاً.',stale:'تغير رصيد الدفعة. أعد مراجعة الكمية قبل الحفظ.'};
+const date=(value:string)=>value?new Intl.DateTimeFormat('ar-YE',{dateStyle:'short',timeZone:'Asia/Aden'}).format(new Date(value)):'—';
+const number=(value:unknown)=>value==null?'—':String(value);
+function SupplierForm({row}:{row?:Row}){
+ return <form action={saveSupplier} className="grid gap-3 sm:grid-cols-2"><input type="hidden" name="id" value={row?s(row,'id'):''}/><label>اسم المورد<Input name="name_ar" required maxLength={160} defaultValue={row?s(row,'name_ar'):''}/></label><label>الهاتف<Input name="phone" maxLength={40} defaultValue={row?s(row,'phone'):''} dir="ltr"/></label><label>الملاحظات<Input name="notes" maxLength={2000} defaultValue={row?s(row,'notes'):''}/></label><label>الحالة<Select name="active" defaultValue={String(row?row.active===true:true)}><option value="true">نشط</option><option value="false">معطل</option></Select></label><Button type="submit" className="sm:col-span-2">حفظ المورد</Button></form>;
+}
+export default async function InventoryPage({searchParams}:{searchParams:Promise<{tab?:string;page?:string;status?:string}>}){
+ if(!hasAuthConfig())redirect('/');
+ const client=await serverAuth(),access=await resolveStaffAccess(client);
+ if(access.kind!=='allowed'||!canManageInventory(access.role))redirect('/');
+ const params=await searchParams,tab=inventoryTab(params.tab),page=/^\d{1,5}$/.test(params.page??'')?Math.min(Number(params.page),10000):0;
+ const sortKey=tab==='balances'?'variant_id':tab==='movements'?'id':tab==='receipts'||tab==='lots'?'received_at':'name_ar';
+ const [list,supplierResult,variantResult]=await Promise.all([
+ client.from(tables[tab]).select('*').order(sortKey,{ascending:tab==='balances'||tab==='suppliers'}).range(page*50,page*50+50),
+ client.from('inventory_suppliers').select('id,name_ar,active').order('name_ar').limit(1000),
+ client.from('catalog_variants').select('id,name_ar,sku,product_id,catalog_products(name_ar)').order('sku').limit(1000)]);
+ const fail=!!(list.error||supplierResult.error||variantResult.error),rows=(list.data??[]).filter(isRow).slice(0,50),suppliers=(supplierResult.data??[]).filter(isRow),variants=(variantResult.data??[]).filter(isRow);
+ const variantName=(id:string)=>{const v=variants.find(r=>r.id===id);if(!v)return id;return (isRow(v.catalog_products)?s(v.catalog_products,'name_ar')+' / ':'')+s(v,'name_ar')+' · '+s(v,'sku')};
+ const supplierName=(id:string)=>{const r=suppliers.find(v=>v.id===id);return r?s(r,'name_ar'):id};
+ const cells=(row:Row):string[]=>tab==='balances'?[variantName(s(row,'variant_id')),number(row.quantity),number(row.stock_value_yer),date(s(row,'updated_at'))]:tab==='receipts'?[s(row,'supplier_reference'),supplierName(s(row,'supplier_id')),number(row.total_yer),date(s(row,'received_at'))]:tab==='movements'?[variantName(s(row,'variant_id')),({receipt:'استلام',stocktake:'جرد',damage:'تالف'} as Record<string,string>)[s(row,'kind')]??s(row,'kind'),number(row.quantity_delta),number(row.value_delta_yer),s(row,'reason'),date(s(row,'created_at'))]:[variantName(s(row,'variant_id')),s(row,'lot_code'),number(row.quantity),s(row,'expires_on')||'—'];
+ const headers=tab==='balances'?['المتغير','الكمية الفعلية','قيمة المخزون (ر.ي)','آخر تحديث']:tab==='receipts'?['المرجع','المورد','التكلفة (ر.ي)','الاستلام']:tab==='movements'?['المتغير','الحركة','الكمية','القيمة (ر.ي)','السبب','التاريخ']:['المتغير','الدفعة','الكمية','الصلاحية'];
+ return <AdminShell title="المخزون والمشتريات" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog={['owner','admin'].includes(access.role)} inventory active="inventory">
+ <nav aria-label="أقسام المخزون" className="flex flex-wrap gap-2">{inventoryTabs.map(t=><Button asChild key={t} variant={t===tab?'default':'outline'}><Link href={'/inventory?tab='+t} aria-current={t===tab?'page':undefined}>{titles[t]}</Link></Button>)}</nav>
+ {typeof params.status==='string'&&Object.hasOwn(messages,params.status)&&<Notice error={params.status!=='saved'}>{messages[params.status]}</Notice>}
+ {fail?<Notice error>تعذر تحميل بيانات المخزون. تحقق من تفعيل الترحيل والاتصال.</Notice>:<>
+ {tab==='suppliers'&&<Card className="grid gap-4"><h2 className="text-lg font-bold">إضافة مورد</h2><SupplierForm/></Card>}
+ {tab==='receipts'&&<Card className="grid gap-4"><h2 className="text-lg font-bold">استلام جديد</h2>{suppliers.some(r=>r.active===true)&&variants.length?<ReceiptForm requestId={randomUUID()} suppliers={suppliers.filter(r=>r.active===true).map(r=>({id:s(r,'id'),name:s(r,'name_ar')}))} variants={variants.map(r=>({id:s(r,'id'),name:variantName(s(r,'id'))}))}/>:<Notice>أضف مورداً نشطاً ومتغير منتج قبل استلام المشتريات.</Notice>}</Card>}
+ <Card className="grid gap-4"><h2 className="text-lg font-bold">{titles[tab]}</h2>
+ {tab==='suppliers'?rows.map(r=><details key={s(r,'id')} className="rounded-xl border border-[var(--border)] p-3"><summary className="cursor-pointer font-bold">{s(r,'name_ar')} · {r.active===true?'نشط':'معطل'}</summary><div className="mt-3"><SupplierForm row={r}/></div></details>):<Table label={titles[tab]}><thead><tr>{headers.map(h=><th key={h}>{h}</th>)}{tab==='lots'&&<th>جرد / تالف</th>}</tr></thead><tbody>{rows.map(r=><tr key={s(r,tab==='balances'?'variant_id':'id')}>{cells(r).map((v,i)=><td key={i}>{v}</td>)}{tab==='lots'&&<td><details className="min-w-56"><summary className="cursor-pointer">تعديل بالجرد</summary><form action={postCount} className="mt-3 grid gap-2"><input type="hidden" name="request_id" value={randomUUID()}/><input type="hidden" name="lot_id" value={s(r,'id')}/><input type="hidden" name="expected_quantity" value={s(r,'quantity')}/><label>العملية<Select name="operation"><option value="stocktake">جرد فعلي</option><option value="damage">تالف</option></Select></label><label>الكمية الفعلية المتبقية<Input name="counted_quantity" defaultValue={s(r,'quantity')} inputMode="numeric" required maxLength={10}/></label><label>السبب<Input name="reason" required maxLength={500}/></label><Button type="submit">تأكيد الحركة</Button></form></details></td>}</tr>)}</tbody></Table>}
+ {!rows.length&&<p>لا توجد سجلات محفوظة حتى الآن.</p>}<div className="flex flex-wrap gap-2">{page>0&&<Button asChild variant="outline"><Link href={'/inventory?tab='+tab+'&page='+(page-1)}>السابق</Link></Button>}{(list.data?.length??0)>50&&<Button asChild variant="outline"><Link href={'/inventory?tab='+tab+'&page='+(page+1)}>التالي</Link></Button>}</div></Card>
+ </>}</AdminShell>;
+}
