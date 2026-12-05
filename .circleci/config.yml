@@ -222,6 +222,12 @@ jobs:
 workflows:
   verify:
     jobs:
+      - native-splash-candidate:
+          requires:
+            - verify
+          filters:
+            branches:
+              only: feat/03-auth-rbac
       - verify:
           filters:
             branches:

@@ -18,13 +18,16 @@ let source=fs.readFileSync(layout,'utf8');
 if(!source.includes("import {View} from 'react-native';")||!source.includes('if(!loaded&&!error)'))throw Error('Unexpected root layout');
 source=source.replace("import {View} from 'react-native';","import {View,Platform} from 'react-native';\nimport * as SplashScreen from 'expo-splash-screen';");
 source=source.replace('function AppNavigator(){',"if(Platform.OS!=='web')void SplashScreen.preventAutoHideAsync().catch(()=>{});\nfunction AppNavigator(){");
-source=source.replace('  if(!loaded&&!error)',"  useEffect(()=>{if(Platform.OS!=='web'&&(loaded||error))void SplashScreen.hideAsync().catch(()=>{});},[loaded,error]);\n  if(!loaded&&!error)");
+const anchor=' const policy=routePolicy(hydrated,completed,ready,!!session);';
+if(!source.includes(anchor))throw Error('Missing startup hydration guard');
+source=source.replace(anchor,anchor+"\n useEffect(()=>{if(Platform.OS==='web'||!hydrated)return;const frame=requestAnimationFrame(()=>{void SplashScreen.hideAsync().catch(()=>{});});return ()=>cancelAnimationFrame(frame);},[hydrated]);");
 fs.writeFileSync(layout,source);
 NODE
 pnpm install --frozen-lockfile
 pnpm --filter @overback/app exec expo install --check
 pnpm --filter @overback/app typecheck
 pnpm --filter @overback/app export:web
+node --test scripts/web-document.test.mjs
 pnpm --filter @overback/app exec expo prebuild --platform android --no-install --clean
 # The generated Android project is a validation output, not a committed artifact.
 node --input-type=module <<'NODE'
