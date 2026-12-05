@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import {resolveStaffAccess,isStaffRole,type StaffRole} from './staff-access';
+import {resolveStaffAccess,isStaffRole,type StaffRole} from './staff-access.ts';
 export const manageableStaffRoles = ['admin','accountant','inventory','sales','support','content','courier'] as const;
 export type ManagedRole = typeof manageableStaffRoles[number];
 export const isManagedRole = (v:unknown):v is ManagedRole => typeof v==='string' && manageableStaffRoles.some(r=>r===v);

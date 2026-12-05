@@ -26,6 +26,12 @@ do $test$ declare r jsonb; begin
   if r->>'changed'<>'true' then raise exception 'grant failed'; end if;
   r:=public.overback_staff_manage('set','overback-test-customer@example.invalid','inventory',true);
   if r->>'changed'<>'false' then raise exception 'idempotence failed'; end if;
+  perform set_config('request.jwt.claims','{"sub":"ae9a3100-0000-4000-8000-000000000002","role":"authenticated","session_id":"ae9a3100-0000-4000-8000-000000000012","is_anonymous":false}',true);
+  begin perform public.overback_staff_manage('list'); raise exception 'non-owner staff read allowed'; exception when insufficient_privilege then null; end;
+  begin perform public.overback_staff_manage('set','overback-test-customer@example.invalid','admin',true); raise exception 'staff escalation allowed'; exception when insufficient_privilege then null; end;
+  perform set_config('request.jwt.claims','{"sub":"ae9a3100-0000-4000-8000-000000000001","role":"authenticated","session_id":"ae9a3100-0000-4000-8000-000000000011","is_anonymous":false}',true);
+  begin update overback_private.staff_audit set new_active=false; raise exception 'direct audit update allowed'; exception when insufficient_privilege then null; end;
+  begin delete from overback_private.staff_audit; raise exception 'direct audit deletion allowed'; exception when insufficient_privilege then null; end;
   r:=public.overback_staff_manage('set','overback-test-customer@example.invalid','sales',false);
   if r->>'changed'<>'true' then raise exception 'disable failed'; end if;
   r:=public.overback_staff_manage('list');
