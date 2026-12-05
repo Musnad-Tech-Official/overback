@@ -1,11 +1,13 @@
 import type {Offer} from './catalog';
-export type CartLine={variantId:string;quantity:number};
+import type {CartLine} from '@overback/types';
+export type {CartLine} from '@overback/types';
+import {idSchema,cartLineSchema} from '@overback/validation';
 export const MAX_LINES=30,MAX_QUANTITY=99;
-const validId=(id:unknown):id is string=>typeof id==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(id);
+const validId=(id:unknown):id is string=>idSchema.safeParse(id).success;
 export function cleanCart(value:unknown):CartLine[]{
  if(!Array.isArray(value))return [];
  const result:CartLine[]=[];
- for(const row of value){if(!row||!validId(row.variantId)||!Number.isInteger(row.quantity)||row.quantity<1||row.quantity>MAX_QUANTITY||result.some(r=>r.variantId===row.variantId))continue;result.push({variantId:row.variantId,quantity:row.quantity});if(result.length===MAX_LINES)break;}
+ for(const row of value){const parsed=cartLineSchema.safeParse(row);if(!parsed.success||result.some(r=>r.variantId===parsed.data.variantId))continue;result.push(parsed.data);if(result.length===MAX_LINES)break;}
  return result;
 }
 export function changeQuantity(lines:CartLine[],id:string,quantity:number):CartLine[]{

@@ -12,3 +12,7 @@ export const offerSchema=z.object({variant_id:idSchema,product_id:idSchema,categ
 export const addressInputSchema=z.object({area_id:idSchema,recipient:z.string().trim().min(1).max(100),phone:z.string().trim().regex(/^\+?[0-9]{7,15}$/),details:z.string().trim().min(5).max(500)});
 export const quoteSchema=z.object({region_id:idSchema,address_id:idSchema,currency:currencySchema,products_display:decimal,delivery_display:decimal,total_display:decimal,reserved:z.literal(false)});
 export const cartLineSchema=z.object({variantId:idSchema,quantity:z.number().int().min(1).max(99)});
+
+export const deliveryAreaSchema=z.object({id:idSchema,name_ar:z.string(),region_id:idSchema});
+export const customerAddressSchema=z.object({id:idSchema,area_id:idSchema,recipient:z.string(),details:z.string()});
+export const checkoutLinesSchema=cartLineSchema.array().min(1).max(30).refine(lines=>new Set(lines.map(l=>l.variantId)).size===lines.length);

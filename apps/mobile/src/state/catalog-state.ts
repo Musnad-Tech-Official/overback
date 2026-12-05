@@ -1,7 +1,8 @@
 import {create} from 'zustand';
 import {persist,createJSONStorage} from 'zustand/middleware';
 import {deviceStorage} from './app-state';
-export type Currency='YER'|'SAR'|'USD';
+import type {Currency} from '@overback/types';
+export type {Currency} from '@overback/types';
 type State={regionId:string|null;currency:Currency;favorites:string[];hydrated:boolean;setRegion:(id:string|null)=>void;setCurrency:(currency:Currency)=>void;toggleFavorite:(id:string)=>void;markHydrated:()=>void};
 const uuid=(v:unknown):v is string=>typeof v==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(v);
 export const useCatalogState=create<State>()(persist(set=>({regionId:null,currency:'YER',favorites:[],hydrated:false,

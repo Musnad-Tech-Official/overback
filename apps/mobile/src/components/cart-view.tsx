@@ -1,3 +1,4 @@
+import {useAuthStore} from '../state/app-state';
 import {useQuery} from '@tanstack/react-query';
 import {catalogKeys,loadCartOffers} from '@overback/api';
 import {ActivityIndicator,View} from 'react-native';
@@ -13,7 +14,7 @@ import {EmptyState} from './storefront';
 import {Button} from './ui';
 import {CheckoutQuote} from './checkout-quote';
 export function CartView({client,regionId,currency,regionName,chooseRegion,continueShopping,signIn,signedIn}:{client:SupabaseClient|null;regionId:string|null;currency:Currency;regionName?:string;chooseRegion:()=>void;continueShopping:()=>void;signIn:()=>void;signedIn:boolean}){
- const {colors}=useTheme();const {lines,hydrated,setQuantity}=useCartState();
+ const {colors}=useTheme();const userId=useAuthStore(s=>s.session?.user.id);const {lines,hydrated,setQuantity}=useCartState();
  const ids=lines.map(l=>l.variantId).sort();
  const quote=useQuery({queryKey:catalogKeys.cart(regionId,currency,ids),enabled:hydrated&&!!regionId&&!!ids.length,staleTime:0,queryFn:({signal})=>{if(!client)throw Error('configuration');return loadCartOffers(client,regionId!,currency,ids,signal)}});
  const current=quote.isFetching?null:{offers:quote.data??[],error:quote.isError};
@@ -38,6 +39,6 @@ export function CartView({client,regionId,currency,regionName,chooseRegion,conti
  {label('الإجمالي لا يشمل التوصيل. الكميات غير محجوزة بعد؛ يتم تأكيدها عند تفعيل الطلب.')}
  <Button label="تحديث الأسعار" variant="secondary" disabled={!regionId||!current} onPress={()=>void quote.refetch()}/>
  {!signedIn?<Button label="تسجيل الدخول" onPress={signIn}/>:null}</Surface>
- {signedIn&&regionId&&totals.complete&&<CheckoutQuote key={regionId} regionId={regionId} currency={currency} lines={lines}/>}
+ {signedIn&&regionId&&totals.complete&&<CheckoutQuote key={userId+':'+regionId} regionId={regionId} currency={currency} lines={lines}/>}
  </>;
 }

@@ -1,6 +1,6 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
-import type {Currency} from '@overback/types';
-import {categorySchema,regionSchema,currencyOptionSchema,offerSchema,currencySchema} from '@overback/validation';
+import type {Currency,CartLine} from '@overback/types';
+import {categorySchema,regionSchema,currencyOptionSchema,offerSchema,currencySchema,deliveryAreaSchema,customerAddressSchema,addressInputSchema,quoteSchema,checkoutLinesSchema,idSchema} from '@overback/validation';
 export const PAGE_SIZE=24;
 export const OFFER_FIELDS='variant_id,product_id,category_id,category_name,product_name,variant_name,description,image_url,region_id,currency_code,price_yer,display_price,rate_id,in_stock';
 export const catalogKeys={meta:['catalog','meta'] as const,rates:(region:string|null)=>['catalog','rates',region] as const,offers:(options:unknown)=>['catalog','offers',options] as const,cart:(region:string|null,currency:Currency,ids:string[])=>['catalog','cart',region,currency,ids] as const};
@@ -26,4 +26,22 @@ export async function loadOffers(client:SupabaseClient,o:Options,offset:number,s
 export async function loadCartOffers(client:SupabaseClient,regionId:string,currency:Currency,ids:string[],signal:AbortSignal){
  const {data,error}=await client.from('catalog_offers').select(OFFER_FIELDS).eq('region_id',regionId).eq('currency_code',currency).in('variant_id',ids).abortSignal(signal);
  if(error)throw error;return offerSchema.array().parse(data??[]);
+}
+
+export const checkoutKeys={addresses:(userId:string|undefined,regionId:string)=>['checkout','addresses',userId,regionId] as const};
+export async function loadAddresses(client:SupabaseClient,userId:string,regionId:string,signal:AbortSignal){
+ const [a,d]=await Promise.all([client.from('delivery_areas').select('id,name_ar,region_id').eq('region_id',regionId).eq('active',true).order('name_ar').abortSignal(signal),client.from('customer_addresses').select('id,area_id,recipient,details').eq('user_id',userId).eq('active',true).order('created_at',{ascending:false}).limit(100).abortSignal(signal)]);
+ if(a.error||d.error)throw Error('address load');
+ return {areas:deliveryAreaSchema.array().parse(a.data??[]),addresses:customerAddressSchema.array().parse(d.data??[])};
+}
+export async function saveAddress(client:SupabaseClient,input:unknown){
+ const {error}=await client.from('customer_addresses').insert(addressInputSchema.parse(input));
+ if(error)throw error;
+}
+export async function requestCheckoutQuote(client:SupabaseClient,addressId:string,regionId:string,currency:Currency,lines:CartLine[]){
+ const {data,error}=await client.rpc('overback_checkout_quote',{p_address:idSchema.parse(addressId),p_currency:currencySchema.parse(currency),p_lines:checkoutLinesSchema.parse(lines).map(l=>({variant_id:l.variantId,quantity:l.quantity}))});
+ if(error)throw error;
+ const quote=quoteSchema.parse(data);
+ if(quote.address_id!==addressId||quote.region_id!==regionId||quote.currency!==currency)throw Error('quote identity mismatch');
+ return quote;
 }
