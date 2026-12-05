@@ -15,7 +15,7 @@ pnpm --filter @overback/app exec expo install --pnpm expo-font react-native-rean
 stage "Install SDK 58 NativeWind release candidate"
 pnpm --filter @overback/app add --save-exact nativewind@5.0.0-rc.2 react-native-css@4.0.0-rc.1 @expo-google-fonts/tajawal@0.4.1
 stage "Install mobile Tailwind and PostCSS"
-pnpm --filter @overback/app add --save-dev --save-exact tailwindcss@4.1.12 @tailwindcss/postcss@4.1.12 postcss@8.5.6 lightningcss@1.30.1
+pnpm --filter @overback/app add --allow-build=@tailwindcss/oxide --save-dev --save-exact tailwindcss@4.1.12 @tailwindcss/postcss@4.1.12 postcss@8.5.6 lightningcss@1.30.1
 stage "Install dashboard UI dependencies"
 pnpm --filter @overback/dashboard add --save-exact next-themes@0.4.6 clsx@2.1.1 class-variance-authority@0.7.1 tailwind-merge@3.3.1 @radix-ui/react-slot@1.2.3 @fontsource/tajawal
 pnpm --filter @overback/dashboard add --save-dev --save-exact tailwindcss@4.1.12 @tailwindcss/postcss@4.1.12 postcss@8.5.6
@@ -79,7 +79,8 @@ stage "Typecheck candidate"
 pnpm typecheck
 stage "Save verified candidate artifacts"
 mkdir -p /tmp/overback-design-pilot
-cp pnpm-lock.yaml /tmp/overback-design-pilot/
+cp pnpm-lock.yaml pnpm-workspace.yaml /tmp/overback-design-pilot/
+cp apps/mobile/app.json /tmp/overback-design-pilot/mobile-app.json
 cp apps/mobile/package.json /tmp/overback-design-pilot/mobile-package.json
 cp apps/dashboard/package.json /tmp/overback-design-pilot/dashboard-package.json
 git hash-object pnpm-lock.yaml > /tmp/overback-design-pilot/lock-blob
