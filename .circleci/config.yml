@@ -77,13 +77,21 @@ jobs:
             rc="$(cat /tmp/overback-ci-report/exit-code)"
             exit "$rc"
   report-to-github:
+    parameters:
+      mode:
+        type: string
+        default: stage-03-code-gate
+      subdirectory:
+        type: string
+        default: ""
     docker:
       - image: cimg/node:24.22.0
     resource_class: small
     environment:
       REPORT_REPO: "Musnad-Tech-Official/overback"
       REPORT_PR: "2"
-      REPORT_MODE: "stage-03-code-gate"
+      REPORT_MODE: "<< parameters.mode >>"
+      REPORT_SUBDIR: "<< parameters.subdirectory >>"
       EXPECTED_SHA: "<< pipeline.git.revision >>"
     steps:
       - attach_workspace:
@@ -95,7 +103,9 @@ jobs:
             set -euo pipefail
             node -e '
             const fs = require("node:fs");
-            const root = "/tmp/overback-ci-report/";
+            const subdir = process.env.REPORT_SUBDIR || "";
+            if (subdir !== "" && subdir !== "pilot/") throw new Error("Invalid report directory");
+            const root = "/tmp/overback-ci-report/" + subdir;
             function read(name, max) {
               const file = root + name;
               const s = fs.lstatSync(file);
@@ -189,7 +199,7 @@ jobs:
     resource_class: medium
     environment:
       CI: "true"
-      EXPO_NO_TELEMETRY_DISABLED: "1"
+      EXPO_NO_TELEMETRY: "1"
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - checkout
@@ -198,12 +208,35 @@ jobs:
           no_output_timeout: 20m
           command: |
             set -euo pipefail
-            npm install --global --prefix "$HOME/.overback-ci-tools" --no-audit --no-fund pnpm@12.26.0
-            export PATH="$HOME/.overback-ci-tools/bin:$PATH"
-            bash scripts/design-system-pilot.sh
+            umask 077
+            mkdir -p /tmp/overback-design-report /tmp/overback-design-pilot
+            printf '%s\n' "Install pinned pnpm" > /tmp/overback-design-report/stage
+            log="$(mktemp)"
+            rc=0
+            (
+              set -euo pipefail
+              npm install --global --prefix "$HOME/.overback-ci-tools" --no-audit --no-fund pnpm@12.26.0
+              export PATH="$HOME/.overback-ci-tools/bin:$PATH"
+              test "$(pnpm --version)" = "12.26.0"
+              bash scripts/design-system-pilot.sh
+            ) > "$log" 2>&1 || rc=$?
+            printf '%s\n' "$rc" > /tmp/overback-design-report/exit-code
+            git rev-parse HEAD > /tmp/overback-design-report/sha
+            printf '%s\n' "${CIRCLE_BUILD_URL:-}" > /tmp/overback-design-report/job-url
+            tail -c 100000 "$log" > /tmp/overback-design-report/log.txt
+            mkdir -p /tmp/overback-design-workspace/pilot
+            cp /tmp/overback-design-report/* /tmp/overback-design-workspace/pilot/
+            rm -f "$log"
+      - persist_to_workspace:
+          root: /tmp/overback-design-workspace
+          paths:
+            - pilot
       - store_artifacts:
           path: /tmp/overback-design-pilot
           destination: design-candidate
+      - run:
+          name: Preserve pilot exit status
+          command: exit "$(cat /tmp/overback-design-report/exit-code)"
 
 workflows:
   verify:
@@ -236,6 +269,18 @@ workflows:
             branches:
               only: feat/03-auth-rbac
       - design-system-pilot:
+          filters:
+            branches:
+              only: feat/03-auth-rbac
+      - report-to-github:
+          name: report-design-pilot
+          mode: design-system-pilot
+          subdirectory: pilot/
+          context: GITHUB_REPORT_TOKEN
+          requires:
+            - design-system-pilot:
+                - success
+                - failed
           filters:
             branches:
               only: feat/03-auth-rbac
