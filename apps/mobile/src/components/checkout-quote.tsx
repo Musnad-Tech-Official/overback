@@ -1,6 +1,7 @@
-import {useState} from 'react';
+import {useRef,useState} from 'react';
+import {checkoutTestEnabled} from '../lib/checkout-config';
 import {useQuery,useMutation,useQueryClient} from '@tanstack/react-query';
-import {checkoutKeys,loadAddresses,saveAddress,requestCheckoutQuote} from '@overback/api';
+import {checkoutKeys,loadAddresses,saveAddress,requestCheckoutQuote,reserveCheckout,loadActiveCheckout,orderKeys} from '@overback/api';
 import {addressInputSchema} from '@overback/validation';
 import {View} from 'react-native';
 import {getAuthClient} from '../lib/auth-client';
@@ -20,8 +21,11 @@ export function CheckoutQuote({regionId,currency,lines}:{regionId:string;currenc
  const input=addressInputSchema.safeParse({area_id:areaId,recipient,phone,details});
  const saveMutation=useMutation({mutationFn:async()=>{if(!input.success||!user)throw Error('address invalid');await saveAddress(getAuthClient(),input.data)},onSuccess:async()=>{setAdding(false);setRecipient('');setPhone('');setDetails('');setAreaId('');await queryClient.invalidateQueries({queryKey:checkoutKeys.addresses(user,regionId)})},gcTime:0});
  const quoteMutation=useMutation({mutationFn:async()=>({key,value:await requestCheckoutQuote(getAuthClient(),addressId,regionId,currency,lines)}),gcTime:0});
- const busy=saveMutation.isPending||quoteMutation.isPending;
- const error=saveMutation.isError?'تعذر حفظ العنوان. تحقق من الاسم والهاتف والتفاصيل.':quoteMutation.isError?'تعذر تأكيد السعر أو الكميات أو التوصيل. حدّث السلة وتحقق من العنوان.':addressesQuery.isError?'تعذر تحميل العناوين ومناطق التوصيل.':'';
+ const hold=useQuery({queryKey:orderKeys.hold(user??''),enabled:!!user&&checkoutTestEnabled,queryFn:({signal})=>loadActiveCheckout(getAuthClient(),signal),staleTime:0,gcTime:0});
+ const attempt=useRef<{key:string;id:string}|null>(null);
+ const reservation=useMutation({mutationFn:async()=>{if(!checkoutTestEnabled||!user||!current||hold.data!==null)throw Error('checkout not available');if(attempt.current?.key!==key){const id=globalThis.crypto?.randomUUID?.()??'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const n=Math.floor(Math.random()*16);return (c==='x'?n:(n&3)|8).toString(16)});attempt.current={key,id};}return reserveCheckout(getAuthClient(),attempt.current.id,addressId,currency,lines,current);},onSettled:async()=>{if(user)await queryClient.invalidateQueries({queryKey:orderKeys.hold(user)});await queryClient.invalidateQueries({queryKey:['catalog']});},gcTime:0});
+ const busy=saveMutation.isPending||quoteMutation.isPending||reservation.isPending;
+ const error=reservation.isError?'تعذر تأكيد الحجز. حدّث الحالة قبل إعادة المحاولة.':saveMutation.isError?'تعذر حفظ العنوان. تحقق من الاسم والهاتف والتفاصيل.':quoteMutation.isError?'تعذر تأكيد السعر أو الكميات أو التوصيل. حدّث السلة وتحقق من العنوان.':addressesQuery.isError?'تعذر تحميل العناوين ومناطق التوصيل.':'';
  const current=quoteMutation.data?.key===key&&!quoteMutation.isPending?quoteMutation.data.value:null;
  return <Surface><SectionHeading title="العنوان والتوصيل"/>
  {!!error&&<Notice>{error}</Notice>}
@@ -38,6 +42,6 @@ export function CheckoutQuote({regionId,currency,lines}:{regionId:string;currenc
  {current&&<Notice>{'المنتجات: '+formatCatalogPrice(current.products_display,currency)+'\nالتوصيل: '+formatCatalogPrice(current.delivery_display,currency)+'\nالإجمالي: '+formatCatalogPrice(current.total_display,currency)+'\nهذا عرض سعر فقط، لا يحجز المخزون.'}</Notice>}
  </>}
  </>}
- <Button label="تأكيد الطلب — غير مفعّل بعد" disabled/>
+ {checkoutTestEnabled?<Button label="حجز الكميات ومتابعة الطلب" busy={busy} disabled={!current||hold.isFetching||hold.isError||hold.data!==null||adding} onPress={()=>reservation.mutate()}/>:<Button label="تأكيد الطلب — غير مفعّل بعد" disabled/>}
  </Surface>;
 }

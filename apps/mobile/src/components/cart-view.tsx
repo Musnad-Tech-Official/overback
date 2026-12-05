@@ -13,6 +13,7 @@ import {Surface,SectionHeading} from './store-layout';
 import {EmptyState} from './storefront';
 import {Button} from './ui';
 import {CheckoutQuote} from './checkout-quote';
+import {ActiveCheckout} from './active-checkout';
 export function CartView({client,regionId,currency,regionName,chooseRegion,continueShopping,signIn,signedIn}:{client:SupabaseClient|null;regionId:string|null;currency:Currency;regionName?:string;chooseRegion:()=>void;continueShopping:()=>void;signIn:()=>void;signedIn:boolean}){
  const {colors}=useTheme();const userId=useAuthStore(s=>s.session?.user.id);const {lines,hydrated,setQuantity}=useCartState();
  const ids=lines.map(l=>l.variantId).sort();
@@ -20,9 +21,9 @@ export function CartView({client,regionId,currency,regionName,chooseRegion,conti
  const current=quote.isFetching?null:{offers:quote.data??[],error:quote.isError};
  const label=(value:string)=> <AppText style={{color:colors.muted,textAlign:'right',lineHeight:22}}>{value}</AppText>;
  if(!hydrated)return <ActivityIndicator color={colors.link}/>;
- if(!lines.length)return <EmptyState title="سلتك فارغة" description="أضف المنتجات التي ترغب في شرائها." icon="cart" action={{label:'متابعة التسوق',onPress:continueShopping}}/>;
+ if(!lines.length)return <>{userId&&<ActiveCheckout key={userId} userId={userId}/>}<EmptyState title="سلتك فارغة" description="أضف المنتجات التي ترغب في شرائها." icon="cart" action={{label:'متابعة التسوق',onPress:continueShopping}}/></>;
  const totals=cartTotals(lines,current&&!current.error?current.offers:[],currency);
- return <><SectionHeading title="سلة التسوق"/>{label(regionName?'التسعير: '+regionName:'اختر منطقة التسعير')}
+ return <><SectionHeading title="سلة التسوق"/>{userId&&<ActiveCheckout key={userId} userId={userId}/>}{label(regionName?'التسعير: '+regionName:'اختر منطقة التسعير')}
  {!regionId?<Button label="اختيار المنطقة" onPress={chooseRegion}/>:!current?<ActivityIndicator color={colors.link}/>:current.error?<EmptyState title="تعذر تحديث الأسعار" description="لا يمكن تأكيد الأسعار حالياً." action={{label:'إعادة المحاولة',onPress:()=>void quote.refetch()}}/>:null}
  {totals.rows.map(({line,offer,subtotal})=><Surface key={line.variantId}>
  <AppText style={{fontWeight:'700',color:colors.text,textAlign:'right'}}>{offer?offer.product_name+' · '+offer.variant_name:current&&!current.error?'منتج غير متاح في هذه المنطقة':'منتج محفوظ في السلة'}</AppText>

@@ -50,3 +50,6 @@ export const inventoryCountSchema=z.object({request_id:idSchema,lot_id:idSchema,
 export const codOrderStatusSchema=z.enum(['pending_confirmation','confirmed','cancelled']);
 export const orderActionSchema=z.enum(['confirm','cancel']);
 export const codOrderSummarySchema=z.object({id:idSchema,status:codOrderStatusSchema,payment_method:z.literal('cash_on_delivery'),currency_code:currencySchema,total_yer:decimal,total_display:decimal,created_at:z.string()});
+
+export const orderAddressSchema=z.object({address_id:idSchema,recipient:z.string(),phone:z.string(),details:z.string(),area_id:idSchema,area_name:z.string(),region_id:idSchema,region_name:z.string()});
+export const orderViewSchema=z.object({id:idSchema,customer_id:idSchema,status:codOrderStatusSchema,payment_method:z.literal('cash_on_delivery'),currency_code:currencySchema,quote:quoteSchema,address_snapshot:orderAddressSchema,created_at:z.string(),customer_order_lines:z.array(z.object({variant_id:idSchema,product_name:z.string(),variant_name:z.string(),sku:z.string(),quantity:z.number().int().min(1).max(99)}))}).refine(o=>o.currency_code===o.quote.currency&&o.address_snapshot.address_id===o.quote.address_id&&o.address_snapshot.region_id===o.quote.region_id);

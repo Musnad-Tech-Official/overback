@@ -1,6 +1,6 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import type {Currency,CartLine} from '@overback/types';
-import {codOrderStatusSchema,orderActionSchema,checkoutHoldSchema,categorySchema,regionSchema,currencyOptionSchema,offerSchema,currencySchema,deliveryAreaSchema,customerAddressSchema,addressInputSchema,quoteSchema,checkoutLinesSchema,idSchema} from '@overback/validation';
+import {orderViewSchema,codOrderStatusSchema,orderActionSchema,checkoutHoldSchema,categorySchema,regionSchema,currencyOptionSchema,offerSchema,currencySchema,deliveryAreaSchema,customerAddressSchema,addressInputSchema,quoteSchema,checkoutLinesSchema,idSchema} from '@overback/validation';
 export const PAGE_SIZE=24;
 export const OFFER_FIELDS='variant_id,product_id,category_id,category_name,product_name,variant_name,description,image_url,region_id,currency_code,price_yer,display_price,rate_id,in_stock';
 export const catalogKeys={meta:['catalog','meta'] as const,rates:(region:string|null)=>['catalog','rates',region] as const,offers:(options:unknown)=>['catalog','offers',options] as const,cart:(region:string|null,currency:Currency,ids:string[])=>['catalog','cart',region,currency,ids] as const};
@@ -70,4 +70,18 @@ export async function placeCodOrder(client:SupabaseClient,holdId:string){
 export async function changeOrder(client:SupabaseClient,orderId:string,action:'confirm'|'cancel'){
  const {data,error}=await client.rpc('overback_change_order',{p_order:idSchema.parse(orderId),p_action:orderActionSchema.parse(action)});
  if(error)throw error;return codOrderStatusSchema.parse(data);
+}
+
+export const orderKeys={own:(userId:string)=>['orders','own',userId] as const,hold:(userId:string)=>['checkout','hold',userId] as const};
+export const orderStatusLabels={pending_confirmation:'بانتظار التأكيد',confirmed:'تم التأكيد',cancelled:'ملغي'} as const;
+export async function loadOrders(client:SupabaseClient,options:{userId?:string;page:number;status?:'pending_confirmation'|'confirmed'|'cancelled'},signal?:AbortSignal){
+ const page=Math.max(0,Math.min(10000,Math.trunc(options.page)));
+ const size=20;
+ let q=client.from('customer_orders').select('id,customer_id,status,payment_method,currency_code,quote,address_snapshot,created_at,customer_order_lines(variant_id,product_name,variant_name,sku,quantity)').order('created_at',{ascending:false}).order('id',{ascending:false}).range(page*size,page*size+size);
+ if(options.userId)q=q.eq('customer_id',idSchema.parse(options.userId));
+ if(options.status)q=q.eq('status',codOrderStatusSchema.parse(options.status));
+ if(signal)q=q.abortSignal(signal);
+ const {data,error}=await q;if(error)throw error;
+ const rows=orderViewSchema.array().parse(data??[]);
+ return {rows:rows.slice(0,size),more:rows.length>size};
 }

@@ -20,7 +20,7 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/tests/stage-06-inventory-rollback.sql \
  -f supabase/migrations/20261205230312_stage_08_delivery_quote.sql \
  -f supabase/tests/stage-08-delivery-quote-rollback.sql \
- -f supabase/proposals/stage-08b-reservations.sql \
+ -f supabase/migrations/20261205232558_stage_08b_reservations.sql \
  -f supabase/tests/stage-08b-race-fixture.sql -c 'commit'
 # Two independent authenticated connections request 8 units each of the same 13.
 # A holds its transaction open. B must actually block on A's lock before A commits.
