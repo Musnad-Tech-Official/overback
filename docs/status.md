@@ -31,3 +31,5 @@ Architecture correction: TanStack Query 5.108.0 and Zod 4.6.7 pinned from Siraj 
 Checkout address reads and writes now use shared API/Zod plus TanStack Query and mutations, private cache keyed by user and region with gcTime 0, quote scope tied to address/currency/cart. Remaining legacy auth/staff/inventory form validation and dashboard interactive query decisions are follow-up; new CI not yet verified.
 
 Stage 08 exact CI-tested SQL applied on dedicated test Supabase as 20261205230312_stage_08_delivery_quote; two RLS tables and anon restrictions verified. Shared Zod auth/profile/staff/inventory forms and unified email API introduced; fresh CI pending. Checkout still not a reservation/order.
+
+Stage 08b candidate: private timed FEFO checkout holds, shared inventory locks, reservation-aware quote and stock availability, inventory decrease guard, own release/idempotency. No live migration or enabled checkout UI; requires SQL and concurrent integration testing. TypeScript import extension fixed for Expo.
