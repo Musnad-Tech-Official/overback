@@ -1,4 +1,4 @@
-import {Children,isValidElement,useState,type ReactNode,type Ref} from 'react';
+import {Children,isValidElement,useState,type ReactNode,type Ref,type ComponentRef} from 'react';
 import {View,ScrollView,Pressable,useWindowDimensions,StyleSheet} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {theme,productGridLayout} from '@overback/theme';
@@ -6,7 +6,7 @@ import {useTheme} from '../theme/theme-provider';
 import {AppText} from '../theme/typography';
 import {Brand,BrandMark} from './brand';
 import {Icon,type IconName} from './icons';
-export function StoreLayout({children,footer,header,scrollRef,onScrollPosition}:{children:ReactNode;footer?:ReactNode;header?:ReactNode;scrollRef?:Ref<ScrollView>;onScrollPosition?:(y:number)=>void}){
+export function StoreLayout({children,footer,header,scrollRef,onScrollPosition}:{children:ReactNode;footer?:ReactNode;header?:ReactNode;scrollRef?:Ref<ComponentRef<typeof ScrollView>>;onScrollPosition?:(y:number)=>void}){
  const {colors}=useTheme();
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}}>
  {header&&<View style={{width:'100%',maxWidth:1160,alignSelf:'center'}}>{header}</View>}

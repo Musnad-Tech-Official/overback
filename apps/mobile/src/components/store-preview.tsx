@@ -1,5 +1,5 @@
-import {useRef,useState} from 'react';
-import {View,Pressable,ScrollView,type ScrollView as ScrollViewType} from 'react-native';
+import {useRef,useState,type ComponentRef} from 'react';
+import {View,Pressable,ScrollView} from 'react-native';
 import {theme} from '@overback/theme';
 import {AppText} from '../theme/typography';
 import {useTheme} from '../theme/theme-provider';
@@ -16,7 +16,7 @@ type Sort='default'|'low'|'high';
 export function StorePreview({onExit}:{onExit:()=>void}){
  const {colors,mode}=useTheme(),toast=useToast();
  const [tab,setTab]=useState<StoreTab>('home'),[search,setSearch]=useState(''),[query,setQuery]=useState(''),[category,setCategory]=useState<PreviewCategory|'all'>('all'),[sort,setSort]=useState<Sort>('default'),[favorites,setFavorites]=useState<number[]>([]),[cart,setCart]=useState<Record<number,number>>({}),[selected,setSelected]=useState<PreviewProduct|null>(null),[qty,setQty]=useState(1),[panel,setPanel]=useState<'region'|'sort'|'settings'|'signin'|'checkout'|'orders'|'addresses'|'support'|null>(null),[region,setRegion]=useState('تعز');
- const scroll=useRef<ScrollViewType>(null),positions=useRef<Partial<Record<StoreTab,number>>>({});
+ const scroll=useRef<ComponentRef<typeof ScrollView>>(null),positions=useRef<Partial<Record<StoreTab,number>>>({});
  const count=Object.values(cart).reduce((a,b)=>a+b,0),total=samples.reduce((sum,p)=>sum+p.price*(cart[p.id]??0),0);
  function navigate(next:StoreTab){if(next===tab)return;setTab(next);requestAnimationFrame(()=>scroll.current?.scrollTo({y:positions.current[next]??0,animated:false}));}
  function browse(next:PreviewCategory|'all',q=''){setCategory(next);setSearch(q);setQuery(q);positions.current.categories=0;if(tab==='categories')scroll.current?.scrollTo({y:0,animated:false});else navigate('categories');}

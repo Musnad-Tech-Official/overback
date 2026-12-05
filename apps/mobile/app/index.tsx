@@ -1,3 +1,4 @@
+import {useAuthStore} from '../src/state/app-state';
 import {useRouter} from 'expo-router';
 import {AppText} from '../src/theme/typography';
 import {useTheme} from '../src/theme/theme-provider';
@@ -6,13 +7,14 @@ import {EmptyState} from '../src/components/storefront';
 import {ThemePicker} from '../src/components/design-primitives';
 import {Button} from '../src/components/ui';
 export default function Home(){
- const router=useRouter(),{colors}=useTheme();
+ const router=useRouter(),{colors}=useTheme(),session=useAuthStore(s=>s.session);
+ const openAccount=()=>router.push(session?'/account':'/login');
  return <StoreLayout>
- <StoreHeader onAccount={()=>router.push('/login')}/>
+ <StoreHeader onAccount={openAccount}/>
  <HeroBanner title="كل ما تحتاجه، في مكان واحد" subtitle="تجربة تسوّق يمنية حديثة."/>
  <SectionHeading title="أقسام التسوق"/>
  <Surface><EmptyState title="الأقسام قيد التجهيز" description="ستظهر الأقسام والمنتجات بعد تجهيز الكتالوج من لوحة الإدارة." icon="categories"/></Surface>
  <SectionHeading title="حسابك"/>
- <Surface><AppText style={{color:colors.muted,textAlign:'right',lineHeight:24}}>سجّل الدخول لإدارة بيانات حسابك.</AppText><Button label="تسجيل الدخول / حسابي" onPress={()=>router.push('/login')}/><ThemePicker/></Surface>
+ <Surface><AppText style={{color:colors.muted,textAlign:'right',lineHeight:24}}>سجّل الدخول لإدارة بيانات حسابك.</AppText><Button label="تسجيل الدخول / حسابي" onPress={openAccount}/><ThemePicker/></Surface>
  </StoreLayout>;
 }
