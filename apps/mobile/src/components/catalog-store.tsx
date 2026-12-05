@@ -2,7 +2,7 @@ import {useEffect,useState,useMemo,useRef} from 'react';
 import {ActivityIndicator,Image,Pressable,ScrollView,View} from 'react-native';
 import {useRouter} from 'expo-router';
 import {createPublicClient} from '../lib/supabase';
-import {currencyLabels,formatCatalogPrice,normalizeCatalogSearch,PAGE_SIZE,type Category,type Region,type CurrencyOption,type Offer} from '../lib/catalog';
+import {currencyLabels,stockLabel,formatCatalogPrice,normalizeCatalogSearch,PAGE_SIZE,type Category,type Region,type CurrencyOption,type Offer} from '../lib/catalog';
 import {hydrateCatalog,useCatalogState,type Currency} from '../state/catalog-state';
 import {useAuthStore} from '../state/app-state';
 import {useTheme} from '../theme/theme-provider';
@@ -61,7 +61,7 @@ export function CatalogStore(){
   const offset=(fresh?0:page)*PAGE_SIZE;
   setLoading(true);
   void (async()=>{try{
-   let q=client.from('catalog_offers').select('variant_id,product_id,category_id,category_name,product_name,variant_name,description,image_url,region_id,currency_code,price_yer,display_price,rate_id').eq('region_id',region.id).eq('currency_code',currency);
+   let q=client.from('catalog_offers').select('variant_id,product_id,category_id,category_name,product_name,variant_name,description,image_url,region_id,currency_code,price_yer,display_price,rate_id,in_stock').eq('region_id',region.id).eq('currency_code',currency);
    if(tab==='favorites')q=q.in('variant_id',favorites);
    else {if(category)q=q.eq('category_id',category);if(query)q=q.ilike('search_text','%'+query+'%');}
    if(sort!=='new')q=q.order('price_sort',{ascending:sort==='low'});
@@ -93,12 +93,12 @@ export function CatalogStore(){
  <View style={{flexDirection:'row-reverse',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between',gap:8}}><SectionHeading title={tab==='favorites'?'منتجاتك المحفوظة':'المنتجات'}/><Chip label={currencyLabels[currency]+' ▾'} onPress={()=>setPicker('currency')}/></View>
  {!currencyAvailable?<EmptyState title="العملة غير متاحة في هذه المنطقة" description={rateError?'تعذر تحميل أسعار الصرف.':'لا يوجد سعر صرف مفعّل لهذه المنطقة والعملة.'} action={{label:'اختيار الريال اليمني',onPress:()=>setCurrency('YER')}}/>:<>
  <View style={{flexDirection:'row-reverse',flexWrap:'wrap',gap:6}}>{([['new','الافتراضي'],['low','الأقل سعراً'],['high','الأعلى سعراً']] as const).map(([value,name])=><Chip key={value} label={name} selected={sort===value} onPress={()=>setSort(value)}/>)}</View>
- {!!visibleOffers.length&&<ProductGrid>{visibleOffers.map(o=><ProductCard key={o.variant_id} name={o.product_name+(o.variant_name?' · '+o.variant_name:'')} priceLabel={formatCatalogPrice(o.display_price,currency)} image={o.image_url?{uri:o.image_url}:undefined} favorite={favorites.includes(o.variant_id)} onFavorite={()=>toggleFavorite(o.variant_id)} available={false} onOpen={()=>setSelected(o)}/>)}</ProductGrid>}
+ {!!visibleOffers.length&&<ProductGrid>{visibleOffers.map(o=><ProductCard key={o.variant_id} name={o.product_name+(o.variant_name?' · '+o.variant_name:'')} priceLabel={formatCatalogPrice(o.display_price,currency)} image={o.image_url?{uri:o.image_url}:undefined} favorite={favorites.includes(o.variant_id)} onFavorite={()=>toggleFavorite(o.variant_id)} available={o.in_stock===true} offerLabel={o.in_stock===true?undefined:stockLabel(o.in_stock)} onOpen={()=>setSelected(o)}/>)}</ProductGrid>}
  {loading&&<ActivityIndicator color={colors.link}/>}
  {error?<EmptyState title="تعذر تحميل المنتجات" description="تحقق من الاتصال وأعد المحاولة." action={{label:'إعادة المحاولة',onPress:()=>setRetry(v=>v+1)}}/>:!loading&&!visibleOffers.length?<EmptyState title={tab==='favorites'?'لا توجد منتجات محفوظة متاحة':'لا توجد منتجات متاحة للعرض'} description="ستظهر المنتجات المنشورة والمُسعّرة في المنطقة المختارة هنا." icon={tab==='favorites'?'heart':'package'}/>:null}
  {more&&!loading&&<Button label="عرض المزيد" variant="secondary" onPress={()=>setPage(n=>n+1)}/>}
  </>}</>}
- </>}</>:tab==='cart'?<><SectionHeading title="السلة"/><EmptyState title="الشراء غير متاح بعد" description="نعمل على ربط الكتالوج بالمخزون والتحقق من الكميات قبل إتاحة الطلبات." icon="cart" action={{label:'متابعة التصفح',onPress:()=>changeTab('home')}}/></>:<>
+ </>}</>:tab==='cart'?<><SectionHeading title="السلة"/><EmptyState title="الشراء غير متاح بعد" description="المخزون مرتبط بالكتالوج، وسيُتاح الشراء بعد تفعيل التحقق من الكميات وحجزها عند الطلب." icon="cart" action={{label:'متابعة التصفح',onPress:()=>changeTab('home')}}/></>:<>
  <SectionHeading title="حسابي"/><Surface>{label(session?'إدارة ملفك الشخصي':'تصفّح كضيف، وسجّل الدخول لإدارة حسابك.')}<Button label={session?'حسابي':'تسجيل الدخول'} onPress={()=>router.push(session?'/account':'/login')}/><Button label="منطقة التسعير" variant="secondary" onPress={()=>setPicker('region')}/><ThemePicker/></Surface></>}
  <BottomSheet open={!!picker} title={picker==='region'?'اختيار منطقة التسعير':'اختيار العملة'} onClose={()=>setPicker(null)}>
  {picker==='region'?regions.map(r=><Button key={r.id} label={r.name_ar} variant={r.id===regionId?'primary':'secondary'} onPress={()=>{setRegion(r.id);setPicker(null);setSelected(null)}}/>):enabledCurrencies.map(c=><Button key={c.code} label={c.name_ar} variant={c.code===currency?'primary':'secondary'} onPress={()=>{setCurrency(c.code);setPicker(null);setSelected(null)}}/>)}
@@ -106,7 +106,7 @@ export function CatalogStore(){
  </BottomSheet>
  <BottomSheet open={!!selected} title="تفاصيل المنتج" onClose={()=>setSelected(null)}>{selected&&<>
  {selected.image_url?<Image source={{uri:selected.image_url}} resizeMode="contain" style={{width:'100%',height:220,backgroundColor:colors.background,borderRadius:12}}/>:null}
- <AppText style={{color:colors.text,fontSize:22,fontWeight:'700',textAlign:'right'}}>{selected.product_name}</AppText>{label(selected.variant_name)}<AppText style={{color:colors.link,fontSize:20,fontWeight:'700',textAlign:'right'}}>{formatCatalogPrice(selected.display_price,selected.currency_code)}</AppText>{label(selected.description||'لم يُضف وصف لهذا المنتج بعد.')}{label('التوفر والشراء بعد ربط المخزون.') }
+ <AppText style={{color:colors.text,fontSize:22,fontWeight:'700',textAlign:'right'}}>{selected.product_name}</AppText>{label(selected.variant_name)}<AppText style={{color:colors.link,fontSize:20,fontWeight:'700',textAlign:'right'}}>{formatCatalogPrice(selected.display_price,selected.currency_code)}</AppText>{label(selected.description||'لم يُضف وصف لهذا المنتج بعد.')}{label(stockLabel(selected.in_stock))}{label('إتمام الطلب غير متاح حتى تفعيل نظام الطلبات.') }
  <Button label={favorites.includes(selected.variant_id)?'إزالة من المفضلة':'حفظ في المفضلة'} variant="secondary" onPress={()=>toggleFavorite(selected.variant_id)}/>
  </>}</BottomSheet>
  </StoreLayout>;
