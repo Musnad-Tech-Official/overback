@@ -14,7 +14,7 @@ begin
  begin perform public.overback_reserve_checkout('39000000-0000-4000-8000-000000000001',a,'YER',lines,jsonb_set(q,'{total_yer}','"1"'));raise exception 'tampered quote accepted';exception when invalid_parameter_value then null;end;
  r:=public.overback_reserve_checkout('39000000-0000-4000-8000-000000000001',a,'YER',lines,q);
  r2:=public.overback_reserve_checkout('39000000-0000-4000-8000-000000000001',a,'YER',lines,q);
- if r<>r2 or r->>'active'<>'true' then raise exception 'idempotency failed';end if;
+ if r<>r2 or r is distinct from public.overback_active_checkout() or r->>'active'<>'true' then raise exception 'idempotency failed';end if;
  begin perform public.overback_reserve_checkout('39000000-0000-4000-8000-000000000002',a,'YER',lines,q);raise exception 'second active hold accepted';exception when invalid_parameter_value then null;end;
  insert into qa_holds values((r->>'hold_id')::uuid,auth.uid());
  begin perform count(*) from overback_private.checkout_allocations;raise exception 'private allocations exposed';exception when insufficient_privilege then null;end;
@@ -36,6 +36,7 @@ set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000020","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000021"}',true);
 do $test$ declare a uuid;h uuid;q jsonb;r jsonb;lines jsonb:='[{"variant_id":"34050000-0000-4000-8000-000000000030","quantity":7}]';begin
  select hold_id into strict h from qa_holds;
+ if public.overback_active_checkout() is not null then raise exception 'other customer hold visible';end if;
  if public.overback_release_checkout(h) then raise exception 'cross-customer release accepted';end if;
  insert into public.customer_addresses(area_id,recipient,phone,details) values('38000000-0000-4000-8000-000000000001','QA 2','777000001','QA address') returning id into a;
  begin perform public.overback_checkout_quote(a,'YER','[{"variant_id":"34050000-0000-4000-8000-000000000030","quantity":8}]');raise exception 'oversold quantity quoted';exception when invalid_parameter_value then null;end;
@@ -62,6 +63,7 @@ select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-00000000
 do $test$ declare h uuid;a uuid;q jsonb;begin
  select hold_id into strict h from qa_holds where owner_id=auth.uid();
  if not public.overback_release_checkout(h) or not public.overback_release_checkout(h) then raise exception 'release not idempotent';end if;
+ if public.overback_active_checkout() is not null then raise exception 'released hold still active';end if;
  select id into strict a from public.customer_addresses where active;
  q:=public.overback_checkout_quote(a,'YER','[{"variant_id":"34050000-0000-4000-8000-000000000030","quantity":13}]');
  if q->>'total_yer'<>'163000' then raise exception 'released quantities unavailable';end if;

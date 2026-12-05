@@ -33,3 +33,5 @@ Checkout address reads and writes now use shared API/Zod plus TanStack Query and
 Stage 08 exact CI-tested SQL applied on dedicated test Supabase as 20261205230312_stage_08_delivery_quote; two RLS tables and anon restrictions verified. Shared Zod auth/profile/staff/inventory forms and unified email API introduced; fresh CI pending. Checkout still not a reservation/order.
 
 Stage 08b candidate: private timed FEFO checkout holds, shared inventory locks, reservation-aware quote and stock availability, inventory decrease guard, own release/idempotency. No live migration or enabled checkout UI; requires SQL and concurrent integration testing. TypeScript import extension fixed for Expo.
+
+Stage 08b candidate hardened with read-committed reservation, balance row version conflict, midnight guard, active-hold recovery, shared full-quote Zod/API and deterministic two-connection PostgreSQL race gate. CI required; no live activation, order conversion or customer UI enabled.

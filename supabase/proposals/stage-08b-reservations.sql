@@ -79,7 +79,7 @@ begin
  seen:=array_append(seen,v);
  select o.* into offer from public.catalog_offers o where o.variant_id=v and o.region_id=area.region_id and o.currency_code=p_currency;
  if not found then raise exception 'offer_unavailable' using errcode='22023';end if;
- select coalesce(sum(greatest(l.quantity-overback_private.held_quantity(l.id),0)),0) into available from public.inventory_lots l where l.variant_id=v and (l.expires_on is null or l.expires_on >= (now() at time zone 'Asia/Aden')::date);
+ select coalesce(sum(greatest(l.quantity-overback_private.held_quantity(l.id),0)),0) into available from public.inventory_lots l where l.variant_id=v and (l.expires_on is null or l.expires_on >= (statement_timestamp() at time zone 'Asia/Aden')::date);
  if available<qty then raise exception 'insufficient_stock' using errcode='22023';end if;
  base:=base+offer.price_yer::numeric*qty;display:=display+offer.display_price::numeric*qty;
  snapshots:=snapshots||jsonb_build_array(jsonb_build_object('variant_id',v,'quantity',qty,'unit_yer',offer.price_yer,'unit_display',offer.display_price));
@@ -100,6 +100,7 @@ declare actor uuid:=auth.uid(); prior overback_private.checkout_holds%rowtype;
  fresh jsonb; h uuid; until_at timestamptz; v uuid; item jsonb; batch record; remaining integer; take_qty integer;
 begin
  if not overback_private.checkout_customer() then raise exception 'checkout_access_denied' using errcode='42501';end if;
+ if current_setting('transaction_isolation')<>'read committed' then raise exception 'checkout_requires_read_committed' using errcode='25000';end if;
  if p_request_id is null or jsonb_typeof(p_lines) is distinct from 'array'
  or jsonb_typeof(p_expected_quote) is distinct from 'object' then raise exception 'invalid_hold' using errcode='22023';end if;
  if jsonb_array_length(p_lines) not between 1 and 30 or octet_length(p_lines::text)>10000
@@ -117,9 +118,12 @@ begin
  then raise exception 'active_hold_exists' using errcode='22023';end if;
  -- Lock balance rows before checking current availability. Inventory writes follow the same order.
  for v in select distinct (value->>'variant_id')::uuid from jsonb_array_elements(p_lines) order by 1 loop
-  perform 1 from public.inventory_balances where variant_id=v for update;
+  -- Touch the balance version as well as acquiring its lock: concurrent higher-isolation
+  -- stock writers must not proceed on a snapshot predating a committed hold.
+  update public.inventory_balances set quantity=quantity where variant_id=v;
   if not found then raise exception 'insufficient_stock' using errcode='22023';end if;
  end loop;
+ if (statement_timestamp() at time zone 'Asia/Aden')::date<>(clock_timestamp() at time zone 'Asia/Aden')::date then raise exception 'retry_hold' using errcode='22023';end if;
  fresh:=overback_private.checkout_quote(p_address,p_currency,p_lines);
  if fresh is distinct from p_expected_quote then raise exception 'quote_changed' using errcode='22023';end if;
  until_at:=least(clock_timestamp()+interval '15 minutes',((clock_timestamp() at time zone 'Asia/Aden')::date+1)::timestamp at time zone 'Asia/Aden');
@@ -142,6 +146,7 @@ begin
   end loop;
   if remaining<>0 then raise exception 'insufficient_stock' using errcode='22023';end if;
  end loop;
+ if until_at<=clock_timestamp() then raise exception 'retry_hold' using errcode='22023';end if;
  return jsonb_build_object('hold_id',h,'expires_at',until_at,'quote',fresh,'active',true);
 end $fn$;
 revoke all on function overback_private.reserve_checkout(uuid,uuid,text,jsonb,jsonb) from public,anon,authenticated;
@@ -169,3 +174,22 @@ returns boolean language sql volatile security invoker set search_path='' as $fn
 $fn$;
 revoke all on function public.overback_release_checkout(uuid) from public,anon,authenticated;
 grant execute on function public.overback_release_checkout(uuid) to authenticated;
+
+-- Recover a reservation after a lost response or app restart; never return other users' holds.
+create function overback_private.active_checkout()
+returns jsonb language plpgsql stable security definer set search_path='' as $fn$
+declare h overback_private.checkout_holds%rowtype;
+begin
+ if not overback_private.checkout_customer() then raise exception 'checkout_access_denied' using errcode='42501';end if;
+ select * into h from overback_private.checkout_holds where user_id=auth.uid() and released_at is null and expires_at>statement_timestamp() order by created_at desc limit 1;
+ if not found then return null;end if;
+ return jsonb_build_object('hold_id',h.id,'expires_at',h.expires_at,'quote',h.quote,'active',true);
+end $fn$;
+revoke all on function overback_private.active_checkout() from public,anon,authenticated;
+grant execute on function overback_private.active_checkout() to authenticated;
+create function public.overback_active_checkout()
+returns jsonb language sql stable security invoker set search_path='' as $fn$
+ select overback_private.active_checkout()
+$fn$;
+revoke all on function public.overback_active_checkout() from public,anon,authenticated;
+grant execute on function public.overback_active_checkout() to authenticated;

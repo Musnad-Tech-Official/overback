@@ -1,6 +1,6 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import type {Currency,CartLine} from '@overback/types';
-import {categorySchema,regionSchema,currencyOptionSchema,offerSchema,currencySchema,deliveryAreaSchema,customerAddressSchema,addressInputSchema,quoteSchema,checkoutLinesSchema,idSchema} from '@overback/validation';
+import {checkoutHoldSchema,categorySchema,regionSchema,currencyOptionSchema,offerSchema,currencySchema,deliveryAreaSchema,customerAddressSchema,addressInputSchema,quoteSchema,checkoutLinesSchema,idSchema} from '@overback/validation';
 export const PAGE_SIZE=24;
 export const OFFER_FIELDS='variant_id,product_id,category_id,category_name,product_name,variant_name,description,image_url,region_id,currency_code,price_yer,display_price,rate_id,in_stock';
 export const catalogKeys={meta:['catalog','meta'] as const,rates:(region:string|null)=>['catalog','rates',region] as const,offers:(options:unknown)=>['catalog','offers',options] as const,cart:(region:string|null,currency:Currency,ids:string[])=>['catalog','cart',region,currency,ids] as const};
@@ -47,3 +47,18 @@ export async function requestCheckoutQuote(client:SupabaseClient,addressId:strin
 }
 
 export * from './email-flows.ts';
+
+export async function reserveCheckout(client:SupabaseClient,requestId:string,addressId:string,currency:Currency,lines:CartLine[],expected:unknown){
+ const quote=quoteSchema.parse(expected);
+ if(quote.address_id!==addressId||quote.currency!==currency)throw Error('quote identity mismatch');
+ const {data,error}=await client.rpc('overback_reserve_checkout',{p_request_id:idSchema.parse(requestId),p_address:idSchema.parse(addressId),p_currency:currencySchema.parse(currency),p_lines:checkoutLinesSchema.parse(lines).map(l=>({variant_id:l.variantId,quantity:l.quantity})),p_expected_quote:quote});
+ if(error)throw error;return checkoutHoldSchema.parse(data);
+}
+export async function loadActiveCheckout(client:SupabaseClient,signal:AbortSignal){
+ const {data,error}=await client.rpc('overback_active_checkout').abortSignal(signal);
+ if(error)throw error;return data===null?null:checkoutHoldSchema.parse(data);
+}
+export async function releaseCheckout(client:SupabaseClient,holdId:string){
+ const {data,error}=await client.rpc('overback_release_checkout',{p_hold:idSchema.parse(holdId)});
+ if(error||data!==true)throw Error('hold release failed');
+}
