@@ -1,11 +1,12 @@
 import {useEffect,useRef,useState} from 'react';
-import {Text,TextInput,Pressable,StyleSheet,useColorScheme} from 'react-native';
+import {Text,TextInput,Pressable,StyleSheet} from 'react-native';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {theme} from '@overback/theme';
+import {useTheme} from '../theme/theme-provider';
 import {readOwnProfile,saveOwnProfile,normalizeDisplayName} from '../lib/customer-profile';
 
 export function CustomerProfile({client,userId}:{client:SupabaseClient;userId:string}) {
-  const colors=useColorScheme()==='dark'?theme.dark:theme.light;
+  const {colors} = useTheme();
   const [name,setName]=useState(''),[status,setStatus]=useState(''),[ready,setReady]=useState(false),[busy,setBusy]=useState(false);
   const [reload,setReload]=useState(0);
   const alive=useRef(false),locked=useRef(false);
@@ -34,4 +35,4 @@ export function CustomerProfile({client,userId}:{client:SupabaseClient;userId:st
     {!!status&&<Text accessibilityLiveRegion="polite" style={{color:colors.text,textAlign:'right'}}>{status}</Text>}
   </>;
 }
-const styles=StyleSheet.create({input:{padding:12,borderWidth:1,borderRadius:10,minHeight:48,textAlign:'right'},button:{backgroundColor:'#673DE6',padding:14,borderRadius:12},label:{color:'#fff',textAlign:'center',fontWeight:'700'}});
+const styles=StyleSheet.create({input:{padding:12,borderWidth:1,borderRadius:10,minHeight:theme.control.minHeight,textAlign:'right'},button:{backgroundColor:theme.brand.primary,padding:14,borderRadius:theme.radius.medium},label:{color:theme.brand.onPrimary,textAlign:'center',fontWeight:'700'}});

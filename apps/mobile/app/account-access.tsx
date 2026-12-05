@@ -1,15 +1,16 @@
 import { useState,useRef } from 'react';
-import { View,Text,TextInput,Pressable,StyleSheet,useColorScheme,ScrollView } from 'react-native';
+import { View,Text,TextInput,Pressable,StyleSheet,ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Link } from 'expo-router';
 import { theme } from '@overback/theme';
+import {useTheme} from '../src/theme/theme-provider';
 import { createPublicClient } from '../src/lib/supabase';
 import { registerEmail,confirmEmail,resetEmailPassword,recoveryFailureMessage,validEmail,validPassword,validCode } from '../src/lib/email-flows';
 type Mode='signup'|'confirm'|'recover'|'reset';
 const enabled=process.env.EXPO_PUBLIC_EMAIL_OTP_ENABLED==='true';
 const titles:Record<Mode,string>={signup:'إنشاء حساب',confirm:'تأكيد البريد الإلكتروني',recover:'استرداد كلمة المرور',reset:'تعيين كلمة مرور جديدة'};
 export default function AccountAccess(){
- const colors=useColorScheme()==='dark'?theme.dark:theme.light;
+ const {colors} = useTheme();
  const [mode,setMode]=useState<Mode>('signup');
  const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[repeat,setRepeat]=useState(''),[code,setCode]=useState('');
  const [busy,setBusy]=useState(false),[message,setMessage]=useState('');
@@ -65,4 +66,4 @@ export default function AccountAccess(){
  <Link href="/" style={{color:colors.text,textAlign:'center'}}>متابعة تصفح المتجر</Link>
  </View></ScrollView></SafeAreaView>;
 }
-const styles=StyleSheet.create({root:{flexGrow:1,justifyContent:'center',padding:24},panel:{width:'100%',maxWidth:520,alignSelf:'center',borderRadius:20,borderWidth:1,padding:24,gap:12},title:{fontSize:28,fontWeight:'700'},input:{padding:12,borderWidth:1,borderRadius:10,minHeight:48,textAlign:'left'},button:{backgroundColor:'#673DE6',padding:14,borderRadius:12},buttonText:{color:'#fff',textAlign:'center',fontWeight:'700'}});
+const styles=StyleSheet.create({root:{flexGrow:1,justifyContent:'center',padding:24},panel:{width:'100%',maxWidth:theme.control.maxFormWidth,alignSelf:'center',borderRadius:theme.radius.large,borderWidth:1,padding:24,gap:12},title:{fontSize:28,fontWeight:'700'},input:{padding:12,borderWidth:1,borderRadius:10,minHeight:theme.control.minHeight,textAlign:'left'},button:{backgroundColor:theme.brand.primary,padding:14,borderRadius:theme.radius.medium},buttonText:{color:theme.brand.onPrimary,textAlign:'center',fontWeight:'700'}});

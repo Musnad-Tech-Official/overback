@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
-import { View, Text, TextInput, Pressable, StyleSheet, useColorScheme, ScrollView } from 'react-native';
+import { View, Text, TextInput, Pressable, StyleSheet, ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Link } from 'expo-router';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { theme } from '@overback/theme';
+import {useTheme} from '../src/theme/theme-provider';
 import { getAuthClient } from '../src/lib/auth-client';
 import { CustomerProfile } from '../src/components/customer-profile';
 
 export default function Login() {
-  const colors = useColorScheme() === 'dark' ? theme.dark : theme.light;
+  const {colors} = useTheme();
   const client = useRef<SupabaseClient | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(false);
@@ -55,6 +56,6 @@ export default function Login() {
   </ScrollView></SafeAreaView>;
 }
 const styles = StyleSheet.create({
- root:{flexGrow:1,justifyContent:'center',padding:24},panel:{width:'100%',maxWidth:520,alignSelf:'center',borderRadius:20,borderWidth:1,padding:24,gap:12},
- title:{fontSize:28,fontWeight:'700',textAlign:'right'},input:{padding:12,borderWidth:1,borderRadius:10,minHeight:48,textAlign:'left'},button:{backgroundColor:'#673DE6',padding:14,borderRadius:12},buttonText:{color:'#fff',textAlign:'center',fontWeight:'700'}
+ root:{flexGrow:1,justifyContent:'center',padding:24},panel:{width:'100%',maxWidth:theme.control.maxFormWidth,alignSelf:'center',borderRadius:theme.radius.large,borderWidth:1,padding:24,gap:12},
+ title:{fontSize:28,fontWeight:'700',textAlign:'right'},input:{padding:12,borderWidth:1,borderRadius:10,minHeight:theme.control.minHeight,textAlign:'left'},button:{backgroundColor:theme.brand.primary,padding:14,borderRadius:theme.radius.medium},buttonText:{color:theme.brand.onPrimary,textAlign:'center',fontWeight:'700'}
 });

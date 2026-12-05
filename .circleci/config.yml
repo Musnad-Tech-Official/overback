@@ -48,6 +48,8 @@ jobs:
               run_stage "Customer profile unit tests" node --test scripts/customer-profile.test.mjs || return $?
               run_stage "Staff access unit tests" node --test scripts/staff-access.test.mjs || return $?
               run_stage "Staff management unit tests" node --test scripts/staff-management.test.mjs || return $?
+              run_stage "Shared theme unit tests" node --test scripts/theme.test.mjs || return $?
+              run_stage "Shared theme CSS synchronization" node scripts/sync-theme-css.mjs --check || return $?
               run_stage "Supabase public connectivity" node scripts/supabase-smoke.mjs || return $?
               run_stage "Check deployment script syntax" bash -n scripts/deploy-vercel-preview.sh || return $?
               run_stage "Build dashboard and Expo Web" pnpm build || return $?
@@ -181,6 +183,28 @@ jobs:
           path: /tmp/overback-vercel-urls
           destination: preview-urls
 
+  design-system-pilot:
+    docker:
+      - image: cimg/node:24.22.0
+    resource_class: medium
+    environment:
+      CI: "true"
+      EXPO_NO_TELEMETRY_DISABLED: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - checkout
+      - run:
+          name: Resolve and build isolated NativeWind and dashboard candidate
+          no_output_timeout: 20m
+          command: |
+            set -euo pipefail
+            npm install --global --prefix "$HOME/.overback-ci-tools" --no-audit --no-fund pnpm@12.26.0
+            export PATH="$HOME/.overback-ci-tools/bin:$PATH"
+            bash scripts/design-system-pilot.sh
+      - store_artifacts:
+          path: /tmp/overback-design-pilot
+          destination: design-candidate
+
 workflows:
   verify:
     jobs:
@@ -208,6 +232,10 @@ workflows:
           context: OVERBACK_VERCEL_DEPLOY
           requires:
             - approve-overback-preview
+          filters:
+            branches:
+              only: feat/03-auth-rbac
+      - design-system-pilot:
           filters:
             branches:
               only: feat/03-auth-rbac
