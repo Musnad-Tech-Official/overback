@@ -4,3 +4,8 @@ test('exact decimal text formatting does not perform floating point calculations
 test('search normalizes wildcard input and bounds query size',()=>{assert.equal(normalizeCatalogSearch('  هاتف  %_  جديد  '),'هاتف جديد');assert.equal(normalizeCatalogSearch('x'.repeat(150)).length,100);});
 
 test('stock indicator uses the database boolean and never assumes availability',()=>{assert.equal(stockLabel(true),'متوفر في المخزون');assert.equal(stockLabel(false),'نفد المخزون');assert.equal(stockLabel(undefined),'التوفر غير مؤكد');assert.equal(stockLabel('true'),'التوفر غير مؤكد');});
+
+import {cleanCart,changeQuantity,cartTotals} from '../apps/mobile/src/lib/cart.ts';
+const id='34050000-0000-4000-8000-000000000030';
+test('cart persists only valid distinct IDs and bounded quantities',()=>{assert.deepEqual(cleanCart([{variantId:id,quantity:2,price:1},{variantId:id,quantity:3},{variantId:'bad',quantity:1}]),[{variantId:id,quantity:2}]);assert.deepEqual(changeQuantity([],id,100),[]);assert.deepEqual(changeQuantity(changeQuantity([],id,2),id,0),[]);});
+test('cart total uses fresh decimal amounts and refuses unavailable or missing products',()=>{const line={variantId:id,quantity:3},offer={variant_id:id,currency_code:'SAR',price_yer:'12500',display_price:'100.01',in_stock:true};const t=cartTotals([line],[offer],'SAR');assert.equal(t.display,'300.03');assert.equal(t.baseYER,'37500');assert.equal(t.complete,true);assert.equal(cartTotals([line],[{...offer,in_stock:false}],'SAR').complete,false);assert.equal(cartTotals([line],[],'SAR').complete,false);assert.equal(cartTotals([line],[offer],'USD').complete,false);});

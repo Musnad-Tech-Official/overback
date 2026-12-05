@@ -21,3 +21,5 @@ User requires real end-to-end business results and adherence to approved require
 Stage 04/05: verified schema now applied to the test Supabase project (20261205221249). Previous CI and database-contract checks passed; live catalog empty and guest write permissions denied. Retired fake business data removed. Current source must pass CI and approved test deployment, then actual authenticated Dashboard CRUD and client read acceptance. Do not treat this as a completed delivery stage.
 
 Stage 06: exact CI-tested inventory candidate activated as migration 20261205224633_stage_06_inventory. RLS and restricted grants verified; no business rows inserted. Mobile reads real stock availability; checkout remains disabled. New code verification, test preview and authenticated Dashboard sample-entry acceptance remain.
+
+Stage 07a: actual persistent cart stores only variant IDs and bounded quantities. Catalog and cart fetch the current regional price and public stock flag; integer decimal totals, no stored authoritative prices. Cart is not a stock reservation; delivery and order placement remain disabled. CI and authenticated business acceptance pending.
