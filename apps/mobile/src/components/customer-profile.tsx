@@ -1,5 +1,6 @@
+import {AppText as Text,AppTextInput as TextInput} from '../theme/typography';
 import {useEffect,useRef,useState} from 'react';
-import {Text,TextInput,Pressable,StyleSheet} from 'react-native';
+import {Pressable,StyleSheet} from 'react-native';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {theme} from '@overback/theme';
 import {useTheme} from '../theme/theme-provider';

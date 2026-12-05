@@ -1,0 +1,17 @@
+import { createContext, useContext, type ReactNode } from 'react';
+import { Text, TextInput, StyleSheet, type TextProps, type TextInputProps } from 'react-native';
+const FontContext = createContext(false);
+export function TypographyProvider({loaded,children}:{loaded:boolean;children:ReactNode}) {
+ return <FontContext.Provider value={loaded}>{children}</FontContext.Provider>;
+}
+export function useAppFont(){return useContext(FontContext)?'Tajawal_400Regular':undefined;}
+export function AppText({style,...props}:TextProps){
+ const loaded=useContext(FontContext);
+ const weight=StyleSheet.flatten(style)?.fontWeight;
+ const bold=weight==='bold'||Number(weight)>=600;
+ return <Text {...props} style={[style,loaded?{fontFamily:bold?'Tajawal_700Bold':'Tajawal_400Regular',fontWeight:'normal'}:undefined]}/>;
+}
+export function AppTextInput({style,...props}:TextInputProps){
+ const fontFamily=useAppFont();
+ return <TextInput {...props} style={[style,fontFamily?{fontFamily}:undefined]}/>;
+}

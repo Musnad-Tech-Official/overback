@@ -166,37 +166,6 @@ jobs:
             (async()=>{
               await post(header + (rc === "0" ? "\nChecks completed for the stated mode." : "\nBounded, redacted log excerpt:\n\n" + fence + "text\n" + safeLog + "\n" + fence));
               if (captureError) { process.exitCode = 1; return; }
-              // Transfer only fixed, non-secret build inputs to this same private PR.
-              // The producer has no reporting or deployment context. Never read env files or execute artifacts.
-              if (rc === "0" && mode === "design-system-pilot") {
-                const names = ["pnpm-lock.yaml","pnpm-workspace.yaml","mobile-app.json","mobile-package.json","dashboard-package.json","lock-blob","source-commit"];
-                const crypto = require("node:crypto");
-                const files = {};
-                for (const name of names) {
-                  const value = read("candidate/"+name, name==="pnpm-lock.yaml"?600000:24000);
-                  if (!value.trim()) throw new Error("Empty candidate input: "+name);
-                  if (/(?:github_pat_|gh[pousr]_|sb_secret_|sk_live_|AIza)[A-Za-z0-9_-]{12,}|https?:\/\/[^/\s]+:[^/\s]+@|(?:_authToken|npmAuthToken|password|privateKey)\s*[:=]/i.test(value))
-                    throw new Error("Potential credential in candidate: "+name);
-                  files[name]=value;
-                }
-                if (files["source-commit"].trim()!==sha) throw new Error("Candidate source mismatch");
-                const lock = files["pnpm-lock.yaml"];
-                if (!/^lockfileVersion:/m.test(lock)) throw new Error("Invalid lockfile");
-                const blob = crypto.createHash("sha1").update("blob "+Buffer.byteLength(lock)+"\0").update(lock).digest("hex");
-                if (blob!==files["lock-blob"].trim()) throw new Error("Candidate lock hash mismatch");
-                if (JSON.parse(files["mobile-package.json"]).name!=="@overback/app" ||
-                    JSON.parse(files["dashboard-package.json"]).name!=="@overback/dashboard")
-                  throw new Error("Unexpected candidate manifests");
-                JSON.parse(files["mobile-app.json"]);
-                const payload=Buffer.from(JSON.stringify(files),"utf8").toString("base64");
-                if (payload.length>900000) throw new Error("Candidate exceeds transfer limit");
-                const digest=crypto.createHash("sha256").update(payload).digest("hex");
-                const size=40000;
-                const count=Math.ceil(payload.length/size);
-                for(let i=0;i<count;i++){
-                  await post("Overback design-candidate v1 "+sha+" "+digest+" "+(i+1)+"/"+count+"\n"+payload.slice(i*size,(i+1)*size));
-                }
-              }
             })().catch(e=>{ console.error(e.message); process.exitCode=1; });
             '
 
@@ -224,54 +193,6 @@ jobs:
           path: /tmp/overback-vercel-urls
           destination: preview-urls
 
-  design-system-pilot:
-    docker:
-      - image: cimg/node:24.22.0
-    resource_class: medium
-    environment:
-      CI: "true"
-      EXPO_NO_TELEMETRY: "1"
-      NEXT_TELEMETRY_DISABLED: "1"
-    steps:
-      - checkout
-      - run:
-          name: Resolve and build isolated NativeWind and dashboard candidate
-          no_output_timeout: 20m
-          command: |
-            set -euo pipefail
-            umask 077
-            mkdir -p /tmp/overback-design-report /tmp/overback-design-pilot
-            printf '%s\n' "Install pinned pnpm" > /tmp/overback-design-report/stage
-            log="$(mktemp)"
-            rc=0
-            (
-              set -euo pipefail
-              npm install --global --prefix "$HOME/.overback-ci-tools" --no-audit --no-fund pnpm@12.26.0
-              export PATH="$HOME/.overback-ci-tools/bin:$PATH"
-              test "$(pnpm --version)" = "12.26.0"
-              bash scripts/design-system-pilot.sh
-            ) > "$log" 2>&1 || rc=$?
-            printf '%s\n' "$rc" > /tmp/overback-design-report/exit-code
-            git rev-parse HEAD > /tmp/overback-design-report/sha
-            printf '%s\n' "${CIRCLE_BUILD_URL:-}" > /tmp/overback-design-report/job-url
-            tail -c 100000 "$log" > /tmp/overback-design-report/log.txt
-            mkdir -p /tmp/overback-design-workspace/pilot
-            cp /tmp/overback-design-report/* /tmp/overback-design-workspace/pilot/
-            if [ "$rc" -eq 0 ]; then
-              mkdir -p /tmp/overback-design-workspace/pilot/candidate
-              cp /tmp/overback-design-pilot/{pnpm-lock.yaml,pnpm-workspace.yaml,mobile-app.json,mobile-package.json,dashboard-package.json,lock-blob,source-commit} /tmp/overback-design-workspace/pilot/candidate/
-            fi
-            rm -f "$log"
-      - persist_to_workspace:
-          root: /tmp/overback-design-workspace
-          paths:
-            - pilot
-      - store_artifacts:
-          path: /tmp/overback-design-pilot
-          destination: design-candidate
-      - run:
-          name: Preserve pilot exit status
-          command: exit "$(cat /tmp/overback-design-report/exit-code)"
 
 workflows:
   verify:
@@ -300,22 +221,6 @@ workflows:
           context: OVERBACK_VERCEL_DEPLOY
           requires:
             - approve-overback-preview
-          filters:
-            branches:
-              only: feat/03-auth-rbac
-      - design-system-pilot:
-          filters:
-            branches:
-              only: feat/03-auth-rbac
-      - report-to-github:
-          name: report-design-pilot
-          mode: design-system-pilot
-          subdirectory: pilot/
-          context: GITHUB_REPORT_TOKEN
-          requires:
-            - design-system-pilot:
-                - success
-                - failed
           filters:
             branches:
               only: feat/03-auth-rbac

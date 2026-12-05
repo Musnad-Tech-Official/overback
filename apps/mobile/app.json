@@ -6,7 +6,8 @@
     "scheme": "overback",
     "userInterfaceStyle": "automatic",
     "plugins": [
-      "expo-router"
+      "expo-router",
+      "expo-font"
     ],
     "ios": {
       "bundleIdentifier": "com.musnadtech.overback"

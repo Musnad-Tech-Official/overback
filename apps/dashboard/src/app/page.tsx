@@ -1,3 +1,5 @@
+import {Button} from '../components/ui/button';
+import {ThemeSwitch} from '../components/theme-switch';
 import { hasAuthConfig, serverAuth } from '../lib/server-auth';
 import { login, logout } from './actions';
 import { resolveStaffAccess, staffRoleLabels } from '../lib/staff-access';
@@ -5,13 +7,13 @@ export const dynamic = 'force-dynamic';
 
 export default async function Home({searchParams}:{searchParams:Promise<{status?:string|string[]}>}) {
   const {status} = await searchParams;
-  if (!hasAuthConfig()) return <main><section><span className="brand">overback</span><h1>لوحة إدارة أوفر باك</h1><p>إعداد الاتصال غير مكتمل.</p></section></main>;
+  if (!hasAuthConfig()) return <main><section><span className="brand">overback</span><ThemeSwitch/><h1>لوحة إدارة أوفر باك</h1><p>إعداد الاتصال غير مكتمل.</p></section></main>;
   const client = await serverAuth();
   const access = await resolveStaffAccess(client);
-  return <main><section><span className="brand">overback</span><h1>لوحة إدارة أوفر باك</h1>
-    {access.kind==='allowed' ? <><p>أهلاً بك. دورك: {staffRoleLabels[access.role]}</p>{access.role==='owner'&&<p><a href="/staff">إدارة الموظفين وسجل التدقيق</a></p>}<p>بقية وحدات الإدارة قيد التنفيذ.</p><form action={logout}><button>تسجيل الخروج</button></form></> :
-    access.kind==='denied' ? <><p role="alert">هذا الحساب غير مخول للوصول إلى لوحة الإدارة.</p><form action={logout}><button>تسجيل الخروج</button></form></> :
-    <form action={login}><label>البريد الإلكتروني<input type="email" name="email" required maxLength={254} autoComplete="email" dir="ltr"/></label><label>كلمة المرور<input type="password" name="password" required maxLength={1024} autoComplete="current-password" dir="ltr"/></label><button>تسجيل الدخول</button></form>}
+  return <main><section><span className="brand">overback</span><ThemeSwitch/><h1>لوحة إدارة أوفر باك</h1>
+    {access.kind==='allowed' ? <><p>أهلاً بك. دورك: {staffRoleLabels[access.role]}</p>{access.role==='owner'&&<p><a href="/staff">إدارة الموظفين وسجل التدقيق</a></p>}<p>بقية وحدات الإدارة قيد التنفيذ.</p><form action={logout}><Button type="submit">تسجيل الخروج</Button></form></> :
+    access.kind==='denied' ? <><p role="alert">هذا الحساب غير مخول للوصول إلى لوحة الإدارة.</p><form action={logout}><Button type="submit">تسجيل الخروج</Button></form></> :
+    <form action={login}><label>البريد الإلكتروني<input type="email" name="email" required maxLength={254} autoComplete="email" dir="ltr"/></label><label>كلمة المرور<input type="password" name="password" required maxLength={1024} autoComplete="current-password" dir="ltr"/></label><Button type="submit">تسجيل الدخول</Button></form>}
     {access.kind==='signed-out' && <p><a href="/recover">نسيت كلمة المرور؟</a></p>}
     {status==='invalid'&&<p role="alert">تعذر تسجيل الدخول. تحقق من بيانات الحساب.</p>}
     {status==='denied'&&<p role="alert">الحساب غير مخول للوصول إلى لوحة الإدارة.</p>}

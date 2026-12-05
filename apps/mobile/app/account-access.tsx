@@ -1,5 +1,6 @@
+import {AppText as Text,AppTextInput as TextInput} from '../src/theme/typography';
 import { useState,useRef } from 'react';
-import { View,Text,TextInput,Pressable,StyleSheet,ScrollView } from 'react-native';
+import { View,Pressable,StyleSheet,ScrollView } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Link } from 'expo-router';
 import { theme } from '@overback/theme';
