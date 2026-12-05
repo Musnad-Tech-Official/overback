@@ -2,7 +2,8 @@ import {ToastProvider} from '../src/components/overlays';
 import '../global.css';
 import {useFonts,Tajawal_400Regular,Tajawal_700Bold} from '@expo-google-fonts/tajawal';
 import {TypographyProvider} from '../src/theme/typography';
-import {View} from 'react-native';
+import {View,Platform} from 'react-native';
+import * as SplashScreen from 'expo-splash-screen';
 import {BrandMark} from '../src/components/brand';
 import {theme} from '@overback/theme';
 import { useEffect } from 'react';
@@ -12,17 +13,22 @@ import { ThemeProvider,useTheme } from '../src/theme/theme-provider';
 import {attachAuthRefresh,getAuthClient} from '../src/lib/auth-client';
 import {hydrateIntro,useIntroStore,useAuthStore} from '../src/state/app-state';
 import {routePolicy} from '../src/state/route-policy';
+// Call in module scope before React mounts, per Expo's native splash API.
+if(Platform.OS!=='web')void SplashScreen.preventAutoHideAsync().catch(()=>{});
 function AppNavigator(){
  const {mode,colors}=useTheme();
  const hydrated=useIntroStore(s=>s.hydrated),completed=useIntroStore(s=>s.completed),ready=useAuthStore(s=>s.ready),session=useAuthStore(s=>s.session);
  const policy=routePolicy(hydrated,completed,ready,!!session);
+ useEffect(()=>{if(Platform.OS==='web'||!hydrated)return;const frame=requestAnimationFrame(()=>{void SplashScreen.hideAsync().catch(()=>{});});return ()=>cancelAnimationFrame(frame);},[hydrated]);
  return <View style={{flex:1}}><StatusBar style={mode==='dark'?'light':'dark'}/><Stack screenOptions={{headerShown:false,contentStyle:{backgroundColor:colors.background}}}>
- <Stack.Protected guard={policy.shop} redirectTo="/onboarding"><Stack.Screen name="index"/>
+ <Stack.Screen name="index"/>
+ <Stack.Protected guard={policy.shop} redirectTo="/onboarding">
  <Stack.Protected guard={policy.guest} redirectTo="/account"><Stack.Screen name="login"/><Stack.Screen name="account-access"/></Stack.Protected>
  <Stack.Protected guard={policy.account} redirectTo="/login"><Stack.Screen name="account"/></Stack.Protected>
  </Stack.Protected>
  <Stack.Protected guard={policy.onboarding} redirectTo="/"><Stack.Screen name="onboarding"/></Stack.Protected>
  <Stack.Screen name="design-gallery"/>
+ <Stack.Screen name="onboarding-preview"/>
  </Stack>{!hydrated&&<View style={{position:'absolute',top:0,bottom:0,left:0,right:0,backgroundColor:theme.brand.primary,alignItems:'center',justifyContent:'center'}}><BrandMark size={120} inverse/></View>}</View>;
 }
 export default function RootLayout() {

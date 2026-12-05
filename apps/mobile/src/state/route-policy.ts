@@ -7,3 +7,6 @@ export function routePolicy(hydrated:boolean,completed:boolean,authReady:boolean
   account:!authReady||hasSession
  };
 }
+
+/** The always-registered index route explicitly enters onboarding on first launch. */
+export function shouldShowOnboarding(hydrated:boolean,completed:boolean){return hydrated&&!completed;}

@@ -57,6 +57,7 @@ jobs:
               run_stage "Check deployment script syntax" bash -n scripts/deploy-vercel-preview.sh || return $?
               run_stage "Build dashboard and Expo Web" pnpm build || return $?
               run_stage "Arabic static web document regression" node --test scripts/web-document.test.mjs || return $?
+              run_stage "Native splash prebuild regression" bash scripts/verify-native-splash.sh || return $?
               return 0
             }
             rc=0
@@ -198,36 +199,10 @@ jobs:
           destination: preview-urls
 
 
-  native-splash-candidate:
-    docker:
-      - image: cimg/node:24.22.0
-    resource_class: medium
-    environment:
-      CI: "true"
-      EXPO_NO_TELEMETRY: "1"
-    steps:
-      - checkout
-      - run:
-          name: Resolve and validate Expo native splash
-          no_output_timeout: 15m
-          command: |
-            set -euo pipefail
-            npm install --global --prefix "$HOME/.overback-ci-tools" --no-audit --no-fund pnpm@12.26.0
-            export PATH="$HOME/.overback-ci-tools/bin:$PATH"
-            bash scripts/native-splash-candidate.sh
-      - store_artifacts:
-          path: /tmp/overback-splash
-          destination: native-splash-candidate
 
 workflows:
   verify:
     jobs:
-      - native-splash-candidate:
-          requires:
-            - verify
-          filters:
-            branches:
-              only: feat/03-auth-rbac
       - verify:
           filters:
             branches:

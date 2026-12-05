@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
 import {resolve} from 'node:path';
 const dist=resolve('apps/mobile/dist');
-for(const route of ['index','login','account-access','account','onboarding','design-gallery']){
+for(const route of ['index','login','account-access','account','onboarding','onboarding-preview','design-gallery']){
  test('Arabic web document preserves Expo resources: '+route,()=>{
   const candidates=[resolve(dist,route+'.html'),resolve(dist,route,'index.html')];
   const path=candidates.find(existsSync);

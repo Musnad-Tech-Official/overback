@@ -7,7 +7,20 @@
     "userInterfaceStyle": "automatic",
     "plugins": [
       "expo-router",
-      "expo-font"
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/brand/splash-icon.png",
+          "imageWidth": 180,
+          "resizeMode": "contain",
+          "backgroundColor": "#673DE6",
+          "dark": {
+            "image": "./assets/brand/splash-icon.png",
+            "backgroundColor": "#673DE6"
+          }
+        }
+      ]
     ],
     "ios": {
       "bundleIdentifier": "com.musnadtech.overback"
