@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {theme,resolveTheme} from '../packages/theme/index.ts';
+import {theme,resolveTheme,productGridLayout} from '../packages/theme/index.ts';
 test('system and explicit preferences resolve consistently',()=>{
  for(const [p,s,r] of [['system','dark','dark'],['system','light','light'],['system',null,'light'],['light','dark','light'],['dark','light','dark']])assert.equal(resolveTheme(p,s),r);
 });
@@ -18,4 +18,11 @@ test('text contrast meets WCAG AA for core and semantic tokens',()=>{
  const pairs=[[theme.brand.onPrimary,theme.brand.primary],[theme.brand.ink,theme.brand.accent]];
  for(const p of [theme.light,theme.dark])pairs.push([p.text,p.background],[p.text,p.surface],[p.muted,p.background],[p.muted,p.surface],[p.link,p.background],[p.link,p.surface],[p.success,p.successSurface],[p.danger,p.dangerSurface],[p.warning,p.warningSurface],[p.info,p.infoSurface]);
  for(const [fg,bg] of pairs)assert.ok(ratio(fg,bg)>=4.5,fg+' on '+bg+' contrast '+ratio(fg,bg));
+});
+
+test('product grid fits the available container on narrow phones, tablets and desktops',()=>{
+ for(const [width,columns] of [[0,1],[288,1],[328,1],[358,2],[618,3],[736,3],[968,4],[1160,4],[1600,4]]){
+ const grid=productGridLayout(width);assert.equal(grid.columns,columns);assert.ok(grid.itemWidth>=0);assert.ok(grid.columns*grid.itemWidth+(grid.columns-1)*grid.gap<=Math.min(width,1160));if(columns>1)assert.ok(grid.itemWidth>=160);
+ }
+ assert.equal(productGridLayout(-1).itemWidth,0);assert.equal(productGridLayout(NaN).itemWidth,0);
 });

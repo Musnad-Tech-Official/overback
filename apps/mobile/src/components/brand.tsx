@@ -11,7 +11,7 @@ export function BrandMark({size=56,inverse=false}:{size?:number;inverse?:boolean
  <Path d={brandMark.check} stroke={theme.brand.accent} strokeWidth={11} strokeLinecap="round" strokeLinejoin="round" fill="none"/>
  </Svg>;
 }
-export function Brand({inverse=false,style}:{inverse?:boolean;style?:ViewStyle}){
- const {colors}=useTheme();const color=inverse?theme.brand.onPrimary:colors.text;
- return <View style={[{flexDirection:'row-reverse',alignItems:'center',gap:10},style]}><BrandMark inverse={inverse}/><View><AppText style={{color,fontSize:26,fontWeight:'700',lineHeight:31,textAlign:'right'}}>أوفر باك</AppText><AppText style={{color,fontSize:16,fontWeight:'700',lineHeight:20,textAlign:'right'}}>overback</AppText></View></View>;
+export function Brand({inverse=false,compact=false,style}:{inverse?:boolean;compact?:boolean;style?:ViewStyle}){
+ const {colors,mode}=useTheme();const color=inverse?theme.brand.onPrimary:colors.text;
+ return <View style={[{flexDirection:'row-reverse',alignItems:'center',gap:compact?6:10,minWidth:0},style]}><BrandMark inverse={inverse||mode==='dark'} size={compact?40:56}/><View style={{flexShrink:1,minWidth:0}}><AppText numberOfLines={1} style={{color,fontSize:compact?19:26,fontWeight:'700',lineHeight:compact?24:31,textAlign:'right'}}>أوفر باك</AppText><AppText numberOfLines={1} style={{color,fontSize:compact?12:16,fontWeight:'700',lineHeight:compact?16:20,textAlign:'right'}}>overback</AppText></View></View>;
 }
