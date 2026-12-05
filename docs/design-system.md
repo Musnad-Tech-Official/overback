@@ -12,3 +12,6 @@ The approved concept is a shopping bag with a lime check, purple #673DE6, lime #
 
 ## Current batch
 Vector identity, app mark, shared runtime brand, semantic status palette, initial chips, quantity stepper, status badges and skeletons. Apply brand on home/auth/admin. Native splash/plugin, remaining components and visual QA are still pending. No database changes.
+
+## Storefront foundations
+Native launcher assets, adaptive foreground/monochrome and favicon are committed and referenced from Expo config. Splash image exists; native splash plugin is not installed yet. Shared SVG line icon set, RTL five-tab navigation, search field, controlled product card, and empty-state component are ready for integration. Product cards receive actual data and callbacks; no fixture catalog is wired into the live app. Dashboard gains reusable Table, Skeleton and EmptyState. Build and visual/device validation remain mandatory.
