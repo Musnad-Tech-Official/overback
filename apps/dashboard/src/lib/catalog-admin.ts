@@ -1,7 +1,7 @@
-export const sections=['regions','currencies','rates','categories','products','variants','prices'] as const;
+export const sections=['regions','currencies','rates','categories','products','variants','prices','delivery'] as const;
 export type Section=typeof sections[number];
-export const tables:Record<Section,string>={regions:'pricing_regions',currencies:'currencies',rates:'current_exchange_rates',categories:'catalog_categories',products:'catalog_products',variants:'catalog_variants',prices:'catalog_prices'};
-export const sectionLabels:Record<Section,string>={regions:'مناطق التسعير',currencies:'العملات',rates:'أسعار الصرف',categories:'التصنيفات',products:'المنتجات',variants:'المتغيرات',prices:'أسعار البيع'};
+export const tables:Record<Section,string>={regions:'pricing_regions',currencies:'currencies',rates:'current_exchange_rates',categories:'catalog_categories',products:'catalog_products',variants:'catalog_variants',prices:'catalog_prices',delivery:'delivery_areas'};
+export const sectionLabels:Record<Section,string>={regions:'مناطق التسعير',currencies:'العملات',rates:'أسعار الصرف',categories:'التصنيفات',products:'المنتجات',variants:'المتغيرات',prices:'أسعار البيع',delivery:'مناطق ورسوم التوصيل'};
 export function sectionOf(value:unknown):Section{return sections.includes(value as Section)?value as Section:'products';}
 export function canManageCatalog(role:string){return role==='owner'||role==='admin';}
 export function validId(value:string){return /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(value);}
@@ -19,6 +19,10 @@ export function parseCatalogMutation(form:FormData):Mutation|null{
  if(section==='regions'){
   const code=get('code');if(!text(name,100)||!validActive||(!id&&!/^[a-z][a-z0-9_-]{1,39}$/.test(code)))return null;
   return {table,key:idKey,values:{name_ar:name,active,...(!id?{code}:{})}};
+ }
+ if(section==='delivery'){
+  const region_id=get('region_id'),fee=get('fee_yer');if(!validId(region_id)||!text(name,100)||!validActive||!/^\d{1,12}$/.test(fee))return null;
+  return {table,key:idKey,values:{name_ar:name,fee_yer:fee,active,...(!id?{region_id}:{})}};
  }
  if(section==='currencies'){
   const code=get('currency_code');if(!['YER','SAR','USD'].includes(code)||!validActive||(code==='YER'&&!active))return null;

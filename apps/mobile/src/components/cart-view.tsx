@@ -10,6 +10,7 @@ import {AppText} from '../theme/typography';
 import {Surface,SectionHeading} from './store-layout';
 import {EmptyState} from './storefront';
 import {Button} from './ui';
+import {CheckoutQuote} from './checkout-quote';
 export function CartView({client,regionId,currency,regionName,chooseRegion,continueShopping,signIn,signedIn}:{client:SupabaseClient|null;regionId:string|null;currency:Currency;regionName?:string;chooseRegion:()=>void;continueShopping:()=>void;signIn:()=>void;signedIn:boolean}){
  const {colors}=useTheme();const {lines,hydrated,setQuantity}=useCartState();
  const [retry,setRetry]=useState(0),[result,setResult]=useState<{key:string;offers:Offer[];error:boolean}|null>(null);
@@ -40,6 +41,7 @@ export function CartView({client,regionId,currency,regionName,chooseRegion,conti
  <Surface><SectionHeading title="ملخص السلة"/>{totals.complete?label('إجمالي المنتجات: '+formatCatalogPrice(totals.display,currency)):label('لا يمكن حساب الإجمالي حتى تصبح كل المنتجات متاحة وتُحدّث الأسعار.')}
  {label('الإجمالي لا يشمل التوصيل. الكميات غير محجوزة بعد؛ يتم تأكيدها عند تفعيل الطلب.')}
  <Button label="تحديث الأسعار" variant="secondary" disabled={!regionId||!current} onPress={()=>setRetry(n=>n+1)}/>
- {!signedIn?<Button label="تسجيل الدخول" onPress={signIn}/>:<Button label="إتمام الطلب — قريباً" disabled/>}</Surface>
+ {!signedIn?<Button label="تسجيل الدخول" onPress={signIn}/>:null}</Surface>
+ {signedIn&&regionId&&totals.complete&&<CheckoutQuote key={regionId} regionId={regionId} currency={currency} lines={lines}/>}
  </>;
 }

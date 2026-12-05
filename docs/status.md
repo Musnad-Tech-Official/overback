@@ -23,3 +23,5 @@ Stage 04/05: verified schema now applied to the test Supabase project (202612052
 Stage 06: exact CI-tested inventory candidate activated as migration 20261205224633_stage_06_inventory. RLS and restricted grants verified; no business rows inserted. Mobile reads real stock availability; checkout remains disabled. New code verification, test preview and authenticated Dashboard sample-entry acceptance remain.
 
 Stage 07a: actual persistent cart stores only variant IDs and bounded quantities. Catalog and cart fetch the current regional price and public stock flag; integer decimal totals, no stored authoritative prices. Cart is not a stock reservation; delivery and order placement remain disabled. CI and authenticated business acceptance pending.
+
+Stage 08 candidate: delivery areas linked to price zones, independent fees, own-address RLS and authenticated server quote with exact prices, FX and non-expired quantity check. Dashboard delivery management and mobile address/quote form added. Not activated; reservation/expiry/order lifecycle not implemented. CI and actual UI acceptance pending.
