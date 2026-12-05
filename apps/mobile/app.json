@@ -13,11 +13,18 @@
       "bundleIdentifier": "com.musnadtech.overback"
     },
     "android": {
-      "package": "com.musnadtech.overback"
+      "package": "com.musnadtech.overback",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/brand/adaptive-icon.png",
+        "monochromeImage": "./assets/brand/adaptive-monochrome.png",
+        "backgroundColor": "#673DE6"
+      }
     },
     "web": {
       "bundler": "metro",
-      "output": "static"
-    }
+      "output": "static",
+      "favicon": "./assets/brand/favicon.png"
+    },
+    "icon": "./assets/brand/icon.png"
   }
 }
