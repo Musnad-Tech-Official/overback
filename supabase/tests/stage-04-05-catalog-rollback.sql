@@ -32,3 +32,38 @@ do $test$ begin
  if found then raise exception 'customer price update allowed';end if;
 end $test$;
 reset role;
+
+
+-- Positive staff access uses a local-only confirmed user/session, with no remote Auth users.
+insert into auth.users(id,email,email_confirmed_at,is_anonymous)
+ values('34050000-0000-4000-8000-000000000090','catalog-qa@example.invalid',now(),false);
+insert into auth.sessions(id,user_id)
+ values('34050000-0000-4000-8000-000000000091','34050000-0000-4000-8000-000000000090');
+insert into public.staff_memberships(user_id,role,active)
+ values('34050000-0000-4000-8000-000000000090','admin',true);
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
+do $test$ begin
+ if not overback_private.catalog_manager() then raise exception 'confirmed active admin denied';end if;
+ update public.currencies set enabled=true where code='SAR';
+ if not found then raise exception 'currency enable denied';end if;
+ insert into public.current_exchange_rates(region_id,currency_code,yer_per_unit)
+ values('34050000-0000-4000-8000-000000000001','SAR',100);
+ if (select display_price from public.catalog_offers where variant_id='34050000-0000-4000-8000-000000000030' and currency_code='SAR') is distinct from '125.00' then raise exception 'wrong FX quote';end if;
+ update public.current_exchange_rates set yer_per_unit=125 where region_id='34050000-0000-4000-8000-000000000001' and currency_code='SAR';
+ if (select display_price from public.catalog_offers where variant_id='34050000-0000-4000-8000-000000000030' and currency_code='SAR') is distinct from '100.00' then raise exception 'wrong revised quote';end if;
+ begin perform count(*) from overback_private.exchange_rate_history;raise exception 'direct historical rate access allowed';exception when insufficient_privilege then null;end;
+ begin delete from public.catalog_products where id='34050000-0000-4000-8000-000000000020';raise exception 'hard delete allowed';exception when insufficient_privilege then null;end;
+end $test$;
+reset role;
+do $test$ begin
+ if (select count(*) from overback_private.exchange_rate_history where region_id='34050000-0000-4000-8000-000000000001' and currency_code='SAR')<>2 then raise exception 'rate history not append-only';end if;
+end $test$;
+update public.staff_memberships set active=false where user_id='34050000-0000-4000-8000-000000000090';
+set local role authenticated;
+do $test$ begin
+ if overback_private.catalog_manager() then raise exception 'disabled membership retained access';end if;
+ update public.catalog_prices set price_yer=2 where variant_id='34050000-0000-4000-8000-000000000030';
+ if found then raise exception 'disabled admin price update allowed';end if;
+end $test$;
+reset role;

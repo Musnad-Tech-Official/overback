@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+# Strictly local CI only. Never use a project/database URL from the environment.
+export PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGDATABASE=overback_qa PGPASSWORD=overback_local_qa
+if ! command -v psql >/dev/null; then
+ sudo apt-get update -qq
+ sudo apt-get install -y -qq --no-install-recommends postgresql-client
+fi
+for i in $(seq 1 30); do
+ if pg_isready -q; then break;fi
+ sleep 1
+done
+pg_isready -q
+psql -X -v ON_ERROR_STOP=1 -c 'begin' \
+ -f supabase/tests/catalog-local-bootstrap.sql \
+ -f supabase/migrations/20261204204818_stage_03_auth_profiles_staff_rls.sql \
+ -f supabase/migrations/20261205123655_stage_03_owner_staff_management_audit.sql \
+ -f supabase/proposals/stage-04-05-catalog.sql \
+ -f supabase/tests/stage-04-05-catalog-rollback.sql \
+ -c 'rollback'
+echo 'Local PostgreSQL catalog RLS and pricing checks passed; rolled back.'
