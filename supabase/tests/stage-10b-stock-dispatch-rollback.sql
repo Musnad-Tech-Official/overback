@@ -5,6 +5,7 @@ set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
 do $$declare o uuid;begin
  select order_id into strict o from qa_transfers;
+ begin perform public.overback_dispatch_queue('ready_for_dispatch',0);raise exception 'sales read warehouse queue';exception when insufficient_privilege then null;end;
  begin perform public.overback_dispatch_order(o);raise exception 'sales issued stock';exception when insufficient_privilege then null;end;
 end$$;
 reset role;
@@ -13,6 +14,7 @@ set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
 do $$declare o uuid;begin
  select order_id into strict o from qa_transfers;
+ if not exists(select 1 from jsonb_array_elements(public.overback_dispatch_queue('ready_for_dispatch',0)) q where q->>'order_id'=o::text and (q->>'courier_available')::boolean and not(q ? 'address_snapshot') and not(q ? 'customer_id') and not(q ? 'quote')) then raise exception 'warehouse queue missing or leaked data';end if;
  if public.overback_dispatch_order(o)<>'out_for_delivery' then raise exception 'dispatch failed';end if;
  if public.overback_dispatch_order(o)<>'out_for_delivery' then raise exception 'dispatch retry failed';end if;
 end$$;

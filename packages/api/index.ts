@@ -1,6 +1,6 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import type {Currency,CartLine} from '@overback/types';
-import {courierOptionSchema,preparationActionSchema,deliveryAssignmentSchema,paymentDestinationSchema,transferViewSchema,transferStatusSchema,transferReviewSchema,homeBannerSchema,productContentSchema,deliveryAreaFeeSchema,orderViewSchema,codOrderStatusSchema,orderActionSchema,checkoutHoldSchema,categorySchema,regionSchema,currencyOptionSchema,offerSchema,currencySchema,deliveryAreaSchema,customerAddressSchema,addressInputSchema,quoteSchema,checkoutLinesSchema,idSchema} from '@overback/validation';
+import {dispatchStatusSchema,dispatchQueueRowSchema,dispatchActionSchema,courierOptionSchema,preparationActionSchema,deliveryAssignmentSchema,paymentDestinationSchema,transferViewSchema,transferStatusSchema,transferReviewSchema,homeBannerSchema,productContentSchema,deliveryAreaFeeSchema,orderViewSchema,codOrderStatusSchema,orderActionSchema,checkoutHoldSchema,categorySchema,regionSchema,currencyOptionSchema,offerSchema,currencySchema,deliveryAreaSchema,customerAddressSchema,addressInputSchema,quoteSchema,checkoutLinesSchema,idSchema} from '@overback/validation';
 export const PAGE_SIZE=24;
 export const OFFER_FIELDS='variant_id,product_id,category_id,category_name,product_name,variant_name,description,image_url,region_id,currency_code,price_yer,display_price,rate_id,in_stock';
 export const catalogKeys={meta:['catalog','meta'] as const,rates:(region:string|null)=>['catalog','rates',region] as const,offers:(options:unknown)=>['catalog','offers',options] as const,cart:(region:string|null,currency:Currency,ids:string[])=>['catalog','cart',region,currency,ids] as const};
@@ -73,7 +73,7 @@ export async function changeOrder(client:SupabaseClient,orderId:string,action:'c
 }
 
 export const orderKeys={own:(userId:string)=>['orders','own',userId] as const,hold:(userId:string)=>['checkout','hold',userId] as const};
-export const orderStatusLabels={pending_confirmation:'بانتظار التأكيد',confirmed:'تم التأكيد',preparing:'جاري التجهيز',ready_for_dispatch:'جاهز للشحن',cancelled:'ملغي'} as const;
+export const orderStatusLabels={pending_confirmation:'بانتظار التأكيد',confirmed:'تم التأكيد',preparing:'جاري التجهيز',ready_for_dispatch:'جاهز للشحن',out_for_delivery:'مع المندوب',returned_to_warehouse:'عاد للمخزن',cancelled:'ملغي'} as const;
 export async function loadOrders(client:SupabaseClient,options:{userId?:string;page:number;status?:ReturnType<typeof codOrderStatusSchema.parse>},signal?:AbortSignal){
  const page=Math.max(0,Math.min(10000,Math.trunc(options.page)));
  const size=20;
@@ -151,3 +151,6 @@ export async function receiptPresent(client:SupabaseClient,orderId:string,signal
 export async function listCouriers(client:SupabaseClient){const {data,error}=await client.rpc('overback_list_couriers');if(error)throw error;return courierOptionSchema.array().parse(data??[])}
 export async function loadAssignments(client:SupabaseClient,ids:string[]){if(!ids.length)return [];const {data,error}=await client.from('delivery_assignments').select('order_id,courier_id,assigned_at').in('order_id',idSchema.array().parse(ids));if(error)throw error;return deliveryAssignmentSchema.array().parse(data??[])}
 export async function prepareOrder(client:SupabaseClient,id:string,action:ReturnType<typeof preparationActionSchema.parse>,courier:string|null){const {data,error}=await client.rpc('overback_prepare_order',{p_order:idSchema.parse(id),p_action:preparationActionSchema.parse(action),p_courier:courier?idSchema.parse(courier):null});if(error)throw error;return codOrderStatusSchema.parse(data)}
+
+export async function loadDispatchQueue(client:SupabaseClient,status:ReturnType<typeof dispatchStatusSchema.parse>,page:number){const {data,error}=await client.rpc('overback_dispatch_queue',{p_status:dispatchStatusSchema.parse(status),p_page:Math.max(0,Math.min(10000,Math.trunc(page)))});if(error)throw error;const rows=dispatchQueueRowSchema.array().parse(data);return {rows:rows.slice(0,20),more:rows.length>20}}
+export async function changeDispatch(client:SupabaseClient,input:unknown){const a=dispatchActionSchema.parse(input);const result=a.action==='dispatch'?await client.rpc('overback_dispatch_order',{p_order:a.order_id}):await client.rpc('overback_return_dispatched_order',{p_order:a.order_id,p_reason:a.reason});if(result.error)throw result.error;return dispatchStatusSchema.parse(result.data)}
