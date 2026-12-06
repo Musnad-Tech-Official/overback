@@ -162,3 +162,5 @@ export const manualOrderInputSchema=manualOrderQuoteInputSchema.extend({source:z
 export const customerReturnStatusSchema=z.enum(['requested','approved','rejected','received','refunded']);
 export const customerReturnRowSchema=z.strictObject({id:idSchema,order_id:idSchema,reason:z.string(),currency_code:currencySchema,refund_amount:z.string().regex(/^[0-9]+(\\.[0-9]{1,2})?$/),created_at:z.string(),status:customerReturnStatusSchema,restock:z.boolean().nullable(),refund_account_id:idSchema.nullable()});
 export const returnPolicyInputSchema=z.strictObject({kind:z.enum(['product','category']),target:idSchema,allowed:z.boolean(),days:z.number().int().min(0).max(90),refund_delivery:z.boolean()}).refine(v=>!v.allowed||v.days>0);
+
+export const ownReturnSummarySchema=z.strictObject({order_id:idSchema,return_id:idSchema.nullable(),currency_code:currencySchema,refund_amount:z.string().regex(/^[0-9]+(\\.[0-9]{1,2})?$/).nullable(),status:customerReturnStatusSchema.nullable(),eligible:z.boolean(),review_note:z.string().nullable()}).refine(v=>v.eligible?(!v.return_id&&!v.status&&!!v.refund_amount):v.return_id?!!v.status&&!!v.refund_amount:!v.status&&!v.refund_amount);
