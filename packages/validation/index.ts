@@ -79,7 +79,7 @@ export const dispatchActionSchema=z.discriminatedUnion('action',[z.object({actio
 export const courierQueueRowSchema=z.object({order_id:idSchema,status:z.enum(['out_for_delivery','delivery_failed','delivered','returned_to_warehouse']),area_name:z.string(),recipient:z.string().nullable(),phone:z.string().nullable(),details:z.string().nullable(),payment_method:z.enum(['cash_on_delivery','manual_transfer']),currency_code:currencySchema,due_at_delivery:decimal,collected_amount:decimal.nullable(),settled_at:z.string().nullable(),outcome_note:z.string().nullable(),issued_at:z.string()});
 export const deliveryOutcomeSchema=z.enum(['delivered','delivery_failed']);
 export const deliveryInputSchema=z.object({order_id:idSchema,outcome:deliveryOutcomeSchema,amount:z.string().trim().regex(/^[0-9]{1,24}(\.[0-9]{1,2})?$/),note:z.string().trim().min(3).max(500)});
-export const collectionQueueRowSchema=z.object({order_id:idSchema,courier_id:idSchema,courier_label:z.string(),currency_code:currencySchema,amount:decimal,amount_yer:z.string().regex(/^\d{1,20}(\.\d{1,6})?$/),collected_at:z.string(),received_amount:decimal.nullable(),received_at:z.string().nullable(),note:z.string().nullable()});
+export const collectionQueueRowSchema=z.object({order_id:idSchema,courier_id:idSchema,courier_label:z.string(),currency_code:currencySchema,amount:decimal,amount_yer:z.string().regex(/^\d{1,20}(\.\d{1,6})?$/),collected_at:z.string(),received_amount:decimal.nullable(),received_at:z.string().nullable(),note:z.string().nullable(),receiving_account_label:z.string().nullable().optional()});
 export const settlementInputSchema=z.object({order_id:idSchema,amount:z.string().trim().regex(/^[0-9]{1,24}(\.[0-9]{1,2})?$/),note:z.string().trim().min(3).max(500)});
 
  
@@ -124,3 +124,6 @@ export const financeAccountStateSchema=z.enum(['pending','active','closed']);
 export const financeAccountDetailSchema=financeSubaccountSchema.safeExtend({state:financeAccountStateSchema,original_balance:ledgerSignedDecimal,balance_yer:ledgerSignedDecimal,opening_posted:z.boolean()});
 export const financeDestinationLinkSchema=z.strictObject({id:idSchema,kind:z.enum(['bank','wallet']),provider:z.string(),account_suffix:z.string().max(4),currency_code:currencySchema,region_name:z.string().nullable(),active:z.boolean(),subaccount_id:idSchema.nullable(),account_label:z.string().nullable(),account_state:financeAccountStateSchema.nullable()}).refine(v=>(v.subaccount_id===null)===(v.account_label===null)&&(v.subaccount_id===null)===(v.account_state===null));
 export const financeLinkInputSchema=z.strictObject({destination_id:idSchema,subaccount_id:idSchema});
+
+export const accountedSettlementInputSchema=settlementInputSchema.extend({subaccount_id:idSchema}).strict();
+export const settlementCashOptionsSchema=z.strictObject({enabled:z.boolean(),accounts:z.array(z.strictObject({id:idSchema,label:z.string().min(1),currency_code:currencySchema})).max(151)});
