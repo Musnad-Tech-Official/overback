@@ -41,3 +41,7 @@ Local isolated test covers phone and WhatsApp SAR COD orders, real regional fee/
 ## 12E.4 — staff manual transfer backend
 
 Shared staff order core with optional bank/wallet destination, frozen regional/currency/payment snapshot, active linked finance account and same commercial lock, exact payment-method replay. Staff creator-only screenshot upload and receipt-presence/submit RPC, private existing image-only 2 MiB bucket, no broad receipt read/update/delete grant, same accountant verification and advance journal. Local policy/ledger fixture (no actual image bytes) tests missing proof, upload scope, replay, payment method conflict, sales/customer denial, accountant verification. Candidate; UI, actual storage upload bytes and full paid delivery QA remain. No live rollout.
+
+## 12E.5 — manual transfer dashboard candidate
+
+Optional bank/wallet destination in existing order form, separate resumable screenshot receipt route, same exact order replay and creator-only upload. Server validates JPEG/PNG/WebP signature and 2 MiB limit, immutable private path, recovery via presence check, separate accountant approval. Default-off separate transfer flag; no live upload or full UI QA yet. Next.js server action body limit must be reviewed before enabling 2 MiB uploads. CI required.

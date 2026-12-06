@@ -257,7 +257,7 @@ export async function searchPosProducts(client:SupabaseClient,input:unknown){
 }
 
 export async function requestManualOrderQuote(client:SupabaseClient,input:unknown){const v=manualOrderQuoteInputSchema.parse(input);const {data,error}=await client.rpc('overback_manual_order_quote',{p_id:v.id,p_area:v.area_id,p_currency:v.currency,p_lines:v.lines});if(error)throw error;const q=quoteSchema.parse(data);if(q.address_id!==v.id||q.currency!==v.currency||q.lines.length!==v.lines.length||!v.lines.every(l=>q.lines.some(x=>x.variant_id===l.variant_id&&x.quantity===l.quantity)))throw Error('manual quote mismatch');return q;}
-export async function placeManualOrder(client:SupabaseClient,input:unknown){const v=manualOrderInputSchema.parse(input);const {data,error}=await client.rpc('overback_place_manual_order',{p_id:v.id,p_source:v.source,p_area:v.area_id,p_recipient:v.recipient,p_phone:v.phone,p_details:v.details,p_currency:v.currency,p_lines:v.lines,p_quote:v.quote});if(error)throw error;const id=idSchema.parse(data);if(id!==v.id)throw Error('manual order identity mismatch');return id;}
+export async function placeManualOrder(client:SupabaseClient,input:unknown){const v=manualOrderInputSchema.parse(input);const {data,error}=await client.rpc(v.destination_id?'overback_place_manual_transfer':'overback_place_manual_order',{p_id:v.id,p_source:v.source,p_area:v.area_id,p_recipient:v.recipient,p_phone:v.phone,p_details:v.details,p_currency:v.currency,p_lines:v.lines,p_quote:v.quote,...(v.destination_id?{p_destination:v.destination_id}:{})});if(error)throw error;const id=idSchema.parse(data);if(id!==v.id)throw Error('manual order identity mismatch');return id;}
 
 export async function loadManualDeliveryAreas(client:SupabaseClient){
  const {data,error}=await client.from('delivery_areas').select('id,name_ar,region_id').eq('active',true).order('name_ar').order('id').limit(501);if(error)throw error;
@@ -266,3 +266,6 @@ export async function loadManualDeliveryAreas(client:SupabaseClient){
 export async function findManualOrder(client:SupabaseClient,id:string){
  const key=idSchema.parse(id);const {data,error}=await client.from('customer_orders').select('id,source').eq('id',key).in('source',['phone','whatsapp']).maybeSingle();if(error)throw error;if(!data)return null;return idSchema.parse(data.id);
 }
+
+export async function manualReceiptPresent(client:SupabaseClient,id:string){const {data,error}=await client.rpc('overback_manual_receipt_present',{p_order:idSchema.parse(id)});if(error||typeof data!=='boolean')throw Error('receipt check failed');return data;}
+export async function submitManualTransfer(client:SupabaseClient,id:string,reference:string){const ref=reference.trim();if(!ref||ref.length>120)throw Error('invalid reference');const {data,error}=await client.rpc('overback_submit_manual_transfer',{p_order:idSchema.parse(id),p_reference:ref});if(error)throw error;return transferStatusSchema.parse(data);}
