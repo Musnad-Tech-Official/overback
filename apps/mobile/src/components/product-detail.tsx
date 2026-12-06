@@ -30,7 +30,7 @@ export function ProductDetail({initial,client,regionName,favorites,onFavorite,on
  const header=<View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',padding:12,gap:12,backgroundColor:colors.surface}}><IconAction icon="close" label="إغلاق تفاصيل المنتج" onPress={onClose}/><AppText style={{color:colors.text,fontWeight:'700',fontSize:18,flex:1,textAlign:'right'}}>تفاصيل المنتج</AppText><IconAction icon="cart" label="فتح السلة" onPress={onCart}/></View>;
  const footer=<View style={{padding:12,borderTopWidth:1,borderColor:colors.border,gap:8,backgroundColor:colors.surface}}>
  <View style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}><AppText style={{color:colors.text,fontWeight:'700',fontSize:18}}>{subtotal?.complete?formatCatalogPrice(subtotal.display,display.currency_code):'—'}</AppText>{text('الإجمالي للكمية المختارة')}</View>
- <View style={{flexDirection:'row-reverse',gap:8}}><View style={{flex:1}}><Button label="إضافة إلى السلة" disabled={!canAdd} onPress={()=>add()}/></View><View style={{flex:1}}><Button label="شراء الآن" variant="secondary" disabled={!canAdd} onPress={()=>add(true)}/></View></View>
+ <View style={{flexDirection:'row-reverse',gap:8}}><View style={{flex:1}}><Button label="إضافة إلى السلة" disabled={!canAdd} onPress={()=>add()}/></View><View style={{flex:1}}><Button label="أضف وتابع" variant="secondary" disabled={!canAdd} onPress={()=>add(true)}/></View></View>
  </View>;
  return <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}><StoreLayout header={header} footer={footer}>
  <View style={{flexDirection:width>=850?'row-reverse':'column',gap:12}}>
