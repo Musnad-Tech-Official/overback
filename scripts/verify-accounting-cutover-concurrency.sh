@@ -201,3 +201,10 @@ do $$declare s overback_private.pos_sales%rowtype;b record;begin
 end$$;
 SQL
 echo 'POS race passed: exact retry posted once; competing POS and online holds rejected; stock and ledger reconciled.'
+
+# Commit the same full lifecycle on the disposable local database after the race.
+psql -X -v ON_ERROR_STOP=1 -c 'begin' \
+ -f supabase/proposals/stage-12e1-manual-orders.sql \
+ -f supabase/tests/stage-12e3-manual-order-lifecycle.sql \
+ -c 'commit'
+echo 'Manual lifecycle committed successfully in disposable QA database.'
