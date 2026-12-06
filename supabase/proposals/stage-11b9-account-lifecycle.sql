@@ -126,3 +126,44 @@ create function public.overback_finance_account_lifecycle(p_account uuid)
 returns jsonb language sql stable security invoker set search_path='' as $fn$ select overback_private.finance_account_lifecycle(p_account) $fn$;
 revoke all on function public.overback_finance_account_lifecycle(uuid) from public,anon,authenticated;
 grant execute on function public.overback_finance_account_lifecycle(uuid) to authenticated;
+
+-- Bounded finance list with balances calculated within the same statement snapshot.
+create function overback_private.finance_account_details(p_page integer default 0)
+returns jsonb language plpgsql stable security definer set search_path='' as $fn$
+begin
+ if not overback_private.payment_manager() then raise exception 'finance_access_denied' using errcode='42501';end if;
+ if p_page is null or p_page<0 or p_page>10000 then raise exception 'invalid_page' using errcode='22023';end if;
+ return coalesce((select jsonb_agg(to_jsonb(q) order by q.kind,q.label,q.id) from (
+ select a.id,a.kind,a.label,a.identity_key,a.currency_code,a.supplier_id,a.control_code,a.created_at,
+ overback_private.finance_account_state(a.id) as state,b.original_balance::text,b.balance_yer::text,
+ exists(select 1 from overback_private.opening_postings) as opening_posted
+ from (select * from overback_private.finance_subaccounts order by kind,label,id limit 51 offset p_page*50) a
+ cross join lateral overback_private.finance_account_balance(a.id) b
+ )q),'[]'::jsonb);
+end $fn$;
+revoke all on function overback_private.finance_account_details(integer) from public,anon,authenticated;
+grant execute on function overback_private.finance_account_details(integer) to authenticated;
+create function public.overback_finance_account_details(p_page integer default 0)
+returns jsonb language sql stable security invoker set search_path='' as $fn$ select overback_private.finance_account_details(p_page) $fn$;
+revoke all on function public.overback_finance_account_details(integer) from public,anon,authenticated;
+grant execute on function public.overback_finance_account_details(integer) to authenticated;
+
+create function overback_private.finance_destination_link_page(p_page integer default 0)
+returns jsonb language plpgsql stable security definer set search_path='' as $fn$
+begin
+ if not overback_private.payment_manager() then raise exception 'finance_access_denied' using errcode='42501';end if;
+ if p_page is null or p_page<0 or p_page>10000 then raise exception 'invalid_page' using errcode='22023';end if;
+ return coalesce((select jsonb_agg(to_jsonb(q) order by q.provider,q.id) from (
+ select d.id,d.kind,d.provider,right(d.account_number,4) as account_suffix,d.currency_code,r.name_ar as region_name,d.active,
+ l.subaccount_id,a.label as account_label,case when a.id is null then null else overback_private.finance_account_state(a.id) end as account_state
+ from public.payment_destinations d left join public.pricing_regions r on r.id=d.region_id
+ left join overback_private.finance_destination_links l on l.destination_id=d.id left join overback_private.finance_subaccounts a on a.id=l.subaccount_id
+ order by d.provider,d.id limit 51 offset p_page*50
+ )q),'[]'::jsonb);
+end $fn$;
+revoke all on function overback_private.finance_destination_link_page(integer) from public,anon,authenticated;
+grant execute on function overback_private.finance_destination_link_page(integer) to authenticated;
+create function public.overback_finance_destination_links(p_page integer default 0)
+returns jsonb language sql stable security invoker set search_path='' as $fn$ select overback_private.finance_destination_link_page(p_page) $fn$;
+revoke all on function public.overback_finance_destination_links(integer) from public,anon,authenticated;
+grant execute on function public.overback_finance_destination_links(integer) to authenticated;

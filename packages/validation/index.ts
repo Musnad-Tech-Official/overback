@@ -119,3 +119,8 @@ const openingSnapshotSchema=z.strictObject({subaccount_id:idSchema,label:z.strin
 export const openingProposalSchema=z.strictObject({id:idSchema,business_date:z.string(),evidence_reference:z.string(),inventory_snapshot:z.strictObject({value_yer:openingMoney,fingerprint:z.string().regex(/^[a-f0-9]{32}$/)}),funding_equity_yer:openingSigned,subaccount_snapshot:openingSnapshotSchema.array().max(150),prepared_at:z.string(),status:z.enum(['draft','approved','rejected','revoked','posted']),journal_id:idSchema.nullable(),posted_at:z.string().nullable(),decision_note:z.string().nullable(),revocation_note:z.string().nullable(),revoked_at:z.string().nullable()});
 
 export const openingRateOptionSchema=z.strictObject({id:idSchema,currency_code:z.enum(['SAR','USD']),region_name:z.string(),yer_per_unit:z.string().regex(/^\d{1,16}(\.\d{1,8})?$/).refine(v=>/[1-9]/.test(v)),effective_at:z.string()});
+
+export const financeAccountStateSchema=z.enum(['pending','active','closed']);
+export const financeAccountDetailSchema=financeSubaccountSchema.safeExtend({state:financeAccountStateSchema,original_balance:ledgerSignedDecimal,balance_yer:ledgerSignedDecimal,opening_posted:z.boolean()});
+export const financeDestinationLinkSchema=z.strictObject({id:idSchema,kind:z.enum(['bank','wallet']),provider:z.string(),account_suffix:z.string().max(4),currency_code:currencySchema,region_name:z.string().nullable(),active:z.boolean(),subaccount_id:idSchema.nullable(),account_label:z.string().nullable(),account_state:financeAccountStateSchema.nullable()}).refine(v=>(v.subaccount_id===null)===(v.account_label===null)&&(v.subaccount_id===null)===(v.account_state===null));
+export const financeLinkInputSchema=z.strictObject({destination_id:idSchema,subaccount_id:idSchema});

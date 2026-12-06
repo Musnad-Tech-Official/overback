@@ -35,3 +35,22 @@ do $$begin
  begin perform public.overback_finance_account_lifecycle(current_setting('qa.opening_cash_id')::uuid);raise exception 'courier lifecycle read';exception when insufficient_privilege then null;end;
 end$$;
 reset role;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
+do $$declare rows jsonb;begin
+ rows:=public.overback_finance_account_details(0);
+ if not exists(select 1 from jsonb_array_elements(rows) as t(v) where v->>'id'=current_setting('qa.opening_cash_id') and v->>'state'='active' and (v->>'original_balance')::numeric=123.45 and (v->>'balance_yer')::numeric=123.45) then raise exception 'detail balance mismatch';end if;
+ rows:=public.overback_finance_destination_links(0);
+ if not exists(select 1 from jsonb_array_elements(rows) as t(v) where v->>'account_label'='QA mapping wallet' and v->>'account_state'='closed' and v->>'active'='false') then raise exception 'destination read model mismatch';end if;
+ if exists(select 1 from jsonb_array_elements(rows) as t(v) where char_length(v->>'account_suffix')>4 or v ? 'account_number') then raise exception 'destination number exposed';end if;
+end$$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000020","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000021"}',true);
+do $$begin
+ begin perform public.overback_finance_account_details(0);raise exception 'courier balance list access';exception when insufficient_privilege then null;end;
+ begin perform public.overback_finance_destination_links(0);raise exception 'courier link list access';exception when insufficient_privilege then null;end;
+end$$;
+reset role;

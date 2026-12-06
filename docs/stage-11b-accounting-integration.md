@@ -31,3 +31,6 @@ Add positive financial destination mapping, exact retry, incompatible kind, conf
 
 ## 11B9 candidate — finance account lifecycle
 Append-only pending/active/closed state, owner-only internal transition with exact request retry, activation only after opening, currency/supplier checks, closure requires zero signed original and YER balances and no active destination/unposted approval. Terminal closure; guarded opening/subledger writes and linked destination activation. Finance-only lifecycle read RPC, no mutation grant or UI yet. Locks ordered 994116 then 994115; future business event hooks must take opening lock before source-row locks and use only active accounts. Local rollback fixtures; no production changes. Pending CI; zero opening and cutover/event integration remain.
+
+## 11B10 candidate — balances and destination mapping dashboard
+Finance-only batched paged account balance and state read model, masked destination suffix and mapped account state. Dashboard /payments/accounts/details uses exact decimal strings; no claimed actual balance before posting. Mapping form requires compatible nonclosed account and explicit confirmation, gated by existing setup flag and RPC permissions. No lifecycle mutation grant or posting action, no live SQL. Bounded list of 150 candidate accounts for mapping; larger catalogs need search/pagination. CI pending.
