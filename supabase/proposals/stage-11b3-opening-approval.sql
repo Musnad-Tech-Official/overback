@@ -120,7 +120,7 @@ begin
    if rate is not null then raise exception 'unexpected_rate' using errcode='22023';end if;
    fx:=1;
   else
-   select yer_per_unit into fx from overback_private.exchange_rate_history where id=rate and currency_code=acct.currency_code and effective_at<=now();
+   select yer_per_unit into fx from overback_private.exchange_rate_history where id=rate and currency_code=acct.currency_code and effective_at<=statement_timestamp();
    if not found then raise exception 'opening_rate_missing' using errcode='22023';end if;
   end if;
   yer:=round(amount*fx,6);

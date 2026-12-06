@@ -22,3 +22,6 @@ Owner-only immutable approval revocation, one private active approval slot, same
 
 ## 11B7 candidate — FX chooser and posted read model
 Historical rate selector uses real finance-only RPC data; bounded latest 100 per currency with explicit limit notice. Snapshot stores immutable account label, posted read state and journal/time via opening_postings, no false approved-only status for posted records. SQL contract tests for FX access and posted read model; no client posting grant, no live migration. Account count cap remains 150; older rates outside chooser require a separate search/pagination enhancement.
+
+### 11B7 CI correction
+Catalog history is stamped with clock_timestamp(); now() is fixed to transaction start and excluded valid rates recorded earlier in the same rollback transaction. Both selection and preparation use statement_timestamp(), retaining exclusion of future rates. Regression includes actual SAR fixture rate, exact original 2.50 SAR at 125 YER, 312.50 YER subledger, future rate exclusion and order-independent label assertion. No live writes. CI pending.

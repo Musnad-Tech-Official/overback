@@ -97,7 +97,7 @@ begin
  return coalesce((select jsonb_agg(to_jsonb(q) order by q.effective_at desc,q.id) from (
  select h.id,h.currency_code,r.name_ar as region_name,h.yer_per_unit::text,h.effective_at
  from overback_private.exchange_rate_history h join public.pricing_regions r on r.id=h.region_id
- where h.currency_code=p_currency and h.effective_at<=now() order by h.effective_at desc,h.id limit 101
+ where h.currency_code=p_currency and h.effective_at<=statement_timestamp() order by h.effective_at desc,h.id limit 101
  )q),'[]'::jsonb);
 end $fn$;
 revoke all on function overback_private.opening_rate_options(text) from public,anon,authenticated;
