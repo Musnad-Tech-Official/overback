@@ -13,3 +13,7 @@ Strict Zod request/response checks, exact display totals with bigint, confirmed 
 ## 12D — cashier UI
 
 Real catalog lookup (exact barcode or escaped name/SKU search), region/currency selection, bounded cart, quote confirmation, same-currency cash drawer, local persisted exact pending request before network, retry without new sale ID. Specific pre-post database rejection allows re-quote; unknown result stays blocked. Desktop scanner uses keyboard input, no camera. UI uses existing RTL components. Cross-tab simultaneous creation of distinct references is not fully serialized by localStorage; use one counter session per cashier until concurrency QA. No live enablement.
+
+## 12D.1 — exclusive cashier session and concurrency
+
+Web Locks API holds a user-scoped exclusive lock for the cashier page lifetime before localStorage recovery and posting. Other tabs fail closed and must close/reload; unsupported browsers fail closed (modern HTTPS browser required). Cross-device coordination remains server-side, not browser-local. Extended disposable accounting cutover CI fixture runs three independent PostgreSQL sessions: eight-unit sale, exact replay plus competing sale, and competing online hold; both contenders must visibly wait on advisory lock and reject oversell; assert one sale and original COD order, reconciled drawer/stock/ledger. This is a candidate pending CI. Actual enabled browser workflow, physical scanner and printer remain unverified.
