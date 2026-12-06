@@ -168,3 +168,6 @@ export const ownReturnSummarySchema=z.strictObject({order_id:idSchema,return_id:
 export const failedPrepaidRefundRowSchema=z.strictObject({order_id:idSchema,currency_code:currencySchema,amount:posPositiveAmountSchema,account_id:idSchema,account_label:z.string(),created_at:z.string(),status:z.enum(['pending','refunded']),reference:z.string().nullable()});
 
 export const ownFailedRefundSchema=z.strictObject({order_id:idSchema,currency_code:currencySchema,amount:posPositiveAmountSchema,status:z.enum(['pending','refunded'])});
+
+export const partialRestockLinesSchema=z.strictObject({lot_id:idSchema,quantity:z.number().int().min(1).max(99)}).array().max(100).refine(v=>new Set(v.map(l=>l.lot_id.toLowerCase())).size===v.length);
+export const partialReturnDetailSchema=z.strictObject({id:idSchema,lines:z.strictObject({variant_id:idSchema,quantity:z.number().int().min(1).max(99),product_name:z.string(),variant_name:z.string()}).array().min(1).max(30),lots:z.strictObject({lot_id:idSchema,variant_id:idSchema,lot_code:z.string(),quantity:z.number().int().min(1).max(99),expired:z.boolean()}).array().max(100)});
