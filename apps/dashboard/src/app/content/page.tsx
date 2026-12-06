@@ -1,0 +1,45 @@
+import Link from 'next/link';
+import {redirect} from 'next/navigation';
+import {AdminShell} from '../../components/admin-shell';
+import {Button} from '../../components/ui/button';
+import {Card} from '../../components/ui/card';
+import {Input} from '../../components/ui/input';
+import {Select} from '../../components/ui/select';
+import {Table} from '../../components/ui/table';
+import {Notice} from '../../components/ui/notice';
+import {Badge} from '../../components/ui/badge';
+import {serverAuth,hasAuthConfig} from '../../lib/server-auth';
+import {resolveStaffAccess,staffRoleLabels} from '../../lib/staff-access';
+import {homeBannerSchema,idSchema} from '@overback/validation';
+import {saveBanner} from './actions';
+export const dynamic='force-dynamic';
+const kinds={none:'إعلان بلا رابط',catalog:'كل المنتجات',product:'منتج',category:'تصنيف'} as const;
+const local=(v:string|null|undefined)=>v?new Date(Date.parse(v)+3*3600000).toISOString().slice(0,16):'';
+export default async function ContentPage({searchParams}:{searchParams:Promise<{edit?:string;new?:string;page?:string;status?:string}>}){
+ if(!hasAuthConfig())redirect('/');
+ const client=await serverAuth(),access=await resolveStaffAccess(client);
+ if(access.kind!=='allowed'||!['owner','admin'].includes(access.role))redirect('/');
+ const p=await searchParams,page=/^\d{1,5}$/.test(p.page??'')?Math.min(Number(p.page),10000):0,edit=idSchema.safeParse(p.edit);
+ const [list,products,categories,regions,editing]=await Promise.all([
+ client.from('home_banners').select('*').order('sort_order').order('id').range(page*30,page*30+30),
+ client.from('catalog_products').select('id,name_ar,active').order('name_ar').limit(1000),
+ client.from('catalog_categories').select('id,name_ar,active').order('name_ar').limit(1000),
+ client.from('pricing_regions').select('id,name_ar,active').order('name_ar').limit(1000),
+ edit.success?client.from('home_banners').select('*').eq('id',edit.data).maybeSingle():Promise.resolve({data:null,error:null})]);
+ const rows=homeBannerSchema.array().safeParse(list.data??[]),item=homeBannerSchema.safeParse(editing.data),b=item.success?item.data:null;
+ const failed=[list,products,categories,regions,editing].some(x=>!!x.error)||!rows.success,formMode=!failed&&(!!b||p.new==='1');
+ const selectTarget=(name:string,label:string,options:{id:string;name_ar:string;active:boolean}[],value:string|null|undefined)=><label>{label}<Select name={name} defaultValue={value??''}><option value="">بدون تحديد</option>{options.map(o=><option key={o.id} value={o.id}>{o.name_ar}{!o.active?' (غير نشط)':''}</option>)}</Select></label>;
+ const visible=(row:{active:boolean;starts_at:string|null;ends_at:string|null})=>!row.active?'مسودة':row.ends_at&&Date.parse(row.ends_at)<=Date.now()?'منتهي':row.starts_at&&Date.parse(row.starts_at)>Date.now()?'مجدول':'مفعّل';
+ return <AdminShell title="المحتوى التسويقي" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog inventory orders active="content">
+ <div className="flex flex-wrap justify-between items-center gap-3"><div><h2 className="text-2xl font-bold">كاروسيل الرئيسية</h2><p>تحكم في الشرائح وترتيبها ووجهاتها ومواعيد النشر.</p></div><Button asChild variant={formMode?'outline':'default'}><Link href={formMode?'/content':'/content?new=1'}>{formMode?'العودة للقائمة':'+ إضافة شريحة'}</Link></Button></div>
+ {p.status==='saved'?<Notice>تم حفظ الشريحة.</Notice>:p.status==='invalid'||p.status==='failed'?<Notice error>تعذر الحفظ. تحقق من الروابط والوجهة والتواريخ والصلاحيات.</Notice>:null}
+ {failed?<Notice error>تعذر تحميل المحتوى. تحقق من تطبيق ترحيل قاعدة البيانات.</Notice>:formMode?<Card><form action={saveBanner} className="grid gap-4 sm:grid-cols-2"><input type="hidden" name="id" value={b?.id??''}/>
+ <label>العنوان<Input name="title" defaultValue={b?.title??''} required maxLength={100}/></label><label>الوصف المختصر<Input name="subtitle" defaultValue={b?.subtitle??''} maxLength={240}/></label>
+ <label className="sm:col-span-2">رابط صورة الموبايل (HTTPS)<Input name="image_url" type="url" dir="ltr" required maxLength={2048} defaultValue={b?.image_url??''}/></label><label className="sm:col-span-2">رابط صورة الويب (اختياري)<Input name="desktop_image_url" type="url" dir="ltr" maxLength={2048} defaultValue={b?.desktop_image_url??''}/></label>
+ <label>نوع الوجهة<Select name="target_kind" defaultValue={b?.target_kind??'none'}>{Object.entries(kinds).map(([k,v])=><option key={k} value={k}>{v}</option>)}</Select></label><label>نص الزر<Input name="cta" defaultValue={b?.cta??''} maxLength={40} placeholder="تسوّق الآن"/></label>
+ {selectTarget('product_id','المنتج (لوجهة منتج فقط)',products.data??[],b?.product_id)}{selectTarget('category_id','التصنيف (لوجهة تصنيف فقط)',categories.data??[],b?.category_id)}
+ {selectTarget('region_id','المنطقة (فارغ = كل المناطق)',regions.data??[],b?.region_id)}<label>ترتيب الظهور<Input name="sort_order" type="number" min={0} max={100000} required defaultValue={b?.sort_order??0}/></label>
+ <label>بداية النشر — توقيت اليمن<Input name="starts_at" type="datetime-local" defaultValue={local(b?.starts_at)}/></label><label>نهاية النشر — توقيت اليمن<Input name="ends_at" type="datetime-local" defaultValue={local(b?.ends_at)}/></label>
+ <label>الحالة<Select name="active" defaultValue={String(b?.active??false)}><option value="false">مسودة / إيقاف النشر</option><option value="true">مفعّل</option></Select></label><Button type="submit" className="sm:col-span-2">حفظ الشريحة</Button></form>{b&&<div className="rounded-xl border border-[var(--border)] overflow-hidden max-w-lg"><img src={b.image_url} alt={b.title} className="w-full aspect-[16/7] object-cover" referrerPolicy="no-referrer"/><div className="p-3"><strong>{b.title}</strong><p>{b.subtitle}</p></div></div>}</Card>:<Card><Table label="شرائح الرئيسية"><thead><tr><th>الشريحة</th><th>الوجهة</th><th>الترتيب</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>{(rows.success?rows.data.slice(0,30):[]).map(row=><tr key={row.id}><td><div className="flex items-center gap-3"><img src={row.image_url} alt="" loading="lazy" referrerPolicy="no-referrer" className="w-24 h-12 rounded-lg object-cover"/><strong>{row.title}</strong></div></td><td>{kinds[row.target_kind]}</td><td>{row.sort_order}</td><td><Badge tone={visible(row)==='مفعّل'?'success':'neutral'}>{visible(row)}</Badge></td><td><Button asChild variant="outline"><Link href={'/content?edit='+row.id}>تعديل</Link></Button></td></tr>)}</tbody></Table>{rows.success&&!rows.data.length&&<p className="text-center py-8">لا توجد شرائح بعد. أضف أول إعلان.</p>}<div className="flex gap-2">{page>0&&<Button asChild variant="outline"><Link href={'/content?page='+(page-1)}>السابق</Link></Button>}{rows.success&&rows.data.length>30&&<Button asChild variant="outline"><Link href={'/content?page='+(page+1)}>التالي</Link></Button>}</div></Card>}
+ </AdminShell>
+}

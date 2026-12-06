@@ -1,6 +1,6 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import type {Currency,CartLine} from '@overback/types';
-import {productContentSchema,deliveryAreaFeeSchema,orderViewSchema,codOrderStatusSchema,orderActionSchema,checkoutHoldSchema,categorySchema,regionSchema,currencyOptionSchema,offerSchema,currencySchema,deliveryAreaSchema,customerAddressSchema,addressInputSchema,quoteSchema,checkoutLinesSchema,idSchema} from '@overback/validation';
+import {homeBannerSchema,productContentSchema,deliveryAreaFeeSchema,orderViewSchema,codOrderStatusSchema,orderActionSchema,checkoutHoldSchema,categorySchema,regionSchema,currencyOptionSchema,offerSchema,currencySchema,deliveryAreaSchema,customerAddressSchema,addressInputSchema,quoteSchema,checkoutLinesSchema,idSchema} from '@overback/validation';
 export const PAGE_SIZE=24;
 export const OFFER_FIELDS='variant_id,product_id,category_id,category_name,product_name,variant_name,description,image_url,region_id,currency_code,price_yer,display_price,rate_id,in_stock';
 export const catalogKeys={meta:['catalog','meta'] as const,rates:(region:string|null)=>['catalog','rates',region] as const,offers:(options:unknown)=>['catalog','offers',options] as const,cart:(region:string|null,currency:Currency,ids:string[])=>['catalog','cart',region,currency,ids] as const};
@@ -97,4 +97,19 @@ export async function loadProductDetail(client:SupabaseClient,productId:string,r
  if(offers.error||content.error||areas.error)throw Error('product detail load');
  const variants=offerSchema.array().parse(offers.data??[]);const details=content.data===null?null:productContentSchema.parse(content.data);
  return {variants,details,areas:deliveryAreaFeeSchema.array().parse(areas.data??[])};
+}
+
+export type HomeBanner=ReturnType<typeof homeBannerSchema.parse>;
+export const homeBannerKeys={list:(regionId:string|null)=>['catalog','home-banners',regionId] as const};
+export async function loadHomeBanners(client:SupabaseClient,regionId:string|null,signal:AbortSignal){
+ let q=client.from('home_banners').select('id,title,subtitle,image_url,desktop_image_url,cta,target_kind,product_id,category_id,region_id,sort_order,active,starts_at,ends_at').eq('active',true);
+ q=regionId?q.or('region_id.is.null,region_id.eq.'+idSchema.parse(regionId)):q.is('region_id',null);
+ const {data,error}=await q.order('sort_order').order('id').limit(12).abortSignal(signal);
+ if(error)throw error;
+ return homeBannerSchema.array().parse(data??[]);
+}
+export async function loadBannerProduct(client:SupabaseClient,productId:string,regionId:string,currency:Currency,signal:AbortSignal){
+ const {data,error}=await client.from('catalog_offers').select(OFFER_FIELDS).eq('product_id',idSchema.parse(productId)).eq('region_id',idSchema.parse(regionId)).eq('currency_code',currencySchema.parse(currency)).order('in_stock',{ascending:false}).order('price_sort').order('variant_id').limit(1).abortSignal(signal);
+ if(error)throw error;
+ return data?.length?offerSchema.parse(data[0]):null;
 }

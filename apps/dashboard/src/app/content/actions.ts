@@ -1,0 +1,19 @@
+'use server';
+import {redirect} from 'next/navigation';
+import {serverAuth,hasAuthConfig} from '../../lib/server-auth';
+import {resolveStaffAccess} from '../../lib/staff-access';
+import {homeBannerSchema,idSchema} from '@overback/validation';
+export async function saveBanner(form:FormData){
+ if(!hasAuthConfig())redirect('/');
+ const client=await serverAuth(),access=await resolveStaffAccess(client);
+ if(access.kind!=='allowed'||!['owner','admin'].includes(access.role))redirect('/');
+ const get=(k:string)=>String(form.get(k)??'').trim(),id=get('id');
+ const localDate=(k:string)=>{const s=get(k);if(!s)return null;if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s))return 'invalid';return s+':00+03:00'};
+ const kind=get('target_kind'),order=get('sort_order');
+ if((id&&!idSchema.safeParse(id).success)||!/^\d{1,6}$/.test(order)||!['true','false'].includes(get('active')))redirect('/content?status=invalid');
+ const parsed=homeBannerSchema.safeParse({id:id||'00000000-0000-4000-8000-000000000000',title:get('title'),subtitle:get('subtitle'),image_url:get('image_url'),desktop_image_url:get('desktop_image_url')||null,cta:kind==='none'?'':get('cta'),target_kind:kind,product_id:kind==='product'?get('product_id'):null,category_id:kind==='category'?get('category_id'):null,region_id:get('region_id')||null,sort_order:Number(order),active:get('active')==='true',starts_at:localDate('starts_at'),ends_at:localDate('ends_at')});
+ if(!parsed.success)redirect('/content?status=invalid');
+ const {id:_id,...values}=parsed.data;
+ const result=id?await client.from('home_banners').update(values).eq('id',id).select('id').maybeSingle():await client.from('home_banners').insert(values).select('id').single();
+ redirect('/content?status='+(!result.error&&result.data?'saved':'failed'));
+}
