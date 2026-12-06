@@ -2,8 +2,8 @@
 import {redirect} from 'next/navigation';
 import {serverAuth,hasAuthConfig} from '../../../lib/server-auth';
 import {resolveStaffAccess} from '../../../lib/staff-access';
-import {openingPrepareSchema,openingDecisionSchema,openingRevokeSchema,openingPostSchema} from '@overback/validation';
-import {prepareOpening,decideOpening,revokeOpening,postApprovedOpening} from '@overback/api';
+import {openingPrepareSchema,openingDecisionSchema,openingRevokeSchema,openingPostSchema,accountingEnableSchema} from '@overback/validation';
+import {prepareOpening,decideOpening,revokeOpening,postApprovedOpening,enableAccounting} from '@overback/api';
 const root='/payments/opening';
 async function authorized(owner=false){
  if(!hasAuthConfig())redirect('/');const client=await serverAuth(),access=await resolveStaffAccess(client);
@@ -27,3 +27,5 @@ export async function reviewOpening(form:FormData){
 }
 
 export async function postOpening(form:FormData){const client=await authorized(true);if(process.env.OVERBACK_FINANCE_POSTING_ENABLED!=='true'||form.get('confirmed')!=='yes')redirect(root+'?result=disabled');const v=openingPostSchema.safeParse({id:form.get('id'),note:form.get('note')});if(!v.success)redirect(root+'?result=invalid');let ok=false;try{await postApprovedOpening(client,v.data);ok=true}catch{}redirect(root+'?result='+(ok?'posted':'failed'));}
+
+export async function activateAccounting(form:FormData){const client=await authorized(true);if(process.env.OVERBACK_FINANCE_POSTING_ENABLED!=='true'||process.env.OVERBACK_ACCOUNTING_ACTIVATION_ENABLED!=='true'||form.get('confirmed')!=='yes')redirect(root+'?result=disabled');const v=accountingEnableSchema.safeParse({proposal_id:form.get('proposal_id')});if(!v.success)redirect(root+'?result=invalid');let ok=false;try{ok=await enableAccounting(client,v.data)}catch{}redirect(root+'?result='+(ok?'activated':'failed'));}

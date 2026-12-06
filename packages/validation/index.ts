@@ -130,3 +130,6 @@ export const settlementCashOptionsSchema=z.strictObject({enabled:z.boolean(),acc
 
 export const openingPostSchema=openingRevokeSchema;
 export const financeAccountTransitionSchema=z.strictObject({request_id:idSchema,subaccount_id:idSchema,state:z.enum(['active','closed']),note:z.string().trim().min(3).max(500)});
+
+export const accountingReadinessSchema=z.strictObject({enabled:z.boolean(),ready:z.boolean(),opening_proposal_id:idSchema.nullable(),blockers:z.array(z.string().min(1).max(120)).max(32)}).refine(v=>!v.ready||(!v.enabled&&v.opening_proposal_id!==null&&v.blockers.length===0));
+export const accountingEnableSchema=z.strictObject({proposal_id:idSchema});

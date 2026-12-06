@@ -98,8 +98,11 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/proposals/stage-11c5-settlement-accounting.sql \
  -f supabase/proposals/stage-11d1-owner-accounting-actions.sql \
  -f supabase/proposals/stage-11d2a-accounting-cutover.sql \
+ -f supabase/proposals/stage-11d2b-owner-cutover.sql \
  -f supabase/tests/stage-11d2a-clean-cutover-rollback.sql \
+ -f supabase/tests/stage-11d2b-owner-cutover-rollback.sql \
  -c 'rollback'
 echo 'Clean accounting cutover contract passed; rolled back.'
 
+bash scripts/verify-accounting-cutover-concurrency.sh
 bash scripts/verify-reservation-concurrency.sh
