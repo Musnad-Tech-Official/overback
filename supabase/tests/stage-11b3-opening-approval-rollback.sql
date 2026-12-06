@@ -75,3 +75,32 @@ reset role;
 do $$begin
  if not exists(select 1 from overback_private.opening_approval_slot where proposal_id=current_setting('qa.replacement_id')::uuid) or (select count(*)::text from overback_private.ledger_journals)<>current_setting('qa.opening_journal_count') then raise exception 'replacement slot or journal mismatch';end if;
 end$$;
+
+-- Positive mapping coverage, including aliases across pricing regions and incompatible accounts.
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
+do $$declare a uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); d1 uuid; d2 uuid; d3 uuid; cash_id uuid;begin
+ perform public.overback_register_finance_subaccount(a,'wallet','QA mapping wallet','qa-map-wallet','YER',null);
+ perform public.overback_register_finance_subaccount(b,'wallet','QA other wallet','qa-map-other','YER',null);
+ select id into cash_id from jsonb_to_recordset(public.overback_finance_subaccounts(0)) as x(id uuid,identity_key text) where identity_key='qa-cash';
+ if cash_id is null then raise exception 'missing cash fixture';end if;
+ insert into public.payment_destinations(kind,provider,beneficiary,account_number,currency_code,region_id,active)
+ values('wallet','QA mapping provider','QA merchant','QA-MAP-001','YER','34050000-0000-4000-8000-000000000001',true) returning id into d1;
+ insert into public.payment_destinations(kind,provider,beneficiary,account_number,currency_code,region_id,active)
+ values('wallet',' qa MAPPING provider ','QA merchant','qa-map-001','YER','34050000-0000-4000-8000-000000000002',false) returning id into d2;
+ insert into public.payment_destinations(kind,provider,beneficiary,account_number,currency_code,active)
+ values('wallet','QA mapping provider','QA merchant','QA-MAP-002','YER',true) returning id into d3;
+ begin perform public.overback_link_finance_destination(d1,cash_id);raise exception 'incompatible kind accepted';exception when invalid_parameter_value then null;end;
+ if public.overback_link_finance_destination(d1,a) is distinct from a or public.overback_link_finance_destination(d1,a) is distinct from a then raise exception 'mapping retry mismatch';end if;
+ begin perform public.overback_link_finance_destination(d1,b);raise exception 'mapping reassignment accepted';exception when invalid_parameter_value then null;end;
+ begin perform public.overback_link_finance_destination(d2,b);raise exception 'regional alias mapped to different account';exception when invalid_parameter_value then null;end;
+ if public.overback_link_finance_destination(d2,a) is distinct from a then raise exception 'same physical alias denied';end if;
+ begin perform public.overback_link_finance_destination(d3,a);raise exception 'distinct physical account merged';exception when invalid_parameter_value then null;end;
+ if public.overback_link_finance_destination(d3,b) is distinct from b then raise exception 'distinct mapping denied';end if;
+ begin perform count(*) from overback_private.finance_destination_links;raise exception 'direct mapping read allowed';exception when insufficient_privilege then null;end;
+end$$;
+reset role;
+do $$begin
+ if (select count(*) from overback_private.finance_destination_links)<>3 then raise exception 'mapping cardinality mismatch';end if;
+end$$;

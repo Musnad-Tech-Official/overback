@@ -9,6 +9,7 @@ select set_config('request.jwt.claims','{"sub":"11b40000-0000-4000-8000-00000000
 select public.overback_revoke_opening_approval(current_setting('qa.replacement_id')::uuid,'QA replace for posting');
 reset role;
 select set_config('qa.opening_cash_id',(select id::text from overback_private.finance_subaccounts where kind='cash' and identity_key='qa-cash'),true);
+select set_config('qa.opening_supplier_id',(select id::text from public.inventory_suppliers where name_ar='QA supplier' and active order by id limit 1),true);
 -- Fixture rate created by the existing catalog test in an earlier statement of this transaction.
 select set_config('qa.opening_sar_rate',(select id::text from overback_private.exchange_rate_history where region_id='34050000-0000-4000-8000-000000000001' and currency_code='SAR' and yer_per_unit=125 order by effective_at desc limit 1),true);
 -- Future-dated rate must not be selectable.
@@ -16,12 +17,14 @@ insert into overback_private.exchange_rate_history(region_id,currency_code,yer_p
  values('34050000-0000-4000-8000-000000000001','SAR',999,statement_timestamp()+interval '1 day','34050000-0000-4000-8000-000000000090');
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
-do $$declare pid uuid:=gen_random_uuid(); aid uuid:=gen_random_uuid(); v text;begin
+do $$declare pid uuid:=gen_random_uuid(); aid uuid:=gen_random_uuid(); sid uuid:=gen_random_uuid(); v text;begin
  v:=public.overback_opening_preview()->>'inventory_value_yer';
  perform public.overback_register_finance_subaccount(aid,'cash','QA SAR cash','qa-sar-cash','SAR',null);
- perform public.overback_prepare_opening(pid,'QA actual evidence',v,(v::numeric+123.45+2.50*125)::text,jsonb_build_array(
+ perform public.overback_register_finance_subaccount(sid,'supplier','QA opening payable','qa-opening-payable','YER',current_setting('qa.opening_supplier_id')::uuid);
+ perform public.overback_prepare_opening(pid,'QA actual evidence',v,(v::numeric+123.45+2.50*125-75.25)::text,jsonb_build_array(
  jsonb_build_object('subaccount_id',current_setting('qa.opening_cash_id'),'amount','123.45','rate_id',null),
- jsonb_build_object('subaccount_id',aid,'amount','2.50','rate_id',current_setting('qa.opening_sar_rate'))));
+ jsonb_build_object('subaccount_id',aid,'amount','2.50','rate_id',current_setting('qa.opening_sar_rate')),
+ jsonb_build_object('subaccount_id',sid,'amount','75.25','rate_id',null)));
  perform set_config('qa.posting_id',pid::text,true);
 end$$;
 reset role;
@@ -46,7 +49,7 @@ do $$declare jid uuid; pid uuid:=current_setting('qa.posting_id')::uuid;begin
  jid:=overback_private.post_approved_opening(pid,'QA post');
  if jid is distinct from overback_private.post_approved_opening(pid,'QA post') then raise exception 'opening replay mismatch';end if;
  begin perform overback_private.post_approved_opening(pid,'QA changed');raise exception 'conflicting replay accepted';exception when invalid_parameter_value then null;end;
- if (select count(*) from overback_private.ledger_journals where source_type='opening_balance')<>1 or not exists(select 1 from overback_private.finance_subledger_lines s join overback_private.ledger_lines l using(journal_id,line_no) where s.journal_id=jid and s.original_amount=123.45 and s.amount_yer=123.45 and l.account_code='1100' and l.debit_yer=123.45) or not exists(select 1 from overback_private.finance_subledger_lines s join overback_private.ledger_lines l using(journal_id,line_no) where s.journal_id=jid and s.currency_code='SAR' and s.original_amount=2.50 and s.amount_yer=312.50 and s.yer_per_unit=125 and l.debit_yer=312.50) then raise exception 'opening subledger mismatch';end if;
+ if (select count(*) from overback_private.ledger_journals where source_type='opening_balance')<>1 or not exists(select 1 from overback_private.finance_subledger_lines s join overback_private.ledger_lines l using(journal_id,line_no) where s.journal_id=jid and s.original_amount=123.45 and s.amount_yer=123.45 and l.account_code='1100' and l.debit_yer=123.45) or not exists(select 1 from overback_private.finance_subledger_lines s join overback_private.ledger_lines l using(journal_id,line_no) where s.journal_id=jid and s.currency_code='SAR' and s.original_amount=2.50 and s.amount_yer=312.50 and s.yer_per_unit=125 and l.debit_yer=312.50) or not exists(select 1 from overback_private.finance_subledger_lines s join overback_private.ledger_lines l using(journal_id,line_no) join overback_private.finance_subaccounts a on a.id=s.subaccount_id where s.journal_id=jid and a.kind='supplier' and a.supplier_id=current_setting('qa.opening_supplier_id')::uuid and s.original_amount=75.25 and s.amount_yer=75.25 and l.account_code='2100' and l.credit_yer=75.25) then raise exception 'opening subledger mismatch';end if;
  begin perform public.overback_revoke_opening_approval(pid,'QA forbid');raise exception 'posted opening revoked';exception when invalid_parameter_value then null;end;
 end$$;
 set constraints all immediate;

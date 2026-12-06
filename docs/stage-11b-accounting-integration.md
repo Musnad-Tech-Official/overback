@@ -25,3 +25,6 @@ Historical rate selector uses real finance-only RPC data; bounded latest 100 per
 
 ### 11B7 CI correction
 Catalog history is stamped with clock_timestamp(); now() is fixed to transaction start and excluded valid rates recorded earlier in the same rollback transaction. Both selection and preparation use statement_timestamp(), retaining exclusion of future rates. Regression includes actual SAR fixture rate, exact original 2.50 SAR at 125 YER, 312.50 YER subledger, future rate exclusion and order-independent label assertion. No live writes. CI pending.
+
+### 11B8 regression coverage
+Add positive financial destination mapping, exact retry, incompatible kind, conflicting mapping, regional aliases and physical-account separation. Add supplier opening payable (75.25 YER), verify credit to 2100 and exact linked supplier subledger. Fixtures confined to local rollback transaction. No operational activation or schema deployment; CI pending.
