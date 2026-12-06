@@ -64,3 +64,57 @@ do $$declare o uuid;begin
  if exists(select 1 from storage.objects where bucket_id='payment-receipts') then raise exception 'sales receipt access';end if;
 end$$;
 reset role;
+
+-- Verify a duplicate bank reference cannot be accepted for another order,
+-- even when differently cased; and rejecting an unpaid order releases only its allocation.
+create temporary table qa_transfer_second(order_id uuid,hold_id uuid);
+grant select,insert on qa_transfer_second to authenticated;
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000010","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000011"}',true);
+do $$declare a uuid;q jsonb;r jsonb;h uuid;o uuid;d uuid;lines jsonb:='[{"variant_id":"34050000-0000-4000-8000-000000000030","quantity":1}]';begin
+ select destination_id into strict d from qa_transfers;
+ select id into strict a from public.customer_addresses where active;
+ q:=public.overback_checkout_quote(a,'YER',lines);
+ r:=public.overback_reserve_checkout('39000000-0000-4000-8000-000000000092',a,'YER',lines,q);
+ h:=(r->>'hold_id')::uuid;
+ o:=public.overback_place_transfer_order(h,d);
+ insert into storage.objects(bucket_id,name) values('payment-receipts',o::text||'/receipt');
+ if public.overback_submit_transfer(o,'qa-ref')<>'submitted' then raise exception 'second submit failed';end if;
+ if public.overback_submit_transfer(o,'qa-ref')<>'submitted' then raise exception 'submission retry failed';end if;
+ -- A submitted claim is immutable; a retry with different reference must fail.
+ begin perform public.overback_submit_transfer(o,'different');raise exception 'reference changed';exception when invalid_parameter_value then null;end;
+ if exists(select 1 from storage.objects where bucket_id='payment-receipts' and name=o::text||'/receipt' and id is null) then raise exception 'missing object id';end if;
+ update storage.objects set name='renamed' where bucket_id='payment-receipts' and name=o::text||'/receipt';
+ if found then raise exception 'receipt renamed';end if;
+ delete from storage.objects where bucket_id='payment-receipts' and name=o::text||'/receipt';
+ if found then raise exception 'receipt deleted';end if;
+ insert into qa_transfer_second values(o,h);
+end$$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
+do $$declare o uuid;begin
+ select order_id into strict o from qa_transfer_second;
+ begin perform public.overback_change_order(o,'confirm');raise exception 'unverified order confirmed';exception when invalid_parameter_value then null;end;
+ begin perform public.overback_review_transfer(o,'reject',null,null,'QA sales rejection');raise exception 'sales payment review';exception when insufficient_privilege then null;end;
+end$$;
+reset role;
+update public.staff_memberships set role='accountant' where user_id='34050000-0000-4000-8000-000000000090';
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
+do $$declare o uuid;amount text;begin
+ select order_id into strict o from qa_transfer_second;
+ select expected_amount::text into strict amount from public.order_transfers where order_id=o;
+ begin perform public.overback_review_transfer(o,'verify','qa-ref',amount,'QA duplicate reference');raise exception 'duplicate verified reference accepted';exception when unique_violation then null;end;
+ if not exists(select 1 from public.order_transfers where order_id=o and status='submitted' and verified_reference is null) then raise exception 'duplicate failure changed transfer';end if;
+ if public.overback_review_transfer(o,'reject',null,null,'QA checked no funds received')<>'rejected' then raise exception 'reject failed';end if;
+ if public.overback_review_transfer(o,'reject',null,null,'QA checked no funds received')<>'rejected' then raise exception 'reject retry failed';end if;
+end$$;
+reset role;
+do $$begin
+ if not exists(select 1 from public.customer_orders o join qa_transfer_second x on o.id=x.order_id where o.status='cancelled') then raise exception 'rejected order not cancelled';end if;
+ if not exists(select 1 from overback_private.checkout_holds h join qa_transfer_second x on h.id=x.hold_id where h.released_at is not null) then raise exception 'rejection did not release stock';end if;
+ if not exists(select 1 from public.customer_orders o join qa_transfers x on o.id=x.order_id where o.status='confirmed') then raise exception 'first paid order changed';end if;
+ if (select sum(overback_private.held_quantity(id)) from public.inventory_lots)<>2 then raise exception 'rejection changed paid allocation';end if;
+ if (select quantity from public.inventory_balances where variant_id='34050000-0000-4000-8000-000000000030')<>13 then raise exception 'payment review changed physical inventory';end if;
+end$$;
