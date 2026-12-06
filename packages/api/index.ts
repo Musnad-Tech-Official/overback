@@ -1,6 +1,6 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import type {Currency,CartLine} from '@overback/types';
-import {openingProposalSchema,openingPrepareSchema,openingDecisionSchema,openingRevokeSchema,financeSubaccountSchema,financeSubaccountInputSchema,openingPreviewSchema,financeSupplierSchema,trialBalanceSchema,courierQueueRowSchema,deliveryInputSchema,deliveryOutcomeSchema,collectionQueueRowSchema,settlementInputSchema,dispatchStatusSchema,dispatchQueueRowSchema,dispatchActionSchema,courierOptionSchema,preparationActionSchema,deliveryAssignmentSchema,paymentDestinationSchema,transferViewSchema,transferStatusSchema,transferReviewSchema,homeBannerSchema,productContentSchema,deliveryAreaFeeSchema,orderViewSchema,codOrderStatusSchema,orderActionSchema,checkoutHoldSchema,categorySchema,regionSchema,currencyOptionSchema,offerSchema,currencySchema,deliveryAreaSchema,customerAddressSchema,addressInputSchema,quoteSchema,checkoutLinesSchema,idSchema} from '@overback/validation';
+import {openingRateOptionSchema,openingProposalSchema,openingPrepareSchema,openingDecisionSchema,openingRevokeSchema,financeSubaccountSchema,financeSubaccountInputSchema,openingPreviewSchema,financeSupplierSchema,trialBalanceSchema,courierQueueRowSchema,deliveryInputSchema,deliveryOutcomeSchema,collectionQueueRowSchema,settlementInputSchema,dispatchStatusSchema,dispatchQueueRowSchema,dispatchActionSchema,courierOptionSchema,preparationActionSchema,deliveryAssignmentSchema,paymentDestinationSchema,transferViewSchema,transferStatusSchema,transferReviewSchema,homeBannerSchema,productContentSchema,deliveryAreaFeeSchema,orderViewSchema,codOrderStatusSchema,orderActionSchema,checkoutHoldSchema,categorySchema,regionSchema,currencyOptionSchema,offerSchema,currencySchema,deliveryAreaSchema,customerAddressSchema,addressInputSchema,quoteSchema,checkoutLinesSchema,idSchema} from '@overback/validation';
 export const PAGE_SIZE=24;
 export const OFFER_FIELDS='variant_id,product_id,category_id,category_name,product_name,variant_name,description,image_url,region_id,currency_code,price_yer,display_price,rate_id,in_stock';
 export const catalogKeys={meta:['catalog','meta'] as const,rates:(region:string|null)=>['catalog','rates',region] as const,offers:(options:unknown)=>['catalog','offers',options] as const,cart:(region:string|null,currency:Currency,ids:string[])=>['catalog','cart',region,currency,ids] as const};
@@ -196,4 +196,8 @@ export async function decideOpening(client:SupabaseClient,input:unknown){
 }
 export async function revokeOpening(client:SupabaseClient,input:unknown){
  const v=openingRevokeSchema.parse(input);const {data,error}=await client.rpc('overback_revoke_opening_approval',{p_id:v.id,p_note:v.note});if(error||data!=='revoked')throw Error('opening revocation failed');return data;
+}
+
+export async function loadOpeningRates(client:SupabaseClient,currency:'SAR'|'USD'){
+ const {data,error}=await client.rpc('overback_opening_rate_options',{p_currency:currency});if(error)throw error;const rows=openingRateOptionSchema.array().max(101).parse(data);return {rows:rows.slice(0,100),more:rows.length>100};
 }

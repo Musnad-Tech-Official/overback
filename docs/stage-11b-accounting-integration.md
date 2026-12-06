@@ -19,3 +19,6 @@ Immutable destination mapping validates kind, currency and physical aliases unde
 
 ## 11B4 candidate — revocation and replacement before posting
 Owner-only immutable approval revocation, one private active approval slot, same opening lock (994116), revoked status with audit reason/time. Explicit independent local owner fixture exercises approval, revocation, idempotent retry, conflicting retry rejection and replacement through authenticated RPCs. No posting or activation. Future posting must use same lock and require matching active slot and stock fingerprint. CI pending; stale/FX/mapping/concurrency coverage and UI/API remain. No live migration.
+
+## 11B7 candidate — FX chooser and posted read model
+Historical rate selector uses real finance-only RPC data; bounded latest 100 per currency with explicit limit notice. Snapshot stores immutable account label, posted read state and journal/time via opening_postings, no false approved-only status for posted records. SQL contract tests for FX access and posted read model; no client posting grant, no live migration. Account count cap remains 150; older rates outside chooser require a separate search/pagination enhancement.

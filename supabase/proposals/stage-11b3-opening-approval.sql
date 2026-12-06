@@ -126,7 +126,7 @@ begin
   yer:=round(amount*fx,6);
   if yer<=0 or yer>=100000000000000000000::numeric then raise exception 'invalid_opening_yer' using errcode='22023';end if;
   if acct.kind='supplier' then liabilities:=liabilities+yer;else assets:=assets+yer;end if;
-  normalized:=normalized||jsonb_build_array(jsonb_build_object('subaccount_id',aid,'control_code',acct.control_code,'currency_code',acct.currency_code,'amount',amount::text,'rate_id',rate,'yer_per_unit',fx::text,'amount_yer',yer::text));
+  normalized:=normalized||jsonb_build_array(jsonb_build_object('subaccount_id',aid,'label',acct.label,'control_code',acct.control_code,'currency_code',acct.currency_code,'amount',amount::text,'rate_id',rate,'yer_per_unit',fx::text,'amount_yer',yer::text));
  end loop;
  if assets<>liabilities+equity then raise exception 'opening_unbalanced' using errcode='22023';end if;
  select * into prior from overback_private.opening_proposals where id=p_id;

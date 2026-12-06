@@ -44,3 +44,21 @@ end$$;
 set constraints all immediate;
 set constraints all deferred;
 reset role;
+
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
+do $$declare rows jsonb;begin
+ rows:=public.overback_opening_rate_options('SAR');
+ if jsonb_array_length(rows)<2 or jsonb_array_length(rows)>101 or exists(select 1 from jsonb_array_elements(rows) as t(v) where v->>'currency_code'<>'SAR' or (v->>'yer_per_unit')::numeric<=0) then raise exception 'rate option mismatch';end if;
+ begin perform public.overback_opening_rate_options('YER');raise exception 'invalid currency allowed';exception when invalid_parameter_value then null;end;
+ rows:=public.overback_opening_proposals(0);
+ if not exists(select 1 from jsonb_array_elements(rows) as t(v) where v->>'id'=current_setting('qa.posting_id') and v->>'status'='posted' and v->>'journal_id' is not null and v->>'posted_at' is not null and v->'subaccount_snapshot'->0->>'label'='QA cash') then raise exception 'posted read model mismatch';end if;
+end$$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000020","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000021"}',true);
+do $$begin
+ begin perform public.overback_opening_rate_options('SAR');raise exception 'courier rate read';exception when insufficient_privilege then null;end;
+end$$;
+reset role;

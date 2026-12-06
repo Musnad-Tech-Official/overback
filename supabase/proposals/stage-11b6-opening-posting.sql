@@ -76,3 +76,33 @@ begin
  return jid;
 end $fn$;
 revoke all on function overback_private.post_approved_opening(uuid,text) from public,anon,authenticated;
+
+create or replace function overback_private.opening_proposal_page(p_page integer default 0)
+returns jsonb language plpgsql stable security definer set search_path='' as $fn$
+begin
+ if not overback_private.payment_manager() then raise exception 'finance_access_denied' using errcode='42501';end if;
+ if p_page is null or p_page<0 or p_page>10000 then raise exception 'invalid_page' using errcode='22023';end if;
+ return coalesce((select jsonb_agg(to_jsonb(q) order by q.prepared_at desc,q.id) from (
+ select p.id,p.business_date,p.evidence_reference,p.inventory_snapshot,p.funding_equity_yer::text,p.subaccount_snapshot,p.prepared_at,case when op.proposal_id is not null then 'posted' when r.proposal_id is not null then 'revoked' else coalesce(d.decision,'draft') end as status,d.note as decision_note,r.note as revocation_note,r.revoked_at,op.journal_id,op.posted_at
+ from overback_private.opening_proposals p left join overback_private.opening_decisions d on d.proposal_id=p.id left join overback_private.opening_revocations r on r.proposal_id=p.id left join overback_private.opening_postings op on op.proposal_id=p.id
+ order by p.prepared_at desc,p.id limit 21 offset p_page*20
+ )q),'[]'::jsonb);
+end $fn$;
+-- Finance-only historical rate chooser, without exposing the history table.
+create function overback_private.opening_rate_options(p_currency text)
+returns jsonb language plpgsql stable security definer set search_path='' as $fn$
+begin
+ if not overback_private.payment_manager() then raise exception 'finance_access_denied' using errcode='42501';end if;
+ if p_currency is null or p_currency not in ('SAR','USD') then raise exception 'invalid_currency' using errcode='22023';end if;
+ return coalesce((select jsonb_agg(to_jsonb(q) order by q.effective_at desc,q.id) from (
+ select h.id,h.currency_code,r.name_ar as region_name,h.yer_per_unit::text,h.effective_at
+ from overback_private.exchange_rate_history h join public.pricing_regions r on r.id=h.region_id
+ where h.currency_code=p_currency and h.effective_at<=now() order by h.effective_at desc,h.id limit 101
+ )q),'[]'::jsonb);
+end $fn$;
+revoke all on function overback_private.opening_rate_options(text) from public,anon,authenticated;
+grant execute on function overback_private.opening_rate_options(text) to authenticated;
+create function public.overback_opening_rate_options(p_currency text)
+returns jsonb language sql stable security invoker set search_path='' as $fn$ select overback_private.opening_rate_options(p_currency) $fn$;
+revoke all on function public.overback_opening_rate_options(text) from public,anon,authenticated;
+grant execute on function public.overback_opening_rate_options(text) to authenticated;
