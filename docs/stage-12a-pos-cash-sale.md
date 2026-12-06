@@ -37,3 +37,7 @@ Default-off OVERBACK_MANUAL_ORDERS_ENABLED route /orders/manual/new with verifie
 ## 12E.3 — manual order full lifecycle regression
 
 Local isolated test covers phone and WhatsApp SAR COD orders, real regional fee/FX, staff preparation/assignment, warehouse issue and exact replay, courier delivery and failure, exact cash collection and accountant settlement, failed delivery physical return and historical cost. Flush deferred constraints under authenticated roles, assert one net unit sold, drawer movement, separate delivery/product revenue, no residual custody or in-transit value, reconciled inventory ledger, correct journal counts and restricted completed contact visibility. Runs both rollback fixture and committed disposable post-POS-race database. This is a test candidate, not yet passed; no live operations.
+
+## 12E.4 — staff manual transfer backend
+
+Shared staff order core with optional bank/wallet destination, frozen regional/currency/payment snapshot, active linked finance account and same commercial lock, exact payment-method replay. Staff creator-only screenshot upload and receipt-presence/submit RPC, private existing image-only 2 MiB bucket, no broad receipt read/update/delete grant, same accountant verification and advance journal. Local policy/ledger fixture (no actual image bytes) tests missing proof, upload scope, replay, payment method conflict, sales/customer denial, accountant verification. Candidate; UI, actual storage upload bytes and full paid delivery QA remain. No live rollout.
