@@ -3,6 +3,7 @@ import {Brand} from '../components/brand';
 import {AdminShell} from '../components/admin-shell';
 import {Card,CardHeader,CardTitle,CardDescription} from '../components/ui/card';
 import Link from 'next/link';
+import {redirect} from 'next/navigation';
 import {Input} from '../components/ui/input';
 import {Button} from '../components/ui/button';
 import {ThemeSwitch} from '../components/theme-switch';
@@ -17,6 +18,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{status?
   const client = await serverAuth();
   const access = await resolveStaffAccess(client);
   if(access.kind==='allowed'){
+   if(access.role==='courier')redirect('/courier');
    const catalog=['owner','admin'].includes(access.role),inventory=['owner','admin','inventory'].includes(access.role),orders=['owner','admin','sales'].includes(access.role);
    const metrics=[...(catalog?[{label:'المنتجات',table:'catalog_products',href:'/catalog?section=products'},{label:'التصنيفات',table:'catalog_categories',href:'/catalog?section=categories'}]:[]),...(inventory?[{label:'أصناف المخزون',table:'inventory_balances',href:'/inventory?tab=balances'},{label:'الموردون',table:'inventory_suppliers',href:'/inventory?tab=suppliers'}]:[]),...(orders?[{label:'الطلبات',table:'customer_orders',href:'/orders'}]:[])];
    const values=await Promise.all(metrics.map(async item=>{const {count,error}=await client.from(item.table).select('*',{count:'exact',head:true});return {...item,count:error?null:count}}));

@@ -47,7 +47,7 @@ export const receiptFormSchema=z.object({request_id:idSchema,supplier_id:idSchem
 const countQty=z.string().regex(/^\d{1,10}$/).refine(v=>Number(v)<=1000000000);
 export const inventoryCountSchema=z.object({request_id:idSchema,lot_id:idSchema,operation:z.enum(['stocktake','damage']),expected_quantity:countQty,counted_quantity:countQty,reason:z.string().min(1).max(500)}).refine(v=>v.operation!=='damage'||Number(v.counted_quantity)<Number(v.expected_quantity));
 
-export const codOrderStatusSchema=z.enum(['pending_confirmation','confirmed','preparing','ready_for_dispatch','out_for_delivery','returned_to_warehouse','cancelled']);
+export const codOrderStatusSchema=z.enum(['pending_confirmation','confirmed','preparing','ready_for_dispatch','out_for_delivery','delivery_failed','delivered','returned_to_warehouse','cancelled']);
 export const orderActionSchema=z.enum(['confirm','cancel']);
 export const codOrderSummarySchema=z.object({id:idSchema,status:codOrderStatusSchema,payment_method:z.enum(['cash_on_delivery','manual_transfer']),currency_code:currencySchema,total_yer:decimal,total_display:decimal,created_at:z.string()});
 
@@ -72,6 +72,12 @@ export const courierOptionSchema=z.object({user_id:idSchema,label:z.string().min
 export const preparationActionSchema=z.enum(['prepare','ready','assign']);
 export const deliveryAssignmentSchema=z.object({order_id:idSchema,courier_id:idSchema,assigned_at:z.string()});
 
-export const dispatchStatusSchema=z.enum(['ready_for_dispatch','out_for_delivery','returned_to_warehouse']);
+export const dispatchStatusSchema=z.enum(['ready_for_dispatch','out_for_delivery','delivery_failed','returned_to_warehouse']);
 export const dispatchQueueRowSchema=z.object({order_id:idSchema,status:dispatchStatusSchema,area_name:z.string(),created_at:z.string(),courier_id:idSchema.nullable(),courier_label:z.string().nullable(),courier_available:z.boolean(),lines:z.array(z.object({variant_id:idSchema,product_name:z.string(),variant_name:z.string(),sku:z.string(),quantity:z.number().int().min(1).max(99)}))});
 export const dispatchActionSchema=z.discriminatedUnion('action',[z.object({action:z.literal('dispatch'),order_id:idSchema}),z.object({action:z.literal('return'),order_id:idSchema,reason:z.string().trim().min(3).max(500)})]);
+
+export const courierQueueRowSchema=z.object({order_id:idSchema,status:z.enum(['out_for_delivery','delivery_failed','delivered','returned_to_warehouse']),area_name:z.string(),recipient:z.string().nullable(),phone:z.string().nullable(),details:z.string().nullable(),payment_method:z.enum(['cash_on_delivery','manual_transfer']),currency_code:currencySchema,due_at_delivery:decimal,collected_amount:decimal.nullable(),settled_at:z.string().nullable(),outcome_note:z.string().nullable(),issued_at:z.string()});
+export const deliveryOutcomeSchema=z.enum(['delivered','delivery_failed']);
+export const deliveryInputSchema=z.object({order_id:idSchema,outcome:deliveryOutcomeSchema,amount:z.string().trim().regex(/^[0-9]{1,24}(\\.[0-9]{1,2})?$/),note:z.string().trim().min(3).max(500)});
+export const collectionQueueRowSchema=z.object({order_id:idSchema,courier_id:idSchema,courier_label:z.string(),currency_code:currencySchema,amount:decimal,amount_yer:decimal,collected_at:z.string(),received_amount:decimal.nullable(),received_at:z.string().nullable(),note:z.string().nullable()});
+export const settlementInputSchema=z.object({order_id:idSchema,amount:z.string().trim().regex(/^[0-9]{1,24}(\\.[0-9]{1,2})?$/),note:z.string().trim().min(3).max(500)});
