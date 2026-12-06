@@ -10,6 +10,7 @@ reset role;
 set local role anon;
 do $$begin
  begin perform count(*) from public.payment_destinations;raise exception 'guest destination read';exception when insufficient_privilege then null;end;
+ begin perform public.overback_receipt_present(null);raise exception 'guest receipt presence';exception when insufficient_privilege then null;end;
  begin perform public.overback_place_transfer_order(null,null);raise exception 'guest transfer';exception when insufficient_privilege then null;end;
 end$$;
 reset role;
@@ -26,11 +27,13 @@ do $$declare a uuid;q jsonb;r jsonb;h uuid;o uuid;d uuid;lines jsonb:='[{"varian
  if o is distinct from public.overback_place_transfer_order(h,d) then raise exception 'duplicate transfer order';end if;
  begin perform public.overback_place_cod_order(h);raise exception 'payment method changed';exception when invalid_parameter_value then null;end;
  if not exists(select 1 from public.order_transfers where order_id=o and expected_amount=(q->>'total_display')::numeric and status='awaiting_proof') then raise exception 'transfer snapshot missing';end if;
+ if public.overback_receipt_present(o) then raise exception 'missing receipt reported present';end if;
  begin perform public.overback_submit_transfer(o,'QA-ref');raise exception 'missing receipt accepted';exception when invalid_parameter_value then null;end;
  begin perform public.overback_change_order(o,'cancel');raise exception 'generic transfer cancel';exception when invalid_parameter_value then null;end;
  begin perform public.overback_review_transfer(o,'verify','QA-REF',q->>'total_display','QA checked');raise exception 'customer review';exception when insufficient_privilege then null;end;
  begin insert into storage.objects(bucket_id,name) values('payment-receipts','other/receipt');raise exception 'arbitrary upload';exception when insufficient_privilege then null;end;
  insert into storage.objects(bucket_id,name) values('payment-receipts',o::text||'/receipt');
+ if not public.overback_receipt_present(o) then raise exception 'existing receipt not recovered';end if;
  if public.overback_submit_transfer(o,'QA-ref')<>'submitted' then raise exception 'submit failed';end if;
  update qa_transfers set order_id=o,hold_id=h;
 end$$;
@@ -40,6 +43,7 @@ select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-00000000
 do $$declare o uuid;begin
  select order_id into strict o from qa_transfers;
  if exists(select 1 from public.order_transfers) or exists(select 1 from storage.objects where bucket_id='payment-receipts') then raise exception 'transfer privacy leak';end if;
+ begin perform public.overback_receipt_present(o);raise exception 'cross-user receipt presence';exception when insufficient_privilege then null;end;
  begin perform public.overback_submit_transfer(o,'QA-other');raise exception 'cross-user submission';exception when insufficient_privilege then null;end;
 end$$;
 reset role;

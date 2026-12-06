@@ -139,3 +139,11 @@ export async function submitTransfer(client:SupabaseClient,orderId:string,refere
  const ref=reference.trim();if(!ref||ref.length>120)throw Error('invalid reference');
  const {data,error}=await client.rpc('overback_submit_transfer',{p_order:idSchema.parse(orderId),p_reference:ref});if(error)throw error;return transferStatusSchema.parse(data);
 }
+
+export async function receiptPresent(client:SupabaseClient,orderId:string,signal?:AbortSignal){
+ let q=client.rpc('overback_receipt_present',{p_order:idSchema.parse(orderId)});
+ if(signal)q=q.abortSignal(signal);
+ const {data,error}=await q;
+ if(error||typeof data!=='boolean')throw Error('receipt check failed');
+ return data;
+}

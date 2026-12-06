@@ -233,3 +233,17 @@ begin
  insert into overback_private.order_events(order_id,actor_id,previous_status,new_status,reason) values(o.id,actor,o.status,next_status,p_action);
  return next_status;
 end $fn$;
+
+-- A customer can recover a completed upload after a lost connection or app restart.
+-- Invoker privileges retain the existing order and storage RLS; no signed URL or file is returned.
+create function public.overback_receipt_present(p_order uuid)
+returns boolean language plpgsql stable security invoker set search_path='' as $fn$
+begin
+ if not overback_private.checkout_customer() or not exists(
+  select 1 from public.customer_orders o join public.order_transfers t on t.order_id=o.id
+  where o.id=p_order and o.customer_id=auth.uid() and o.payment_method='manual_transfer'
+ ) then raise exception 'order_unavailable' using errcode='42501';end if;
+ return exists(select 1 from storage.objects s where s.bucket_id='payment-receipts' and s.name=p_order::text||'/receipt');
+end $fn$;
+revoke all on function public.overback_receipt_present(uuid) from public,anon,authenticated;
+grant execute on function public.overback_receipt_present(uuid) to authenticated;
