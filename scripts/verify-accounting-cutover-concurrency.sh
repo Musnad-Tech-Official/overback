@@ -53,6 +53,8 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/proposals/stage-11c3-shipment-accounting.sql \
  -f supabase/proposals/stage-11c4-delivery-accounting.sql \
  -f supabase/proposals/stage-11c5-settlement-accounting.sql \
+ -f supabase/proposals/stage-11e-deferred-accounting-permissions.sql \
+ -f supabase/tests/stage-11e-deferred-accounting-permissions.sql \
  -f supabase/proposals/stage-11d1-owner-accounting-actions.sql \
  -f supabase/proposals/stage-11d2a-accounting-cutover.sql \
  -f supabase/proposals/stage-11d2b-owner-cutover.sql \

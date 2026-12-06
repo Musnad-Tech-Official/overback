@@ -60,6 +60,8 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/proposals/stage-11c4-delivery-accounting.sql \
  -f supabase/tests/stage-11c4-delivery-accounting-rollback.sql \
  -f supabase/proposals/stage-11c5-settlement-accounting.sql \
+ -f supabase/proposals/stage-11e-deferred-accounting-permissions.sql \
+ -f supabase/tests/stage-11e-deferred-accounting-permissions.sql \
  -f supabase/tests/stage-11c5-settlement-accounting-rollback.sql \
  -f supabase/proposals/stage-11d1-owner-accounting-actions.sql \
  -f supabase/tests/stage-11d1-owner-accounting-actions-rollback.sql \
@@ -88,6 +90,8 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/migrations/20261206113936_stage_10c_courier_delivery.sql \
  -f supabase/migrations/20261206115615_stage_11a_accounting_ledger.sql \
  -f supabase/migrations/20261206192140_stage_11_accounting_integration.sql \
+ -f supabase/proposals/stage-11e-deferred-accounting-permissions.sql \
+ -f supabase/tests/stage-11e-deferred-accounting-permissions.sql \
  -f supabase/tests/stage-11d2a-clean-cutover-rollback.sql \
  -f supabase/tests/stage-11d2b-owner-cutover-rollback.sql \
  -f supabase/proposals/stage-12a-pos-cash-sale.sql \
