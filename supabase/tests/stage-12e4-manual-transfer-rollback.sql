@@ -8,11 +8,13 @@ do $$declare a uuid:='12e40000-0000-4000-8000-000000000010';d uuid:='12e40000-00
  perform public.overback_link_finance_destination(d,a);
  perform public.overback_change_finance_account_state(gen_random_uuid(),a,'active','QA activate wallet');
  update public.payment_destinations set active=true where id=d;
+ insert into public.payment_destinations(id,kind,provider,beneficiary,account_number,currency_code,active) values('12e40000-0000-4000-8000-000000000012','wallet','QA unlinked','QA merchant','QA-12E4-UNLINKED','SAR',true);
 end$$;
 update public.staff_memberships set role='sales' where user_id='34050000-0000-4000-8000-000000000090';
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
 do $$declare k uuid:='12e40000-0000-4000-8000-000000000001';d uuid:='12e40000-0000-4000-8000-000000000011';a uuid:='38000000-0000-4000-8000-000000000001';q jsonb;lines jsonb:='[{"variant_id":"34050000-0000-4000-8000-000000000030","quantity":1}]';begin
+ if not exists(select 1 from jsonb_array_elements(public.overback_manual_transfer_destinations((select region_id from public.delivery_areas where id=a),'SAR')) x where x->>'id'=d::text) or exists(select 1 from jsonb_array_elements(public.overback_manual_transfer_destinations((select region_id from public.delivery_areas where id=a),'SAR')) x where x->>'id'='12e40000-0000-4000-8000-000000000012') then raise exception 'manual destination list mismatch';end if;
  q:=public.overback_manual_order_quote(k,a,'SAR',lines);
  if public.overback_place_manual_transfer(k,'phone',a,'QA recipient','777000000','QA delivery address','SAR',lines,q,d) is distinct from k or public.overback_place_manual_transfer(k,'phone',a,'QA recipient','777000000','QA delivery address','SAR',lines,q,d) is distinct from k then raise exception 'manual transfer replay';end if;
  begin perform public.overback_place_manual_order(k,'phone',a,'QA recipient','777000000','QA delivery address','SAR',lines,q);raise exception 'COD conflict accepted';exception when invalid_parameter_value then if sqlerrm<>'manual_order_request_conflict' then raise;end if;end;
@@ -29,6 +31,7 @@ do $$begin if exists(select 1 from overback_private.ledger_journals where source
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000010","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000011"}',true);
 do $$begin
+ begin perform public.overback_manual_transfer_destinations(null,'SAR');raise exception 'customer destination options allowed';exception when insufficient_privilege then null;end;
  begin perform public.overback_manual_receipt_present('12e40000-0000-4000-8000-000000000001');raise exception 'customer receipt access';exception when insufficient_privilege then null;end;
  begin perform public.overback_submit_manual_transfer('12e40000-0000-4000-8000-000000000001','QA-12E4');raise exception 'customer submission';exception when insufficient_privilege then null;end;
 end$$;

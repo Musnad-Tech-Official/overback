@@ -45,3 +45,7 @@ Shared staff order core with optional bank/wallet destination, frozen regional/c
 ## 12E.5 — manual transfer dashboard candidate
 
 Optional bank/wallet destination in existing order form, separate resumable screenshot receipt route, same exact order replay and creator-only upload. Server validates JPEG/PNG/WebP signature and 2 MiB limit, immutable private path, recovery via presence check, separate accountant approval. Default-off separate transfer flag; no live upload or full UI QA yet. Next.js server action body limit must be reviewed before enabling 2 MiB uploads. CI required.
+
+## 12E.6 — transfer availability and upload limit
+
+Next.js server actions capped at 3 MiB including multipart overhead; application still rejects files above 2 MiB. Transfer option hidden until its flag is enabled; cash currency availability independent from transfer currencies; server filters payment destinations to active region/currency and active linked finance account. No direct finance table grants. Known safe destination errors release pending request; recovery links to actual order rather than guessing its method. Local fixture checks linked/unlinked and customer denial. Actual Storage bytes and enabled dashboard workflow remain unverified. Config reference: https://nextjs.org/docs/app/api-reference/config/next-config-js/serverActions.

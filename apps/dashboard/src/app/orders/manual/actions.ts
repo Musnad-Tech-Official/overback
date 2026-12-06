@@ -2,7 +2,7 @@
 import {serverAuth,hasAuthConfig} from '../../../lib/server-auth';
 import {idSchema,currencySchema,manualOrderInputSchema} from '@overback/validation';
 import {resolveStaffAccess} from '../../../lib/staff-access';
-import {searchPosProducts,requestManualOrderQuote,placeManualOrder,findManualOrder,loadPaymentDestinations,manualReceiptPresent,submitManualTransfer} from '@overback/api';
+import {searchPosProducts,requestManualOrderQuote,placeManualOrder,findManualOrder,loadManualTransferDestinations,manualReceiptPresent,submitManualTransfer} from '@overback/api';
 async function authorized(){
  if(process.env.OVERBACK_MANUAL_ORDERS_ENABLED!=='true'||!hasAuthConfig())throw Error('Manual orders disabled');
  const client=await serverAuth(),access=await resolveStaffAccess(client);
@@ -13,12 +13,12 @@ export async function searchManualProducts(input:unknown){try{return {ok:true as
 export async function quoteManual(input:unknown){try{return {ok:true as const,quote:await requestManualOrderQuote(await authorized(),input)}}catch{return {ok:false as const,error:'تعذر التسعير. تحقق من المخزون والمنطقة والعملة.'}}}
 export async function createManual(input:unknown){try{const v=manualOrderInputSchema.parse(input);if(v.destination_id&&process.env.OVERBACK_MANUAL_TRANSFERS_ENABLED!=='true')throw Error('disabled');return {ok:true as const,id:await placeManualOrder(await authorized(),v)}}catch(e){
  const code=typeof e==='object'&&e!==null&&'code' in e?e.code:null,message=typeof e==='object'&&e!==null&&'message' in e?e.message:null;
- const rejected=code==='22023'&&typeof message==='string'&&['quote_changed','insufficient_stock','offer_unavailable','address_unavailable','currency_unavailable','collection_cash_account_unavailable','retry_hold'].includes(message);
+ const rejected=code==='22023'&&typeof message==='string'&&['quote_changed','insufficient_stock','offer_unavailable','address_unavailable','currency_unavailable','collection_cash_account_unavailable','payment_destination_unavailable','payment_destination_account_unavailable','retry_hold'].includes(message);
  return {ok:false as const,rejected,error:rejected?'لم يسجل الطلب. راجع السعر والمخزون والمنطقة ثم أعد التسعير.':'لم تتأكد نتيجة التسجيل. تحقق من الطلب أو أعد المحاولة بالمرجع نفسه.'};
 }}
 export async function checkManual(id:string){try{return {ok:true as const,id:await findManualOrder(await authorized(),id)}}catch{return {ok:false as const,error:'تعذر التحقق من الطلب.'}}}
 
-export async function manualDestinations(region:string,currency:unknown){try{if(process.env.OVERBACK_MANUAL_TRANSFERS_ENABLED!=='true')throw Error('disabled');return {ok:true as const,rows:await loadPaymentDestinations(await authorized(),idSchema.parse(region),currencySchema.parse(currency),new AbortController().signal)}}catch{return {ok:false as const,error:'تعذر تحميل حسابات التحويل.'}}}
+export async function manualDestinations(region:string,currency:unknown){try{if(process.env.OVERBACK_MANUAL_TRANSFERS_ENABLED!=='true')throw Error('disabled');return {ok:true as const,rows:await loadManualTransferDestinations(await authorized(),idSchema.parse(region),currencySchema.parse(currency))}}catch{return {ok:false as const,error:'تعذر تحميل حسابات التحويل.'}}}
 export async function manualReceiptStatus(id:string){try{if(process.env.OVERBACK_MANUAL_TRANSFERS_ENABLED!=='true')throw Error('disabled');return {ok:true as const,present:await manualReceiptPresent(await authorized(),id)}}catch{return {ok:false as const,error:'تعذر فحص الإيصال أو لا تملك صلاحية هذا الطلب.'}}}
 export async function attachManualReceipt(form:FormData){
  try{

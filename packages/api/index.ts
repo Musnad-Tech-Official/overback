@@ -269,3 +269,5 @@ export async function findManualOrder(client:SupabaseClient,id:string){
 
 export async function manualReceiptPresent(client:SupabaseClient,id:string){const {data,error}=await client.rpc('overback_manual_receipt_present',{p_order:idSchema.parse(id)});if(error||typeof data!=='boolean')throw Error('receipt check failed');return data;}
 export async function submitManualTransfer(client:SupabaseClient,id:string,reference:string){const ref=reference.trim();if(!ref||ref.length>120)throw Error('invalid reference');const {data,error}=await client.rpc('overback_submit_manual_transfer',{p_order:idSchema.parse(id),p_reference:ref});if(error)throw error;return transferStatusSchema.parse(data);}
+
+export async function loadManualTransferDestinations(client:SupabaseClient,region:string,currency:Currency){const {data,error}=await client.rpc('overback_manual_transfer_destinations',{p_region:idSchema.parse(region),p_currency:currencySchema.parse(currency)});if(error)throw error;const rows=paymentDestinationSchema.array().max(101).parse(data);if(rows.length>100)throw Error('too many destinations');return rows;}
