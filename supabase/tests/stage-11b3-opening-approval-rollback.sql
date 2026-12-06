@@ -25,3 +25,53 @@ do $$begin
  begin perform public.overback_link_finance_destination(gen_random_uuid(),gen_random_uuid());raise exception 'courier mapping write';exception when insufficient_privilege then null;end;
 end$$;
 reset role;
+
+-- Stage 11B4: explicit local owner fixture, never use on live database.
+reset role;
+do $$begin
+ if exists(select 1 from overback_private.opening_revocations) or exists(select 1 from overback_private.opening_approval_slot) then raise exception 'unexpected approval or revocation';end if;
+ if has_function_privilege('anon','public.overback_revoke_opening_approval(uuid,text)','EXECUTE') or has_table_privilege('authenticated','overback_private.opening_revocations','INSERT') or has_table_privilege('authenticated','overback_private.opening_approval_slot','DELETE') then raise exception 'revocation exposed';end if;
+end$$;
+insert into auth.users(id,email,email_confirmed_at,is_anonymous) values('11b40000-0000-4000-8000-000000000090','opening-owner-qa@example.invalid',now(),false);
+insert into auth.sessions(id,user_id) values('11b40000-0000-4000-8000-000000000091','11b40000-0000-4000-8000-000000000090');
+insert into public.staff_memberships(user_id,role,active) values('11b40000-0000-4000-8000-000000000090','owner',true);
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
+do $$begin
+ begin perform public.overback_revoke_opening_approval(gen_random_uuid(),'QA denied');raise exception 'accountant revoked opening';exception when insufficient_privilege then null;end;
+end$$;
+reset role;
+select set_config('qa.opening_id',(select id::text from overback_private.opening_proposals),true);
+select set_config('qa.opening_journal_count',(select count(*)::text from overback_private.ledger_journals),true);
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"11b40000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"11b40000-0000-4000-8000-000000000091"}',true);
+do $$declare pid uuid:=current_setting('qa.opening_id')::uuid; rows jsonb;begin
+ if public.overback_decide_opening(pid,'approved','QA approve')<>'approved' then raise exception 'approve failed';end if;
+ if public.overback_revoke_opening_approval(pid,'QA stale stock')<>'revoked' then raise exception 'revoke failed';end if;
+ if public.overback_revoke_opening_approval(pid,'QA stale stock')<>'revoked' then raise exception 'revoke retry failed';end if;
+ begin perform public.overback_revoke_opening_approval(pid,'QA conflicting note');raise exception 'conflicting revoke accepted';exception when invalid_parameter_value then null;end;
+ begin perform public.overback_decide_opening(pid,'approved','QA approve');raise exception 'revoked proposal reactivated';exception when invalid_parameter_value then null;end;
+ rows:=public.overback_opening_proposals(0);
+ if rows->0->>'status'<>'revoked' or rows->0->>'revocation_note'<>'QA stale stock' then raise exception 'revocation read model mismatch';end if;
+end$$;
+reset role;
+do $$begin
+ if exists(select 1 from overback_private.opening_approval_slot) or not exists(select 1 from overback_private.opening_decisions where proposal_id=current_setting('qa.opening_id')::uuid and decision='approved') or not exists(select 1 from overback_private.opening_revocations where proposal_id=current_setting('qa.opening_id')::uuid) then raise exception 'audit or slot mismatch';end if;
+end$$;
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
+do $$declare next_id uuid:=gen_random_uuid(); v text;begin
+ v:=public.overback_opening_preview()->>'inventory_value_yer';
+ if public.overback_prepare_opening(next_id,'QA replacement evidence',v,v,'[]')<>next_id then raise exception 'replacement draft failed';end if;
+ perform set_config('qa.replacement_id',next_id::text,true);
+end$$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"11b40000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"11b40000-0000-4000-8000-000000000091"}',true);
+do $$begin
+ if public.overback_decide_opening(current_setting('qa.replacement_id')::uuid,'approved','QA replacement approved')<>'approved' then raise exception 'replacement approval failed';end if;
+end$$;
+reset role;
+do $$begin
+ if not exists(select 1 from overback_private.opening_approval_slot where proposal_id=current_setting('qa.replacement_id')::uuid) or (select count(*)::text from overback_private.ledger_journals)<>current_setting('qa.opening_journal_count') then raise exception 'replacement slot or journal mismatch';end if;
+end$$;

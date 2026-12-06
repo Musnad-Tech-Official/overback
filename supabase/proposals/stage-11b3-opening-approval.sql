@@ -69,7 +69,22 @@ create table overback_private.opening_decisions(
  decided_by uuid not null,
  decided_at timestamptz not null default clock_timestamp()
 );
-create unique index one_approved_opening on overback_private.opening_decisions(decision) where decision='approved';
+-- Immutable revocation events preserve the original approval. One private active slot.
+create table overback_private.opening_revocations(
+ proposal_id uuid primary key references overback_private.opening_decisions(proposal_id) on delete restrict,
+ note text not null check(char_length(btrim(note)) between 3 and 500),
+ revoked_by uuid not null,
+ revoked_at timestamptz not null default clock_timestamp()
+);
+alter table overback_private.opening_revocations enable row level security;
+revoke all on overback_private.opening_revocations from public,anon,authenticated;
+create trigger opening_revocation_immutable before update or delete on overback_private.opening_revocations for each row execute function overback_private.ledger_immutable();
+create table overback_private.opening_approval_slot(
+ singleton boolean primary key default true check(singleton),
+ proposal_id uuid not null unique references overback_private.opening_decisions(proposal_id) on delete restrict
+);
+alter table overback_private.opening_approval_slot enable row level security;
+revoke all on overback_private.opening_approval_slot from public,anon,authenticated;
 alter table overback_private.opening_proposals enable row level security;
 alter table overback_private.opening_decisions enable row level security;
 revoke all on overback_private.opening_proposals,overback_private.opening_decisions from public,anon,authenticated;
@@ -119,7 +134,7 @@ begin
   if prior.prepared_by<>auth.uid() or prior.evidence_reference<>btrim(p_evidence) or prior.inventory_snapshot<>snap or prior.funding_equity_yer<>equity or prior.subaccount_snapshot<>normalized then raise exception 'opening_request_conflict' using errcode='22023';end if;
   return p_id;
  end if;
- if exists(select 1 from overback_private.opening_decisions where decision='approved') or exists(select 1 from overback_private.ledger_journals where source_type='opening_balance') then raise exception 'opening_already_approved' using errcode='22023';end if;
+ if exists(select 1 from overback_private.opening_approval_slot) or exists(select 1 from overback_private.ledger_journals where source_type='opening_balance') then raise exception 'opening_already_approved' using errcode='22023';end if;
  insert into overback_private.opening_proposals(id,business_date,evidence_reference,inventory_snapshot,funding_equity_yer,subaccount_snapshot,prepared_by)
  values(p_id,(now() at time zone 'Asia/Aden')::date,btrim(p_evidence),snap,equity,normalized,auth.uid());
  return p_id;
@@ -143,15 +158,18 @@ begin
  if proposal.prepared_by=auth.uid() then raise exception 'independent_approval_required' using errcode='42501';end if;
  select * into prior from overback_private.opening_decisions where proposal_id=p_id;
  if found then
+  if exists(select 1 from overback_private.opening_revocations where proposal_id=p_id) then raise exception 'opening_approval_revoked' using errcode='22023';end if;
   if prior.decision<>p_decision or prior.note<>btrim(p_note) then raise exception 'opening_decision_conflict' using errcode='22023';end if;
   return prior.decision;
  end if;
  if p_decision='approved' then
+  if exists(select 1 from overback_private.opening_approval_slot) then raise exception 'opening_already_approved' using errcode='22023';end if;
   lock table public.inventory_balances,public.inventory_lots in share mode;
   if proposal.inventory_snapshot is distinct from overback_private.opening_stock_snapshot() then raise exception 'opening_inventory_changed' using errcode='40001';end if;
   if exists(select 1 from overback_private.ledger_journals where source_type='opening_balance') then raise exception 'opening_already_posted' using errcode='22023';end if;
  end if;
  insert into overback_private.opening_decisions(proposal_id,decision,note,decided_by) values(p_id,p_decision,btrim(p_note),auth.uid());
+ if p_decision='approved' then insert into overback_private.opening_approval_slot(proposal_id) values(p_id);end if;
  return p_decision;
 end $fn$;
 revoke all on function overback_private.decide_opening(uuid,text,text) from public,anon,authenticated;
@@ -167,8 +185,8 @@ begin
  if not overback_private.payment_manager() then raise exception 'finance_access_denied' using errcode='42501';end if;
  if p_page is null or p_page<0 or p_page>10000 then raise exception 'invalid_page' using errcode='22023';end if;
  return coalesce((select jsonb_agg(to_jsonb(q) order by q.prepared_at desc,q.id) from (
- select p.id,p.business_date,p.evidence_reference,p.inventory_snapshot,p.funding_equity_yer::text,p.subaccount_snapshot,p.prepared_at,coalesce(d.decision,'draft') as status,d.note as decision_note
- from overback_private.opening_proposals p left join overback_private.opening_decisions d on d.proposal_id=p.id
+ select p.id,p.business_date,p.evidence_reference,p.inventory_snapshot,p.funding_equity_yer::text,p.subaccount_snapshot,p.prepared_at,case when r.proposal_id is not null then 'revoked' else coalesce(d.decision,'draft') end as status,d.note as decision_note,r.note as revocation_note,r.revoked_at
+ from overback_private.opening_proposals p left join overback_private.opening_decisions d on d.proposal_id=p.id left join overback_private.opening_revocations r on r.proposal_id=p.id
  order by p.prepared_at desc,p.id limit 21 offset p_page*20
  )q),'[]'::jsonb);
 end $fn$;
@@ -178,3 +196,29 @@ create function public.overback_opening_proposals(p_page integer default 0)
 returns jsonb language sql stable security invoker set search_path='' as $fn$ select overback_private.opening_proposal_page(p_page) $fn$;
 revoke all on function public.overback_opening_proposals(integer) from public,anon,authenticated;
 grant execute on function public.overback_opening_proposals(integer) to authenticated;
+
+-- Only owners can revoke an unposted approval. No journal is created or reversed.
+create function overback_private.revoke_opening_approval(p_id uuid,p_note text)
+returns text language plpgsql security definer set search_path='' as $fn$
+declare prior overback_private.opening_revocations%rowtype;
+begin
+ if not overback_private.payment_manager() or not exists(select 1 from public.staff_memberships where user_id=auth.uid() and active and role='owner') then raise exception 'owner_required' using errcode='42501';end if;
+ if p_id is null or p_note is null or char_length(btrim(p_note)) not between 3 and 500 then raise exception 'invalid_opening_revocation' using errcode='22023';end if;
+ perform pg_advisory_xact_lock(994116);
+ select * into prior from overback_private.opening_revocations where proposal_id=p_id;
+ if found then
+  if prior.note<>btrim(p_note) then raise exception 'opening_revocation_conflict' using errcode='22023';end if;
+  return 'revoked';
+ end if;
+ if exists(select 1 from overback_private.ledger_journals where source_type='opening_balance') then raise exception 'opening_already_posted' using errcode='22023';end if;
+ if not exists(select 1 from overback_private.opening_approval_slot s join overback_private.opening_decisions d on d.proposal_id=s.proposal_id where s.proposal_id=p_id and d.decision='approved') then raise exception 'opening_not_active' using errcode='22023';end if;
+ insert into overback_private.opening_revocations(proposal_id,note,revoked_by) values(p_id,btrim(p_note),auth.uid());
+ delete from overback_private.opening_approval_slot where proposal_id=p_id;
+ return 'revoked';
+end $fn$;
+revoke all on function overback_private.revoke_opening_approval(uuid,text) from public,anon,authenticated;
+grant execute on function overback_private.revoke_opening_approval(uuid,text) to authenticated;
+create function public.overback_revoke_opening_approval(p_id uuid,p_note text)
+returns text language sql security invoker set search_path='' as $fn$ select overback_private.revoke_opening_approval(p_id,p_note) $fn$;
+revoke all on function public.overback_revoke_opening_approval(uuid,text) from public,anon,authenticated;
+grant execute on function public.overback_revoke_opening_approval(uuid,text) to authenticated;
