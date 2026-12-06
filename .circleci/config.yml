@@ -89,68 +89,6 @@ jobs:
           command: |
             rc="$(cat /tmp/overback-ci-report/exit-code)"
             exit "$rc"
-  prepare-native-picker:
-    docker:
-      - image: cimg/node:24.22.0
-    resource_class: medium
-    environment:
-      CI: "true"
-      EXPO_NO_TELEMETRY: "1"
-    steps:
-      - checkout
-      - run:
-          name: Generate compatible Expo dependency lockfile
-          no_output_timeout: 15m
-          command: |
-            set -uo pipefail
-            umask 077
-            root=/tmp/overback-ci-report
-            mkdir -p "$root"
-            log="$root/raw.log"
-            : > "$log"
-            stage=initialization
-            run_stage() {
-              stage="$1"; shift
-              printf '\n=== %s ===\n' "$stage" | tee -a "$log"
-              "$@" 2>&1 | tee -a "$log"
-              local -a codes=("${PIPESTATUS[@]}")
-              if [ "${codes[0]}" -ne 0 ]; then return "${codes[0]}"; fi
-              return "${codes[1]}"
-            }
-            checks() {
-              export PATH="$HOME/.overback-ci-tools/bin:$PATH"
-              run_stage "Install pinned pnpm" npm install --global --prefix "$HOME/.overback-ci-tools" --no-audit --no-fund pnpm@12.26.0 || return $?
-              run_stage "Verify pinned pnpm version" bash -c 'test "$(pnpm --version)" = "12.26.0"' || return $?
-              run_stage "Install existing locked dependencies" pnpm install --frozen-lockfile || return $?
-              run_stage "Install compatible Expo picker and filesystem" pnpm --filter @overback/app exec expo install expo-document-picker expo-file-system --pnpm || return $?
-              run_stage "Verify new frozen lockfile" pnpm install --frozen-lockfile || return $?
-              run_stage "Expo dependency compatibility" pnpm --filter @overback/app exec expo install --check || return $?
-              stage="Capture dependency patch"
-              git diff --no-ext-diff -- apps/mobile/package.json pnpm-lock.yaml > "$root/native-picker.patch" || return $?
-              test -s "$root/native-picker.patch" || return $?
-              test "$(wc -c < "$root/native-picker.patch")" -le 40000 || return $?
-              test "$(git diff --name-only | sort)" = "$(printf '%s\n' apps/mobile/package.json pnpm-lock.yaml)" || return $?
-            }
-            rc=0
-            checks || rc=$?
-            printf '%s\n' "$rc" > "$root/exit-code"
-            printf '%s\n' "$stage" > "$root/stage"
-            git rev-parse HEAD > "$root/sha"
-            printf '%s\n' "$CIRCLE_BUILD_URL" > "$root/job-url"
-            tail -c 100000 "$log" > "$root/log.txt"
-            rm -f "$log"
-            exit 0
-      - persist_to_workspace:
-          root: /tmp/overback-ci-report
-          paths:
-            - .
-      - store_artifacts:
-          path: /tmp/overback-ci-report/native-picker.patch
-          destination: native-picker.patch
-      - run:
-          name: Preserve dependency preparation exit status
-          command: exit "$(cat /tmp/overback-ci-report/exit-code)"
-
   report-to-github:
     parameters:
       mode:
@@ -241,12 +179,6 @@ jobs:
             (async()=>{
               await post(header + (rc === "0" ? "\nChecks completed for the stated mode." : "\nBounded, redacted log excerpt:\n\n" + fence + "text\n" + safeLog + "\n" + fence));
               if (captureError) { process.exitCode = 1; return; }
-              if (mode === "native-picker-lock" && rc === "0") {
-                const patch = read("native-picker.patch",40000);
-                const paths = [...patch.matchAll(/^diff --git a\/([^\n]+) b\/([^\n]+)$/gm)].map(m => m[1] === m[2] ? m[1] : "invalid");
-                if (paths.length !== 2 || paths.sort().join(",") !== "apps/mobile/package.json,pnpm-lock.yaml" || patch.includes(process.env.GITHUB_REPORT_TOKEN) || patch.includes(fence) || /https?:\/\/[^\s\/]+@|(?:github_pat_|gh[pousr]_|sb_secret_)[A-Za-z0-9_-]{8,}/i.test(patch)) throw new Error("Invalid dependency patch");
-                await post("## Native picker dependency patch\n\n- Commit: " + sha + "\n\n" + fence + "diff\n" + patch + "\n" + fence);
-              }
             })().catch(e=>{ console.error(e.message); process.exitCode=1; });
             '
 
@@ -301,21 +233,40 @@ jobs:
           path: /tmp/overback-browser-qa
           destination: onboarding-browser-qa
 
-# One-time dependency preparation. Restore normal verify workflow after committing the generated patch.
 workflows:
-  native-picker-lock:
+  verify:
     jobs:
-      - prepare-native-picker:
+      - verify:
           filters:
             branches:
               only: feat/03-auth-rbac
       - report-to-github:
-          mode: native-picker-lock
           context: GITHUB_REPORT_TOKEN
           requires:
-            - prepare-native-picker:
+            - verify:
                 - success
                 - failed
+          filters:
+            branches:
+              only: feat/03-auth-rbac
+      - web-browser-qa:
+          requires:
+            - verify
+          filters:
+            branches:
+              only: feat/03-auth-rbac
+      - approve-overback-preview:
+          type: approval
+          requires:
+            - verify
+            - web-browser-qa
+          filters:
+            branches:
+              only: feat/03-auth-rbac
+      - deploy-vercel-preview:
+          context: OVERBACK_VERCEL_DEPLOY
+          requires:
+            - approve-overback-preview
           filters:
             branches:
               only: feat/03-auth-rbac

@@ -4,7 +4,7 @@ import {useQuery,useMutation,useQueryClient} from '@tanstack/react-query';
 import {loadActiveCheckout,releaseCheckout,placeCodOrder,placeTransferOrder,loadPaymentDestinations,transferKeys,orderKeys} from '@overback/api';
 import {getAuthClient} from '../lib/auth-client';
 import {useAuthStore} from '../state/app-state';
-import {checkoutTestEnabled} from '../lib/checkout-config';
+import {checkoutTestEnabled,nativeTransferTestEnabled} from '../lib/checkout-config';
 import {formatCatalogPrice} from '../lib/catalog';
 import {useCartState,hydrateCart} from '../state/cart-state';
 import {Surface,SectionHeading} from './store-layout';
@@ -12,7 +12,7 @@ import {Button,Notice} from './ui';
 export function ActiveCheckout({userId}:{userId:string}){
  const qc=useQueryClient(),[completed,setCompleted]=useState<string|null>(null),[confirm,setConfirm]=useState(false),[destinationId,setDestinationId]=useState<string|null>(null);
  const q=useQuery({queryKey:orderKeys.hold(userId),queryFn:({signal})=>loadActiveCheckout(getAuthClient(),signal),staleTime:0,gcTime:0});
- const transferEnabled=checkoutTestEnabled&&Platform.OS==='web';
+ const transferEnabled=checkoutTestEnabled&&(Platform.OS==='web'||nativeTransferTestEnabled);
  const destinations=useQuery({queryKey:transferKeys.destinations(userId,q.data?.quote.region_id??'',q.data?.quote.currency??'YER'),enabled:transferEnabled&&!!q.data,queryFn:({signal})=>loadPaymentDestinations(getAuthClient(),q.data!.quote.region_id,q.data!.quote.currency,signal),staleTime:0,gcTime:0});
  const refresh=async()=>{await Promise.all([qc.invalidateQueries({queryKey:orderKeys.hold(userId)}),qc.invalidateQueries({queryKey:['catalog']}),qc.invalidateQueries({queryKey:orderKeys.own(userId)})]);};
  const release=useMutation({mutationFn:(id:string)=>releaseCheckout(getAuthClient(),id),onSuccess:async()=>{setConfirm(false);await refresh()},gcTime:0});

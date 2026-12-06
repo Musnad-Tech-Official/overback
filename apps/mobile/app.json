@@ -20,6 +20,14 @@
             "backgroundColor": "#673DE6"
           }
         }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "يستخدم أوفر باك الصور التي تختارها لإرفاق لقطة شاشة إيصال التحويل.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
       ]
     ],
     "ios": {

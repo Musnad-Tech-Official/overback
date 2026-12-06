@@ -5,7 +5,7 @@ import {loadTransfer,submitTransfer,transferKeys,orderKeys} from '@overback/api'
 import {getAuthClient} from '../lib/auth-client';
 import {useAuthStore} from '../state/app-state';
 import {formatCatalogPrice} from '../lib/catalog';
-import {checkoutTestEnabled} from '../lib/checkout-config';
+import {checkoutTestEnabled,nativeTransferTestEnabled} from '../lib/checkout-config';
 import {Surface} from './store-layout';
 import {Button,Field,Notice} from './ui';
 import {ReceiptPicker} from './receipt-picker';
@@ -13,7 +13,7 @@ const labels={awaiting_proof:'بانتظار الإيصال',submitted:'بانت
 export function TransferDetails({userId,orderId}:{userId:string;orderId:string}){
  const qc=useQueryClient(),[reference,setReference]=useState(''),[uploaded,setUploaded]=useState(false),[uploading,setUploading]=useState(false);
  const q=useQuery({queryKey:transferKeys.own(userId,orderId),queryFn:({signal})=>loadTransfer(getAuthClient(),orderId,signal),gcTime:0,staleTime:0});
- const allowed=checkoutTestEnabled&&Platform.OS==='web';
+ const allowed=checkoutTestEnabled&&(Platform.OS==='web'||nativeTransferTestEnabled);
  const assertOwner=()=>{if(!allowed||useAuthStore.getState().session?.user.id!==userId)throw Error('transfer unavailable')};
  const submit=useMutation({mutationFn:()=>{assertOwner();return submitTransfer(getAuthClient(),orderId,reference)},onSuccess:async()=>{setReference('');await Promise.all([qc.invalidateQueries({queryKey:transferKeys.own(userId,orderId)}),qc.invalidateQueries({queryKey:orderKeys.own(userId)})])},gcTime:0});
  if(q.isPending)return <Notice>جارٍ تحميل تفاصيل التحويل…</Notice>;
