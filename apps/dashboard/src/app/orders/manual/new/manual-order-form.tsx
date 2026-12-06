@@ -1,0 +1,73 @@
+'use client';
+import {useEffect,useRef,useState,type FormEvent} from 'react';
+import Link from 'next/link';
+import {Button} from '../../../../components/ui/button';
+import {Card} from '../../../../components/ui/card';
+import {Input} from '../../../../components/ui/input';
+import {Select} from '../../../../components/ui/select';
+import {Notice} from '../../../../components/ui/notice';
+import {idSchema,manualOrderInputSchema,ledgerDisplay,ledgerMicros} from '@overback/validation';
+import {claimCashierSession,type CashierSessionLease} from '../../pos/new/cashier-session.mjs';
+import {searchManualProducts,quoteManual,createManual,checkManual} from '../actions';
+type Row=Extract<Awaited<ReturnType<typeof searchManualProducts>>,{ok:true}>['rows'][number];
+type Quote=Extract<Awaited<ReturnType<typeof quoteManual>>,{ok:true}>['quote'];
+type Pending=ReturnType<typeof manualOrderInputSchema.parse>;
+type Currency=Quote['currency'];
+type Props={userId:string;regions:{id:string;name_ar:string}[];currencies:{code:Currency;name_ar:string}[];areas:{id:string;name_ar:string;region_id:string}[]};
+const money=(v:string)=>ledgerDisplay(ledgerMicros(v));
+export function ManualOrderForm({userId,regions,currencies,areas}:Props){
+ const [region,setRegion]=useState(regions[0]?.id??''),[area,setArea]=useState(''),[currency,setCurrency]=useState<Currency>(currencies[0]?.code??'YER'),[source,setSource]=useState<'phone'|'whatsapp'>('phone');
+ const [recipient,setRecipient]=useState(''),[phone,setPhone]=useState(''),[details,setDetails]=useState('');
+ const [search,setSearch]=useState(''),[mode,setMode]=useState<'name'|'barcode'>('name'),[results,setResults]=useState<Row[]>([]),[more,setMore]=useState(false),[lines,setLines]=useState<(Row&{quantity:number})[]>([]);
+ const [quote,setQuote]=useState<Quote|null>(null),[confirmed,setConfirmed]=useState(false),[pending,setPending]=useState<Pending|null>(null),[reference,setReference]=useState(''),[created,setCreated]=useState(''),[ready,setReady]=useState(false),[busy,setBusy]=useState(false),[message,setMessage]=useState('');
+ const leaseRef=useRef<CashierSessionLease|null>(null),lock=useRef(false);
+ // Only the opaque reference survives a closed tab. Contact data is confined to
+ // the current tab's sessionStorage, removed after a known result.
+ const marker='overback:manual-order:pending:v1:'+userId;
+ const payloadKey=marker+':payload';
+ useEffect(()=>{
+  const close=claimCashierSession(navigator.locks,marker,lease=>{
+   try{
+    const id=localStorage.getItem(marker),raw=sessionStorage.getItem(payloadKey);
+    if(id){const parsed=idSchema.safeParse(id);if(!parsed.success)throw Error('invalid reference');setReference(parsed.data);
+     if(raw){const v=manualOrderInputSchema.safeParse(JSON.parse(raw));if(v.success&&v.data.id===id)setPending(v.data)}
+    }else if(raw){const v=manualOrderInputSchema.safeParse(JSON.parse(raw));if(!v.success)throw Error('invalid payload');localStorage.setItem(marker,v.data.id);setReference(v.data.id);setPending(v.data)}
+    leaseRef.current=lease;setReady(true);
+   }catch{setMessage('تعذر استعادة العملية السابقة. راجع الإدارة قبل تسجيل طلب جديد.')}
+  },reason=>setMessage(reason==='occupied'?'واجهة الطلب اليدوي مفتوحة في تبويب آخر. أغلقه ثم أعد التحميل.':'استخدم متصفحاً حديثاً عبر HTTPS.'),()=>setMessage('تعذر حماية جلسة الطلب.'));
+  return ()=>{leaseRef.current=null;close()};
+ },[marker,payloadKey]);
+ const blocked=!ready||busy||!!reference||!!created;
+ function invalidate(){setQuote(null);setConfirmed(false)}
+ function add(row:Row){if(!row.in_stock)return;setLines(prev=>prev.some(l=>l.variant_id===row.variant_id)?prev.map(l=>l.variant_id===row.variant_id?{...l,quantity:Math.min(l.quantity+1,99)}:l):prev.length<30?[...prev,{...row,quantity:1}]:prev);invalidate()}
+ function changeQty(id:string,delta:number){setLines(prev=>prev.map(l=>l.variant_id===id?{...l,quantity:Math.min(99,l.quantity+delta)}:l).filter(l=>l.quantity>0));invalidate()}
+ async function find(e:FormEvent){e.preventDefault();if(blocked||lock.current||!region||!search.trim())return;lock.current=true;setBusy(true);setMessage('');setResults([]);setMore(false);try{const r=await searchManualProducts({region_id:region,currency,mode,search});if(!r.ok){setMessage(r.error);return}setResults(r.rows);setMore(r.more);if(mode==='barcode'&&r.rows.length===1&&r.rows[0]?.in_stock){add(r.rows[0]);setSearch('')}else if(!r.rows.length)setMessage('لا توجد نتائج مطابقة.')}catch{setMessage('تعذر الاتصال بالخادم.')}finally{lock.current=false;setBusy(false)}}
+ async function price(){if(blocked||lock.current||!area||!lines.length)return;lock.current=true;setBusy(true);setMessage('');invalidate();
+ try{const r=await quoteManual({id:crypto.randomUUID(),area_id:area,currency,lines:lines.map(l=>({variant_id:l.variant_id,quantity:l.quantity}))});if(r.ok&&r.quote.region_id===region)setQuote(r.quote);else setMessage(r.ok?'منطقة التسعير لا تطابق الطلب.':r.error)}catch{setMessage('تعذر التسعير.')}finally{lock.current=false;setBusy(false)}}
+ function clear(lease:CashierSessionLease,id:string){if(lease.isActive()&&localStorage.getItem(marker)===id){sessionStorage.removeItem(payloadKey);localStorage.removeItem(marker)}}
+ async function submit(v:Pending){const lease=leaseRef.current;if(!lease?.isActive()||lock.current)return;lock.current=true;setBusy(true);setMessage('');
+ try{const old=localStorage.getItem(marker);if(old&&old!==v.id){setMessage('توجد عملية أخرى معلقة. أعد تحميل الصفحة.');return}
+  sessionStorage.setItem(payloadKey,JSON.stringify(v));localStorage.setItem(marker,v.id);setReference(v.id);setPending(v);
+  const r=await createManual(v);
+  if(r.ok){clear(lease,v.id);setPending(null);setReference('');setCreated(r.id)}
+  else if(r.rejected){clear(lease,v.id);setPending(null);setReference('');invalidate();setMessage(r.error)}
+  else setMessage(r.error);
+ }catch{setMessage('لم تتأكد نتيجة العملية. لا تنشئ طلباً جديداً قبل التحقق.')}finally{lock.current=false;setBusy(false)}}
+ async function check(){const lease=leaseRef.current;if(!lease?.isActive()||lock.current||!reference)return;lock.current=true;setBusy(true);setMessage('');
+ try{const r=await checkManual(reference);if(r.ok&&r.id===reference){clear(lease,reference);setCreated(r.id);setReference('');setPending(null)}else setMessage(r.ok?'لم يظهر الطلب في السجل بعد. أعد المحاولة بالمرجع نفسه؛ إذا فقدت بيانات العملية راجع الإدارة.':r.error)}catch{setMessage('تعذر التحقق.')}finally{lock.current=false;setBusy(false)}}
+ function start(){if(blocked||!quote||!confirmed)return;const v=manualOrderInputSchema.safeParse({id:quote.address_id,area_id:area,currency,lines:lines.map(l=>({variant_id:l.variant_id,quantity:l.quantity})),source,recipient,phone:phone.trim(),details,quote});if(!v.success){setMessage('تحقق من اسم المستلم ورقم الهاتف والعنوان.');return}void submit(v.data)}
+ return <div className="grid gap-4">
+ {message&&<Notice error>{message}</Notice>}
+ {created?<Card className="grid gap-3"><h2 className="font-bold">تم إنشاء الطلب وحجز المخزون</h2><p>الطلب بانتظار التأكيد والتجهيز، ولم يسجل تحصيل نقدي.</p><Button asChild><Link href={'/orders?order='+created}>عرض الطلب</Link></Button><Button variant="outline" onClick={()=>{setCreated('');setLines([]);setResults([]);setRecipient('');setPhone('');setDetails('');invalidate()}}>طلب جديد</Button></Card>:reference?<Card className="grid gap-3"><Notice>توجد عملية غير مؤكدة. لا تعِد إدخال الطلب بمعرف جديد.</Notice><p className="break-all"><bdi>{reference}</bdi></p><Button disabled={!ready||busy} onClick={()=>void check()}>التحقق من سجل الطلبات</Button>{pending?<Button disabled={!ready||busy} variant="outline" onClick={()=>void submit(pending)}>إعادة المحاولة بالمرجع نفسه</Button>:<Notice>بيانات العملية غير متاحة في هذا التبويب. تحقق من السجل وراجع الإدارة إن لم يظهر الطلب.</Notice>}</Card>:<>
+ <Card className="grid gap-3"><h2 className="font-bold">بيانات العميل والتوصيل</h2><div className="grid gap-3 sm:grid-cols-2">
+ <label>مصدر الطلب<Select disabled={blocked} value={source} onChange={e=>{setSource(e.target.value==='whatsapp'?'whatsapp':'phone');setConfirmed(false)}}><option value="phone">الهاتف</option><option value="whatsapp">واتساب</option></Select></label>
+ <label>اسم المستلم<Input disabled={blocked} value={recipient} maxLength={100} onChange={e=>{setRecipient(e.target.value);setConfirmed(false)}}/></label>
+ <label>رقم الهاتف<Input disabled={blocked} type="tel" dir="ltr" value={phone} maxLength={16} onChange={e=>{setPhone(e.target.value);setConfirmed(false)}}/></label>
+ <label>منطقة التسعير<Select disabled={blocked} value={region} onChange={e=>{setRegion(e.target.value);setArea('');setResults([]);setLines([]);invalidate()}}>{regions.map(r=><option key={r.id} value={r.id}>{r.name_ar}</option>)}</Select></label>
+ <label>منطقة التوصيل<Select disabled={blocked} value={area} onChange={e=>{setArea(e.target.value);invalidate()}}><option value="">اختر المنطقة</option>{areas.filter(a=>a.region_id===region).map(a=><option key={a.id} value={a.id}>{a.name_ar}</option>)}</Select></label>
+ <label>العملة<Select disabled={blocked} value={currency} onChange={e=>{setCurrency(e.target.value as Currency);setResults([]);setLines([]);invalidate()}}>{currencies.map(c=><option key={c.code} value={c.code}>{c.name_ar}</option>)}</Select></label>
+ <label className="sm:col-span-2">العنوان بالتفصيل<Input disabled={blocked} value={details} maxLength={500} onChange={e=>{setDetails(e.target.value);setConfirmed(false)}}/></label></div><Notice>طريقة الدفع: نقداً عند الاستلام.</Notice></Card>
+ <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)]"><Card className="grid content-start gap-3"><h2 className="font-bold">المنتجات</h2><form onSubmit={find} className="grid gap-2"><label>البحث بواسطة<Select disabled={blocked} value={mode} onChange={e=>{setMode(e.target.value==='barcode'?'barcode':'name');setResults([]);setSearch('');setMore(false)}}><option value="name">الاسم أو SKU</option><option value="barcode">باركود مطابق</option></Select></label><Input disabled={blocked} aria-label="بحث المنتجات" autoComplete="off" value={search} maxLength={64} onChange={e=>setSearch(e.target.value)}/><Button type="submit" disabled={blocked||!search.trim()||!region||!currencies.length}>بحث</Button></form>{more&&<Notice>تم عرض 24 نتيجة. ضيّق البحث.</Notice>}<div className="grid gap-2 sm:grid-cols-2">{results.map(r=><Card key={r.variant_id} className="grid gap-2"><strong>{r.product_name}</strong><small>{r.variant_name}</small><span>{money(r.display_price)} {currency}</span><Button variant="outline" disabled={blocked||!r.in_stock||(!lines.some(l=>l.variant_id===r.variant_id)&&lines.length>=30)} onClick={()=>add(r)}>{r.in_stock?'إضافة':'غير متاح'}</Button></Card>)}</div></Card>
+ <Card className="grid content-start gap-3"><h2 className="font-bold">ملخص الطلب</h2>{!lines.length&&<p>أضف المنتجات من البحث.</p>}{lines.map(l=><div key={l.variant_id} className="grid gap-2 border-b pb-2"><strong>{l.product_name}</strong><small>{l.variant_name}</small><div className="flex items-center gap-2"><Button variant="outline" disabled={blocked} onClick={()=>changeQty(l.variant_id,-1)} aria-label="إنقاص الكمية">−</Button><bdi>{l.quantity}</bdi><Button variant="outline" disabled={blocked||l.quantity===99} onClick={()=>changeQty(l.variant_id,1)} aria-label="زيادة الكمية">+</Button></div></div>)}<Button disabled={blocked||!area||!lines.length||!currencies.length} onClick={()=>void price()}>احتساب السعر ورسوم التوصيل</Button>{quote&&<><div className="grid gap-2"><p>المنتجات: {money(quote.products_display)} {quote.currency}</p><p>التوصيل: {money(quote.delivery_display)} {quote.currency}</p><p className="font-bold">الإجمالي: {money(quote.total_display)} {quote.currency}</p></div><label className="flex gap-2 items-center"><input type="checkbox" disabled={blocked} checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>راجعت البيانات وأكدت الطلب مع العميل.</label><Button disabled={blocked||!confirmed} onClick={start}>إنشاء الطلب وحجز المخزون</Button></>}</Card></div></>}
+ </div>
+}

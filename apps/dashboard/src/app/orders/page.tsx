@@ -6,25 +6,26 @@ import {Card} from '../../components/ui/card';
 import {Notice} from '../../components/ui/notice';
 import {serverAuth,hasAuthConfig} from '../../lib/server-auth';
 import {resolveStaffAccess,staffRoleLabels} from '../../lib/staff-access';
-import {codOrderStatusSchema} from '@overback/validation';
+import {codOrderStatusSchema,idSchema} from '@overback/validation';
 import {loadOrders,orderStatusLabels,listCouriers,loadAssignments} from '@overback/api';
 import {updateOrder,updatePreparation} from './actions';
 export const dynamic='force-dynamic';
-export default async function OrdersPage({searchParams}:{searchParams:Promise<{status?:string;page?:string;result?:string}>}){
+export default async function OrdersPage({searchParams}:{searchParams:Promise<{status?:string;page?:string;result?:string;order?:string}>}){
  if(!hasAuthConfig())redirect('/');
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!['owner','admin','sales'].includes(access.role))redirect('/');
  const p=await searchParams,s=codOrderStatusSchema.safeParse(p.status),status=s.success?s.data:undefined,page=/^\d{1,5}$/.test(p.page??'')?Math.min(10000,Number(p.page)):0;
+ const manualEnabled=process.env.OVERBACK_MANUAL_ORDERS_ENABLED==='true',selected=idSchema.safeParse(p.order);
  let data:Awaited<ReturnType<typeof loadOrders>>|null=null;
- try{data=await loadOrders(client,{page,status})}catch{}
+ try{data=await loadOrders(client,{page,status,includeSource:manualEnabled,orderId:selected.success?selected.data:undefined})}catch{}
  let couriers:Awaited<ReturnType<typeof listCouriers>>=[],assignments:Awaited<ReturnType<typeof loadAssignments>>=[];let preparationAvailable=false;
  try{[couriers,assignments]=await Promise.all([listCouriers(client),loadAssignments(client,data?.rows.map(o=>o.id)??[])]);preparationAvailable=true}catch{}
- const href=(n:number)=>'/orders?page='+n+(status?'&status='+status:'');
+ const href=(n:number)=>'/orders?page='+n+(status?'&status='+status:'')+(selected.success?'&order='+selected.data:'');
  return <AdminShell title="إدارة الطلبات" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog={access.role!=='sales'} inventory={access.role!=='sales'} orders active="orders">
- <nav className="module-tabs"><Button asChild variant="outline"><Link href="/orders/pos">نقاط البيع</Link></Button></nav>
+ <nav className="module-tabs"><Button asChild variant="outline"><Link href="/orders/pos">نقاط البيع</Link></Button>{manualEnabled&&<Button asChild><Link href="/orders/manual/new">إنشاء طلب يدوي</Link></Button>}{selected.success&&<Button asChild variant="outline"><Link href="/orders">عرض جميع الطلبات</Link></Button>}</nav>
  <nav className="module-tabs" aria-label="حالة الطلب"><Button asChild variant={!status?'default':'outline'}><Link href="/orders">الكل</Link></Button>{Object.entries(orderStatusLabels).map(([value,label])=><Button key={value} asChild variant={status===value?'default':'outline'}><Link href={'/orders?status='+value}>{label}</Link></Button>)}</nav>
  {p.result==='saved'?<Notice>تم تحديث الطلب.</Notice>:p.result==='failed'||p.result==='invalid'?<Notice error>تعذر تحديث الطلب. تحقق من الحالة والصلاحيات.</Notice>:null}
- {!data?<Notice error>تعذر تحميل الطلبات.</Notice>:data.rows.length===0?<Card>لا توجد طلبات في هذه الصفحة.</Card>:data.rows.map(o=><Card key={o.id} className="grid gap-3"><details className="group"><summary className="flex cursor-pointer flex-wrap items-center justify-between gap-3 list-none"><div><h2 className="font-bold">طلب {o.id.slice(0,8)}</h2>{o.customer_id===null&&<span className="text-sm">طلب يدوي</span>}<p className="text-sm">{new Date(o.created_at).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})}</p></div><span className="rounded-full bg-[var(--bg)] px-3 py-1 text-sm">{orderStatusLabels[o.status]}</span><strong>{o.quote.total_display} {o.currency_code}</strong><span className="text-[var(--brand)] text-sm">عرض التفاصيل ▾</span></summary><div className="grid gap-4 border-t border-[var(--border)] mt-4 pt-4">
+ {!data?<Notice error>تعذر تحميل الطلبات.</Notice>:data.rows.length===0?<Card>لا توجد طلبات في هذه الصفحة.</Card>:data.rows.map(o=><Card key={o.id} className="grid gap-3"><details className="group"><summary className="flex cursor-pointer flex-wrap items-center justify-between gap-3 list-none"><div><h2 className="font-bold">طلب {o.id.slice(0,8)}</h2>{o.customer_id===null&&<span className="text-sm">{o.source==='phone'?'طلب هاتف':o.source==='whatsapp'?'طلب واتساب':'طلب يدوي'}</span>}<p className="text-sm">{new Date(o.created_at).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})}</p></div><span className="rounded-full bg-[var(--bg)] px-3 py-1 text-sm">{orderStatusLabels[o.status]}</span><strong>{o.quote.total_display} {o.currency_code}</strong><span className="text-[var(--brand)] text-sm">عرض التفاصيل ▾</span></summary><div className="grid gap-4 border-t border-[var(--border)] mt-4 pt-4">
  <div className="grid gap-2 sm:grid-cols-2"><div><p>المستلم: {o.address_snapshot.recipient}</p><p>الهاتف: <bdi>{o.address_snapshot.phone}</bdi></p><p>{o.address_snapshot.region_name} · {o.address_snapshot.area_name}</p><p>{o.address_snapshot.details}</p></div><div><p>{o.payment_method==='cash_on_delivery'?'الدفع عند الاستلام':'تحويل يدوي — المراجعة من المدفوعات'}</p><p>المنتجات: {o.quote.products_display} {o.currency_code}</p><p>التوصيل: {o.quote.delivery_display} {o.currency_code}</p><p className="font-bold">الإجمالي: {o.quote.total_display} {o.currency_code}</p><p>الإجمالي الأساسي: {o.quote.total_yer} ر.ي</p></div></div>
  <div className="grid gap-2">{o.customer_order_lines.map(l=><div key={l.variant_id} className="flex flex-wrap justify-between gap-2"><span>{l.product_name} · {l.variant_name} ({l.sku})</span><span>{l.quantity} × {o.quote.lines.find(x=>x.variant_id===l.variant_id)?.unit_display??'—'} {o.currency_code}</span></div>)}</div>
  {(o.status==='pending_confirmation'||(o.status==='confirmed'&&o.payment_method==='cash_on_delivery'))&&<form action={updateOrder} className="grid gap-2"><input type="hidden" name="order_id" value={o.id}/><label className="flex items-center gap-2"><input type="checkbox" name="confirmed" value="yes" required/>راجعت بيانات الطلب وأؤكد العملية</label><div className="flex gap-2">{o.status==='pending_confirmation'&&<Button type="submit" name="action" value="confirm">تأكيد الطلب</Button>}{o.payment_method==='cash_on_delivery'&&<Button type="submit" name="action" value="cancel" variant="outline">إلغاء الطلب</Button>}</div></form>}

@@ -75,11 +75,12 @@ export async function changeOrder(client:SupabaseClient,orderId:string,action:'c
 
 export const orderKeys={own:(userId:string)=>['orders','own',userId] as const,hold:(userId:string)=>['checkout','hold',userId] as const};
 export const orderStatusLabels={pending_confirmation:'بانتظار التأكيد',confirmed:'تم التأكيد',preparing:'جاري التجهيز',ready_for_dispatch:'جاهز للشحن',out_for_delivery:'مع المندوب',delivery_failed:'تعذر التوصيل',delivered:'تم التسليم',returned_to_warehouse:'عاد للمخزن',cancelled:'ملغي'} as const;
-export async function loadOrders(client:SupabaseClient,options:{userId?:string;page:number;status?:ReturnType<typeof codOrderStatusSchema.parse>},signal?:AbortSignal){
+export async function loadOrders(client:SupabaseClient,options:{userId?:string;page:number;status?:ReturnType<typeof codOrderStatusSchema.parse>;includeSource?:boolean;orderId?:string},signal?:AbortSignal){
  const page=Math.max(0,Math.min(10000,Math.trunc(options.page)));
  const size=20;
- let q=client.from('customer_orders').select('id,customer_id,status,payment_method,currency_code,quote,address_snapshot,created_at,customer_order_lines(variant_id,product_name,variant_name,sku,quantity)').order('created_at',{ascending:false}).order('id',{ascending:false}).range(page*size,page*size+size);
+ let q=client.from('customer_orders').select('id,customer_id,status,payment_method,currency_code,quote,address_snapshot,created_at,customer_order_lines(variant_id,product_name,variant_name,sku,quantity)'+(options.includeSource?',source':'')).order('created_at',{ascending:false}).order('id',{ascending:false}).range(page*size,page*size+size);
  if(options.userId)q=q.eq('customer_id',idSchema.parse(options.userId));
+ if(options.orderId)q=q.eq('id',idSchema.parse(options.orderId));
  if(options.status)q=q.eq('status',codOrderStatusSchema.parse(options.status));
  if(signal)q=q.abortSignal(signal);
  const {data,error}=await q;if(error)throw error;
@@ -257,3 +258,11 @@ export async function searchPosProducts(client:SupabaseClient,input:unknown){
 
 export async function requestManualOrderQuote(client:SupabaseClient,input:unknown){const v=manualOrderQuoteInputSchema.parse(input);const {data,error}=await client.rpc('overback_manual_order_quote',{p_id:v.id,p_area:v.area_id,p_currency:v.currency,p_lines:v.lines});if(error)throw error;const q=quoteSchema.parse(data);if(q.address_id!==v.id||q.currency!==v.currency||q.lines.length!==v.lines.length||!v.lines.every(l=>q.lines.some(x=>x.variant_id===l.variant_id&&x.quantity===l.quantity)))throw Error('manual quote mismatch');return q;}
 export async function placeManualOrder(client:SupabaseClient,input:unknown){const v=manualOrderInputSchema.parse(input);const {data,error}=await client.rpc('overback_place_manual_order',{p_id:v.id,p_source:v.source,p_area:v.area_id,p_recipient:v.recipient,p_phone:v.phone,p_details:v.details,p_currency:v.currency,p_lines:v.lines,p_quote:v.quote});if(error)throw error;const id=idSchema.parse(data);if(id!==v.id)throw Error('manual order identity mismatch');return id;}
+
+export async function loadManualDeliveryAreas(client:SupabaseClient){
+ const {data,error}=await client.from('delivery_areas').select('id,name_ar,region_id').eq('active',true).order('name_ar').order('id').limit(501);if(error)throw error;
+ const rows=deliveryAreaSchema.array().max(501).parse(data);return {rows:rows.slice(0,500),truncated:rows.length>500};
+}
+export async function findManualOrder(client:SupabaseClient,id:string){
+ const key=idSchema.parse(id);const {data,error}=await client.from('customer_orders').select('id,source').eq('id',key).in('source',['phone','whatsapp']).maybeSingle();if(error)throw error;if(!data)return null;return idSchema.parse(data.id);
+}
