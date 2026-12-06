@@ -16,7 +16,7 @@ insert into overback_private.exchange_rate_history(region_id,currency_code,yer_p
  values('34050000-0000-4000-8000-000000000001','SAR',999,statement_timestamp()+interval '1 day','34050000-0000-4000-8000-000000000090');
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
-do $declare pid uuid:=gen_random_uuid(); aid uuid:=gen_random_uuid(); v text;begin
+do $$declare pid uuid:=gen_random_uuid(); aid uuid:=gen_random_uuid(); v text;begin
  v:=public.overback_opening_preview()->>'inventory_value_yer';
  perform public.overback_register_finance_subaccount(aid,'cash','QA SAR cash','qa-sar-cash','SAR',null);
  perform public.overback_prepare_opening(pid,'QA actual evidence',v,(v::numeric+123.45+2.50*125)::text,jsonb_build_array(
