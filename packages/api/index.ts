@@ -1,6 +1,6 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import type {Currency,CartLine} from '@overback/types';
-import {courierQueueRowSchema,deliveryInputSchema,deliveryOutcomeSchema,collectionQueueRowSchema,settlementInputSchema,dispatchStatusSchema,dispatchQueueRowSchema,dispatchActionSchema,courierOptionSchema,preparationActionSchema,deliveryAssignmentSchema,paymentDestinationSchema,transferViewSchema,transferStatusSchema,transferReviewSchema,homeBannerSchema,productContentSchema,deliveryAreaFeeSchema,orderViewSchema,codOrderStatusSchema,orderActionSchema,checkoutHoldSchema,categorySchema,regionSchema,currencyOptionSchema,offerSchema,currencySchema,deliveryAreaSchema,customerAddressSchema,addressInputSchema,quoteSchema,checkoutLinesSchema,idSchema} from '@overback/validation';
+import {trialBalanceSchema,courierQueueRowSchema,deliveryInputSchema,deliveryOutcomeSchema,collectionQueueRowSchema,settlementInputSchema,dispatchStatusSchema,dispatchQueueRowSchema,dispatchActionSchema,courierOptionSchema,preparationActionSchema,deliveryAssignmentSchema,paymentDestinationSchema,transferViewSchema,transferStatusSchema,transferReviewSchema,homeBannerSchema,productContentSchema,deliveryAreaFeeSchema,orderViewSchema,codOrderStatusSchema,orderActionSchema,checkoutHoldSchema,categorySchema,regionSchema,currencyOptionSchema,offerSchema,currencySchema,deliveryAreaSchema,customerAddressSchema,addressInputSchema,quoteSchema,checkoutLinesSchema,idSchema} from '@overback/validation';
 export const PAGE_SIZE=24;
 export const OFFER_FIELDS='variant_id,product_id,category_id,category_name,product_name,variant_name,description,image_url,region_id,currency_code,price_yer,display_price,rate_id,in_stock';
 export const catalogKeys={meta:['catalog','meta'] as const,rates:(region:string|null)=>['catalog','rates',region] as const,offers:(options:unknown)=>['catalog','offers',options] as const,cart:(region:string|null,currency:Currency,ids:string[])=>['catalog','cart',region,currency,ids] as const};
@@ -159,3 +159,9 @@ export async function loadCourierQueue(client:SupabaseClient,page:number){const 
 export async function recordDelivery(client:SupabaseClient,input:unknown){const v=deliveryInputSchema.parse(input);const {data,error}=await client.rpc('overback_record_delivery',{p_order:v.order_id,p_outcome:v.outcome,p_amount:v.amount,p_note:v.note});if(error)throw error;return deliveryOutcomeSchema.parse(data)}
 export async function loadCollectionQueue(client:SupabaseClient,settled:boolean,page:number){const {data,error}=await client.rpc('overback_collection_queue',{p_settled:settled,p_page:Math.max(0,Math.min(10000,Math.trunc(page)))});if(error)throw error;const rows=collectionQueueRowSchema.array().parse(data);return {rows:rows.slice(0,20),more:rows.length>20}}
 export async function settleCollection(client:SupabaseClient,input:unknown){const v=settlementInputSchema.parse(input);const {data,error}=await client.rpc('overback_settle_collection',{p_order:v.order_id,p_amount:v.amount,p_note:v.note});if(error||data!=='settled')throw Error('settlement failed');return data}
+
+ 
+export async function loadTrialBalance(client:SupabaseClient){
+ const {data,error}=await client.rpc('overback_trial_balance');if(error)throw error;
+ return trialBalanceSchema.parse(data);
+}

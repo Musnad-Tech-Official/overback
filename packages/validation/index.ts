@@ -81,3 +81,22 @@ export const deliveryOutcomeSchema=z.enum(['delivered','delivery_failed']);
 export const deliveryInputSchema=z.object({order_id:idSchema,outcome:deliveryOutcomeSchema,amount:z.string().trim().regex(/^[0-9]{1,24}(\\.[0-9]{1,2})?$/),note:z.string().trim().min(3).max(500)});
 export const collectionQueueRowSchema=z.object({order_id:idSchema,courier_id:idSchema,courier_label:z.string(),currency_code:currencySchema,amount:decimal,amount_yer:decimal,collected_at:z.string(),received_amount:decimal.nullable(),received_at:z.string().nullable(),note:z.string().nullable()});
 export const settlementInputSchema=z.object({order_id:idSchema,amount:z.string().trim().regex(/^[0-9]{1,24}(\\.[0-9]{1,2})?$/),note:z.string().trim().min(3).max(500)});
+
+ 
+// Monetary amounts stay decimal strings at the API boundary; never use floating point.
+const ledgerDecimal=z.string().regex(/^\d{1,32}(\.\d{1,6})?$/);
+const ledgerSignedDecimal=z.string().regex(/^-?\d{1,32}(\.\d{1,6})?$/);
+export function ledgerMicros(value:string):bigint {
+ const checked=ledgerSignedDecimal.parse(value),negative=checked.startsWith('-');
+ const [whole,fraction='']=checked.replace(/^-/,'').split('.');
+ const result=BigInt(whole!)*BigInt(1000000)+BigInt(fraction.padEnd(6,'0'));
+ return negative?-result:result;
+}
+export function ledgerDisplay(value:bigint):string {
+ const abs=value<BigInt(0)?-value:value;
+ const whole=(abs/BigInt(1000000)).toString().replace(/\B(?=(\d{3})+(?!\d))/g,',');
+ const fraction=(abs%BigInt(1000000)).toString().padStart(6,'0').replace(/0+$/,'');
+ return (value<BigInt(0)?'-':'')+whole+(fraction?'.'+fraction:'');
+}
+export const ledgerAccountSchema=z.strictObject({code:z.string().regex(/^\d{4}$/),name_ar:z.string().min(1),class:z.enum(['asset','liability','equity','revenue','expense']),debit_yer:ledgerDecimal,credit_yer:ledgerDecimal,balance_yer:ledgerSignedDecimal}).refine(a=>ledgerMicros(a.debit_yer)-ledgerMicros(a.credit_yer)===ledgerMicros(a.balance_yer));
+export const trialBalanceSchema=z.strictObject({currency:z.literal('YER'),journal_count:z.string().regex(/^\d{1,20}$/),accounts:ledgerAccountSchema.array().min(1).max(10000)}).refine(v=>new Set(v.accounts.map(a=>a.code)).size===v.accounts.length);
