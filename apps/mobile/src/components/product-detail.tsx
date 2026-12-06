@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect,useRef,useState,type ComponentRef} from 'react';
 import {ActivityIndicator,Image,Modal,Pressable,ScrollView,View,useWindowDimensions} from 'react-native';
 import {useQuery} from '@tanstack/react-query';
 import type {SupabaseClient} from '@supabase/supabase-js';
@@ -20,35 +20,34 @@ export function ProductDetail({initial,client,regionName,favorites,onFavorite,on
  const detail=useQuery({queryKey:productDetailKeys.detail(initial.product_id,initial.region_id,initial.currency_code),enabled:!!client,queryFn:({signal})=>loadProductDetail(client!,initial.product_id,initial.region_id,initial.currency_code,signal),staleTime:0});
  const variants=detail.data?.variants??[],selected=variants.find(v=>v.variant_id===variantId);
  const display=selected??initial,images=[...new Set([display.image_url,...(detail.data?.details?.gallery_urls??[])].filter((v):v is string=>!!v))];
- const image=images[Math.min(imageIndex,Math.max(0,images.length-1))];
+ const gallery=useRef<ComponentRef<typeof ScrollView>>(null),[galleryWidth,setGalleryWidth]=useState(Math.min(width-24,540));
+ const galleryIdentity=images.join('|');
+ useEffect(()=>{setImageIndex(0);gallery.current?.scrollTo({x:0,animated:false})},[galleryIdentity,galleryWidth]);
  const existing=cart.lines.find(l=>l.variantId===variantId)?.quantity??0;
  const max=Math.max(1,MAX_QUANTITY-existing),quantity=Math.min(qty,max);
  const canAdd=!!selected&&selected.in_stock&&cart.hydrated&&!detail.isError&&!detail.isFetching&&existing+quantity<=MAX_QUANTITY&&(existing>0||cart.lines.length<MAX_LINES);
  const subtotal=selected?cartTotals([{variantId:selected.variant_id,quantity}],[selected],selected.currency_code):null;
  const text=(s:string)=> <AppText style={{color:colors.muted,textAlign:'right',lineHeight:24}}>{s}</AppText>;
  function add(openCart=false){if(!canAdd||!selected)return;cart.setQuantity(selected.variant_id,existing+quantity);setAdded(true);if(openCart)onCart();}
- const header=<View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',padding:12,gap:12,backgroundColor:colors.surface}}><IconAction icon="close" label="إغلاق تفاصيل المنتج" onPress={onClose}/><AppText style={{color:colors.text,fontWeight:'700',fontSize:18,flex:1,textAlign:'right'}}>تفاصيل المنتج</AppText><IconAction icon="cart" label="فتح السلة" onPress={onCart}/></View>;
- const footer=<View style={{padding:12,borderTopWidth:1,borderColor:colors.border,gap:8,backgroundColor:colors.surface}}>
- <View style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}><AppText style={{color:colors.text,fontWeight:'700',fontSize:18}}>{subtotal?.complete?formatCatalogPrice(subtotal.display,display.currency_code):'—'}</AppText>{text('الإجمالي للكمية المختارة')}</View>
- <View style={{flexDirection:'row-reverse',gap:8}}><View style={{flex:1}}><Button label="إضافة إلى السلة" disabled={!canAdd} onPress={()=>add()}/></View><View style={{flex:1}}><Button label="أضف وتابع" variant="secondary" disabled={!canAdd} onPress={()=>add(true)}/></View></View>
+ const header=<View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',padding:12,gap:12,backgroundColor:colors.surface}}><IconAction icon="chevron" label="إغلاق تفاصيل المنتج" onPress={onClose}/><AppText style={{color:colors.text,fontWeight:'700',fontSize:16,flex:1,textAlign:'right'}} numberOfLines={1}>{display.product_name}</AppText><IconAction icon="cart" label="فتح السلة" onPress={onCart}/></View>;
+ const footer=<View style={{paddingHorizontal:14,paddingVertical:10,borderTopWidth:1,borderColor:colors.border,gap:8,backgroundColor:colors.surface}}>
+ <View style={{flexDirection:'row-reverse',alignItems:'center',gap:12}}><View style={{minWidth:104}}><AppText style={{color:colors.muted,fontSize:12,textAlign:'right'}}>الإجمالي</AppText><AppText style={{color:colors.text,fontWeight:'700',fontSize:19,textAlign:'right'}}>{subtotal?.complete?formatCatalogPrice(subtotal.display,display.currency_code):'—'}</AppText></View><View style={{flex:1}}><Button label={added?'عرض السلة':'إضافة إلى السلة'} disabled={!added&&!canAdd} onPress={()=>added?onCart():add()}/></View></View>
  </View>;
  return <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}><StoreLayout header={header} footer={footer}>
  <View style={{flexDirection:width>=850?'row-reverse':'column',gap:12}}>
- <View style={{flex:1,minWidth:0,gap:8}}><Surface>
- <View style={{height:Math.min((width-56)*.72,320),minHeight:160,backgroundColor:colors.background,borderRadius:12,alignItems:'center',justifyContent:'center',overflow:'hidden'}}>
- {image?<Image accessibilityLabel={display.product_name} source={{uri:image}} resizeMode="contain" style={{width:'100%',height:'100%'}}/>:<Icon name="package" size={80} color={colors.muted}/>}
- <View style={{position:'absolute',left:8,top:8}}><Pressable accessibilityRole="button" accessibilityLabel={favorites.includes(variantId)?'إزالة من المفضلة':'حفظ في المفضلة'} onPress={()=>onFavorite(variantId)} style={{width:44,height:44,borderRadius:22,backgroundColor:colors.surface,alignItems:'center',justifyContent:'center'}}><Icon name="heart" color={favorites.includes(variantId)?colors.danger:colors.text}/></Pressable></View>
- </View>
- {images.length>1&&<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{flexDirection:'row-reverse',gap:8}}>{images.map((url,i)=><Pressable key={url} accessibilityRole="button" accessibilityLabel={'صورة '+(i+1)} accessibilityState={{selected:i===imageIndex}} onPress={()=>setImageIndex(i)} style={{width:64,height:64,borderRadius:8,borderWidth:i===imageIndex?2:1,borderColor:i===imageIndex?colors.link:colors.border,overflow:'hidden'}}><Image source={{uri:url}} resizeMode="contain" style={{width:'100%',height:'100%'}}/></Pressable>)}</ScrollView>}
- </Surface></View>
+ <View style={{flex:1,minWidth:0,gap:8}}>
+ <View onLayout={e=>{const w=Math.floor(e.nativeEvent.layout.width);if(w>0)setGalleryWidth(w)}} style={{height:Math.min(Math.max(180,galleryWidth*.66),340),borderRadius:16,backgroundColor:colors.surface,overflow:'hidden'}}>
+ {images.length?<ScrollView ref={gallery} horizontal pagingEnabled snapToInterval={galleryWidth} showsHorizontalScrollIndicator={false} style={{direction:'ltr'}} contentContainerStyle={{direction:'ltr'}} scrollEventThrottle={32} onScroll={e=>setImageIndex(Math.max(0,Math.min(images.length-1,Math.round(e.nativeEvent.contentOffset.x/Math.max(1,galleryWidth)))))}>{images.map((url,i)=><View key={url} style={{width:galleryWidth,height:'100%',padding:10}}><Image accessibilityLabel={display.product_name+'، صورة '+(i+1)} source={{uri:url}} resizeMode="contain" style={{width:'100%',height:'100%'}}/></View>)}</ScrollView>:<View style={{flex:1,alignItems:'center',justifyContent:'center'}}><Icon name="package" size={70} color={colors.muted}/></View>}
+ <View style={{position:'absolute',left:10,top:10}}><Pressable accessibilityRole="button" accessibilityLabel={favorites.includes(variantId)?'إزالة من المفضلة':'حفظ في المفضلة'} onPress={()=>onFavorite(variantId)} style={{width:44,height:44,borderRadius:22,backgroundColor:colors.background,alignItems:'center',justifyContent:'center'}}><Icon name="heart" color={favorites.includes(variantId)?colors.danger:colors.text}/></Pressable></View>
+ {images.length>1&&<View style={{position:'absolute',bottom:9,left:0,right:0,flexDirection:'row',justifyContent:'center',gap:6}}>{images.map((url,i)=><Pressable key={url} accessibilityRole="button" accessibilityLabel={'صورة '+(i+1)} accessibilityState={{selected:i===imageIndex}} onPress={()=>{setImageIndex(i);gallery.current?.scrollTo({x:i*galleryWidth,animated:true})}} style={{height:32,minWidth:22,alignItems:'center',justifyContent:'center'}}><View style={{width:i===imageIndex?18:7,height:7,borderRadius:4,backgroundColor:i===imageIndex?colors.link:colors.border}}/></Pressable>)}</View>}
+ </View></View>
  <View style={{flex:1,minWidth:0,gap:12}}><Surface>
  {text(display.category_name)}
  <AppText style={{fontSize:24,fontWeight:'700',color:colors.text,textAlign:'right'}}>{display.product_name}</AppText>
- <AppText style={{fontSize:26,fontWeight:'700',color:colors.link,textAlign:'right'}}>{formatCatalogPrice(display.display_price,display.currency_code)}</AppText>
- <View style={{alignItems:'flex-end'}}><StatusBadge label={detail.isFetching?'جارٍ التحقق من التوفر':selected?stockLabel(selected.in_stock):'التوفر غير مؤكد'} tone={selected?.in_stock&&!detail.isFetching?'success':'neutral'}/></View>
+ <View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',gap:6,flexWrap:'wrap'}}><AppText style={{fontSize:25,fontWeight:'700',color:colors.text,textAlign:'right'}}>{formatCatalogPrice(display.display_price,display.currency_code)}</AppText><StatusBadge label={detail.isFetching?'جارٍ التحقق من التوفر':selected?stockLabel(selected.in_stock):'التوفر غير مؤكد'} tone={selected?.in_stock&&!detail.isFetching?'success':'neutral'}/></View>
  {text('منطقة التسعير: '+regionName)}
  {detail.isPending?<ActivityIndicator color={colors.link}/>:detail.isError?<><Notice>تعذر تحديث تفاصيل المنتج. لا يمكن إضافة الكميات الآن.</Notice><Button label="إعادة المحاولة" variant="secondary" onPress={()=>void detail.refetch()}/></>:!selected?<Notice>هذا المتغير غير متاح في المنطقة الحالية. اختر خياراً متاحاً.</Notice>:null}
- {variants.length>0&&<><AppText style={{color:colors.text,fontWeight:'700',textAlign:'right'}}>الخيارات المتاحة</AppText><View style={{flexDirection:'row-reverse',flexWrap:'wrap',gap:8}}>{variants.map(v=><Chip key={v.variant_id} label={v.variant_name+(v.in_stock?'':' — غير متوفر')} selected={v.variant_id===variantId} onPress={()=>{setVariantId(v.variant_id);setImageIndex(0);setQty(1);setAdded(false)}}/>)}</View></>}
+ {variants.length>1&&<><AppText style={{color:colors.text,fontWeight:'700',textAlign:'right'}}>الخيارات المتاحة</AppText><View style={{flexDirection:'row-reverse',flexWrap:'wrap',gap:8}}>{variants.map(v=><Chip key={v.variant_id} label={v.variant_name+(v.in_stock?'':' — غير متوفر')} selected={v.variant_id===variantId} onPress={()=>{setVariantId(v.variant_id);setImageIndex(0);setQty(1);setAdded(false)}}/>)}</View></>}
  <View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between'}}><AppText style={{color:colors.text,fontWeight:'700'}}>الكمية</AppText><QuantityStepper value={quantity} max={max} onChange={q=>{setQty(q);setAdded(false)}}/></View>
  {added&&<Notice>أضيفت الكمية إلى السلة.</Notice>}
  </Surface><Surface><SectionHeading title="التوصيل"/>

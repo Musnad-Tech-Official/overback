@@ -1,3 +1,4 @@
+import {useState} from 'react';
 import {useAuthStore} from '../state/app-state';
 import {useQuery} from '@tanstack/react-query';
 import {catalogKeys,loadCartOffers} from '@overback/api';
@@ -18,7 +19,7 @@ import {Button} from './ui';
 import {CheckoutQuote} from './checkout-quote';
 import {ActiveCheckout} from './active-checkout';
 export function CartView({client,regionId,currency,regionName,chooseRegion,continueShopping,signIn,signedIn,onOpenProduct}:{client:SupabaseClient|null;regionId:string|null;currency:Currency;regionName?:string;chooseRegion:()=>void;continueShopping:()=>void;signIn:()=>void;signedIn:boolean;onOpenProduct?:(offer:Offer)=>void}){
- const {colors}=useTheme();const userId=useAuthStore(s=>s.session?.user.id);const {lines,hydrated,setQuantity}=useCartState();
+ const [checkout,setCheckout]=useState(false);const {colors}=useTheme();const userId=useAuthStore(s=>s.session?.user.id);const {lines,hydrated,setQuantity}=useCartState();
  const ids=lines.map(l=>l.variantId).sort();
  const quote=useQuery({queryKey:catalogKeys.cart(regionId,currency,ids),enabled:hydrated&&!!regionId&&!!ids.length,staleTime:0,queryFn:({signal})=>{if(!client)throw Error('configuration');return loadCartOffers(client,regionId!,currency,ids,signal)}});
  const current=quote.isFetching?null:{offers:quote.data??[],error:quote.isError};
@@ -26,7 +27,8 @@ export function CartView({client,regionId,currency,regionName,chooseRegion,conti
  if(!hydrated)return <ActivityIndicator color={colors.link}/>;
  if(!lines.length)return <>{userId&&<ActiveCheckout key={userId} userId={userId}/>}<EmptyState title="سلتك فارغة" description="أضف المنتجات التي ترغب في شرائها." icon="cart" action={{label:'متابعة التسوق',onPress:continueShopping}}/></>;
  const totals=cartTotals(lines,current&&!current.error?current.offers:[],currency);
- return <><SectionHeading title={'سلة التسوق ('+lines.length+')'} action={{label:'متابعة التسوق',onPress:continueShopping}}/>{userId&&<ActiveCheckout key={userId} userId={userId}/>}
+ if(checkout&&signedIn&&regionId&&totals.complete)return <><SectionHeading title="إتمام الطلب" action={{label:'العودة للسلة',onPress:()=>setCheckout(false)}}/>{userId&&<ActiveCheckout key={userId} userId={userId}/>}<CheckoutQuote key={userId+':'+regionId} regionId={regionId} currency={currency} lines={lines}/></>;
+ return <><SectionHeading title={lines.length+' منتجات في السلة'} action={{label:'متابعة التسوق',onPress:continueShopping}}/>{userId&&<ActiveCheckout key={userId} userId={userId}/>}
  <Pressable accessibilityRole="button" onPress={chooseRegion} style={{flexDirection:'row-reverse',gap:8,alignItems:'center',minHeight:44}}><Icon name="pin" size={19} color={colors.link}/><AppText style={{color:colors.text,fontWeight:'700'}}>{regionName??'اختر المنطقة'}</AppText><AppText style={{color:colors.link,fontSize:13}}>تغيير</AppText></Pressable>
  {!regionId?<Button label="اختيار المنطقة" onPress={chooseRegion}/>:!current?<ActivityIndicator color={colors.link}/>:current.error?<EmptyState title="تعذر تحديث الأسعار" description="لا يمكن تأكيد الأسعار حالياً." action={{label:'إعادة المحاولة',onPress:()=>void quote.refetch()}}/>:null}
  <View style={{borderWidth:1,borderColor:colors.border,borderRadius:16,backgroundColor:colors.surface,overflow:'hidden'}}>
@@ -39,8 +41,7 @@ export function CartView({client,regionId,currency,regionName,chooseRegion,conti
  {current&&!current.error&&subtotal===null&&label('غير متاح للشراء حالياً')}
  </View>)}</View>
  <Surface><SectionHeading title="ملخص الطلب"/><View style={{flexDirection:'row-reverse',justifyContent:'space-between',gap:8}}>{label('إجمالي المنتجات')}<AppText style={{color:colors.text,fontWeight:'700'}}>{totals.complete?formatCatalogPrice(totals.display,currency):'—'}</AppText></View><View style={{flexDirection:'row-reverse',justifyContent:'space-between',gap:8}}>{label('التوصيل')}{label('يُحسب حسب العنوان')}</View><View style={{borderTopWidth:1,borderColor:colors.border,paddingTop:12,flexDirection:'row-reverse',justifyContent:'space-between',gap:8}}><AppText style={{color:colors.text,fontWeight:'700'}}>المجموع قبل التوصيل</AppText><AppText style={{color:colors.link,fontWeight:'700',fontSize:19}}>{totals.complete?formatCatalogPrice(totals.display,currency):'—'}</AppText></View>
- {!totals.complete&&label('حدّث الأسعار وتحقق من توفر المنتجات.')}<Button label="تحديث الأسعار" variant="secondary" disabled={!regionId||!current} onPress={()=>void quote.refetch()}/>
- {!signedIn&&<Button label="تسجيل الدخول لمتابعة الطلب" onPress={signIn}/>}</Surface>
- {signedIn&&regionId&&totals.complete&&<CheckoutQuote key={userId+':'+regionId} regionId={regionId} currency={currency} lines={lines}/>}
+ {!totals.complete&&label('حدّث الأسعار وتحقق من توفر المنتجات.')}{!totals.complete&&<Button label="تحديث الأسعار" variant="secondary" disabled={!regionId||!current} onPress={()=>void quote.refetch()}/>}
+ <Button label="متابعة إتمام الطلب" disabled={!regionId||!totals.complete} onPress={()=>signedIn?setCheckout(true):signIn()}/></Surface>
  </>;
 }
