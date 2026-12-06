@@ -9,3 +9,7 @@ Deferred sale, lot, journal and movement checks reconcile source identity, exact
 ## 12C — shared API and receipt dashboard
 
 Strict Zod request/response checks, exact display totals with bigint, confirmed quote identity and replay ID, authorized server actions gated by OVERBACK_POS_ENABLED (off by default). Order navigation links to real receipt history and a separate print-friendly receipt. No fake data, no service role. Cashier cart, barcode, formal invoice numbering and concurrency remain. No live migration or deployment; CI required.
+
+## 12D — cashier UI
+
+Real catalog lookup (exact barcode or escaped name/SKU search), region/currency selection, bounded cart, quote confirmation, same-currency cash drawer, local persisted exact pending request before network, retry without new sale ID. Specific pre-post database rejection allows re-quote; unknown result stays blocked. Desktop scanner uses keyboard input, no camera. UI uses existing RTL components. Cross-tab simultaneous creation of distinct references is not fully serialized by localStorage; use one counter session per cashier until concurrency QA. No live enablement.

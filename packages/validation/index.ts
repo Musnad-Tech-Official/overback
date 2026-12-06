@@ -152,3 +152,6 @@ export const posCashOptionsSchema=settlementCashOptionsSchema;
 export const posReceiptSchema=z.strictObject({id:idSchema,created_at:posTimestampSchema,region_id:idSchema,currency:currencySchema,amount:posPositiveAmountSchema,payment_method:z.literal('cash'),lines:posReceiptLineSchema.array().min(1).max(30)}).refine(v=>new Set(v.lines.map(l=>l.variant_id.toLowerCase())).size===v.lines.length&&posTotalsMatch(v.lines,v.amount));
 export const posReceiptRowSchema=z.strictObject({id:idSchema,created_at:posTimestampSchema,region_id:idSchema,currency:currencySchema,amount:posPositiveAmountSchema,line_count:z.number().int().min(1).max(30)});
 export const posPageSchema=z.number().int().min(0).max(10000);
+
+export const posSearchInputSchema=z.strictObject({region_id:idSchema,currency:currencySchema,mode:z.enum(['name','barcode']),search:z.string().trim().min(1).max(64)}).refine(v=>v.mode==='name'||/^[0-9A-Za-z_-]{1,64}$/.test(v.search));
+export const posSearchRowSchema=z.strictObject({variant_id:idSchema,product_name:z.string(),variant_name:z.string(),display_price:posPositiveAmountSchema,in_stock:z.boolean()});

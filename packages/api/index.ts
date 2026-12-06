@@ -1,6 +1,6 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import type {Currency,CartLine} from '@overback/types';
-import {posQuoteInputSchema,posQuoteSchema,posSaleInputSchema,posCashOptionsSchema,posReceiptSchema,posReceiptRowSchema,posPageSchema} from '@overback/validation';
+import {posSearchInputSchema,posSearchRowSchema,posQuoteInputSchema,posQuoteSchema,posSaleInputSchema,posCashOptionsSchema,posReceiptSchema,posReceiptRowSchema,posPageSchema} from '@overback/validation';
 import {accountingReadinessSchema,accountingEnableSchema,openingPostSchema,financeAccountTransitionSchema,accountedSettlementInputSchema,settlementCashOptionsSchema,financeAccountDetailSchema,financeDestinationLinkSchema,financeLinkInputSchema,openingRateOptionSchema,openingProposalSchema,openingPrepareSchema,openingDecisionSchema,openingRevokeSchema,financeSubaccountSchema,financeSubaccountInputSchema,openingPreviewSchema,financeSupplierSchema,trialBalanceSchema,courierQueueRowSchema,deliveryInputSchema,deliveryOutcomeSchema,collectionQueueRowSchema,settlementInputSchema,dispatchStatusSchema,dispatchQueueRowSchema,dispatchActionSchema,courierOptionSchema,preparationActionSchema,deliveryAssignmentSchema,paymentDestinationSchema,transferViewSchema,transferStatusSchema,transferReviewSchema,homeBannerSchema,productContentSchema,deliveryAreaFeeSchema,orderViewSchema,codOrderStatusSchema,orderActionSchema,checkoutHoldSchema,categorySchema,regionSchema,currencyOptionSchema,offerSchema,currencySchema,deliveryAreaSchema,customerAddressSchema,addressInputSchema,quoteSchema,checkoutLinesSchema,idSchema} from '@overback/validation';
 export const PAGE_SIZE=24;
 export const OFFER_FIELDS='variant_id,product_id,category_id,category_name,product_name,variant_name,description,image_url,region_id,currency_code,price_yer,display_price,rate_id,in_stock';
@@ -245,4 +245,12 @@ export async function loadPosReceipt(client:SupabaseClient,id:string){
 export async function loadPosReceiptHistory(client:SupabaseClient,page:number){
  const {data,error}=await client.rpc('overback_pos_receipt_queue',{p_page:posPageSchema.parse(page)});if(error)throw error;
  const rows=posReceiptRowSchema.array().max(21).parse(data);return {rows:rows.slice(0,20),more:rows.length>20};
+}
+
+export async function searchPosProducts(client:SupabaseClient,input:unknown){
+ const v=posSearchInputSchema.parse(input);let q=client.from('catalog_offers').select('variant_id,product_name,variant_name,display_price,in_stock').eq('region_id',v.region_id).eq('currency_code',v.currency);
+ if(v.mode==='barcode'){
+  const {data,error}=await client.from('catalog_variants').select('id').eq('barcode',v.search).eq('active',true).maybeSingle();if(error)throw error;if(!data)return {rows:[],more:false};q=q.eq('variant_id',idSchema.parse(data.id));
+ }else{const literal=v.search.replace(/[\\%_]/g,c=>'\\'+c);q=q.ilike('search_text','%'+literal+'%');}
+ const {data,error}=await q.order('variant_id').limit(25);if(error)throw error;const rows=posSearchRowSchema.array().max(25).parse(data);return {rows:rows.slice(0,24),more:rows.length>24};
 }
