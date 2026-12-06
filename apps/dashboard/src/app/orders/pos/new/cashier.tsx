@@ -8,6 +8,7 @@ import {Select} from '../../../../components/ui/select';
 import {Notice} from '../../../../components/ui/notice';
 import {ledgerMicros,ledgerDisplay,posSaleInputSchema} from '@overback/validation';
 import {findCounterProducts,quoteCounterSale,confirmCounterSale} from '../actions';
+import {claimCashierSession,type CashierSessionLease} from './cashier-session.mjs';
 type SearchResult=Extract<Awaited<ReturnType<typeof findCounterProducts>>,{ok:true}>['rows'][number];
 type Quote=Extract<Awaited<ReturnType<typeof quoteCounterSale>>,{ok:true}>['quote'];
 type Pending=ReturnType<typeof posSaleInputSchema.parse>;
@@ -21,26 +22,18 @@ export function Cashier({userId,regions,currencies,accounts}:Props){
  const [quote,setQuote]=useState<Quote|null>(null),[drawer,setDrawer]=useState(''),[confirmed,setConfirmed]=useState(false),[pending,setPending]=useState<Pending|null>(null),[receipt,setReceipt]=useState(''),[busy,setBusy]=useState(false),[ready,setReady]=useState(false),[message,setMessage]=useState('');
  const lock=useRef(false),scanInput=useRef<HTMLInputElement>(null);
  const storageKey='overback:pos:pending:v1:'+userId;
- const sessionActive=useRef(false);
+ const leaseRef=useRef<CashierSessionLease|null>(null);
  useEffect(()=>{
-  let disposed=false,release:()=>void=()=>{};
-  const hold=new Promise<void>(resolve=>{release=resolve});
   setReady(false);
-  // Hold an exclusive browser lock for the entire cashier session, including
-  // recovery. Never fall back to racy localStorage read-then-write.
-  if(!navigator.locks){setMessage('هذا المتصفح لا يدعم حماية جلسة الكاشير. استخدم متصفحاً حديثاً عبر HTTPS.');return}
-  void navigator.locks.request(storageKey,{mode:'exclusive',ifAvailable:true},async lease=>{
-   if(disposed)return;
-   if(!lease){setMessage('الكاشير مفتوح في تبويب آخر لهذا الحساب. أغلقه ثم أعد تحميل هذه الصفحة.');return}
+  setMessage('');
+  const close=claimCashierSession(navigator.locks,storageKey,lease=>{
    try{
     const saved=localStorage.getItem(storageKey);
     if(saved){const parsed=posSaleInputSchema.safeParse(JSON.parse(saved));if(!parsed.success){setMessage('تعذر استعادة مرجع البيع السابق. راجع الإدارة قبل تسجيل بيع جديد.');return}setPending(parsed.data)}
-    sessionActive.current=true;setReady(true);
-    await hold;
-   }catch{if(!disposed)setMessage('تعذر الوصول إلى حفظ مرجع العملية. لا يمكن تأكيد البيع بأمان.')}
-   finally{sessionActive.current=false;if(!disposed)setReady(false)}
-  }).catch(()=>{if(!disposed){setReady(false);setMessage('تعذر تأمين جلسة الكاشير. أعد تحميل الصفحة.')}});
-  return ()=>{disposed=true;sessionActive.current=false;release()};
+    leaseRef.current=lease;setReady(true);
+   }catch{setMessage('تعذر الوصول إلى حفظ مرجع العملية. لا يمكن تأكيد البيع بأمان.')}
+  },reason=>setMessage(reason==='occupied'?'الكاشير مفتوح في تبويب آخر لهذا الحساب. أغلقه ثم أعد تحميل هذه الصفحة.':'هذا المتصفح لا يدعم حماية جلسة الكاشير. استخدم متصفحاً حديثاً عبر HTTPS.'),()=>{setReady(false);setMessage('تعذر تأمين جلسة الكاشير. أعد تحميل الصفحة.')});
+  return ()=>{leaseRef.current=null;close()};
  },[storageKey]);
 
  const blocked=!ready||busy||!!pending||!!receipt;
@@ -52,17 +45,17 @@ export function Cashier({userId,regions,currencies,accounts}:Props){
  try{const r=await findCounterProducts({region_id:region,currency,mode,search});if(!r.ok){setMessage(r.error);return}setResults(r.rows);setMore(r.more);if(mode==='barcode'&&r.rows.length===1&&r.rows[0]?.in_stock){add(r.rows[0]);setSearch('')}else if(!r.rows.length)setMessage('لا توجد نتائج مطابقة.')}catch{setMessage('تعذر الاتصال بالخادم.')}finally{lock.current=false;setBusy(false);requestAnimationFrame(()=>scanInput.current?.focus())}}
  async function price(){if(blocked||lock.current||!lines.length)return;lock.current=true;setBusy(true);setMessage('');invalidate();
  try{const r=await quoteCounterSale({region_id:region,currency,lines:lines.map(l=>({variant_id:l.variant_id,quantity:l.quantity}))});if(r.ok)setQuote(r.quote);else setMessage(r.error)}catch{setMessage('تعذر تسعير السلة.')}finally{lock.current=false;setBusy(false)}}
- async function submit(sale:Pending){if(lock.current||!sessionActive.current)return;lock.current=true;setBusy(true);setMessage('');
+ async function submit(sale:Pending){const lease=leaseRef.current;if(lock.current||!lease?.isActive())return;lock.current=true;setBusy(true);setMessage('');
  try{ // Save before any network request. Never generate a new ID on uncertain response.
   const existing=localStorage.getItem(storageKey);
   if(existing){const p=posSaleInputSchema.safeParse(JSON.parse(existing));if(!p.success||JSON.stringify(p.data)!==JSON.stringify(sale)){setMessage('توجد عملية بيع أخرى معلقة. أعد تحميل الصفحة لاستعادتها.');return}}
   localStorage.setItem(storageKey,JSON.stringify(sale));setPending(sale);
   const r=await confirmCounterSale(sale);
-  if(r.ok){setReceipt(r.id);if(sessionActive.current)localStorage.removeItem(storageKey);setPending(null)}
-  else if(r.rejected){if(sessionActive.current)localStorage.removeItem(storageKey);setPending(null);invalidate();setMessage(r.error)}
+  if(r.ok){setReceipt(r.id);if(lease.isActive())localStorage.removeItem(storageKey);setPending(null)}
+  else if(r.rejected){if(lease.isActive())localStorage.removeItem(storageKey);setPending(null);invalidate();setMessage(r.error)}
   else setMessage(r.error);
  }catch{setMessage('لم تتأكد نتيجة العملية. لا تبدأ عملية جديدة؛ أعد المحاولة بنفس المرجع.')}finally{lock.current=false;setBusy(false)}}
- function start(){if(!sessionActive.current||!quote||!drawer||!confirmed||blocked)return;try{const sale=posSaleInputSchema.parse({id:crypto.randomUUID(),region_id:region,currency,lines:lines.map(l=>({variant_id:l.variant_id,quantity:l.quantity})),quote,cash_account_id:drawer,amount:quote.total_display});void submit(sale)}catch{setMessage('تعذر تجهيز العملية. تحقق من بيانات السلة.')}}
+ function start(){if(!leaseRef.current?.isActive()||!quote||!drawer||!confirmed||blocked)return;try{const sale=posSaleInputSchema.parse({id:crypto.randomUUID(),region_id:region,currency,lines:lines.map(l=>({variant_id:l.variant_id,quantity:l.quantity})),quote,cash_account_id:drawer,amount:quote.total_display});void submit(sale)}catch{setMessage('تعذر تجهيز العملية. تحقق من بيانات السلة.')}}
  const eligible=accounts.filter(a=>a.currency_code===currency);
  return <div className="grid gap-4">
  {message&&<Notice error>{message}</Notice>}

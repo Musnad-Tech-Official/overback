@@ -229,6 +229,7 @@ jobs:
             trap 'rm -rf "$OVERBACK_BROWSER_TOOL_DIR"' EXIT
             npm install --prefix "$OVERBACK_BROWSER_TOOL_DIR" --ignore-scripts --no-audit --no-fund playwright@1.64.1
             node scripts/onboarding-browser-qa.mjs /tmp/overback-ci-report/browser-qa/dist
+            node scripts/pos-session-browser-qa.mjs
       - store_artifacts:
           path: /tmp/overback-browser-qa
           destination: onboarding-browser-qa
