@@ -66,4 +66,40 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -c 'rollback'
 echo 'Local PostgreSQL catalog and inventory contract checks passed; rolled back.'
 
+psql -X -v ON_ERROR_STOP=1 -c 'begin' \
+ -f supabase/tests/catalog-local-bootstrap.sql \
+ -f supabase/migrations/20261204204818_stage_03_auth_profiles_staff_rls.sql \
+ -f supabase/migrations/20261205123655_stage_03_owner_staff_management_audit.sql \
+ -f supabase/migrations/20261205221249_stage_04_05_catalog_regional_pricing.sql \
+ -f supabase/tests/stage-04-05-catalog-rollback.sql \
+ -f supabase/migrations/20261205224633_stage_06_inventory.sql \
+ -f supabase/tests/stage-06-inventory-rollback.sql \
+ -f supabase/migrations/20261205230312_stage_08_delivery_quote.sql \
+ -f supabase/tests/stage-08-delivery-quote-rollback.sql \
+ -f supabase/migrations/20261205232558_stage_08b_reservations.sql \
+ -f supabase/migrations/20261205232602_stage_08c_cod_orders.sql \
+ -f supabase/migrations/20261205234543_stage_05_product_content.sql \
+ -f supabase/migrations/20261206002752_stage_15_home_banners.sql \
+ -f supabase/tests/catalog-storage-local-bootstrap.sql \
+ -f supabase/migrations/20261206004126_stage_15_public_media.sql \
+ -f supabase/migrations/20261206110551_stage_09_manual_transfers.sql \
+ -f supabase/migrations/20261206113927_stage_10a_order_preparation.sql \
+ -f supabase/migrations/20261206113932_stage_10b_stock_dispatch.sql \
+ -f supabase/migrations/20261206113936_stage_10c_courier_delivery.sql \
+ -f supabase/migrations/20261206115615_stage_11a_accounting_ledger.sql \
+ -f supabase/proposals/stage-11b1-finance-subaccounts.sql \
+ -f supabase/proposals/stage-11b3-opening-approval.sql \
+ -f supabase/proposals/stage-11b6-opening-posting.sql \
+ -f supabase/proposals/stage-11b9-account-lifecycle.sql \
+ -f supabase/proposals/stage-11c1-inventory-accounting.sql \
+ -f supabase/proposals/stage-11c2-transfer-accounting.sql \
+ -f supabase/proposals/stage-11c3-shipment-accounting.sql \
+ -f supabase/proposals/stage-11c4-delivery-accounting.sql \
+ -f supabase/proposals/stage-11c5-settlement-accounting.sql \
+ -f supabase/proposals/stage-11d1-owner-accounting-actions.sql \
+ -f supabase/proposals/stage-11d2a-accounting-cutover.sql \
+ -f supabase/tests/stage-11d2a-clean-cutover-rollback.sql \
+ -c 'rollback'
+echo 'Clean accounting cutover contract passed; rolled back.'
+
 bash scripts/verify-reservation-concurrency.sh
