@@ -10,3 +10,6 @@ Status: planned, no automatic postings enabled.
 
 ## 11B1 candidate
 Private finance subaccount identities with stable client request UUID, currency and supplier validation, unique identity, control account derived by kind, no update/delete or balance mutation. Finance-only authenticated create/list and opening preview RPCs; preview is factual inventory value and counts, not approved balances. Account identity key is a non-sensitive internal reference, not a credential. Bank/wallet mapping to existing payment destinations, activation/closure, supplier/FX subledger movements, opening approval/posting and event hooks remain separate. Local rollback tests added; no live migration.
+
+## 11B2 candidate
+Finance-only account management dashboard /payments/accounts, exact decimal opening preview, real currencies and supplier search via minimal finance RPC, pagination and route dialogs, shared Zod/API. Setup mutations gated by OVERBACK_FINANCE_SETUP_ENABLED (default off) in the server action as well as UI; DB RPC separately enforces finance permissions. No balances, opening approval, or business-event posting. Tests added to the pending proposal; live SQL not applied.

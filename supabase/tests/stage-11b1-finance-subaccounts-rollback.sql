@@ -29,3 +29,18 @@ do $$begin
  begin perform public.overback_register_finance_subaccount(gen_random_uuid(),'cash','QA denied','qa-denied','YER',null);raise exception 'courier subaccount creation';exception when insufficient_privilege then null;end;
 end$$;
 reset role;
+
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
+do $$declare rows jsonb;begin
+ rows:=public.overback_finance_supplier_options('');
+ if jsonb_typeof(rows)<>'array' or jsonb_array_length(rows)>51 then raise exception 'invalid supplier options';end if;
+ if exists(select 1 from jsonb_array_elements(rows) as t(v) where v- 'id'-'name_ar'<>'{}'::jsonb) then raise exception 'supplier info leaked';end if;
+end$$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000020","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000021"}',true);
+do $$begin
+ begin perform public.overback_finance_supplier_options('');raise exception 'courier supplier access';exception when insufficient_privilege then null;end;
+end$$;
+reset role;

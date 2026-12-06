@@ -100,3 +100,10 @@ export function ledgerDisplay(value:bigint):string {
 }
 export const ledgerAccountSchema=z.strictObject({code:z.string().regex(/^\d{4}$/),name_ar:z.string().min(1),class:z.enum(['asset','liability','equity','revenue','expense']),debit_yer:ledgerDecimal,credit_yer:ledgerDecimal,balance_yer:ledgerSignedDecimal}).refine(a=>ledgerMicros(a.debit_yer)-ledgerMicros(a.credit_yer)===ledgerMicros(a.balance_yer));
 export const trialBalanceSchema=z.strictObject({currency:z.literal('YER'),journal_count:z.string().regex(/^\d{1,20}$/),accounts:ledgerAccountSchema.array().min(1).max(10000)}).refine(v=>new Set(v.accounts.map(a=>a.code)).size===v.accounts.length);
+
+export const financeKindSchema=z.enum(['cash','bank','wallet','supplier']);
+export const financeSubaccountInputSchema=z.strictObject({id:idSchema,kind:financeKindSchema,label:z.string().trim().min(1).max(160),identity_key:z.string().trim().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/),currency_code:currencySchema,supplier_id:idSchema.nullable()}).refine(v=>(v.kind==='supplier')===(v.supplier_id!==null));
+export const financeSubaccountSchema=z.strictObject({id:idSchema,kind:financeKindSchema,label:z.string(),identity_key:z.string(),currency_code:currencySchema,supplier_id:idSchema.nullable(),control_code:z.enum(['1100','1110','2100']),created_at:z.string()}).refine(v=>(v.kind==='supplier')===(v.supplier_id!==null)&&v.control_code===(v.kind==='cash'?'1100':v.kind==='supplier'?'2100':'1110'));
+const financeCount=z.string().regex(/^\d{1,20}$/);
+export const openingPreviewSchema=z.strictObject({currency:z.literal('YER'),inventory_value_yer:z.string().regex(/^\d{1,32}(\.\d{1,6})?$/),inventory_rows:financeCount,purchase_receipt_count:financeCount,journal_count:financeCount,subaccount_count:financeCount,opening_posted:z.boolean()});
+export const financeSupplierSchema=z.strictObject({id:idSchema,name_ar:z.string().min(1)});

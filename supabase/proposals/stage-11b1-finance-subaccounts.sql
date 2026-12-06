@@ -80,3 +80,20 @@ create function public.overback_opening_preview()
 returns jsonb language sql stable security invoker set search_path='' as $fn$ select overback_private.opening_reconciliation_preview() $fn$;
 revoke all on function public.overback_opening_preview() from public,anon,authenticated;
 grant execute on function public.overback_opening_preview() to authenticated;
+
+-- Minimal finance-only supplier chooser; do not grant accountants access to inventory internals.
+create function overback_private.finance_supplier_options(p_search text default '')
+returns jsonb language plpgsql stable security definer set search_path='' as $fn$
+begin
+ if not overback_private.payment_manager() then raise exception 'finance_access_denied' using errcode='42501';end if;
+ if p_search is null or char_length(p_search)>100 then raise exception 'invalid_search' using errcode='22023';end if;
+ return coalesce((select jsonb_agg(to_jsonb(q) order by q.name_ar,q.id) from (
+ select id,name_ar from public.inventory_suppliers where active and (btrim(p_search)='' or strpos(lower(name_ar),lower(btrim(p_search)))>0) order by name_ar,id limit 51
+ )q),'[]'::jsonb);
+end $fn$;
+revoke all on function overback_private.finance_supplier_options(text) from public,anon,authenticated;
+grant execute on function overback_private.finance_supplier_options(text) to authenticated;
+create function public.overback_finance_supplier_options(p_search text default '')
+returns jsonb language sql stable security invoker set search_path='' as $fn$ select overback_private.finance_supplier_options(p_search) $fn$;
+revoke all on function public.overback_finance_supplier_options(text) from public,anon,authenticated;
+grant execute on function public.overback_finance_supplier_options(text) to authenticated;
