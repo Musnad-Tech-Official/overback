@@ -47,7 +47,7 @@ export const receiptFormSchema=z.object({request_id:idSchema,supplier_id:idSchem
 const countQty=z.string().regex(/^\d{1,10}$/).refine(v=>Number(v)<=1000000000);
 export const inventoryCountSchema=z.object({request_id:idSchema,lot_id:idSchema,operation:z.enum(['stocktake','damage']),expected_quantity:countQty,counted_quantity:countQty,reason:z.string().min(1).max(500)}).refine(v=>v.operation!=='damage'||Number(v.counted_quantity)<Number(v.expected_quantity));
 
-export const codOrderStatusSchema=z.enum(['pending_confirmation','confirmed','cancelled']);
+export const codOrderStatusSchema=z.enum(['pending_confirmation','confirmed','preparing','ready_for_dispatch','cancelled']);
 export const orderActionSchema=z.enum(['confirm','cancel']);
 export const codOrderSummarySchema=z.object({id:idSchema,status:codOrderStatusSchema,payment_method:z.enum(['cash_on_delivery','manual_transfer']),currency_code:currencySchema,total_yer:decimal,total_display:decimal,created_at:z.string()});
 
@@ -67,3 +67,7 @@ export const paymentDestinationSchema=paymentDestinationInputSchema.extend({id:i
 export const transferStatusSchema=z.enum(['awaiting_proof','submitted','verified','rejected']);
 export const transferViewSchema=z.object({order_id:idSchema,destination_id:idSchema,destination_snapshot:paymentDestinationInputSchema.pick({kind:true,provider:true,beneficiary:true,account_number:true,instructions:true,currency_code:true}),currency_code:currencySchema,expected_amount:decimal,status:transferStatusSchema,proof_due_at:z.string(),receipt_path:z.string().nullable(),customer_reference:z.string().nullable(),verified_reference:z.string().nullable(),verified_amount:decimal.nullable(),review_note:z.string().nullable()});
 export const transferReviewSchema=z.discriminatedUnion('action',[z.object({action:z.literal('verify'),order_id:idSchema,reference:z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9._/-]{0,119}$/),amount:decimal,note:z.string().trim().min(3).max(500)}),z.object({action:z.literal('reject'),order_id:idSchema,note:z.string().trim().min(3).max(500)})]);
+
+export const courierOptionSchema=z.object({user_id:idSchema,label:z.string().min(1)});
+export const preparationActionSchema=z.enum(['prepare','ready','assign']);
+export const deliveryAssignmentSchema=z.object({order_id:idSchema,courier_id:idSchema,assigned_at:z.string()});
