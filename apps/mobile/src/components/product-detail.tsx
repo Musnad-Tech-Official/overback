@@ -11,8 +11,9 @@ import {MAX_LINES,MAX_QUANTITY,cartTotals} from '../lib/cart';
 import {formatCatalogPrice,stockLabel} from '../lib/catalog';
 import {Chip,QuantityStepper,StatusBadge} from './design-primitives';
 import {Icon} from './icons';
-import {StoreLayout,Surface,SectionHeading,IconAction} from './store-layout';
+import {StoreLayout,Surface,IconAction} from './store-layout';
 import {Button,Notice} from './ui';
+import {Accordion} from './accordion';
 export function ProductDetail({initial,client,regionName,favorites,onFavorite,onClose,onCart}:{initial:Offer;client:SupabaseClient|null;regionName:string;favorites:string[];onFavorite:(id:string)=>void;onClose:()=>void;onCart:()=>void}){
  const {colors}=useTheme(),{width}=useWindowDimensions();
  const cart=useCartState();
@@ -50,10 +51,10 @@ export function ProductDetail({initial,client,regionName,favorites,onFavorite,on
  {variants.length>1&&<><AppText style={{color:colors.text,fontWeight:'700',textAlign:'right'}}>الخيارات المتاحة</AppText><View style={{flexDirection:'row-reverse',flexWrap:'wrap',gap:8}}>{variants.map(v=><Chip key={v.variant_id} label={v.variant_name+(v.in_stock?'':' — غير متوفر')} selected={v.variant_id===variantId} onPress={()=>{setVariantId(v.variant_id);setImageIndex(0);setQty(1);setAdded(false)}}/>)}</View></>}
  <View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between'}}><AppText style={{color:colors.text,fontWeight:'700'}}>الكمية</AppText><QuantityStepper value={quantity} max={max} onChange={q=>{setQty(q);setAdded(false)}}/></View>
  {added&&<Notice>أضيفت الكمية إلى السلة.</Notice>}
- </Surface><Surface><SectionHeading title="التوصيل"/>
+ </Surface><Accordion title="التوصيل">
  {detail.data?.areas.length? <>{text('مناطق التوصيل المفعلة في '+regionName)}{detail.data.areas.map(a=><View key={a.id} style={{flexDirection:'row-reverse',justifyContent:'space-between',gap:8}}>{text(a.name_ar)}{text(formatCatalogPrice(a.fee_yer,'YER'))}</View>)}{text('تُحدد رسوم الطلب النهائية حسب العنوان والعملة عند إتمام الشراء.')}</>:text(detail.isFetching?'جارٍ التحقق من التوصيل…':'لا توجد مناطق توصيل مؤكدة للعرض حالياً.')}
- </Surface></View></View>
- <Surface><SectionHeading title="وصف المنتج"/>{text(display.description||'لم يضف وصف بعد.')}</Surface>
- <Surface><SectionHeading title="المواصفات"/>{detail.data?.details?.specifications.length?detail.data.details.specifications.map((s,i)=><View key={i} style={{borderBottomWidth:1,borderColor:colors.border,paddingVertical:8}}>{text(s)}</View>):text('لا توجد مواصفات إضافية منشورة.')}</Surface>
+ </Accordion></View></View>
+ <Accordion title="وصف المنتج" initialOpen>{text(display.description||'لم يضف وصف بعد.')}</Accordion>
+ <Accordion title="المواصفات">{detail.data?.details?.specifications.length?detail.data.details.specifications.map((s,i)=><View key={i} style={{borderBottomWidth:1,borderColor:colors.border,paddingVertical:8}}>{text(s)}</View>):text('لا توجد مواصفات إضافية منشورة.')}</Accordion>
  </StoreLayout></Modal>;
 }

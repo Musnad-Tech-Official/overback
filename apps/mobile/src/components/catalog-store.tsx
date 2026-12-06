@@ -16,10 +16,10 @@ import {BrandMark} from './brand';
 import {Icon} from './icons';
 import {StoreLayout,SectionHeading,Surface,ProductGrid,HeroBanner} from './store-layout';
 import {BottomNavigation,SearchField,ProductCard,EmptyState,type StoreTab} from './storefront';
-import {Chip,ThemePicker} from './design-primitives';
+import {Chip,ThemePicker,Skeleton} from './design-primitives';
 import {Button,Notice} from './ui';
 import {HomeCarousel} from './home-carousel';
-import {BottomSheet} from './overlays';
+import {BottomSheet,useToast} from './overlays';
 import {theme} from '@overback/theme';
 import {CustomerAddresses} from './customer-addresses';
 import {CustomerProfile} from './customer-profile';
@@ -29,6 +29,7 @@ import {getAuthClient} from '../lib/auth-client';
 import {AccountLink,CategoryTiles,RegionChooser} from './catalog-discovery';
 export function CatalogStore(){
  const router=useRouter(),{colors}=useTheme(),session=useAuthStore(s=>s.session);
+ const toast=useToast();
  const preferences=useCatalogState();
  const cart=useCartState();
  const {regionId,currency,favorites,hydrated,setRegion,setCurrency,toggleFavorite}=preferences;
@@ -37,6 +38,7 @@ export function CatalogStore(){
  const [accountPage,setAccountPage]=useState<'menu'|'profile'|'orders'|'addresses'|'appearance'>('menu');
  const [signOutBusy,setSignOutBusy]=useState(false),[signOutError,setSignOutError]=useState(false);
  const [category,setCategory]=useState<string|null>(null),[search,setSearch]=useState(''),[query,setQuery]=useState(''),[sort,setSort]=useState<'new'|'low'|'high'>('new');
+ const [sortOpen,setSortOpen]=useState(false),[draftSort,setDraftSort]=useState<'new'|'low'|'high'>('new');
  const [picker,setPicker]=useState<'region'|'currency'|null>(null),[selected,setSelected]=useState<Offer|null>(null);
  const client=useMemo(()=>{try{return createPublicClient()}catch{return null}},[]),queryClient=useQueryClient();
  const meta=useQuery({queryKey:catalogKeys.meta,queryFn:({signal})=>{if(!client)throw Error('configuration');return loadCatalogMeta(client,signal)}});
@@ -65,10 +67,10 @@ export function CatalogStore(){
  // Product discovery is one card per product, not one card per variant. Favorites retain the exact variant saved.
  const uniqueOffers=tab==='favorites'?offers:offers.filter((offer,index)=>offers.findIndex(o=>o.product_id===offer.product_id)===index);
  const visibleOffers=tab==='home'?uniqueOffers.slice(0,4):uniqueOffers;
- const renderProduct=(o:Offer)=><ProductCard key={tab==='favorites'?o.variant_id:o.product_id} name={o.product_name+(tab==='favorites'&&o.variant_name?' · '+o.variant_name:'')} priceLabel={formatCatalogPrice(o.display_price,currency)} image={o.image_url?{uri:o.image_url}:undefined} favorite={favorites.includes(o.variant_id)} onFavorite={()=>toggleFavorite(o.variant_id)} available={o.in_stock===true} onAdd={()=>setSelected(o)} chooseOptions offerLabel={o.in_stock===true?undefined:stockLabel(o.in_stock)} onOpen={()=>setSelected(o)}/>;
+ const renderProduct=(o:Offer)=><ProductCard key={tab==='favorites'?o.variant_id:o.product_id} name={o.product_name+(tab==='favorites'&&o.variant_name?' · '+o.variant_name:'')} priceLabel={formatCatalogPrice(o.display_price,currency)} image={o.image_url?{uri:o.image_url}:undefined} favorite={favorites.includes(o.variant_id)} onFavorite={()=>{const saved=favorites.includes(o.variant_id);toggleFavorite(o.variant_id);toast({message:saved?'أزيل من المفضلة':'تم الحفظ في المفضلة',tone:'success'})}} available={o.in_stock===true} onAdd={()=>setSelected(o)} chooseOptions offerLabel={o.in_stock===true?undefined:stockLabel(o.in_stock)} onOpen={()=>setSelected(o)}/>;
  const regionControl=!region?(regions.length?<RegionChooser regions={regions} onSelect={setSelectedRegion}/>:<EmptyState title="المناطق قيد التجهيز" description="ستظهر المنتجات عند تفعيل منطقة التسعير." icon="pin"/>):null;
  const currencyControl=region&&!currencyAvailable?<EmptyState title="العملة غير متاحة" description={rateError?'تعذر تحميل أسعار الصرف.':'اختر عملة متاحة لمنطقتك.'} action={{label:'اختيار الريال اليمني',onPress:()=>setCurrency('YER')}}/>:null;
- const productResults=<>{!!visibleOffers.length&&<ProductGrid>{visibleOffers.map(renderProduct)}</ProductGrid>}{loading&&<ActivityIndicator color={colors.link}/>}
+ const productResults=<>{!!visibleOffers.length&&<ProductGrid>{visibleOffers.map(renderProduct)}</ProductGrid>}{loading&&(!visibleOffers.length?<ProductGrid>{Array.from({length:4},(_,i)=><View key={i} style={{backgroundColor:colors.surface,borderRadius:14,padding:8,gap:8}}><Skeleton style={{aspectRatio:1.12,height:undefined,width:'100%'}}/><Skeleton style={{width:'86%'}}/><Skeleton style={{width:'58%'}}/></View>)}</ProductGrid>:<ActivityIndicator color={colors.link}/>)}
  {error?<EmptyState title="تعذر تحميل المنتجات" description="تحقق من الاتصال وأعد المحاولة." action={{label:'إعادة المحاولة',onPress:refresh}}/>:!loading&&!visibleOffers.length?<EmptyState title={tab==='favorites'?'مفضلتك فارغة':'لا توجد منتجات مطابقة'} description={tab==='favorites'?'اضغط على القلب لحفظ ما يعجبك.':'جرّب البحث عن منتج آخر أو تغيير التصنيف.'} icon={tab==='favorites'?'heart':'package'} action={tab==='favorites'?{label:'تصفح المنتجات',onPress:()=>changeTab('home')}:undefined}/>:null}
  {tab!=='home'&&more&&!loading&&<Button label="عرض المزيد" variant="secondary" onPress={()=>void products.fetchNextPage()}/>}</>;
  return <StoreLayout key={tab+':'+(tab==='categories'?(category??'')+':'+query+':'+allProducts:tab==='account'?accountPage:'')} header={header} footer={<BottomNavigation active={tab} onChange={changeTab} cartCount={cart.lines.reduce((n,l)=>n+l.quantity,0)}/>}>
@@ -89,11 +91,12 @@ export function CatalogStore(){
  {regionControl}
  {!categoryIndex&&region&&<>{currencyControl??<>
  {tab==='home'?<SectionHeading title="مختارات من المتجر" action={{label:'عرض الكل',onPress:()=>chooseCategory(null)}}/>:tab==='categories'?<View style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}>{label(visibleOffers.length+' منتج معروض')}<Chip label={currencyLabels[currency]+' ▾'} onPress={()=>setPicker('currency')}/></View>:null}
- {tab==='categories'&&<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{flexDirection:'row-reverse',gap:6}}>{([['new','الافتراضي'],['low','الأقل سعراً'],['high','الأعلى سعراً']] as const).map(([value,name])=><Chip key={value} label={name} selected={sort===value} onPress={()=>setSort(value)}/>)}</ScrollView>}
+ {tab==='categories'&&<View style={{flexDirection:'row-reverse',alignItems:'center',gap:8}}><Chip label={'ترتيب: '+({new:'الافتراضي',low:'الأقل سعراً',high:'الأعلى سعراً'}[sort])+' ▾'} onPress={()=>{setDraftSort(sort);setSortOpen(true)}}/>{sort!=='new'&&<Pressable accessibilityRole="button" onPress={()=>setSort('new')}><AppText style={{color:colors.link}}>إعادة ضبط</AppText></Pressable>}</View>}
  {productResults}{tab==='home'&&visibleOffers.length>0&&<><Button label="عرض جميع المنتجات" variant="secondary" onPress={()=>chooseCategory(null)}/>{categories.filter(c=>uniqueOffers.slice(4).filter(o=>o.category_id===c.id).length>=2).slice(0,2).map(c=><View key={c.id} style={{gap:10}}><SectionHeading title={'من قسم '+c.name_ar} action={{label:'عرض القسم',onPress:()=>chooseCategory(c.id)}}/><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{flexDirection:'row-reverse',gap:10}}>{uniqueOffers.slice(4).filter(o=>o.category_id===c.id).slice(0,6).map(o=><View key={o.product_id} style={{width:150}}>{renderProduct(o)}</View>)}</ScrollView></View>)}</>}
  </>}</>}
  </>}
  </>}
+ <BottomSheet open={sortOpen} title="ترتيب المنتجات" onClose={()=>setSortOpen(false)}>{([['new','الافتراضي'],['low','الأقل سعراً'],['high','الأعلى سعراً']] as const).map(([value,name])=><Pressable key={value} accessibilityRole="radio" accessibilityState={{checked:draftSort===value}} onPress={()=>setDraftSort(value)} style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center',minHeight:48,paddingHorizontal:12,borderBottomWidth:1,borderColor:colors.border}}><AppText style={{color:colors.text}}>{name}</AppText>{draftSort===value&&<Icon name="check" color={colors.link}/>}</Pressable>)}<Button label="تطبيق الترتيب" onPress={()=>{setSort(draftSort);setSortOpen(false)}}/></BottomSheet>
  <BottomSheet open={!!picker} title={picker==='region'?'اختيار منطقة التسعير':'اختيار العملة'} onClose={()=>setPicker(null)}>
  {picker==='region'?regions.map(r=><Button key={r.id} label={r.name_ar} variant={r.id===regionId?'primary':'secondary'} onPress={()=>{setSelectedRegion(r.id)}}/>):enabledCurrencies.map(c=><Button key={c.code} label={c.name_ar} variant={c.code===currency?'primary':'secondary'} onPress={()=>{setCurrency(c.code);setPicker(null);setSelected(null)}}/>)}
  {picker==='region'&&!regions.length&&label('لا توجد مناطق مفعّلة حالياً.')}
