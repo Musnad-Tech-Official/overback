@@ -15,3 +15,14 @@ test('shared Zod validates address phone, exact quotes and unique checkout lines
 
 import {checkoutHoldSchema} from '../packages/validation/index.ts';
 test('full server quote is retained for reservation compare-and-set',()=>{const q={region_id:id,address_id:id,currency:'YER',rate_id:null,yer_per_unit:'1',lines:[{variant_id:id,quantity:2,unit_yer:'12500',unit_display:'12500'}],products_yer:'25000',delivery_yer:'500',total_yer:'25500',products_display:'25000',delivery_display:'500',total_display:'25500',reserved:false};assert.deepEqual(quoteSchema.parse(q),q);assert.equal(quoteSchema.safeParse({...q,total_yer:25500}).success,false);assert.equal(checkoutHoldSchema.safeParse({hold_id:id,expires_at:'invalid',quote:q,active:true}).success,false);});
+
+import {customerReturnRowSchema,ownReturnSummarySchema,ownFailedRefundSchema} from '../packages/validation/index.ts';
+test('return payloads accept ordinary PostgreSQL decimal strings and reject internal fields',()=>{
+ const row={id,order_id:id,reason:'QA',currency_code:'SAR',refund_amount:'100.00',created_at:'2026-12-07T00:00:00Z',status:'received',restock:true,refund_account_id:id};
+ assert.equal(customerReturnRowSchema.safeParse(row).success,true);
+ assert.equal(ownReturnSummarySchema.safeParse({order_id:id,return_id:id,currency_code:'SAR',refund_amount:'100.00',status:'received',eligible:false,review_note:null}).success,true);
+ const refund={order_id:id,currency_code:'SAR',amount:'104.00',status:'pending'};
+ assert.equal(ownFailedRefundSchema.safeParse(refund).success,true);
+ assert.equal(ownFailedRefundSchema.safeParse({...refund,account_id:id}).success,false);
+ assert.equal(customerReturnRowSchema.safeParse({...row,refund_amount:'1e2'}).success,false);
+});

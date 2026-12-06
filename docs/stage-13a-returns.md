@@ -8,3 +8,6 @@ Customer order cards use a bounded, ownership-checked batch summary and show cur
 ## 13C — failed prepaid refunds
 
 Fix 13B test by explicitly seeding a second verified user and valid session, preserving auth gate. After failed delivery and physical warehouse return, verified prepaid money may be recorded as actually refunded by accountant to the original wallet/bank, using the original advance value and FX, no revenue reversal or duplicate inventory movement. Independent queue, immutable source, shared global accounting lock, cross-workflow duplicate refund reference check, default-off dashboard payment route. Local fixture tests early denial, correct amount, exact replay, reference conflict, wallet and inventory reconciliation. No live disbursement. Customer status display for failed-prepaid and partial/POS returns remain.
+
+## 13D — customer refund visibility
+Build on independent 13C implementation, not alternate refund model. Separate default-off customer failed-refund summary, owner-only bounded RPC with amount/status only, mobile status/pending/error/refresh, actual online failed transfer fixture before/after refund and foreign/anonymous denial. Correct escaped decimal validation in both delivered-return schemas, regression tests. No live payout or deployment. Partial/mixed/POS and pre-dispatch cancellation remain.

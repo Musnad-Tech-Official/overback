@@ -108,6 +108,8 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/tests/stage-13b-customer-returns-rollback.sql \
  -f supabase/proposals/stage-13c-failed-prepaid-refunds.sql \
  -f supabase/tests/stage-13c-failed-prepaid-refunds-rollback.sql \
+ -f supabase/proposals/stage-13d-own-failed-refunds.sql \
+ -f supabase/tests/stage-13d-own-failed-refunds-rollback.sql \
  -c 'rollback'
 echo 'Clean accounting cutover contract passed; rolled back.'
 
