@@ -158,3 +158,7 @@ export const posSearchRowSchema=z.strictObject({variant_id:idSchema,product_name
 
 export const manualOrderQuoteInputSchema=z.strictObject({id:idSchema,area_id:idSchema,currency:currencySchema,lines:posLinesSchema});
 export const manualOrderInputSchema=manualOrderQuoteInputSchema.extend({source:z.enum(['phone','whatsapp']),recipient:z.string().trim().min(1).max(100),phone:z.string().trim().regex(/^\+?[0-9]{7,15}$/),details:z.string().trim().min(5).max(500),destination_id:idSchema.nullable().optional(),quote:quoteSchema}).strict().refine(v=>v.id===v.quote.address_id&&v.currency===v.quote.currency&&posLineKey(v.lines)===posLineKey(v.quote.lines));
+
+export const customerReturnStatusSchema=z.enum(['requested','approved','rejected','received','refunded']);
+export const customerReturnRowSchema=z.strictObject({id:idSchema,order_id:idSchema,reason:z.string(),currency_code:currencySchema,refund_amount:z.string().regex(/^[0-9]+(\\.[0-9]{1,2})?$/),created_at:z.string(),status:customerReturnStatusSchema,restock:z.boolean().nullable(),refund_account_id:idSchema.nullable()});
+export const returnPolicyInputSchema=z.strictObject({kind:z.enum(['product','category']),target:idSchema,allowed:z.boolean(),days:z.number().int().min(0).max(90),refund_delivery:z.boolean()}).refine(v=>!v.allowed||v.days>0);

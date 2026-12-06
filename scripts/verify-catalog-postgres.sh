@@ -102,6 +102,8 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/proposals/stage-12e4-manual-transfer.sql \
  -f supabase/proposals/stage-12e6-manual-transfer-options.sql \
  -f supabase/tests/stage-12e4-manual-transfer-rollback.sql \
+ -f supabase/proposals/stage-13a-delivered-returns.sql \
+ -f supabase/tests/stage-13a-delivered-returns-rollback.sql \
  -c 'rollback'
 echo 'Clean accounting cutover contract passed; rolled back.'
 
