@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState,type ComponentRef} from 'react';
 import {Image,Pressable,ScrollView,View,useWindowDimensions,type NativeScrollEvent,type NativeSyntheticEvent} from 'react-native';
 import type {HomeBanner} from '@overback/api';
 import {theme} from '@overback/theme';
@@ -8,7 +8,7 @@ import {Icon} from './icons';
 export function HomeCarousel({slides,onOpen,busy=false}:{slides:HomeBanner[];onOpen:(slide:HomeBanner)=>void;busy?:boolean}){
  const {colors}=useTheme(),{width:windowWidth}=useWindowDimensions();
  const [width,setWidth]=useState(Math.min(1160,Math.max(1,windowWidth-24))),[index,setIndex]=useState(0);
- const scroll=useRef<ScrollView>(null);
+ const scroll=useRef<ComponentRef<typeof ScrollView>>(null);
  const identity=slides.map(s=>s.id).join(':');
  useEffect(()=>{setIndex(0);scroll.current?.scrollTo({x:0,animated:false})},[identity,width]);
  const go=(i:number)=>{const n=Math.max(0,Math.min(slides.length-1,i));setIndex(n);scroll.current?.scrollTo({x:n*width,animated:true})};
