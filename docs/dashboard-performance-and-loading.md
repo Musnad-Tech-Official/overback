@@ -5,3 +5,7 @@ Shared native Button uses useFormStatus while preserving submitter name/value. L
 ## Follow-up: actual dashboard browser regression
 
 Production Next build/start in an isolated CircleCI job with synthetic loopback auth endpoint. Tests hydrated real login, held auth response and disabled/spinner state, invalid credential and HTTP 429 feedback, recovery, delayed RSC navigation and cleared pending indicator. Converts the two auth navigation anchors to real Next links. The job is required before preview approval. No real credentials, live customer data, successful authenticated dashboard workflow, or production latency measurement. Uses pinned pnpm and Chromium; extra CI build/download cost accepted for this regression.
+
+## Authenticated overview streaming
+
+After fresh user/membership authorization, home renders its real shell and quick actions without waiting on metric HEAD requests. Separate Suspense boundaries for metric grid and pending-order count, labeled accessible skeletons, independent read errors show unavailable rather than blocking all content. Orders page avoids fetching couriers/assignments for rows that do not require them; confirmed orders can start preparation without those lookups. Extended production Next browser regression with local synthetic successful staff session, hold actual metric responses, assert authorized header/quick actions/skeleton visible before release, then five real count-card slots populated. Local fixture only; real Vercel/Supabase timing still unmeasured.

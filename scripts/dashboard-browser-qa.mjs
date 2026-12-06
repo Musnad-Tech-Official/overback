@@ -1,4 +1,5 @@
 import {createServer} from 'node:http';
+import {createHmac} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -11,14 +12,30 @@ const {chromium}=requireTool('playwright');
 const output='/tmp/overback-dashboard-browser-qa';
 await mkdir(output,{recursive:true});
 let authRequests=0,releaseAuth,authStatus=400,logs='',child,browser;
+let holdMetrics=false,releaseMetrics,metricsGate,metricRequests=0;
+const qaUser={id:'507eb380-0000-4000-8000-000000000001',aud:'authenticated',role:'authenticated',email:'qa@example.invalid',email_confirmed_at:'2026-01-01T00:00:00Z',created_at:'2026-01-01T00:00:00Z',app_metadata:{provider:'email',providers:['email']},user_metadata:{},is_anonymous:false};
+const b64=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
+const jwtBody=b64({alg:'HS256',typ:'JWT'})+'.'+b64({sub:qaUser.id,aud:'authenticated',role:'authenticated',exp:Math.floor(Date.now()/1000)+3600,iat:Math.floor(Date.now()/1000),session_id:'507eb380-0000-4000-8000-000000000002'});
+const qaToken=jwtBody+'.'+createHmac('sha256','loopback-only-test-signing-key').update(jwtBody).digest('base64url');
+function json(res,status,body){res.writeHead(status,{'Content-Type':'application/json'});res.end(JSON.stringify(body));}
 const auth=createServer(async(req,res)=>{
  const url=new URL(req.url,'http://127.0.0.1');
  if(req.method==='POST'&&url.pathname==='/auth/v1/token'&&url.searchParams.get('grant_type')==='password'){
   authRequests++;
   req.resume();
   await new Promise(resolve=>{releaseAuth=resolve});
+  if(authStatus===200){json(res,200,{access_token:qaToken,refresh_token:'loopback-only-test-refresh',token_type:'bearer',expires_in:3600,expires_at:Math.floor(Date.now()/1000)+3600,user:qaUser});return;}
   res.writeHead(authStatus,{'Content-Type':'application/json','x-sb-error-code':authStatus===429?'over_request_rate_limit':'invalid_credentials'});
   res.end(JSON.stringify({code:authStatus===429?'over_request_rate_limit':'invalid_credentials',msg:'Local test rejection'}));
+ }else if(req.headers.authorization==='Bearer '+qaToken){
+  req.resume();
+  if(url.pathname==='/auth/v1/user'){json(res,200,qaUser);return;}
+  if(url.pathname==='/rest/v1/staff_memberships'){json(res,200,[{role:'owner',active:true}]);return;}
+  if(req.method==='HEAD'&&['/rest/v1/catalog_products','/rest/v1/catalog_categories','/rest/v1/inventory_balances','/rest/v1/inventory_suppliers','/rest/v1/customer_orders'].includes(url.pathname)){
+   metricRequests++;if(holdMetrics)await metricsGate;
+   res.writeHead(200,{'Content-Range':'0-0/7','Content-Type':'application/json'});res.end();return;
+  }
+  json(res,404,{message:'Unimplemented loopback QA endpoint'});
  }else{
   req.resume();res.writeHead(401,{'Content-Type':'application/json'});res.end(JSON.stringify({code:'session_not_found',msg:'Local test: no session'}));
  }
@@ -85,11 +102,32 @@ try{
  await until(async()=>await page.locator('.ui-link-pending,.ui-route-loader').count()===0,'Pending state clears');
  await page.getByRole('link',{name:'العودة إلى تسجيل الدخول'}).click();
  await page.getByRole('button',{name:'تسجيل الدخول',exact:true}).waitFor();
+ // Successful staff login using the isolated synthetic Auth session, never production.
+ await email.fill('qa@example.invalid');await password.fill('local-qa-not-a-real-account');
+ authStatus=200;releaseAuth=undefined;
+ await submit.click();await until(()=>authRequests===3&&typeof releaseAuth==='function','Successful password request');
+ releaseAuth();
+ await page.getByRole('heading',{name:'نظرة عامة',exact:true}).waitFor();
+ await page.locator('.admin-metric-value').first().waitFor();
+ await until(async()=>await page.getByRole('status',{name:'جارٍ تحميل الإحصائيات'}).count()===0,'First metrics loaded');
+ // Hold the actual authenticated REST HEAD queries, not the entire Next response.
+ const previous=metricRequests;holdMetrics=true;metricsGate=new Promise(resolve=>{releaseMetrics=resolve});
+ const reload=page.reload({waitUntil:'commit'});
+ await reload;
+ await until(()=>metricRequests>previous,'Held metrics requests');
+ await page.getByRole('heading',{name:'نظرة عامة',exact:true}).waitFor();
+ await page.getByRole('heading',{name:'إجراءات سريعة',exact:true}).waitFor();
+ await page.getByRole('status',{name:'جارٍ تحميل الإحصائيات'}).waitFor();
+ assert.equal(await page.locator('.admin-metric-value').count(),0);
+ await page.screenshot({path:join(output,'staff-metrics-pending.png')});
+ holdMetrics=false;releaseMetrics();
+ await until(async()=>await page.locator('.admin-metric-value').count()===5,'All metrics visible');
+ await until(async()=>await page.getByRole('status',{name:'جارٍ تحميل الإحصائيات'}).count()===0,'Metrics pending clears');
  assert.deepEqual(errors,[]);
- console.log('PASS: actual Next dashboard login pending, error recovery, rate-limit feedback and delayed client navigation.');
+ console.log('PASS: actual Next dashboard login pending, error recovery, rate-limit feedback, delayed navigation and authorized shell streaming before metrics.');
 }catch(error){await writeFile(join(output,'failure.txt'),String(error.stack??error));throw error;}
 finally{
- releaseAuth?.();
+ releaseAuth?.();releaseMetrics?.();
  await browser?.close();
  if(child?.pid){try{process.kill(-child.pid,'SIGTERM')}catch{}}
  auth.closeAllConnections();await new Promise(resolve=>auth.close(resolve));
