@@ -127,3 +127,6 @@ export const financeLinkInputSchema=z.strictObject({destination_id:idSchema,suba
 
 export const accountedSettlementInputSchema=settlementInputSchema.extend({subaccount_id:idSchema}).strict();
 export const settlementCashOptionsSchema=z.strictObject({enabled:z.boolean(),accounts:z.array(z.strictObject({id:idSchema,label:z.string().min(1),currency_code:currencySchema})).max(151)});
+
+export const openingPostSchema=openingRevokeSchema;
+export const financeAccountTransitionSchema=z.strictObject({request_id:idSchema,subaccount_id:idSchema,state:z.enum(['active','closed']),note:z.string().trim().min(3).max(500)});
