@@ -87,18 +87,7 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/migrations/20261206113932_stage_10b_stock_dispatch.sql \
  -f supabase/migrations/20261206113936_stage_10c_courier_delivery.sql \
  -f supabase/migrations/20261206115615_stage_11a_accounting_ledger.sql \
- -f supabase/proposals/stage-11b1-finance-subaccounts.sql \
- -f supabase/proposals/stage-11b3-opening-approval.sql \
- -f supabase/proposals/stage-11b6-opening-posting.sql \
- -f supabase/proposals/stage-11b9-account-lifecycle.sql \
- -f supabase/proposals/stage-11c1-inventory-accounting.sql \
- -f supabase/proposals/stage-11c2-transfer-accounting.sql \
- -f supabase/proposals/stage-11c3-shipment-accounting.sql \
- -f supabase/proposals/stage-11c4-delivery-accounting.sql \
- -f supabase/proposals/stage-11c5-settlement-accounting.sql \
- -f supabase/proposals/stage-11d1-owner-accounting-actions.sql \
- -f supabase/proposals/stage-11d2a-accounting-cutover.sql \
- -f supabase/proposals/stage-11d2b-owner-cutover.sql \
+ -f supabase/migrations/20261206192140_stage_11_accounting_integration.sql \
  -f supabase/tests/stage-11d2a-clean-cutover-rollback.sql \
  -f supabase/tests/stage-11d2b-owner-cutover-rollback.sql \
  -c 'rollback'
