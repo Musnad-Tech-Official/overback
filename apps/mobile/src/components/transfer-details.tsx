@@ -1,0 +1,32 @@
+import {useState} from 'react';
+import {Platform} from 'react-native';
+import {useQuery,useMutation,useQueryClient} from '@tanstack/react-query';
+import {loadTransfer,submitTransfer,transferKeys,orderKeys} from '@overback/api';
+import {getAuthClient} from '../lib/auth-client';
+import {useAuthStore} from '../state/app-state';
+import {formatCatalogPrice} from '../lib/catalog';
+import {checkoutTestEnabled} from '../lib/checkout-config';
+import {Surface} from './store-layout';
+import {Button,Field,Notice} from './ui';
+import {ReceiptPicker} from './receipt-picker';
+const labels={awaiting_proof:'بانتظار الإيصال',submitted:'بانتظار مراجعة التحويل',verified:'تم التحقق من وصول المبلغ',rejected:'مرفوض — راجع الإدارة'} as const;
+export function TransferDetails({userId,orderId}:{userId:string;orderId:string}){
+ const qc=useQueryClient(),[reference,setReference]=useState(''),[uploaded,setUploaded]=useState(false),[uploading,setUploading]=useState(false);
+ const q=useQuery({queryKey:transferKeys.own(userId,orderId),queryFn:({signal})=>loadTransfer(getAuthClient(),orderId,signal),gcTime:0,staleTime:0});
+ const allowed=checkoutTestEnabled&&Platform.OS==='web';
+ const assertOwner=()=>{if(!allowed||useAuthStore.getState().session?.user.id!==userId)throw Error('transfer unavailable')};
+ const submit=useMutation({mutationFn:()=>{assertOwner();return submitTransfer(getAuthClient(),orderId,reference)},onSuccess:async()=>{setReference('');await Promise.all([qc.invalidateQueries({queryKey:transferKeys.own(userId,orderId)}),qc.invalidateQueries({queryKey:orderKeys.own(userId)})])},gcTime:0});
+ if(q.isPending)return <Notice>جارٍ تحميل تفاصيل التحويل…</Notice>;
+ if(q.isError||!q.data)return <Button label="إعادة تحميل التحويل" variant="secondary" onPress={()=>void q.refetch()}/>;
+ const t=q.data,deadline=Date.parse(t.proof_due_at);
+ return <Surface><Notice>{labels[t.status]}</Notice>{t.status==='awaiting_proof'&&<>
+ <Notice>{'الحساب: '+t.destination_snapshot.provider+'\nالمستفيد: '+t.destination_snapshot.beneficiary+'\nالرقم: '+t.destination_snapshot.account_number+'\nالمبلغ: '+formatCatalogPrice(t.expected_amount,t.currency_code)+'\n'+t.destination_snapshot.instructions+'\nمهلة الإيصال: '+new Date(deadline).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})}</Notice>
+ <Notice>هذه نسخة اختبارية؛ لا تحول أموالاً حقيقية. يجب مطابقة المبلغ والعملة مع الطلب.</Notice>
+ {allowed?<>{deadline>Date.now()&&!uploaded&&<ReceiptPicker disabled={submit.isPending} onBusy={setUploading} onFile={async(bytes,mime)=>{assertOwner();const {error}=await getAuthClient().storage.from('payment-receipts').upload(orderId+'/receipt',bytes,{contentType:mime,upsert:false});if(error)throw error;setUploaded(true)}}/>}
+ {uploaded&&<Notice>تم رفع الإيصال. أرسل المرجع لإكمال تقديمه.</Notice>}
+ <Field label="مرجع التحويل" value={reference} onChangeText={setReference} maxLength={120} editable={!submit.isPending&&!uploading}/>
+ <Button label="إرسال الإيصال للمراجعة" disabled={!reference.trim()||uploading} busy={submit.isPending} onPress={()=>submit.mutate()}/>
+ {submit.isError&&<Notice>تعذر تقديم الإيصال. تحقق من رفع الصورة ومرجع التحويل. إذا رُفعت الصورة سابقاً فلا يلزم رفعها مجدداً.</Notice>}</>:<Notice>إرسال الإيصال غير مفعّل على هذه النسخة.</Notice>}
+ </>}{t.customer_reference&&<Notice>{'مرجع التحويل: '+t.customer_reference}</Notice>}{t.review_note&&<Notice>{t.review_note}</Notice>}
+ <Button label="تحديث حالة التحويل" variant="secondary" disabled={submit.isPending||uploading} onPress={()=>void q.refetch()}/></Surface>;
+}

@@ -1,4 +1,5 @@
 import {useState} from 'react';
+import {TransferDetails} from './transfer-details';
 import {useQuery,useMutation,useQueryClient} from '@tanstack/react-query';
 import {loadOrders,changeOrder,orderKeys,orderStatusLabels} from '@overback/api';
 import {getAuthClient} from '../lib/auth-client';
@@ -18,6 +19,7 @@ export function CustomerOrders({userId}:{userId:string}){
  {label(new Date(o.created_at).toLocaleDateString('ar-YE'))}
  {o.customer_order_lines.map(l=><AppText key={l.variant_id} style={{color:colors.muted,textAlign:'right'}}>{l.product_name+' · '+l.variant_name+' × '+l.quantity}</AppText>)}
  {label(o.address_snapshot.area_name+' — '+o.address_snapshot.details)}
+ {o.payment_method==='manual_transfer'&&<TransferDetails userId={userId} orderId={o.id}/>}
  {o.payment_method==='cash_on_delivery'&&o.status==='pending_confirmation'&&(cancelId===o.id?<><Notice>هل تريد إلغاء هذا الطلب؟</Notice><Button label="تأكيد الإلغاء" variant="danger" busy={cancel.isPending} onPress={()=>cancel.mutate(o.id)}/><Button label="رجوع" variant="secondary" disabled={cancel.isPending} onPress={()=>setCancelId(null)}/></>:<Button label="إلغاء الطلب" variant="secondary" disabled={cancel.isPending} onPress={()=>setCancelId(o.id)}/>)}
  </Surface>)}
  {cancel.isError&&<Notice>تعذر إلغاء الطلب. حدّث الحالة وحاول مرة أخرى.</Notice>}
