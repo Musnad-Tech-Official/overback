@@ -11,3 +11,6 @@ Fix 13B test by explicitly seeding a second verified user and valid session, pre
 
 ## 13D — customer refund visibility
 Build on independent 13C implementation, not alternate refund model. Separate default-off customer failed-refund summary, owner-only bounded RPC with amount/status only, mobile status/pending/error/refresh, actual online failed transfer fixture before/after refund and foreign/anonymous denial. Correct escaped decimal validation in both delivered-return schemas, regression tests. No live payout or deployment. Partial/mixed/POS and pre-dispatch cancellation remain.
+
+## 13E — verified prepaid cancellation
+Correct malformed single-dollar SQL test delimiters from 13D. Accountant cancels only verified pre-dispatch orders under shared accounting lock, records immutable cancellation, releases original hold and prevents dispatch. Existing refund queue/owner status and original advance payout shared with failed shipments, no duplicate payment or stock issue. Local online fixture tests denied customer/unverified cancellation, pre-cancel payout denial, retry, hold release, blocked dispatch, pending/refunded own status and wallet/stock reconciliation. Default-off existing failed-prepaid flags; no actual payout. CI pending.

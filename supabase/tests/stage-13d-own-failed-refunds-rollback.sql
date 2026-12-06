@@ -21,7 +21,7 @@ reset role;
 update public.staff_memberships set role='accountant' where user_id='34050000-0000-4000-8000-000000000090';
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
-do $declare k uuid:=(select id from qa_own_failed_order);begin
+do $$declare k uuid:=(select id from qa_own_failed_order);begin
  perform public.overback_review_transfer(k,'verify','QA-13D-TRANSFER','104','QA actual funds');
  begin perform public.overback_refund_failed_prepaid(k,'12e40000-0000-4000-8000-000000000010','QA-13D-REFUND','QA too early');raise exception 'early refund accepted';exception when invalid_parameter_value then if sqlerrm<>'failed_prepaid_return_required' then raise;end if;end;
 end$$;
@@ -51,18 +51,18 @@ set constraints all immediate;
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000010","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000011"}',true);
-do $declare k uuid:=(select id from qa_own_failed_order);s jsonb;begin
+do $$declare k uuid:=(select id from qa_own_failed_order);s jsonb;begin
  s:=public.overback_my_failed_refunds(array[k,'13c00000-0000-4000-8000-000000000001'::uuid]);
  if jsonb_array_length(s)<>1 or s->0->>'status'<>'pending' or (s->0->>'amount')::numeric<>104 or (select count(*) from jsonb_object_keys(s->0))<>4 then raise exception 'owner failed refund pending mismatch';end if;
-end$;
+end$$;
 select set_config('request.jwt.claims','{"sub":"13b00000-0000-4000-8000-000000000020","role":"authenticated","is_anonymous":false,"session_id":"13b00000-0000-4000-8000-000000000021"}',true);
-do $begin if jsonb_array_length(public.overback_my_failed_refunds(array[(select id from qa_own_failed_order)]))<>0 then raise exception 'foreign failed refund visible';end if;end$;
+do $$begin if jsonb_array_length(public.overback_my_failed_refunds(array[(select id from qa_own_failed_order)]))<>0 then raise exception 'foreign failed refund visible';end if;end$$;
 reset role;
 update public.staff_memberships set role='accountant' where user_id='34050000-0000-4000-8000-000000000090';
 set constraints all deferred;
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
-do $declare k uuid:=(select id from qa_own_failed_order);a uuid:='12e40000-0000-4000-8000-000000000010';begin
+do $$declare k uuid:=(select id from qa_own_failed_order);a uuid:='12e40000-0000-4000-8000-000000000010';begin
  if not exists(select 1 from jsonb_array_elements(public.overback_failed_prepaid_queue(0)) r where r->>'order_id'=k::text and r->>'status'='pending' and (r->>'amount')::numeric=104) then raise exception 'failed prepaid queue missing';end if;
  begin perform public.overback_refund_failed_prepaid(k,a,'QA WALLET REFUND','QA reused reference');raise exception 'cross workflow duplicate reference accepted';exception when invalid_parameter_value then if sqlerrm<>'refund_reference_already_used' then raise;end if;end;
  if public.overback_refund_failed_prepaid(k,a,'QA-13D-REFUND','QA actual refund')<>'refunded' or public.overback_refund_failed_prepaid(k,a,'QA-13D-REFUND','QA actual refund')<>'refunded' then raise exception 'refund retry';end if;

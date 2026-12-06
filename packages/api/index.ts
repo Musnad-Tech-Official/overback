@@ -288,3 +288,5 @@ export async function recordFailedPrepaidRefund(client:SupabaseClient,order:stri
 
 import {ownFailedRefundSchema} from '@overback/validation';
 export async function loadMyFailedRefunds(client:SupabaseClient,orders:string[],signal?:AbortSignal){const ids=idSchema.array().max(20).parse(orders);if(!ids.length)return [];let q=client.rpc('overback_my_failed_refunds',{p_orders:ids});if(signal)q=q.abortSignal(signal);const {data,error}=await q;if(error)throw error;const rows=ownFailedRefundSchema.array().max(20).parse(data);if(new Set(rows.map(x=>x.order_id)).size!==rows.length||rows.some(x=>!ids.includes(x.order_id)))throw Error('refund summary identity mismatch');return rows;}
+
+export async function cancelVerifiedPrepaid(client:SupabaseClient,order:string,note:string){const why=note.trim();if(why.length<3||why.length>500)throw Error('invalid reason');const {data,error}=await client.rpc('overback_cancel_verified_prepaid',{p_order:idSchema.parse(order),p_note:why});if(error)throw error;if(data!=='cancelled')throw Error('unexpected cancellation result');return data;}
