@@ -78,9 +78,9 @@ export const dispatchActionSchema=z.discriminatedUnion('action',[z.object({actio
 
 export const courierQueueRowSchema=z.object({order_id:idSchema,status:z.enum(['out_for_delivery','delivery_failed','delivered','returned_to_warehouse']),area_name:z.string(),recipient:z.string().nullable(),phone:z.string().nullable(),details:z.string().nullable(),payment_method:z.enum(['cash_on_delivery','manual_transfer']),currency_code:currencySchema,due_at_delivery:decimal,collected_amount:decimal.nullable(),settled_at:z.string().nullable(),outcome_note:z.string().nullable(),issued_at:z.string()});
 export const deliveryOutcomeSchema=z.enum(['delivered','delivery_failed']);
-export const deliveryInputSchema=z.object({order_id:idSchema,outcome:deliveryOutcomeSchema,amount:z.string().trim().regex(/^[0-9]{1,24}(\\.[0-9]{1,2})?$/),note:z.string().trim().min(3).max(500)});
-export const collectionQueueRowSchema=z.object({order_id:idSchema,courier_id:idSchema,courier_label:z.string(),currency_code:currencySchema,amount:decimal,amount_yer:decimal,collected_at:z.string(),received_amount:decimal.nullable(),received_at:z.string().nullable(),note:z.string().nullable()});
-export const settlementInputSchema=z.object({order_id:idSchema,amount:z.string().trim().regex(/^[0-9]{1,24}(\\.[0-9]{1,2})?$/),note:z.string().trim().min(3).max(500)});
+export const deliveryInputSchema=z.object({order_id:idSchema,outcome:deliveryOutcomeSchema,amount:z.string().trim().regex(/^[0-9]{1,24}(\.[0-9]{1,2})?$/),note:z.string().trim().min(3).max(500)});
+export const collectionQueueRowSchema=z.object({order_id:idSchema,courier_id:idSchema,courier_label:z.string(),currency_code:currencySchema,amount:decimal,amount_yer:z.string().regex(/^\d{1,20}(\.\d{1,6})?$/),collected_at:z.string(),received_amount:decimal.nullable(),received_at:z.string().nullable(),note:z.string().nullable()});
+export const settlementInputSchema=z.object({order_id:idSchema,amount:z.string().trim().regex(/^[0-9]{1,24}(\.[0-9]{1,2})?$/),note:z.string().trim().min(3).max(500)});
 
  
 // Monetary amounts stay decimal strings at the API boundary; never use floating point.
