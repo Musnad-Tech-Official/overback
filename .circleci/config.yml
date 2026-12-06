@@ -234,6 +234,38 @@ jobs:
           path: /tmp/overback-browser-qa
           destination: onboarding-browser-qa
 
+  dashboard-browser-qa:
+    docker:
+      - image: cimg/node:24.22.0
+    resource_class: medium
+    environment:
+      CI: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - checkout
+      - run:
+          name: Install locked dashboard dependencies and Chromium
+          no_output_timeout: 10m
+          command: |
+            set -euo pipefail
+            export PATH="$HOME/.overback-ci-tools/bin:$PATH"
+            npm install --global --prefix "$HOME/.overback-ci-tools" --no-audit --no-fund pnpm@12.26.0
+            pnpm install --frozen-lockfile --filter @overback/dashboard...
+            npm install --prefix /tmp/overback-dashboard-browser-tools --ignore-scripts --no-audit --no-fund playwright@1.64.1
+            /tmp/overback-dashboard-browser-tools/node_modules/.bin/playwright install --with-deps chromium
+            git diff --exit-code -- pnpm-lock.yaml
+      - run:
+          name: Exercise dashboard login and navigation against local delayed auth
+          no_output_timeout: 10m
+          command: |
+            set -euo pipefail
+            export PATH="$HOME/.overback-ci-tools/bin:$PATH"
+            export OVERBACK_BROWSER_TOOL_DIR=/tmp/overback-dashboard-browser-tools
+            node scripts/dashboard-browser-qa.mjs
+      - store_artifacts:
+          path: /tmp/overback-dashboard-browser-qa
+          destination: dashboard-browser-qa
+
 workflows:
   verify:
     jobs:
@@ -256,11 +288,18 @@ workflows:
           filters:
             branches:
               only: feat/03-auth-rbac
+      - dashboard-browser-qa:
+          requires:
+            - verify
+          filters:
+            branches:
+              only: feat/03-auth-rbac
       - approve-overback-preview:
           type: approval
           requires:
             - verify
             - web-browser-qa
+            - dashboard-browser-qa
           filters:
             branches:
               only: feat/03-auth-rbac

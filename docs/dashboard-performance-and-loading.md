@@ -1,3 +1,7 @@
 # Dashboard responsiveness pass
 
 Shared native Button uses useFormStatus while preserving submitter name/value. Login/recovery/logout have explicit messages. Next Link wrapper uses useLinkStatus; root and module boundaries show skeleton/progress; recoverable error boundary. Proxy uses getClaims for verified refresh; protected pages/actions retain getUser and live membership. Login reuses verified sign-in User, home metrics run concurrently. No authenticated shared cache or RLS changes. Speed gains not measured. 12E.6 fixture fixed: unlinked destination inactive and explicitly assert activation guard, no weakening. References https://nextjs.org/docs/app/api-reference/functions/use-link-status and https://supabase.com/docs/guides/auth/server-side/creating-a-client. CI and authenticated browser timing remain.
+
+## Follow-up: actual dashboard browser regression
+
+Production Next build/start in an isolated CircleCI job with synthetic loopback auth endpoint. Tests hydrated real login, held auth response and disabled/spinner state, invalid credential and HTTP 429 feedback, recovery, delayed RSC navigation and cleared pending indicator. Converts the two auth navigation anchors to real Next links. The job is required before preview approval. No real credentials, live customer data, successful authenticated dashboard workflow, or production latency measurement. Uses pinned pnpm and Chromium; extra CI build/download cost accepted for this regression.
