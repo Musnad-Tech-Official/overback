@@ -30,7 +30,7 @@ export default async function FinanceAccounts({searchParams}:{searchParams:Promi
  const currenciesParsed=currencyOptionSchema.array().safeParse(currencies.data);
  const options=currenciesParsed.success&&!currencies.error?currenciesParsed.data:[];
  return <AdminShell title="الحسابات المالية" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog={access.role!=='accountant'} inventory={access.role!=='accountant'} orders={access.role!=='accountant'} payments active="payments">
- <nav className="module-tabs"><Button asChild variant="outline"><Link href="/payments">المدفوعات</Link></Button><Button asChild variant="outline"><Link href="/payments/trial-balance">ميزان المراجعة</Link></Button><Button asChild><Link href={root}>الحسابات المالية</Link></Button></nav>
+ <nav className="module-tabs"><Button asChild variant="outline"><Link href="/payments">المدفوعات</Link></Button><Button asChild variant="outline"><Link href="/payments/trial-balance">ميزان المراجعة</Link></Button><Button asChild variant="outline"><Link href="/payments/opening">التسويات الافتتاحية</Link></Button><Button asChild><Link href={root}>الحسابات المالية</Link></Button></nav>
  {!enabled&&<Notice>إعداد الحسابات غير مفعّل في هذه النسخة حتى اعتماد المسار. المعاينة للقراءة فقط.</Notice>}
  {p.result==='saved'?<Notice>تم تسجيل هوية الحساب دون أي رصيد.</Notice>:p.result?<Notice error>تعذر تسجيل الحساب. تحقق من الهوية والعملة والصلاحيات وحالة التفعيل.</Notice>:null}
  <Card className="grid gap-3"><h2 className="font-bold">معاينة التسوية الافتتاحية</h2>
