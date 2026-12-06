@@ -3,6 +3,8 @@ import {Button} from '../../components/ui/button';
 import {Input} from '../../components/ui/input';
 import {Select} from '../../components/ui/select';
 import {Card} from '../../components/ui/card';
+import {RouteDialog} from '../../components/route-dialog';
+import {SubmitButton} from '../../components/ui/submit-button';
 import {Notice} from '../../components/ui/notice';
 import {redirect} from 'next/navigation';
 import {hasAuthConfig,serverAuth} from '../../lib/server-auth';
@@ -24,16 +26,16 @@ export default async function StaffPage({searchParams}:{searchParams:Promise<{st
  <p>إضافة موظف مسجل ومؤكد أو تعديل دوره وحالته. لا يمكن تعديل عضوية المالك من هذه الصفحة.</p>
  {typeof status==='string'&&Object.hasOwn(messages,status)&&<Notice error={!["saved","unchanged"].includes(status)}>{messages[status]}</Notice>}
  {!directory?<Notice error>تعذر تحميل قائمة الموظفين. لا تتوفر عمليات التعديل الآن.</Notice>:<>
- {formMode==='1'?<Card className="staff-block"><div className="flex justify-between gap-3"><h2>إضافة أو تعديل عضوية</h2><Button asChild variant="outline"><a href="/staff">العودة للقائمة</a></Button></div>
+ {formMode==='1'&&<RouteDialog title="إضافة أو تعديل عضوية" closeHref="/staff">
  <form action={saveStaff} className="staff-form">
  <label className="staff-email">البريد الإلكتروني للحساب<Input name="email" type="email" required maxLength={254} autoComplete="off" dir="ltr"/></label>
  <label>الدور<Select name="role" required defaultValue="support">{manageableStaffRoles.map(role=><option key={role} value={role}>{staffRoleLabels[role]}</option>)}</Select></label>
  <label>الحالة<Select name="active" required defaultValue="true"><option value="true">نشط</option><option value="false">معطّل</option></Select></label>
- <Button type="submit">حفظ العضوية</Button>
- </form></Card>:<Card className="staff-block"><div className="flex flex-wrap justify-between gap-3"><h2>الموظفون ({directory.members.length})</h2><Button asChild><a href="/staff?new=1">+ إضافة أو تعديل عضوية</a></Button></div>
+ <SubmitButton>حفظ العضوية</SubmitButton>
+ </form></RouteDialog>}<Card className="staff-block"><div className="flex flex-wrap justify-between gap-3"><h2>الموظفون ({directory.members.length})</h2><Button asChild><a href="/staff?new=1">+ إضافة أو تعديل عضوية</a></Button></div>
  <div className="staff-table-wrap" tabIndex={0} role="region" aria-label="جدول الموظفين"><table className="staff-table"><thead><tr><th>البريد</th><th>الدور</th><th>الحالة</th></tr></thead><tbody>
  {directory.members.map(m=><tr key={m.user_id}><td dir="ltr">{m.email??m.user_id}</td><td>{staffRoleLabels[m.role]}</td><td><span className={m.active?"staff-state staff-state-active":"staff-state staff-state-disabled"}>{stateLabel(m.active)}</span></td></tr>)}
- </tbody></table></div></Card>}
+ </tbody></table></div></Card>
  <Card className="staff-block"><h2>سجل التدقيق (آخر 50 تعديلاً)</h2>
  {directory.audit.length===0?<p>لا توجد تعديلات مسجلة بعد.</p>:<div className="staff-table-wrap" tabIndex={0} role="region" aria-label="جدول سجل التدقيق"><table className="staff-table"><thead><tr><th>الموظف</th><th>المنفذ</th><th>السابق</th><th>الجديد</th><th>الوقت</th></tr></thead><tbody>
  {directory.audit.map(a=><tr key={a.id}><td dir="ltr">{names.get(a.target_id)??a.target_id}</td><td dir="ltr">{names.get(a.actor_id)??a.actor_id}</td><td>{a.previous_role?staffRoleLabels[a.previous_role]:'جديد'} / {stateLabel(a.previous_active)}</td><td>{staffRoleLabels[a.new_role]} / {stateLabel(a.new_active)}</td><td>{dateLabel(a.created_at)}</td></tr>)}
