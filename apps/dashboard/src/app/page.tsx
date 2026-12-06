@@ -2,7 +2,7 @@ import {PasswordInput} from '../components/ui/password-input';
 import {Brand} from '../components/brand';
 import {AdminShell} from '../components/admin-shell';
 import {Card,CardHeader,CardTitle,CardDescription} from '../components/ui/card';
-import Link from 'next/link';
+import Link from '../components/ui/pending-link';
 import {redirect} from 'next/navigation';
 import {Input} from '../components/ui/input';
 import {Button} from '../components/ui/button';
@@ -21,8 +21,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{status?
    if(access.role==='courier')redirect('/courier');
    const catalog=['owner','admin'].includes(access.role),inventory=['owner','admin','inventory'].includes(access.role),orders=['owner','admin','sales'].includes(access.role);
    const metrics=[...(catalog?[{label:'المنتجات',table:'catalog_products',href:'/catalog?section=products'},{label:'التصنيفات',table:'catalog_categories',href:'/catalog?section=categories'}]:[]),...(inventory?[{label:'أصناف المخزون',table:'inventory_balances',href:'/inventory?tab=balances'},{label:'الموردون',table:'inventory_suppliers',href:'/inventory?tab=suppliers'}]:[]),...(orders?[{label:'الطلبات',table:'customer_orders',href:'/orders'}]:[])];
-   const values=await Promise.all(metrics.map(async item=>{const {count,error}=await client.from(item.table).select('*',{count:'exact',head:true});return {...item,count:error?null:count}}));
-   const pending=orders?await client.from('customer_orders').select('*',{count:'exact',head:true}).eq('status','pending_confirmation'):null;
+   const [values,pending]=await Promise.all([Promise.all(metrics.map(async item=>{const {count,error}=await client.from(item.table).select('*',{count:'exact',head:true});return {...item,count:error?null:count}})),orders?client.from('customer_orders').select('*',{count:'exact',head:true}).eq('status','pending_confirmation'):Promise.resolve(null)]);
    const links=[...(catalog?[{label:'إضافة منتج',description:'إدارة المنتجات والصور والمتغيرات والأسعار',href:'/catalog?section=products&new=1'}]:[]),...(inventory?[{label:'استلام مشتريات',description:'إضافة دفعة مخزون من مورد',href:'/inventory?tab=receipts&new=1'}]:[]),...(orders?[{label:'مراجعة الطلبات',description:'تأكيد الطلبات ومتابعة الحالات',href:'/orders?status=pending_confirmation'}]:[]),...(access.role==='owner'?[{label:'إدارة الموظفين',description:'الأدوار والصلاحيات وسجل التدقيق',href:'/staff'}]:[])];
    return <AdminShell title="نظرة عامة" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog={catalog} inventory={inventory} orders={orders} payments={access.role==='accountant'} active="home">
     <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-xl font-bold">ملخص المتجر</h2><p className="text-xs">البيانات الحالية وفق صلاحياتك</p></div>{catalog&&<Button asChild><Link href="/catalog?section=products&new=1">+ إضافة منتج</Link></Button>}</div>
@@ -31,9 +30,10 @@ export default async function Home({searchParams}:{searchParams:Promise<{status?
    </AdminShell>;
   }
   return <main className="auth-page"><section><Brand/><ThemeSwitch/><h1>لوحة إدارة أوفر باك</h1>
-    {access.kind==='denied' ? <><p role="alert">هذا الحساب غير مخول للوصول إلى لوحة الإدارة.</p><form action={logout}><Button type="submit">تسجيل الخروج</Button></form></> :
-    <form action={login}><label>البريد الإلكتروني<Input type="email" name="email" required maxLength={254} autoComplete="email" dir="ltr"/></label><label>كلمة المرور<PasswordInput  name="password" required maxLength={1024} autoComplete="current-password" dir="ltr"/></label><Button type="submit">تسجيل الدخول</Button></form>}
+    {access.kind==='denied' ? <><p role="alert">هذا الحساب غير مخول للوصول إلى لوحة الإدارة.</p><form action={logout}><Button type="submit" pendingLabel="جارٍ تسجيل الخروج…">تسجيل الخروج</Button></form></> :
+    <form action={login}><label>البريد الإلكتروني<Input type="email" name="email" required maxLength={254} autoComplete="email" dir="ltr"/></label><label>كلمة المرور<PasswordInput  name="password" required maxLength={1024} autoComplete="current-password" dir="ltr"/></label><Button type="submit" pendingLabel="جارٍ تسجيل الدخول…">تسجيل الدخول</Button></form>}
     {access.kind==='signed-out' && <p><a href="/recover">نسيت كلمة المرور؟</a></p>}
+    {status==='unavailable'&&<p role="alert">تعذر الاتصال بخدمة المصادقة. تحقق من الاتصال وحاول مجدداً.</p>}
     {status==='invalid'&&<p role="alert">تعذر تسجيل الدخول. تحقق من بيانات الحساب.</p>}
     {status==='denied'&&<p role="alert">الحساب غير مخول للوصول إلى لوحة الإدارة.</p>}
     {status==='logout-failed'&&<p role="alert">تعذر تسجيل الخروج. حاول مجدداً.</p>}

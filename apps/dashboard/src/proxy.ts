@@ -15,9 +15,10 @@ export async function proxy(request: NextRequest) {
         }
       }
     });
-    await client.auth.getUser();
+    // Refresh verified claims; protected routes retain fresh getUser + membership.
+    await client.auth.getClaims();
   }
   response.headers.set('Cache-Control','private, no-store');
   return response;
 }
-export const config = { matcher: ['/((?!_next/static|_next/image|favicon.ico).*)'] };
+export const config = { matcher: ['/((?!_next/static|_next/image|favicon.ico|overback-mark.svg).*)'] };

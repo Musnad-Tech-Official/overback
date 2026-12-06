@@ -1,4 +1,4 @@
-import Link from 'next/link';
+import Link from '../../components/ui/pending-link';
 import {redirect} from 'next/navigation';
 import {AdminShell} from '../../components/admin-shell';
 import {Card} from '../../components/ui/card';

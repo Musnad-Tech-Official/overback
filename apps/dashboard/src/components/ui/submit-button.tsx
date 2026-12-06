@@ -1,8 +1,4 @@
 'use client';
-import {useFormStatus} from 'react-dom';
 import type {ComponentProps} from 'react';
 import {Button} from './button';
-export function SubmitButton({children,disabled,...props}:ComponentProps<typeof Button>){
- const {pending}=useFormStatus();
- return <Button {...props} type="submit" disabled={disabled||pending} aria-busy={pending}>{pending?'جارٍ الحفظ…':children}</Button>;
-}
+export function SubmitButton({children,pendingLabel='جارٍ الحفظ…',...props}:ComponentProps<typeof Button>){return <Button {...props} type="submit" pendingLabel={pendingLabel}>{children}</Button>}

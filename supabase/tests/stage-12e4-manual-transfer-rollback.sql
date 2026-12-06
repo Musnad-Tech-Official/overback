@@ -8,7 +8,8 @@ do $$declare a uuid:='12e40000-0000-4000-8000-000000000010';d uuid:='12e40000-00
  perform public.overback_link_finance_destination(d,a);
  perform public.overback_change_finance_account_state(gen_random_uuid(),a,'active','QA activate wallet');
  update public.payment_destinations set active=true where id=d;
- insert into public.payment_destinations(id,kind,provider,beneficiary,account_number,currency_code,active) values('12e40000-0000-4000-8000-000000000012','wallet','QA unlinked','QA merchant','QA-12E4-UNLINKED','SAR',true);
+ insert into public.payment_destinations(id,kind,provider,beneficiary,account_number,currency_code,active) values('12e40000-0000-4000-8000-000000000012','wallet','QA unlinked','QA merchant','QA-12E4-UNLINKED','SAR',false);
+ begin update public.payment_destinations set active=true where id='12e40000-0000-4000-8000-000000000012';raise exception 'unlinked destination activation allowed';exception when invalid_parameter_value then if sqlerrm<>'active_destination_requires_account' then raise;end if;end;
 end$$;
 update public.staff_memberships set role='sales' where user_id='34050000-0000-4000-8000-000000000090';
 set local role authenticated;

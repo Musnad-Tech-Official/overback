@@ -1,5 +1,5 @@
 import {randomUUID} from 'node:crypto';
-import Link from 'next/link';
+import Link from '../../components/ui/pending-link';
 import {redirect} from 'next/navigation';
 import {AdminShell} from '../../components/admin-shell';
 import {Button} from '../../components/ui/button';
