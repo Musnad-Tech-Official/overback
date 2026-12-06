@@ -88,7 +88,8 @@ begin
  if not found or h.released_at is not null or h.converted_at is not null or h.expires_at<=clock_timestamp() then raise exception 'hold_unavailable' using errcode='22023';end if;
  method:=case when p_destination is null then 'cash_on_delivery' else 'manual_transfer' end;
  if p_destination is not null then
-  select * into destination from public.payment_destinations d where d.id=p_destination and d.active and d.currency_code=h.quote->>'currency' and (d.region_id is null or d.region_id=(h.quote->>'region_id')::uuid) for share;
+  if exists(select 1 from public.customer_orders o join public.order_transfers t on t.order_id=o.id where o.customer_id=actor and o.status='pending_confirmation' and t.status in ('awaiting_proof','submitted')) then raise exception 'pending_transfer_exists' using errcode='22023';end if;
+  select * into destination from public.payment_destinations d where d.id=p_destination and d.active and exists(select 1 from public.currencies c where c.code=d.currency_code and c.enabled) and d.currency_code=h.quote->>'currency' and (d.region_id is null or d.region_id=(h.quote->>'region_id')::uuid) for share;
   if not found then raise exception 'payment_destination_unavailable' using errcode='22023';end if;
  end if;
  -- Lock all stock variants using the same order as receipts, damage and reservation.
@@ -188,7 +189,7 @@ begin
   if t.status='rejected' then return 'rejected';end if;
   if o.status<>'pending_confirmation' or t.status not in ('awaiting_proof','submitted') then raise exception 'invalid_transfer_state' using errcode='22023';end if;
   -- Do not reject a not-yet-submitted receipt during its upload window.
-  if t.status='awaiting_proof' and t.proof_due_at>clock_timestamp() then raise exception 'proof_window_open' using errcode='22023';end if;
+  if t.status='awaiting_proof' and (t.proof_due_at>clock_timestamp() or exists(select 1 from storage.objects s where s.bucket_id='payment-receipts' and s.name=o.id::text||'/receipt')) then raise exception 'proof_window_open' using errcode='22023';end if;
   update public.order_transfers set status='rejected',reviewed_by=auth.uid(),reviewed_at=clock_timestamp(),review_note=note where order_id=o.id;
   update public.customer_orders set status='cancelled',updated_at=clock_timestamp() where id=o.id;
   update overback_private.checkout_holds set released_at=coalesce(released_at,clock_timestamp()) where id=o.hold_id;

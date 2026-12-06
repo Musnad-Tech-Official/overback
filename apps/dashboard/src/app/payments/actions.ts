@@ -1,0 +1,22 @@
+'use server';
+import {redirect} from 'next/navigation';
+import {serverAuth,hasAuthConfig} from '../../lib/server-auth';
+import {resolveStaffAccess} from '../../lib/staff-access';
+import {paymentDestinationInputSchema,idSchema,transferReviewSchema} from '@overback/validation';
+import {reviewTransfer} from '@overback/api';
+async function authorized(){if(!hasAuthConfig())redirect('/');const client=await serverAuth(),access=await resolveStaffAccess(client);if(access.kind!=='allowed'||!['owner','admin','accountant'].includes(access.role))redirect('/');return client}
+export async function saveDestination(form:FormData){
+ const client=await authorized(),id=String(form.get('id')??''),active=form.get('active');
+ if(active!=='true'&&active!=='false')redirect('/payments?result=invalid');
+ const instructions=String(form.get('instructions')??'').trim();if(instructions.length>500)redirect('/payments?result=invalid');
+ let ok=false;
+ if(id){if(!idSchema.safeParse(id).success)redirect('/payments?result=invalid');const result=await client.from('payment_destinations').update({instructions,active:active==='true'}).eq('id',id).select('id').maybeSingle();ok=!result.error&&!!result.data}
+ else{const v=paymentDestinationInputSchema.safeParse({kind:form.get('kind'),provider:form.get('provider'),beneficiary:form.get('beneficiary'),account_number:form.get('account_number'),currency_code:form.get('currency_code'),region_id:form.get('region_id')||null,instructions,active:active==='true'});if(!v.success)redirect('/payments?result=invalid');const result=await client.from('payment_destinations').insert(v.data).select('id').single();ok=!result.error&&!!result.data}
+ redirect('/payments?result='+(ok?'saved':'failed'));
+}
+export async function reviewPayment(form:FormData){
+ const client=await authorized();if(form.get('confirmed')!=='yes')redirect('/payments?tab=review&result=invalid');
+ const v=transferReviewSchema.safeParse({action:form.get('action'),order_id:form.get('order_id'),reference:form.get('reference'),amount:form.get('amount'),note:form.get('note')});if(!v.success)redirect('/payments?tab=review&result=invalid');
+ let ok=false;try{const result=await reviewTransfer(client,v.data);ok=result===(v.data.action==='verify'?'verified':'rejected')}catch{}
+ redirect('/payments?tab=review&result='+(ok?'saved':'failed'));
+}

@@ -1,6 +1,6 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import type {Currency,CartLine} from '@overback/types';
-import {homeBannerSchema,productContentSchema,deliveryAreaFeeSchema,orderViewSchema,codOrderStatusSchema,orderActionSchema,checkoutHoldSchema,categorySchema,regionSchema,currencyOptionSchema,offerSchema,currencySchema,deliveryAreaSchema,customerAddressSchema,addressInputSchema,quoteSchema,checkoutLinesSchema,idSchema} from '@overback/validation';
+import {paymentDestinationSchema,transferViewSchema,transferStatusSchema,transferReviewSchema,homeBannerSchema,productContentSchema,deliveryAreaFeeSchema,orderViewSchema,codOrderStatusSchema,orderActionSchema,checkoutHoldSchema,categorySchema,regionSchema,currencyOptionSchema,offerSchema,currencySchema,deliveryAreaSchema,customerAddressSchema,addressInputSchema,quoteSchema,checkoutLinesSchema,idSchema} from '@overback/validation';
 export const PAGE_SIZE=24;
 export const OFFER_FIELDS='variant_id,product_id,category_id,category_name,product_name,variant_name,description,image_url,region_id,currency_code,price_yer,display_price,rate_id,in_stock';
 export const catalogKeys={meta:['catalog','meta'] as const,rates:(region:string|null)=>['catalog','rates',region] as const,offers:(options:unknown)=>['catalog','offers',options] as const,cart:(region:string|null,currency:Currency,ids:string[])=>['catalog','cart',region,currency,ids] as const};
@@ -112,4 +112,30 @@ export async function loadBannerProduct(client:SupabaseClient,productId:string,r
  const {data,error}=await client.from('catalog_offers').select(OFFER_FIELDS).eq('product_id',idSchema.parse(productId)).eq('region_id',idSchema.parse(regionId)).eq('currency_code',currencySchema.parse(currency)).order('in_stock',{ascending:false}).order('price_sort').order('variant_id').limit(1).abortSignal(signal);
  if(error)throw error;
  return data?.length?offerSchema.parse(data[0]):null;
+}
+
+export const transferKeys={own:(userId:string,orderId:string)=>['payments',userId,orderId] as const,destinations:(userId:string,regionId:string,currency:Currency)=>['payments','destinations',userId,regionId,currency] as const};
+export async function loadPaymentDestinations(client:SupabaseClient,regionId:string,currency:Currency,signal:AbortSignal){
+ const {data,error}=await client.from('payment_destinations').select('id,kind,provider,beneficiary,account_number,currency_code,region_id,instructions,active').eq('active',true).eq('currency_code',currencySchema.parse(currency)).or('region_id.is.null,region_id.eq.'+idSchema.parse(regionId)).order('provider').limit(100).abortSignal(signal);
+ if(error)throw error;return paymentDestinationSchema.array().parse(data??[]);
+}
+export async function placeTransferOrder(client:SupabaseClient,holdId:string,destinationId:string){
+ const {data,error}=await client.rpc('overback_place_transfer_order',{p_hold:idSchema.parse(holdId),p_destination:idSchema.parse(destinationId)});if(error)throw error;return idSchema.parse(data);
+}
+const TRANSFER_FIELDS='order_id,destination_id,destination_snapshot,currency_code,expected_amount:expected_amount::text,status,proof_due_at,receipt_path,customer_reference,verified_reference,verified_amount:verified_amount::text,review_note';
+export async function loadTransfer(client:SupabaseClient,orderId:string,signal:AbortSignal){
+ const {data,error}=await client.from('order_transfers').select(TRANSFER_FIELDS).eq('order_id',idSchema.parse(orderId)).abortSignal(signal).maybeSingle();if(error)throw error;return data?transferViewSchema.parse(data):null;
+}
+export async function loadTransferQueue(client:SupabaseClient,page:number,status?:ReturnType<typeof transferStatusSchema.parse>){
+ let q=client.from('order_transfers').select(TRANSFER_FIELDS).order('proof_due_at',{ascending:false}).order('order_id').range(page*30,page*30+30);
+ if(status)q=q.eq('status',transferStatusSchema.parse(status));
+ const {data,error}=await q;if(error)throw error;const rows=transferViewSchema.array().parse(data??[]);return {rows:rows.slice(0,30),more:rows.length>30};
+}
+export async function reviewTransfer(client:SupabaseClient,input:unknown){
+ const v=transferReviewSchema.parse(input);
+ const {data,error}=await client.rpc('overback_review_transfer',{p_order:v.order_id,p_action:v.action,p_reference:v.action==='verify'?v.reference:null,p_amount:v.action==='verify'?v.amount:null,p_note:v.note});if(error)throw error;return transferStatusSchema.parse(data);
+}
+export async function submitTransfer(client:SupabaseClient,orderId:string,reference:string){
+ const ref=reference.trim();if(!ref||ref.length>120)throw Error('invalid reference');
+ const {data,error}=await client.rpc('overback_submit_transfer',{p_order:idSchema.parse(orderId),p_reference:ref});if(error)throw error;return transferStatusSchema.parse(data);
 }
