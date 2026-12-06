@@ -28,3 +28,6 @@ Catalog history is stamped with clock_timestamp(); now() is fixed to transaction
 
 ### 11B8 regression coverage
 Add positive financial destination mapping, exact retry, incompatible kind, conflicting mapping, regional aliases and physical-account separation. Add supplier opening payable (75.25 YER), verify credit to 2100 and exact linked supplier subledger. Fixtures confined to local rollback transaction. No operational activation or schema deployment; CI pending.
+
+## 11B9 candidate — finance account lifecycle
+Append-only pending/active/closed state, owner-only internal transition with exact request retry, activation only after opening, currency/supplier checks, closure requires zero signed original and YER balances and no active destination/unposted approval. Terminal closure; guarded opening/subledger writes and linked destination activation. Finance-only lifecycle read RPC, no mutation grant or UI yet. Locks ordered 994116 then 994115; future business event hooks must take opening lock before source-row locks and use only active accounts. Local rollback fixtures; no production changes. Pending CI; zero opening and cutover/event integration remain.
