@@ -164,3 +164,5 @@ export const customerReturnRowSchema=z.strictObject({id:idSchema,order_id:idSche
 export const returnPolicyInputSchema=z.strictObject({kind:z.enum(['product','category']),target:idSchema,allowed:z.boolean(),days:z.number().int().min(0).max(90),refund_delivery:z.boolean()}).refine(v=>!v.allowed||v.days>0);
 
 export const ownReturnSummarySchema=z.strictObject({order_id:idSchema,return_id:idSchema.nullable(),currency_code:currencySchema,refund_amount:z.string().regex(/^[0-9]+(\\.[0-9]{1,2})?$/).nullable(),status:customerReturnStatusSchema.nullable(),eligible:z.boolean(),review_note:z.string().nullable()}).refine(v=>v.eligible?(!v.return_id&&!v.status&&!!v.refund_amount):v.return_id?!!v.status&&!!v.refund_amount:!v.status&&!v.refund_amount);
+
+export const failedPrepaidRefundRowSchema=z.strictObject({order_id:idSchema,currency_code:currencySchema,amount:posPositiveAmountSchema,account_id:idSchema,account_label:z.string(),created_at:z.string(),status:z.enum(['pending','refunded']),reference:z.string().nullable()});

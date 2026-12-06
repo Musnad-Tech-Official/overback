@@ -1,6 +1,9 @@
 -- Real online order fixture, no production data. Verify customer access and prepaid refund.
 reset role;
 set constraints all deferred;
+-- Explicit second verified customer for the cross-customer authorization test.
+insert into auth.users(id,email,email_confirmed_at,is_anonymous) values('13b00000-0000-4000-8000-000000000020','returns-other-qa@example.invalid',now(),false);
+insert into auth.sessions(id,user_id) values('13b00000-0000-4000-8000-000000000021','13b00000-0000-4000-8000-000000000020');
 create temp table qa_13b_online(id uuid);
 grant select,insert on qa_13b_online to authenticated;
 set local role authenticated;
@@ -34,7 +37,7 @@ set constraints all immediate;
 reset role;
 set constraints all deferred;
 set local role authenticated;
-select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000020","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000021"}',true);
+select set_config('request.jwt.claims','{"sub":"13b00000-0000-4000-8000-000000000020","role":"authenticated","is_anonymous":false,"session_id":"13b00000-0000-4000-8000-000000000021"}',true);
 do $$declare o uuid:=(select id from qa_13b_online);begin
  if jsonb_array_length(public.overback_my_return_summaries(array[o]))<>0 then raise exception 'foreign order return summary exposed';end if;
  begin perform public.overback_request_my_return(o,'QA foreign order');raise exception 'foreign request accepted';exception when insufficient_privilege then null;end;
