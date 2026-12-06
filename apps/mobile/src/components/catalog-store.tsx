@@ -21,6 +21,11 @@ import {Button,Notice} from './ui';
 import {HomeCarousel} from './home-carousel';
 import {BottomSheet} from './overlays';
 import {theme} from '@overback/theme';
+import {CustomerAddresses} from './customer-addresses';
+import {CustomerProfile} from './customer-profile';
+import {CustomerOrders} from './customer-orders';
+import {ActiveCheckout} from './active-checkout';
+import {getAuthClient} from '../lib/auth-client';
 import {AccountLink,CategoryTiles,RegionChooser} from './catalog-discovery';
 export function CatalogStore(){
  const router=useRouter(),{colors}=useTheme(),session=useAuthStore(s=>s.session);
@@ -29,6 +34,8 @@ export function CatalogStore(){
  const {regionId,currency,favorites,hydrated,setRegion,setCurrency,toggleFavorite}=preferences;
  const [tab,setTab]=useState<StoreTab>('home');
  const [allProducts,setAllProducts]=useState(false);
+ const [accountPage,setAccountPage]=useState<'menu'|'profile'|'orders'|'addresses'|'appearance'>('menu');
+ const [signOutBusy,setSignOutBusy]=useState(false),[signOutError,setSignOutError]=useState(false);
  const [category,setCategory]=useState<string|null>(null),[search,setSearch]=useState(''),[query,setQuery]=useState(''),[sort,setSort]=useState<'new'|'low'|'high'>('new');
  const [picker,setPicker]=useState<'region'|'currency'|null>(null),[selected,setSelected]=useState<Offer|null>(null);
  const client=useMemo(()=>{try{return createPublicClient()}catch{return null}},[]),queryClient=useQueryClient();
@@ -46,7 +53,7 @@ export function CatalogStore(){
  const bannerProduct=useMutation({mutationFn:async(id:string)=>{if(!client||!regionId||!currencyAvailable)throw Error('region required');return {regionId,currency,offer:await loadBannerProduct(client,id,regionId,currency,new AbortController().signal)}},onSuccess:result=>{if(result.regionId===useCatalogState.getState().regionId&&result.currency===useCatalogState.getState().currency&&result.offer)setSelected(result.offer)}});
  const offers=products.data?.pages.flatMap(p=>p.rows)??[],loading=products.isFetching,error=products.isError,more=products.hasNextPage;
  const refresh=()=>{void queryClient.invalidateQueries({queryKey:['catalog']})};
- function changeTab(next:StoreTab){setSelected(null);setCategory(null);setQuery('');setSearch('');setAllProducts(false);setSort('new');setTab(next);}
+ function changeTab(next:StoreTab){setAccountPage('menu');setSelected(null);setCategory(null);setQuery('');setSearch('');setAllProducts(false);setSort('new');setTab(next);}
  function chooseCategory(id:string|null){setCategory(id);setSearch('');setQuery('');setAllProducts(id===null);setTab('categories');}
  function submitSearch(){setCategory(null);setQuery(normalizeCatalogSearch(search));setAllProducts(true);setTab('categories');}
  const label=(value:string)=> <AppText style={{color:colors.muted,textAlign:'right',fontSize:14,lineHeight:22}}>{value}</AppText>;
@@ -65,7 +72,14 @@ export function CatalogStore(){
  {tab!=='home'&&more&&!loading&&<Button label="عرض المزيد" variant="secondary" onPress={()=>void products.fetchNextPage()}/>}</>;
  return <StoreLayout key={tab} header={header} footer={<BottomNavigation active={tab} onChange={changeTab} cartCount={cart.lines.reduce((n,l)=>n+l.quantity,0)}/>}>
  {tab==='cart'?<CartView client={client} regionId={region?.id??null} regionName={region?.name_ar} currency={currency} chooseRegion={()=>setPicker('region')} continueShopping={()=>changeTab('home')} signedIn={!!session} signIn={()=>router.push('/login')} onOpenProduct={setSelected}/>:tab==='account'?<>
- <SectionHeading title="حسابي"/><Surface><View style={{flexDirection:'row-reverse',alignItems:'center',gap:12}}><View style={{width:60,height:60,borderRadius:22,backgroundColor:theme.brand.accent,alignItems:'center',justifyContent:'center'}}><Icon name="account" size={32} color={theme.brand.ink}/></View><View style={{flex:1,gap:4}}><AppText style={{color:colors.text,fontSize:20,fontWeight:'700',textAlign:'right'}}>{session?'أهلاً بعودتك':'أهلاً بك في أوفر باك'}</AppText>{label(session?'إدارة بياناتك ومتابعة طلباتك':'سجّل الدخول للاستفادة من خدمات حسابك.')}</View></View><Button label={session?'الملف الشخصي وطلباتي':'تسجيل الدخول'} onPress={()=>router.push(session?'/account':'/login')}/></Surface><Surface><SectionHeading title="تفضيلات التسوق"/><AccountLink title="منطقة التسعير" subtitle={region?.name_ar??'اختر المنطقة'} icon="pin" onPress={()=>setPicker('region')}/><AccountLink title="العملة" subtitle={currencyLabels[currency]} icon="tag" onPress={()=>setPicker('currency')}/><AccountLink title="المفضلة" icon="heart" onPress={()=>changeTab('favorites')}/><ThemePicker/></Surface>
+ {accountPage==='menu'?<><SectionHeading title="حسابي"/><View style={{backgroundColor:theme.brand.primary,borderRadius:18,padding:18,gap:12}}><View style={{flexDirection:'row-reverse',alignItems:'center',gap:12}}><View style={{width:52,height:52,borderRadius:18,backgroundColor:theme.brand.accent,alignItems:'center',justifyContent:'center'}}><Icon name="account" size={28} color={theme.brand.ink}/></View><View style={{flex:1,gap:4}}><AppText style={{color:'#FFFFFF',fontSize:20,fontWeight:'700',textAlign:'right'}}>{session?'أهلاً بعودتك':'أهلاً بك في أوفر باك'}</AppText><AppText numberOfLines={1} style={{color:'#FFFFFF',fontSize:13,textAlign:'right'}}>{session?'حسابك الشخصي':'سجّل الدخول لإدارة طلباتك وعناوينك.'}</AppText></View></View>{!session&&<Button label="تسجيل الدخول" variant="accent" onPress={()=>router.push('/login')}/>}</View>
+ <Surface><SectionHeading title="حسابي وطلباتي"/><AccountLink title="الملف الشخصي" icon="account" onPress={()=>session?setAccountPage('profile'):router.push('/login')}/><AccountLink title="طلباتي" icon="package" onPress={()=>session?setAccountPage('orders'):router.push('/login')}/><AccountLink title="عناوين التوصيل" icon="pin" onPress={()=>session?setAccountPage('addresses'):router.push('/login')}/><AccountLink title="المفضلة" subtitle={favorites.length?favorites.length+' منتج محفوظ':undefined} icon="heart" onPress={()=>changeTab('favorites')}/></Surface>
+ <Surface><SectionHeading title="الإعدادات"/><AccountLink title="منطقة التسوق" subtitle={region?.name_ar??'اختر المنطقة'} icon="pin" onPress={()=>setPicker('region')}/><AccountLink title="العملة" subtitle={currencyLabels[currency]} icon="tag" onPress={()=>setPicker('currency')}/><AccountLink title="مظهر التطبيق" icon="settings" onPress={()=>setAccountPage('appearance')}/></Surface>
+ {session&&<Button label="تسجيل الخروج" variant="secondary" busy={signOutBusy} onPress={async()=>{if(signOutBusy)return;setSignOutBusy(true);setSignOutError(false);try{const {error}=await getAuthClient().auth.signOut({scope:'local'});if(error)setSignOutError(true)}catch{setSignOutError(true)}finally{setSignOutBusy(false)}}}/>}
+ {signOutError&&<Notice>تعذر تسجيل الخروج. أعد المحاولة.</Notice>}</>:<>
+ <SectionHeading title={accountPage==='profile'?'الملف الشخصي':accountPage==='orders'?'طلباتي':accountPage==='addresses'?'عناوين التوصيل':'مظهر التطبيق'} action={{label:'رجوع',onPress:()=>setAccountPage('menu')}}/>
+ {accountPage==='appearance'?<Surface><ThemePicker/></Surface>:!session?<EmptyState title="سجّل الدخول أولاً" description="يمكنك إدارة بيانات حسابك بعد تسجيل الدخول." icon="account" action={{label:'تسجيل الدخول',onPress:()=>router.push('/login')}}/>:accountPage==='profile'?<Surface><CustomerProfile key={session.user.id} client={getAuthClient()} userId={session.user.id}/></Surface>:accountPage==='orders'?<><ActiveCheckout key={'hold-'+session.user.id} userId={session.user.id}/><CustomerOrders key={'orders-'+session.user.id} userId={session.user.id}/></>:<CustomerAddresses key={session.user.id+':'+regionId} userId={session.user.id} regionId={regionId} regionName={region?.name_ar} onChooseRegion={()=>setPicker('region')}/>}
+ </>}
  </>:<>
  {tab==='home'&&<>{banners.data?.length?<HomeCarousel slides={banners.data} onOpen={openBanner} busy={bannerProduct.isPending}/>:<HeroBanner title="تسوّق بطريقتك" subtitle="اكتشف منتجات تناسب احتياجاتك في منطقتك." kicker="أوفر باك" action={<Pressable accessibilityRole="button" onPress={()=>chooseCategory(null)} style={{alignSelf:'flex-end',paddingHorizontal:14,paddingVertical:11,borderRadius:12,backgroundColor:theme.brand.accent}}><AppText style={{color:theme.brand.ink,fontWeight:'700'}}>تصفح المنتجات</AppText></Pressable>}/>} {(bannerProduct.isError||bannerProduct.isSuccess&&!bannerProduct.data.offer)&&<Notice>هذا المنتج غير متاح في منطقتك أو العملة الحالية.</Notice>}<SectionHeading title="أقسام التسوق" action={{label:'عرض الكل',onPress:()=>changeTab('categories')}}/></>}
  {tab==='categories'&&<SectionHeading title={query?'نتائج البحث':category?categories.find(c=>c.id===category)?.name_ar??'المنتجات':allProducts?'جميع المنتجات':'الأقسام'} action={!categoryIndex?{label:'كل الأقسام',onPress:()=>changeTab('categories')}:undefined}/>}
