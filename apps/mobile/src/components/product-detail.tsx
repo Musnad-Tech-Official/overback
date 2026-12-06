@@ -30,12 +30,12 @@ export function ProductDetail({initial,client,regionName,favorites,onFavorite,on
  const header=<View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',padding:12,gap:12,backgroundColor:colors.surface}}><IconAction icon="close" label="إغلاق تفاصيل المنتج" onPress={onClose}/><AppText style={{color:colors.text,fontWeight:'700',fontSize:18,flex:1,textAlign:'right'}}>تفاصيل المنتج</AppText><IconAction icon="cart" label="فتح السلة" onPress={onCart}/></View>;
  const footer=<View style={{padding:12,borderTopWidth:1,borderColor:colors.border,gap:8,backgroundColor:colors.surface}}>
  <View style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}><AppText style={{color:colors.text,fontWeight:'700',fontSize:18}}>{subtotal?.complete?formatCatalogPrice(subtotal.display,display.currency_code):'—'}</AppText>{text('الإجمالي للكمية المختارة')}</View>
- <View style={{flexDirection:'row-reverse',gap:8}}><View style={{flex:1}}><Button label="إضافة إلى السلة" disabled={!canAdd} onPress={()=>add()}/></View><View style={{flex:1}}><Button label="متابعة الشراء" variant="secondary" disabled={!canAdd} onPress={()=>add(true)}/></View></View>
+ <View style={{flexDirection:'row-reverse',gap:8}}><View style={{flex:1}}><Button label="إضافة إلى السلة" disabled={!canAdd} onPress={()=>add()}/></View><View style={{flex:1}}><Button label="شراء الآن" variant="secondary" disabled={!canAdd} onPress={()=>add(true)}/></View></View>
  </View>;
  return <Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}><StoreLayout header={header} footer={footer}>
  <View style={{flexDirection:width>=850?'row-reverse':'column',gap:12}}>
  <View style={{flex:1,minWidth:0,gap:8}}><Surface>
- <View style={{height:Math.min(width-56,360),minHeight:200,backgroundColor:colors.background,borderRadius:12,alignItems:'center',justifyContent:'center',overflow:'hidden'}}>
+ <View style={{height:Math.min((width-56)*.72,320),minHeight:160,backgroundColor:colors.background,borderRadius:12,alignItems:'center',justifyContent:'center',overflow:'hidden'}}>
  {image?<Image accessibilityLabel={display.product_name} source={{uri:image}} resizeMode="contain" style={{width:'100%',height:'100%'}}/>:<Icon name="package" size={80} color={colors.muted}/>}
  <View style={{position:'absolute',left:8,top:8}}><Pressable accessibilityRole="button" accessibilityLabel={favorites.includes(variantId)?'إزالة من المفضلة':'حفظ في المفضلة'} onPress={()=>onFavorite(variantId)} style={{width:44,height:44,borderRadius:22,backgroundColor:colors.surface,alignItems:'center',justifyContent:'center'}}><Icon name="heart" color={favorites.includes(variantId)?colors.danger:colors.text}/></Pressable></View>
  </View>
@@ -45,11 +45,11 @@ export function ProductDetail({initial,client,regionName,favorites,onFavorite,on
  {text(display.category_name)}
  <AppText style={{fontSize:24,fontWeight:'700',color:colors.text,textAlign:'right'}}>{display.product_name}</AppText>
  <AppText style={{fontSize:26,fontWeight:'700',color:colors.link,textAlign:'right'}}>{formatCatalogPrice(display.display_price,display.currency_code)}</AppText>
- <StatusBadge label={detail.isFetching?'جارٍ التحقق من التوفر':selected?stockLabel(selected.in_stock):'التوفر غير مؤكد'} tone={selected?.in_stock&&!detail.isFetching?'success':'neutral'}/>
+ <View style={{alignItems:'flex-end'}}><StatusBadge label={detail.isFetching?'جارٍ التحقق من التوفر':selected?stockLabel(selected.in_stock):'التوفر غير مؤكد'} tone={selected?.in_stock&&!detail.isFetching?'success':'neutral'}/></View>
  {text('منطقة التسعير: '+regionName)}
  {detail.isPending?<ActivityIndicator color={colors.link}/>:detail.isError?<><Notice>تعذر تحديث تفاصيل المنتج. لا يمكن إضافة الكميات الآن.</Notice><Button label="إعادة المحاولة" variant="secondary" onPress={()=>void detail.refetch()}/></>:!selected?<Notice>هذا المتغير غير متاح في المنطقة الحالية. اختر خياراً متاحاً.</Notice>:null}
- {variants.length>0&&<><SectionHeading title="اختر المتغير"/><View style={{flexDirection:'row-reverse',flexWrap:'wrap',gap:8}}>{variants.map(v=><Chip key={v.variant_id} label={v.variant_name+(v.in_stock?'':' — غير متوفر')} selected={v.variant_id===variantId} onPress={()=>{setVariantId(v.variant_id);setImageIndex(0);setQty(1);setAdded(false)}}/>)}</View></>}
- <View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between'}}><SectionHeading title="الكمية"/><QuantityStepper value={quantity} max={max} onChange={setQty}/></View>
+ {variants.length>0&&<><AppText style={{color:colors.text,fontWeight:'700',textAlign:'right'}}>الخيارات المتاحة</AppText><View style={{flexDirection:'row-reverse',flexWrap:'wrap',gap:8}}>{variants.map(v=><Chip key={v.variant_id} label={v.variant_name+(v.in_stock?'':' — غير متوفر')} selected={v.variant_id===variantId} onPress={()=>{setVariantId(v.variant_id);setImageIndex(0);setQty(1);setAdded(false)}}/>)}</View></>}
+ <View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between'}}><AppText style={{color:colors.text,fontWeight:'700'}}>الكمية</AppText><QuantityStepper value={quantity} max={max} onChange={q=>{setQty(q);setAdded(false)}}/></View>
  {added&&<Notice>أضيفت الكمية إلى السلة.</Notice>}
  </Surface><Surface><SectionHeading title="التوصيل"/>
  {detail.data?.areas.length? <>{text('مناطق التوصيل المفعلة في '+regionName)}{detail.data.areas.map(a=><View key={a.id} style={{flexDirection:'row-reverse',justifyContent:'space-between',gap:8}}>{text(a.name_ar)}{text(formatCatalogPrice(a.fee_yer,'YER'))}</View>)}{text('تُحدد رسوم الطلب النهائية حسب العنوان والعملة عند إتمام الشراء.')}</>:text(detail.isFetching?'جارٍ التحقق من التوصيل…':'لا توجد مناطق توصيل مؤكدة للعرض حالياً.')}
