@@ -5,7 +5,7 @@ export const wholeYER=z.string().regex(/^[1-9]\d{0,11}$/);
 export const deliveryFeeSchema=z.string().regex(/^\d{1,12}$/);
 export const exchangeRateSchema=z.string().regex(/^\d{1,15}(\.\d{1,8})?$/).refine(v=>/[1-9]/.test(v));
 const decimal=z.string().regex(/^\d+(\.\d{1,2})?$/);
-export const categorySchema=z.object({id:idSchema,name_ar:z.string(),sort_order:z.number().int()});
+export const categorySchema=z.object({id:idSchema,name_ar:z.string(),sort_order:z.number().int(),image_url:z.string().nullable().optional()});
 export const regionSchema=z.object({id:idSchema,name_ar:z.string()});
 export const currencyOptionSchema=z.object({code:currencySchema,name_ar:z.string()});
 export const offerSchema=z.object({variant_id:idSchema,product_id:idSchema,category_id:idSchema,category_name:z.string(),product_name:z.string(),variant_name:z.string(),description:z.string(),image_url:z.string().nullable(),region_id:idSchema,currency_code:currencySchema,price_yer:decimal,display_price:decimal,rate_id:idSchema.nullable(),in_stock:z.boolean()});

@@ -3,7 +3,7 @@ import {AppText} from '../theme/typography';
 import {useTheme} from '../theme/theme-provider';
 import {Icon} from './icons';
 import {theme} from '@overback/theme';
-type Category={id:string;name_ar:string};
+type Category={id:string;name_ar:string;image_url?:string|null};
 type Tile={category_id:string;image_url?:string|null};
 /** Category tiles use real catalog imagery; no manufactured categories or sales claims. */
 export function CategoryTiles({categories,offers,onSelect,compact=false}:{categories:Category[];offers:Tile[];onSelect:(id:string)=>void;compact?:boolean}){
@@ -11,7 +11,7 @@ export function CategoryTiles({categories,offers,onSelect,compact=false}:{catego
  const columns=width>=760?6:width>=440?4:3;
  const container=Math.min(1160,Math.max(0,width-24)),gap=8,size=Math.floor((container-gap*(columns-1))/columns);
  return <View style={{flexDirection:'row-reverse',flexWrap:'wrap',gap}}>{categories.slice(0,compact?6:categories.length).map(c=>{
-  const image=offers.find(o=>o.category_id===c.id&&o.image_url)?.image_url;
+  const image=c.image_url??offers.find(o=>o.category_id===c.id&&o.image_url)?.image_url;
   return <Pressable key={c.id} accessibilityRole="button" accessibilityLabel={c.name_ar} onPress={()=>onSelect(c.id)} style={({pressed})=>({width:size,alignItems:'center',gap:7,padding:8,opacity:pressed?.7:1,minHeight:compact?100:126,borderRadius:16,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border})}>
    <View style={{width:compact?52:70,height:compact?52:70,borderRadius:18,backgroundColor:colors.background,alignItems:'center',justifyContent:'center',overflow:'hidden'}}>{image?<Image source={{uri:image}} resizeMode="contain" style={{width:'90%',height:'90%'}}/>:<Icon name="categories" size={30} color={colors.link}/>}</View>
    <AppText numberOfLines={2} style={{color:colors.text,textAlign:'center',fontSize:13,lineHeight:19,fontWeight:'700'}}>{c.name_ar}</AppText>

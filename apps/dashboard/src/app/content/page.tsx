@@ -3,6 +3,7 @@ import {redirect} from 'next/navigation';
 import {AdminShell} from '../../components/admin-shell';
 import {Button} from '../../components/ui/button';
 import {Card} from '../../components/ui/card';
+import {MediaField} from '../../components/media-field';
 import {Input} from '../../components/ui/input';
 import {Select} from '../../components/ui/select';
 import {Table} from '../../components/ui/table';
@@ -35,7 +36,7 @@ export default async function ContentPage({searchParams}:{searchParams:Promise<{
  {p.status==='saved'?<Notice>تم حفظ الشريحة.</Notice>:p.status==='invalid'||p.status==='failed'?<Notice error>تعذر الحفظ. تحقق من الروابط والوجهة والتواريخ والصلاحيات.</Notice>:null}
  {failed?<Notice error>تعذر تحميل المحتوى. تحقق من تطبيق ترحيل قاعدة البيانات.</Notice>:formMode?<Card><form action={saveBanner} className="grid gap-4 sm:grid-cols-2"><input type="hidden" name="id" value={b?.id??''}/>
  <label>العنوان<Input name="title" defaultValue={b?.title??''} required maxLength={100}/></label><label>الوصف المختصر<Input name="subtitle" defaultValue={b?.subtitle??''} maxLength={240}/></label>
- <label className="sm:col-span-2">رابط صورة الموبايل (HTTPS)<Input name="image_url" type="url" dir="ltr" required maxLength={2048} defaultValue={b?.image_url??''}/></label><label className="sm:col-span-2">رابط صورة الويب (اختياري)<Input name="desktop_image_url" type="url" dir="ltr" maxLength={2048} defaultValue={b?.desktop_image_url??''}/></label>
+ <MediaField name="image_url" label="صورة الموبايل" folder="banners" initial={b?.image_url??''} required/><MediaField name="desktop_image_url" label="صورة الويب (اختياري)" folder="banners" initial={b?.desktop_image_url??''}/>
  <label>نوع الوجهة<Select name="target_kind" defaultValue={b?.target_kind??'none'}>{Object.entries(kinds).map(([k,v])=><option key={k} value={k}>{v}</option>)}</Select></label><label>نص الزر<Input name="cta" defaultValue={b?.cta??''} maxLength={40} placeholder="تسوّق الآن"/></label>
  {selectTarget('product_id','المنتج (لوجهة منتج فقط)',products.data??[],b?.product_id)}{selectTarget('category_id','التصنيف (لوجهة تصنيف فقط)',categories.data??[],b?.category_id)}
  {selectTarget('region_id','المنطقة (فارغ = كل المناطق)',regions.data??[],b?.region_id)}<label>ترتيب الظهور<Input name="sort_order" type="number" min={0} max={100000} required defaultValue={b?.sort_order??0}/></label>
