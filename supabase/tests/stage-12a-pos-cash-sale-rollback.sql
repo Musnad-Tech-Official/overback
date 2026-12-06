@@ -1,5 +1,8 @@
 -- Runs in the clean 11D2 fixture after one online COD order reserved one unit.
 reset role;
+-- The preceding fixture flushes all deferred checks; restore the normal
+-- transaction mode for the new journal and its lines/subledger. Flush again below.
+set constraints all deferred;
 update public.staff_memberships set role='sales' where user_id='34050000-0000-4000-8000-000000000090';
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
