@@ -1,3 +1,7 @@
 # Stage 12A — direct cash sale candidate
 
 POS uses the existing sales role (owner/admin/sales), real region/currency/catalog pricing, and active same-currency cash drawer. Fresh quote and exact receipt confirmation required. Common accounting lock before stock rows, FEFO available stock excluding all active/converted online holds, cumulative moving-average cost, immutable sale and lot records, exact original currency and frozen FX, cash/revenue and COGS/inventory journal in one transaction. Exact request replay only. No anonymous or customer access, no fake customer, delivery, or credit/refund operation. Local clean-cutover rollback tests SAR sale, online hold protection, invalid drawer/amount, replay, inventory/cash reconciliation. No live migration. Next add deferred source completeness verification, receipt/read model, POS dashboard with barcode search and cash drawer selector, concurrency tests and phone/WhatsApp orders with explicit delivery recipient.
+
+## 12B — receipt and independent source checks
+
+Deferred sale, lot, journal and movement checks reconcile source identity, exact cash/revenue/COGS and FX, frozen quote and per-lot movements. Receipt and history reuse active order-manager roles and frozen display fields; no cost, balances or account identity. History is bounded to 20 rows plus one next-page sentinel. Stable UUID receipt reference, not a sequential tax invoice number. Rollback tests cover receipt access, amounts, pagination and orphan movement denial. UI/print, barcode, cross-session QA and formal invoice numbering remain.

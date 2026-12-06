@@ -125,3 +125,98 @@ create function public.overback_pos_cash_options()
 returns jsonb language sql stable security invoker set search_path='' as $fn$ select overback_private.pos_cash_options() $fn$;
 revoke all on function public.overback_pos_cash_options() from public,anon,authenticated;
 grant execute on function public.overback_pos_cash_options() to authenticated;
+
+-- Stage 12B: independent deferred source checks and receipt read model.
+create function overback_private.assert_pos_sale_complete()
+returns trigger language plpgsql security definer set search_path='' as $fn$
+declare sid uuid;s overback_private.pos_sales%rowtype;
+begin
+ case tg_table_name
+ when 'ledger_journals' then
+  if new.source_type<>'pos_sale' then return null;end if;
+  sid:=new.source_id;
+ when 'inventory_movements' then
+  if new.kind<>'pos_sale' then return null;end if;
+  sid:=new.request_id;
+ when 'pos_sale_lots' then sid:=new.sale_id;
+ else sid:=new.id;
+ end case;
+ select * into s from overback_private.pos_sales where id=sid;
+ if not found then raise exception 'pos_sale_source_incomplete' using errcode='23514';end if;
+ if not exists(
+  select 1 from overback_private.ledger_journals j
+  join overback_private.finance_subaccounts a on a.id=s.cash_account_id
+  join overback_private.finance_subledger_lines sl on sl.journal_id=j.id and sl.line_no=1 and sl.subaccount_id=a.id
+  join overback_private.ledger_lines cash on cash.journal_id=j.id and cash.line_no=1
+  join overback_private.ledger_lines rev on rev.journal_id=j.id and rev.line_no=2
+  where j.id=s.journal_id and j.source_type='pos_sale' and j.source_id=s.id and j.actor_id=s.actor_id and j.reversal_of is null
+  and j.line_count=case when s.cost_yer>0 then 4 else 2 end and j.total_yer=s.revenue_yer+s.cost_yer
+  and cash.account_code='1100' and cash.debit_yer=s.revenue_yer and cash.credit_yer=0
+  and rev.account_code='4100' and rev.credit_yer=s.revenue_yer and rev.debit_yer=0
+  and a.kind='cash' and a.currency_code=s.currency_code and sl.currency_code=s.currency_code
+  and sl.original_amount=s.amount and sl.amount_yer=s.revenue_yer
+  and sl.rate_id is not distinct from (s.quote->>'rate_id')::uuid and sl.yer_per_unit=(s.quote->>'yer_per_unit')::numeric
+ ) or (s.cost_yer>0 and not exists(
+  select 1 from overback_private.ledger_lines d join overback_private.ledger_lines cr on cr.journal_id=d.journal_id and cr.line_no=4
+  where d.journal_id=s.journal_id and d.line_no=3 and d.account_code='5100' and d.debit_yer=s.cost_yer and d.credit_yer=0
+  and cr.account_code='1200' and cr.credit_yer=s.cost_yer and cr.debit_yer=0
+ )) then raise exception 'pos_sale_journal_incomplete' using errcode='23514';end if;
+ if s.region_id is distinct from (s.quote->>'region_id')::uuid or s.currency_code is distinct from (s.quote->>'currency')
+ or s.amount is distinct from (s.quote->>'total_display')::numeric
+ or s.revenue_yer is distinct from round(s.amount*(s.quote->>'yer_per_unit')::numeric,6)
+ or s.revenue_yer is distinct from (s.quote->>'total_yer')::numeric
+ or s.amount is distinct from (select sum((v->>'quantity')::numeric*(v->>'unit_display')::numeric) from jsonb_array_elements(s.quote->'lines') v)
+ or s.cost_yer is distinct from (select sum(l.cost_yer) from overback_private.pos_sale_lots l where l.sale_id=s.id)
+ or exists(
+  select 1 from (select (v->>'variant_id')::uuid variant_id,sum((v->>'quantity')::bigint) qty from jsonb_array_elements(s.quote->'lines') v group by 1) q
+  full join (select l.variant_id,sum(l.quantity) qty from overback_private.pos_sale_lots l where l.sale_id=s.id group by l.variant_id) a using(variant_id)
+  where q.qty is distinct from a.qty
+ ) or exists(
+  select 1 from (select * from overback_private.pos_sale_lots where sale_id=s.id) l
+  full join (select * from public.inventory_movements where request_id=s.id and kind='pos_sale') m using(lot_id)
+  where l.lot_id is null or m.lot_id is null or l.variant_id is distinct from m.variant_id
+  or m.quantity_delta is distinct from -l.quantity::bigint or m.value_delta_yer is distinct from -l.cost_yer or m.actor_id is distinct from s.actor_id
+ ) then raise exception 'pos_sale_stock_or_quote_incomplete' using errcode='23514';end if;
+ return null;
+end $fn$;
+revoke all on function overback_private.assert_pos_sale_complete() from public,anon,authenticated;
+create constraint trigger pos_source_sale_complete after insert on overback_private.pos_sales deferrable initially deferred for each row execute function overback_private.assert_pos_sale_complete();
+create constraint trigger pos_source_lot_complete after insert on overback_private.pos_sale_lots deferrable initially deferred for each row execute function overback_private.assert_pos_sale_complete();
+create constraint trigger pos_source_journal_complete after insert on overback_private.ledger_journals deferrable initially deferred for each row execute function overback_private.assert_pos_sale_complete();
+create constraint trigger pos_source_movement_complete after insert on public.inventory_movements deferrable initially deferred for each row execute function overback_private.assert_pos_sale_complete();
+create index pos_sales_receipt_order on overback_private.pos_sales(created_at desc,id desc);
+create function overback_private.pos_receipt(p_id uuid)
+returns jsonb language plpgsql stable security definer set search_path='' as $fn$
+declare s overback_private.pos_sales%rowtype;
+begin
+ if not overback_private.order_manager() then raise exception 'pos_access_denied' using errcode='42501';end if;
+ select * into s from overback_private.pos_sales where id=p_id;
+ if not found then return null;end if;
+ return jsonb_build_object('id',s.id,'created_at',s.created_at,'region_id',s.region_id,'currency',s.currency_code,
+ 'amount',s.amount::text,'payment_method','cash','lines',(select jsonb_agg(jsonb_build_object(
+ 'variant_id',v->>'variant_id','product_name',v->>'product_name','variant_name',v->>'variant_name',
+ 'quantity',(v->>'quantity')::integer,'unit_display',v->>'unit_display') order by ord)
+ from jsonb_array_elements(s.quote->'lines') with ordinality as x(v,ord)));
+end $fn$;
+revoke all on function overback_private.pos_receipt(uuid) from public,anon,authenticated;
+grant execute on function overback_private.pos_receipt(uuid) to authenticated;
+create function public.overback_pos_receipt(p_id uuid)
+returns jsonb language sql stable security invoker set search_path='' as $fn$ select overback_private.pos_receipt(p_id) $fn$;
+revoke all on function public.overback_pos_receipt(uuid) from public,anon,authenticated;
+grant execute on function public.overback_pos_receipt(uuid) to authenticated;
+create function overback_private.pos_receipt_queue(p_page integer)
+returns jsonb language plpgsql stable security definer set search_path='' as $fn$
+begin
+ if not overback_private.order_manager() then raise exception 'pos_access_denied' using errcode='42501';end if;
+ if p_page is null or p_page not between 0 and 10000 then raise exception 'invalid_pos_page' using errcode='22023';end if;
+ return coalesce((select jsonb_agg(to_jsonb(q) order by q.created_at desc,q.id desc) from (
+ select id,created_at,region_id,currency_code as currency,amount::text as amount,jsonb_array_length(quote->'lines') as line_count
+ from overback_private.pos_sales order by created_at desc,id desc limit 21 offset p_page*20
+ )q),'[]'::jsonb);
+end $fn$;
+revoke all on function overback_private.pos_receipt_queue(integer) from public,anon,authenticated;
+grant execute on function overback_private.pos_receipt_queue(integer) to authenticated;
+create function public.overback_pos_receipt_queue(p_page integer)
+returns jsonb language sql stable security invoker set search_path='' as $fn$ select overback_private.pos_receipt_queue(p_page) $fn$;
+revoke all on function public.overback_pos_receipt_queue(integer) from public,anon,authenticated;
+grant execute on function public.overback_pos_receipt_queue(integer) to authenticated;
