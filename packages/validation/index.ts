@@ -133,3 +133,22 @@ export const financeAccountTransitionSchema=z.strictObject({request_id:idSchema,
 
 export const accountingReadinessSchema=z.strictObject({enabled:z.boolean(),ready:z.boolean(),opening_proposal_id:idSchema.nullable(),blockers:z.array(z.string().min(1).max(120)).max(32)}).refine(v=>!v.ready||(!v.enabled&&v.opening_proposal_id!==null&&v.blockers.length===0));
 export const accountingEnableSchema=z.strictObject({proposal_id:idSchema});
+
+ 
+// POS amounts remain exact decimal strings, including the frozen server quote.
+const posAmountSchema=z.string().regex(/^\d{1,24}(\.\d{1,2})?$/);
+const posPositiveAmountSchema=posAmountSchema.refine(v=>/[1-9]/.test(v));
+const posTimestampSchema=z.string().refine(v=>Number.isFinite(Date.parse(v)));
+const posLineSchema=z.strictObject({variant_id:idSchema,quantity:z.number().int().min(1).max(99)});
+export const posLinesSchema=posLineSchema.array().min(1).max(30).refine(v=>new Set(v.map(l=>l.variant_id.toLowerCase())).size===v.length);
+export const posQuoteInputSchema=z.strictObject({region_id:idSchema,currency:currencySchema,lines:posLinesSchema});
+const posReceiptLineSchema=posLineSchema.extend({product_name:z.string(),variant_name:z.string(),unit_display:posPositiveAmountSchema}).strict();
+const posQuoteLineSchema=posReceiptLineSchema.extend({unit_yer:posPositiveAmountSchema}).strict();
+function posTotalsMatch(lines:{quantity:number;unit_display:string}[],amount:string){try{return lines.reduce((n,l)=>n+BigInt(l.quantity)*ledgerMicros(l.unit_display),BigInt(0))===ledgerMicros(amount)}catch{return false}}
+function posLineKey(lines:{variant_id:string;quantity:number}[]){return lines.map(l=>l.variant_id.toLowerCase()+':'+l.quantity).sort().join('|')}
+export const posQuoteSchema=z.strictObject({region_id:idSchema,currency:currencySchema,rate_id:idSchema.nullable(),yer_per_unit:exchangeRateSchema,lines:posQuoteLineSchema.array().min(1).max(30),total_display:posPositiveAmountSchema,total_yer:ledgerDecimal.refine(v=>/[1-9]/.test(v))}).refine(v=>(v.currency==='YER')===(v.rate_id===null)&&new Set(v.lines.map(l=>l.variant_id.toLowerCase())).size===v.lines.length&&posTotalsMatch(v.lines,v.total_display));
+export const posSaleInputSchema=z.strictObject({id:idSchema,region_id:idSchema,currency:currencySchema,lines:posLinesSchema,quote:posQuoteSchema,cash_account_id:idSchema,amount:posPositiveAmountSchema}).refine(v=>{try{return v.region_id.toLowerCase()===v.quote.region_id.toLowerCase()&&v.currency===v.quote.currency&&posLineKey(v.lines)===posLineKey(v.quote.lines)&&ledgerMicros(v.amount)===ledgerMicros(v.quote.total_display)}catch{return false}});
+export const posCashOptionsSchema=settlementCashOptionsSchema;
+export const posReceiptSchema=z.strictObject({id:idSchema,created_at:posTimestampSchema,region_id:idSchema,currency:currencySchema,amount:posPositiveAmountSchema,payment_method:z.literal('cash'),lines:posReceiptLineSchema.array().min(1).max(30)}).refine(v=>new Set(v.lines.map(l=>l.variant_id.toLowerCase())).size===v.lines.length&&posTotalsMatch(v.lines,v.amount));
+export const posReceiptRowSchema=z.strictObject({id:idSchema,created_at:posTimestampSchema,region_id:idSchema,currency:currencySchema,amount:posPositiveAmountSchema,line_count:z.number().int().min(1).max(30)});
+export const posPageSchema=z.number().int().min(0).max(10000);

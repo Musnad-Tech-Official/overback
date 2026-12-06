@@ -5,3 +5,7 @@ POS uses the existing sales role (owner/admin/sales), real region/currency/catal
 ## 12B — receipt and independent source checks
 
 Deferred sale, lot, journal and movement checks reconcile source identity, exact cash/revenue/COGS and FX, frozen quote and per-lot movements. Receipt and history reuse active order-manager roles and frozen display fields; no cost, balances or account identity. History is bounded to 20 rows plus one next-page sentinel. Stable UUID receipt reference, not a sequential tax invoice number. Rollback tests cover receipt access, amounts, pagination and orphan movement denial. UI/print, barcode, cross-session QA and formal invoice numbering remain.
+
+## 12C — shared API and receipt dashboard
+
+Strict Zod request/response checks, exact display totals with bigint, confirmed quote identity and replay ID, authorized server actions gated by OVERBACK_POS_ENABLED (off by default). Order navigation links to real receipt history and a separate print-friendly receipt. No fake data, no service role. Cashier cart, barcode, formal invoice numbering and concurrency remain. No live migration or deployment; CI required.

@@ -1,5 +1,6 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import type {Currency,CartLine} from '@overback/types';
+import {posQuoteInputSchema,posQuoteSchema,posSaleInputSchema,posCashOptionsSchema,posReceiptSchema,posReceiptRowSchema,posPageSchema} from '@overback/validation';
 import {accountingReadinessSchema,accountingEnableSchema,openingPostSchema,financeAccountTransitionSchema,accountedSettlementInputSchema,settlementCashOptionsSchema,financeAccountDetailSchema,financeDestinationLinkSchema,financeLinkInputSchema,openingRateOptionSchema,openingProposalSchema,openingPrepareSchema,openingDecisionSchema,openingRevokeSchema,financeSubaccountSchema,financeSubaccountInputSchema,openingPreviewSchema,financeSupplierSchema,trialBalanceSchema,courierQueueRowSchema,deliveryInputSchema,deliveryOutcomeSchema,collectionQueueRowSchema,settlementInputSchema,dispatchStatusSchema,dispatchQueueRowSchema,dispatchActionSchema,courierOptionSchema,preparationActionSchema,deliveryAssignmentSchema,paymentDestinationSchema,transferViewSchema,transferStatusSchema,transferReviewSchema,homeBannerSchema,productContentSchema,deliveryAreaFeeSchema,orderViewSchema,codOrderStatusSchema,orderActionSchema,checkoutHoldSchema,categorySchema,regionSchema,currencyOptionSchema,offerSchema,currencySchema,deliveryAreaSchema,customerAddressSchema,addressInputSchema,quoteSchema,checkoutLinesSchema,idSchema} from '@overback/validation';
 export const PAGE_SIZE=24;
 export const OFFER_FIELDS='variant_id,product_id,category_id,category_name,product_name,variant_name,description,image_url,region_id,currency_code,price_yer,display_price,rate_id,in_stock';
@@ -220,3 +221,28 @@ export async function changeFinanceAccountState(client:SupabaseClient,input:unkn
 
 export async function loadAccountingReadiness(client:SupabaseClient){const {data,error}=await client.rpc('overback_accounting_readiness');if(error)throw error;return accountingReadinessSchema.parse(data);}
 export async function enableAccounting(client:SupabaseClient,input:unknown){const v=accountingEnableSchema.parse(input);const {data,error}=await client.rpc('overback_enable_accounting',{p_proposal:v.proposal_id});if(error||data!==true)throw Error('accounting activation failed');return true;}
+
+ 
+export const posKeys={options:['pos','cash-options'] as const,receipts:(page:number)=>['pos','receipts',page] as const,receipt:(id:string)=>['pos','receipt',id] as const};
+export async function requestPosQuote(client:SupabaseClient,input:unknown){
+ const v=posQuoteInputSchema.parse(input);const {data,error}=await client.rpc('overback_pos_quote',{p_region:v.region_id,p_currency:v.currency,p_lines:v.lines});if(error)throw error;
+ const q=posQuoteSchema.parse(data);
+ if(q.region_id.toLowerCase()!==v.region_id.toLowerCase()||q.currency!==v.currency||q.lines.length!==v.lines.length||!v.lines.every(l=>q.lines.some(x=>x.variant_id.toLowerCase()===l.variant_id.toLowerCase()&&x.quantity===l.quantity)))throw Error('POS quote mismatch');
+ return q;
+}
+export async function postPosSale(client:SupabaseClient,input:unknown){
+ const v=posSaleInputSchema.parse(input);const {data,error}=await client.rpc('overback_post_pos_sale',{p_id:v.id,p_region:v.region_id,p_currency:v.currency,p_lines:v.lines,p_quote:v.quote,p_account:v.cash_account_id,p_amount:v.amount});if(error)throw error;
+ const id=idSchema.parse(data);if(id.toLowerCase()!==v.id.toLowerCase())throw Error('POS sale identity mismatch');return id;
+}
+export async function loadPosCashOptions(client:SupabaseClient){
+ const {data,error}=await client.rpc('overback_pos_cash_options');if(error)throw error;const v=posCashOptionsSchema.parse(data);
+ return {enabled:v.enabled,accounts:v.accounts.slice(0,150),truncated:v.accounts.length>150};
+}
+export async function loadPosReceipt(client:SupabaseClient,id:string){
+ const key=idSchema.parse(id);const {data,error}=await client.rpc('overback_pos_receipt',{p_id:key});if(error)throw error;if(data===null)return null;
+ const receipt=posReceiptSchema.parse(data);if(receipt.id.toLowerCase()!==key.toLowerCase())throw Error('POS receipt identity mismatch');return receipt;
+}
+export async function loadPosReceiptHistory(client:SupabaseClient,page:number){
+ const {data,error}=await client.rpc('overback_pos_receipt_queue',{p_page:posPageSchema.parse(page)});if(error)throw error;
+ const rows=posReceiptRowSchema.array().max(21).parse(data);return {rows:rows.slice(0,20),more:rows.length>20};
+}
