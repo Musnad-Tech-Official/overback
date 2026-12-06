@@ -52,7 +52,7 @@ export const orderActionSchema=z.enum(['confirm','cancel']);
 export const codOrderSummarySchema=z.object({id:idSchema,status:codOrderStatusSchema,payment_method:z.enum(['cash_on_delivery','manual_transfer']),currency_code:currencySchema,total_yer:decimal,total_display:decimal,created_at:z.string()});
 
 export const orderAddressSchema=z.object({address_id:idSchema,recipient:z.string(),phone:z.string(),details:z.string(),area_id:idSchema,area_name:z.string(),region_id:idSchema,region_name:z.string()});
-export const orderViewSchema=z.object({id:idSchema,customer_id:idSchema,status:codOrderStatusSchema,payment_method:z.enum(['cash_on_delivery','manual_transfer']),currency_code:currencySchema,quote:quoteSchema,address_snapshot:orderAddressSchema,created_at:z.string(),customer_order_lines:z.array(z.object({variant_id:idSchema,product_name:z.string(),variant_name:z.string(),sku:z.string(),quantity:z.number().int().min(1).max(99)}))}).refine(o=>o.currency_code===o.quote.currency&&o.address_snapshot.address_id===o.quote.address_id&&o.address_snapshot.region_id===o.quote.region_id);
+export const orderViewSchema=z.object({id:idSchema,customer_id:idSchema.nullable(),source:z.enum(['online','phone','whatsapp']).optional(),status:codOrderStatusSchema,payment_method:z.enum(['cash_on_delivery','manual_transfer']),currency_code:currencySchema,quote:quoteSchema,address_snapshot:orderAddressSchema,created_at:z.string(),customer_order_lines:z.array(z.object({variant_id:idSchema,product_name:z.string(),variant_name:z.string(),sku:z.string(),quantity:z.number().int().min(1).max(99)}))}).refine(o=>o.currency_code===o.quote.currency&&o.address_snapshot.address_id===o.quote.address_id&&o.address_snapshot.region_id===o.quote.region_id);
 
 export const catalogImageUrlSchema=z.string().max(2048).refine(v=>{try{const u=new URL(v);return u.protocol==='https:'&&v.startsWith('https://')&&!u.username&&!u.password&&!/\s/.test(v)}catch{return false}});
 export const productGallerySchema=z.array(catalogImageUrlSchema).max(8).refine(v=>new Set(v).size===v.length);
@@ -155,3 +155,6 @@ export const posPageSchema=z.number().int().min(0).max(10000);
 
 export const posSearchInputSchema=z.strictObject({region_id:idSchema,currency:currencySchema,mode:z.enum(['name','barcode']),search:z.string().trim().min(1).max(64)}).refine(v=>v.mode==='name'||/^[0-9A-Za-z_-]{1,64}$/.test(v.search));
 export const posSearchRowSchema=z.strictObject({variant_id:idSchema,product_name:z.string(),variant_name:z.string(),display_price:posPositiveAmountSchema,in_stock:z.boolean()});
+
+export const manualOrderQuoteInputSchema=z.strictObject({id:idSchema,area_id:idSchema,currency:currencySchema,lines:posLinesSchema});
+export const manualOrderInputSchema=manualOrderQuoteInputSchema.extend({source:z.enum(['phone','whatsapp']),recipient:z.string().trim().min(1).max(100),phone:z.string().trim().regex(/^\+?[0-9]{7,15}$/),details:z.string().trim().min(5).max(500),quote:quoteSchema}).strict().refine(v=>v.id===v.quote.address_id&&v.currency===v.quote.currency&&posLineKey(v.lines)===posLineKey(v.quote.lines));
