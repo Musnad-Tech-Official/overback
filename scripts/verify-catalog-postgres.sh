@@ -23,10 +23,10 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/migrations/20261207191710_stage_04b_bulk_pricing.sql \
  -f supabase/tests/stage-04-05-catalog-rollback.sql \
  -f supabase/migrations/20261207191713_stage_05c_variant_attributes.sql \
- -f supabase/proposals/stage-05b-catalog-import.sql \
+ -f supabase/migrations/20261207192113_stage_05b_catalog_import.sql \
  -f supabase/tests/stage-05b-catalog-import-rollback.sql \
  -f supabase/migrations/20261205224633_stage_06_inventory.sql \
- -f supabase/proposals/stage-05e-attribute-search.sql \
+ -f supabase/migrations/20261207192116_stage_05e_attribute_search.sql \
  -f supabase/tests/stage-05c-variant-attributes-rollback.sql \
  -f supabase/tests/stage-06-inventory-rollback.sql \
  -f supabase/migrations/20261205230312_stage_08_delivery_quote.sql \
