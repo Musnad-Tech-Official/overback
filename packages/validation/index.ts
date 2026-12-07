@@ -188,3 +188,5 @@ export const promotionCampaignSchema=z.strictObject({
 }).refine(v=>Date.parse(v.ends_at)>Date.parse(v.starts_at)&&
  (v.kind==='percentage'?v.amount>=1&&v.amount<=100:v.kind==='fixed_yer'?v.amount>=1:v.amount===0)&&
  (v.max_uses===null||v.max_per_customer===null||v.max_per_customer<=v.max_uses));
+
+export const courierWorkspaceSummarySchema=z.strictObject({tasks:z.string().regex(/^\d{1,20}$/),delivered:z.string().regex(/^\d{1,20}$/),custody:z.array(z.strictObject({currency:currencySchema,amount:z.string().regex(/^\d{1,40}(\.\d{1,2})?$/)})).max(3)}).refine(v=>new Set(v.custody.map(c=>c.currency)).size===v.custody.length);

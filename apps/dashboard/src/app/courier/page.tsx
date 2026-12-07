@@ -11,7 +11,7 @@ import {SubmitButton} from '../../components/ui/submit-button';
 import {serverAuth,hasAuthConfig} from '../../lib/server-auth';
 import {resolveStaffAccess} from '../../lib/staff-access';
 import {courierView,courierRows,courierPhone,courierCustody,type CourierView} from '../../lib/courier-workspace';
-import {loadCourierQueue,orderStatusLabels} from '@overback/api';
+import {loadCourierQueue,loadCourierWorkspaceQueue,loadCourierWorkspaceSummary,orderStatusLabels} from '@overback/api';
 import {updateDelivery} from './actions';
 import {logout} from '../actions';
 import {InstallCourier} from './install-courier';
@@ -22,17 +22,21 @@ export default async function CourierPage({searchParams}:{searchParams:Promise<{
  if(!hasAuthConfig())redirect('/');const client=await serverAuth(),access=await resolveStaffAccess(client);if(access.kind!=='allowed'||access.role!=='courier')redirect('/');
  const p=await searchParams,page=/^\d{1,5}$/.test(p.page??'')?Math.min(Number(p.page),10000):0,enabled=process.env.OVERBACK_DISPATCH_TEST_ENABLED==='true',view=courierView(p.view);
  const href=(v:CourierView,n=page)=>'/courier?view='+v+'&page='+n;
- let data:Awaited<ReturnType<typeof loadCourierQueue>>|null=null;try{data=await loadCourierQueue(client,page)}catch{}
- const rows=data?courierRows(data.rows,view):[],custody=data?courierCustody(data.rows):null;
+ let data:Awaited<ReturnType<typeof loadCourierQueue>>|null=null;if(process.env.OVERBACK_COURIER_WORKSPACE_ENABLED!=='true'){try{data=await loadCourierQueue(client,page)}catch{}}
+ let summary:Awaited<ReturnType<typeof loadCourierWorkspaceSummary>>|null=null,global=false;
+ if(process.env.OVERBACK_COURIER_WORKSPACE_ENABLED==='true'){
+  try{const [queue,totals]=await Promise.all([loadCourierWorkspaceQueue(client,view,page),loadCourierWorkspaceSummary(client)]);data=queue;summary=totals;global=true}catch{data=null}
+ }
+ const rows=data?courierRows(data.rows,view):[],custody=global?summary?.custody??null:data?courierCustody(data.rows):null;
  return <div className="courier-shell"><header className="courier-header"><Brand compact/><div className="flex items-center gap-2"><ThemeSwitch compact/><form action={logout}><SubmitButton variant="outline">خروج</SubmitButton></form></div></header>
  <main className="courier-main"><div className="courier-intro"><div><h1>مهام التوصيل</h1><p>مساحة عمل مندوب أوفر باك</p></div><Button asChild variant="outline"><Link href={href(view)}>تحديث</Link></Button></div>
  <InstallCourier/>
  {!enabled&&<Notice>عمليات التسليم والتحصيل غير مفعلة حالياً.</Notice>}
  {p.result==='saved'?<Notice>تم تسجيل نتيجة التوصيل.</Notice>:p.result==='disabled'?<Notice>عملية التسليم غير مفعلة حالياً.</Notice>:p.result?<Notice error>تعذر حفظ العملية. تحقق من الحالة والمبلغ.</Notice>:null}
- {data&&<div className="courier-summary"><div><small>مهام الصفحة الحالية</small><strong>{data.rows.filter(r=>r.status==='out_for_delivery').length}</strong></div><div><small>تم التسليم في الصفحة</small><strong>{data.rows.filter(r=>r.status==='delivered').length}</strong></div></div>}
- <nav className="courier-tabs" aria-label="عرض مهام المندوب">{tabs.map(([id,label])=><Link key={id} href={href(id)} aria-current={view===id?'page':undefined}>{label}</Link>)}</nav>
- {data&&<p className="text-sm">الصفحة {page+1} · الفلاتر والأعداد تخص هذه الصفحة فقط، وليست إجمالي جميع المهام.</p>}
- {view==='cash'&&data&&<Card className="grid gap-2"><h2 className="font-bold">المبالغ غير المسوّاة في هذه الصفحة</h2>{custody===null?<Notice error>تعذر حساب الإجمالي من البيانات الحالية.</Notice>:custody.length?custody.map(c=><div key={c.currency} className="courier-amount"><bdi>{c.amount} {c.currency}</bdi></div>):<p>لا توجد مبالغ غير مسوّاة في الصفحة.</p>}<p className="text-sm">لا تجمع العملات معاً. التسوية تتم بواسطة المحاسب فقط.</p></Card>}
+ {data&&<div className="courier-summary"><div><small>{global?'مهامي النشطة':'مهام الصفحة الحالية'}</small><strong>{summary?.tasks??data.rows.filter(r=>r.status==='out_for_delivery').length}</strong></div><div><small>{global?'إجمالي ما تم تسليمه':'تم التسليم في الصفحة'}</small><strong>{summary?.delivered??data.rows.filter(r=>r.status==='delivered').length}</strong></div></div>}
+ <nav className="courier-tabs" aria-label="عرض مهام المندوب">{tabs.map(([id,label])=><Link key={id} href={href(id,0)} aria-current={view===id?'page':undefined}>{label}</Link>)}</nav>
+ {data&&<p className="text-sm">الصفحة {page+1} · {global?'الملخص لجميع المهام المسندة إليك.':'الفلاتر والأعداد تخص هذه الصفحة فقط، وليست إجمالي جميع المهام.'}</p>}
+ {view==='cash'&&data&&<Card className="grid gap-2"><h2 className="font-bold">{global?'إجمالي عهدتك غير المسوّاة':'المبالغ غير المسوّاة في هذه الصفحة'}</h2>{custody===null?<Notice error>تعذر حساب الإجمالي من البيانات الحالية.</Notice>:custody.length?custody.map(c=><div key={c.currency} className="courier-amount"><bdi>{c.amount} {c.currency}</bdi></div>):<p>{global?'لا توجد مبالغ غير مسوّاة.':'لا توجد مبالغ غير مسوّاة في الصفحة.'}</p>}<p className="text-sm">لا تجمع العملات معاً. التسوية تتم بواسطة المحاسب فقط.</p></Card>}
  {!data?<Notice error>تعذر تحميل مهام التوصيل. تحقق من الاتصال واضغط تحديث.</Notice>:!rows.length?<Card><p>{view==='all'?'لا توجد طلبات مسندة إليك في هذه الصفحة.':'لا توجد نتائج لهذا العرض في الصفحة الحالية.'}</p>{view!=='all'&&<Link href={href('all')} className="underline">عرض الكل</Link>}</Card>:rows.map(o=><Card key={o.order_id} className="courier-order grid gap-3"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold">طلب <bdi>{o.order_id.slice(0,8)}</bdi></h2><span className={'courier-status '+(o.status==='out_for_delivery'?'courier-active':o.status==='delivered'?'courier-delivered':'')}>{orderStatusLabels[o.status]}</span></div><p>{o.area_name}</p>
  {o.status==='out_for_delivery'&&<><div className="courier-address"><strong>{o.recipient}</strong><p>{o.details}</p><bdi>{o.phone}</bdi>{courierPhone(o.phone)&&<Button asChild variant="outline"><a href={courierPhone(o.phone)!}>اتصال بالعميل</a></Button>}</div>
  <div className="courier-amount">{o.payment_method==='cash_on_delivery'?<><small>المبلغ المطلوب عند الاستلام</small><strong><bdi>{o.due_at_delivery} {o.currency_code}</bdi></strong></>:<strong>مدفوع بالتحويل — لا تستلم مبلغاً إضافياً</strong>}</div>

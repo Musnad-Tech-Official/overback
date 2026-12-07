@@ -64,9 +64,13 @@ select set_config('request.jwt.claims','{"sub":"11f10000-0000-4000-8000-00000000
 do $$declare good uuid:=current_setting('qa.online_good')::uuid;bad uuid:=current_setting('qa.online_failed')::uuid;amt text;begin
  select q->>'due_at_delivery' into strict amt from jsonb_array_elements(public.overback_courier_queue(0)) q where q->>'order_id'=good::text;
  if amt::numeric<>104 then raise exception 'online delivery amount mismatch';end if;
+ if public.overback_courier_workspace_summary()->>'tasks'<>'2' or jsonb_array_length(public.overback_courier_workspace_queue('tasks',0))<>2 or jsonb_array_length(public.overback_courier_workspace_queue('history',0))<>0 or jsonb_array_length(public.overback_courier_workspace_queue('tasks',1))<>0 then raise exception 'courier active summary mismatch';end if;
+ begin perform public.overback_courier_workspace_queue('invalid',0);raise exception 'invalid view accepted';exception when invalid_parameter_value then null;end;
  begin perform public.overback_record_delivery(good,'delivered','0','QA incorrect payment');raise exception 'wrong COD accepted';exception when invalid_parameter_value then if sqlerrm<>'collection_mismatch' then raise;end if;end;
  if public.overback_record_delivery(good,'delivered',amt,'QA actual collection')<>'delivered' or public.overback_record_delivery(good,'delivered',amt,'QA actual collection')<>'delivered' then raise exception 'online delivery replay mismatch';end if;
  if public.overback_record_delivery(bad,'delivery_failed','0','QA unavailable')<>'delivery_failed' then raise exception 'online failed delivery mismatch';end if;
+ if public.overback_courier_workspace_summary()->>'tasks'<>'0' or public.overback_courier_workspace_summary()->>'delivered'<>'1' or (public.overback_courier_workspace_summary()->'custody'->0->>'amount')::numeric<>104 or jsonb_array_length(public.overback_courier_workspace_queue('cash',0))<>1 then raise exception 'courier custody summary mismatch';end if;
+ if exists(select 1 from jsonb_array_elements(public.overback_courier_workspace_queue('history',0)) x where x->>'phone' is not null or x->>'details' is not null or x->>'recipient' is not null) then raise exception 'courier history contact leak';end if;
 end$$;
 set constraints all immediate;
 reset role;
@@ -102,8 +106,14 @@ end$$;
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000010","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000011"}',true);
 do $$begin
+ begin perform public.overback_courier_workspace_summary();raise exception 'customer summary access';exception when insufficient_privilege then null;end;
+ begin perform public.overback_courier_workspace_queue('all',0);raise exception 'customer queue access';exception when insufficient_privilege then null;end;
  if not exists(select 1 from public.customer_orders where id=current_setting('qa.online_good')::uuid and status='delivered') or not exists(select 1 from public.customer_orders where id=current_setting('qa.online_failed')::uuid and status='returned_to_warehouse') then raise exception 'customer final tracking mismatch';end if;
 end$$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"11f10000-0000-4000-8000-000000000020","role":"authenticated","is_anonymous":false,"session_id":"11f10000-0000-4000-8000-000000000021"}',true);
+do $$begin if jsonb_array_length(public.overback_courier_workspace_summary()->'custody')<>0 or jsonb_array_length(public.overback_courier_workspace_queue('cash',0))<>0 then raise exception 'settled custody still visible';end if;end$$;
 reset role;
 rollback to savepoint qa_online_lifecycle;
 release savepoint qa_online_lifecycle;
