@@ -26,6 +26,22 @@ do $$declare today date:=(now() at time zone 'Asia/Aden')::date;x jsonb;begin
  if not exists(select 1 from jsonb_array_elements(x->'rows') e where e->>'currency_code'='YER' and e->>'status'='cancelled' and e->>'payment_method'='cash_on_delivery' and (e->>'order_count')::bigint>=1 and (e->>'gross_order_value')::numeric>=25500) then raise exception 'report cancelled order missing';end if;
  begin perform public.overback_order_operations_report(today-90,today);raise exception 'unbounded report accepted';exception when invalid_parameter_value then null;end;
 end$$;
+-- Staff reply contributes a real notification, not a client-invented row.
+select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000010","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000011"}',true);
+do $$declare t uuid:=gen_random_uuid();begin
+ perform public.overback_open_support_ticket(t,'QA inbox','QA support message',null);
+ perform set_config('qa.inbox_ticket',t::text,true);
+end$$;
+select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
+do $$declare m uuid:=gen_random_uuid();begin
+ perform public.overback_reply_support_ticket(current_setting('qa.inbox_ticket')::uuid,m,'QA staff answer',true);
+ perform set_config('qa.support_notification','support:'||m::text,true);
+end$$;
+select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000010","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000011"}',true);
+do $$begin
+ if not exists(select 1 from jsonb_array_elements(public.overback_notification_inbox(0)) e where e->>'event_key'=current_setting('qa.support_notification') and e->>'kind'='support' and e->>'target_id'=current_setting('qa.inbox_ticket') and not(e?'body') and not(e?'actor_id')) then raise exception 'support notification missing or unsafe';end if;
+ if not public.overback_read_notification(current_setting('qa.support_notification')) then raise exception 'support acknowledgement failed';end if;
+end$$;
 reset role;
 set local role anon;
 do $$begin
