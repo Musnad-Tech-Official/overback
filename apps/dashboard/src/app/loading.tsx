@@ -1,1 +1,9 @@
-export default function Loading(){return <main className="mx-auto !min-h-0 !block max-w-5xl !p-4" aria-busy="true" aria-label="جارٍ تحميل لوحة الإدارة"><div className="ui-route-loader" aria-hidden="true"/><div role="status" className="mb-4 flex items-center gap-2 text-sm text-[var(--muted)]"><span className="ui-spinner" aria-hidden="true"/>جارٍ تحميل الصفحة…</div><div aria-hidden="true" className="grid gap-3 motion-safe:animate-pulse"><div className="h-12 rounded-lg bg-[var(--border)]"/><div className="grid grid-cols-2 gap-3 md:grid-cols-4">{Array.from({length:4},(_,i)=><div key={i} className="h-24 rounded-xl bg-[var(--border)]"/>)}</div><div className="grid gap-2 rounded-xl border border-[var(--border)] p-3">{Array.from({length:6},(_,i)=><div key={i} className="h-12 rounded-lg bg-[var(--border)]"/>)}</div></div></main>}
+'use client';
+import {useEffect,useState} from 'react';
+import {AuthMark} from '../components/auth-mark';
+import {Button} from '../components/ui/button';
+export default function Loading(){
+ const [slow,setSlow]=useState(false);
+ useEffect(()=>{const timer=setTimeout(()=>setSlow(true),15000);return()=>clearTimeout(timer)},[]);
+ return <main className="ob-page-loading" aria-label="جارٍ تحميل لوحة الإدارة"><div className="ui-route-loader" aria-hidden="true"/><div className="ob-loading-content"><div className="ob-loading-mark"><AuthMark/><span className="ob-loading-ring" aria-hidden="true"/></div><span className="ob-loading-name">أوفر باك</span><p role="status" aria-live="polite">جارٍ تحميل الصفحة…</p>{slow&&<div className="ob-loading-help"><p>يستغرق التحميل وقتاً أطول من المعتاد. تحقق من اتصالك.</p><Button type="button" variant="outline" onClick={()=>window.location.reload()}>إعادة تحميل الصفحة</Button></div>}</div></main>;
+}

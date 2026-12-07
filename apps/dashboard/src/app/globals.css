@@ -164,3 +164,26 @@ form{display:grid;gap:14px}label{display:grid;gap:6px}input:not([data-slot=input
 @media(min-width:821px){.staff-mobile-records{display:none}.staff-wide-table{display:block}.operation-summary{grid-template-columns:minmax(180px,1fr) auto minmax(100px,auto) auto;gap:18px}.operation-card form{max-width:680px}}
 
 .inventory-record-field{display:contents}.inventory-count{min-width:0;max-width:100%}.inventory-count summary{cursor:pointer;min-height:44px;align-content:center;font-weight:700;color:var(--brand)}.inventory-count summary:focus-visible{outline:2px solid var(--brand);outline-offset:2px}.inventory-count form{padding:10px;background:var(--surface);border:1px solid var(--border);border-radius:10px}.staff-mobile-records [data-slot=button]{min-height:44px}@media(min-width:821px){.inventory-count{min-width:224px}}
+
+/* Staff sign-in: single purpose screen, fluid form on mobile and compact centered desktop card. */
+.login-page{width:100%;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:max(24px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));background:var(--bg)}
+.login-page>.login-panel{width:100%;min-width:0;max-width:424px;display:grid;gap:22px;padding:32px;border-radius:20px;box-shadow:0 12px 44px #201b320a}
+.login-heading{display:grid;justify-items:center;gap:6px;text-align:center}
+.auth-mark{width:64px;height:64px;display:block;flex:none}.auth-mark img{width:100%;height:100%;object-fit:contain}
+.login-brand-name{font-size:1.05rem;font-weight:700;color:var(--brand);margin-top:3px}
+.login-heading h1,.login-panel>h1{font-size:clamp(1.5rem,4vw,1.8rem);font-weight:700;line-height:1.3;margin:8px 0 0}
+.login-heading p{font-size:.9rem;margin:0;line-height:1.6}
+.login-form{gap:14px;min-width:0}.login-field{display:grid;gap:7px;min-width:0}.login-field label{font-size:.93rem;font-weight:700}
+.login-form input[data-slot=input]{min-height:52px;font-size:16px;border-radius:10px;background:var(--surface)}
+.login-password{position:relative;display:block;min-width:0}.login-password input{padding-left:48px}.login-password-toggle{position:absolute;left:3px;top:3px;bottom:3px;width:44px;min-height:44px;padding:0;border-radius:8px;color:var(--muted)}
+.login-recovery{display:flex;justify-content:flex-start;margin-top:-3px}.login-recovery a{display:inline-flex;align-items:center;min-height:44px;font-size:.9rem;color:var(--brand);font-weight:700;text-decoration:none}
+.login-submit{width:100%;min-height:52px;font-size:1rem;border-radius:10px}.login-alert{padding:10px 12px;border:1px solid var(--border);background:var(--danger-surface);color:var(--danger);border-radius:10px;font-size:.9rem;overflow-wrap:anywhere}
+@media(max-width:600px){main.login-page{background:var(--surface);padding:max(24px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(24px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}main.login-page>.login-panel{border:0;border-radius:0;background:transparent;box-shadow:none;padding:0;max-width:380px;gap:22px}}
+@media(max-height:560px){main.login-page{place-items:start center}.login-heading{gap:4px}.login-page>.login-panel{gap:14px}.login-heading .auth-mark{width:48px;height:48px}}
+/* Explicit sizing avoids shrink-to-content and malformed tall skeletons in route fallback. */
+main.ob-page-loading{display:grid;place-items:center;align-content:center;width:100%;max-width:none;min-width:0;min-height:100vh;min-height:100dvh;padding:24px;background:var(--surface)}
+.ob-loading-content{display:grid;justify-items:center;text-align:center;gap:12px;width:min(100%,320px);min-width:0}
+.ob-loading-mark{position:relative;width:92px;height:92px;display:grid;place-items:center;flex:none}.ob-loading-mark .auth-mark{width:60px;height:60px}
+.ob-loading-ring{position:absolute;inset:0;border:2px solid var(--border);border-top-color:var(--brand);border-radius:50%;animation:ob-spin .9s linear infinite}
+.ob-loading-name{font-size:1.15rem;font-weight:700;color:var(--ink)}.ob-loading-content p{font-size:.9rem;line-height:1.6;margin:0}.ob-loading-help{display:grid;gap:10px;margin-top:4px;width:100%}
+@media(prefers-reduced-motion:reduce){.ob-loading-ring{animation:none}}

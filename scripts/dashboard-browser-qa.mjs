@@ -14,6 +14,7 @@ const output='/tmp/overback-dashboard-browser-qa';
 await mkdir(output,{recursive:true});
 let authRequests=0,releaseAuth,authStatus=400,logs='',child,browser;
 let membershipRole='owner';
+let holdUser=false,releaseUser,userGate,userRequests=0;
 let holdMetrics=false,releaseMetrics,metricsGate,metricRequests=0;
 const qaUser={id:'507eb380-0000-4000-8000-000000000001',aud:'authenticated',role:'authenticated',email:'qa@example.invalid',email_confirmed_at:'2026-01-01T00:00:00Z',created_at:'2026-01-01T00:00:00Z',app_metadata:{provider:'email',providers:['email']},user_metadata:{},is_anonymous:false};
 const b64=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -31,7 +32,7 @@ const auth=createServer(async(req,res)=>{
   res.end(JSON.stringify({code:authStatus===429?'over_request_rate_limit':'invalid_credentials',msg:'Local test rejection'}));
  }else if(req.headers.authorization==='Bearer '+qaToken){
   req.resume();
-  if(url.pathname==='/auth/v1/user'){json(res,200,qaUser);return;}
+  if(url.pathname==='/auth/v1/user'){userRequests++;if(holdUser)await userGate;json(res,200,qaUser);return;}
   if(url.pathname==='/rest/v1/staff_memberships'){json(res,200,[{role:membershipRole,active:true}]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_courier_queue'){json(res,200,[]);return;}
   if(req.method==='HEAD'&&['/rest/v1/catalog_products','/rest/v1/catalog_categories','/rest/v1/inventory_balances','/rest/v1/inventory_suppliers','/rest/v1/customer_orders'].includes(url.pathname)){
@@ -76,7 +77,17 @@ try{
  await page.goto(base,{waitUntil:'networkidle'});
  const manifest=await (await fetch(base+'/dashboard.webmanifest')).json();assert.equal(manifest.id,'/');assert.equal(manifest.start_url,'/');assert.equal(manifest.display,'standalone');
  assert.equal(await page.locator('link[rel=manifest]').getAttribute('href'),'/dashboard.webmanifest');
- await page.getByRole('button',{name:'تثبيت تطبيق الإدارة'}).waitFor();
+ await page.getByRole('heading',{name:'تسجيل الدخول',exact:true}).waitFor();
+ assert.equal(await page.getByRole('button',{name:'تثبيت تطبيق الإدارة'}).count(),0,'Login is single-purpose');
+ assert.equal(await page.locator('[aria-label="مظهر لوحة الإدارة"]').count(),0,'No theme control on login');
+ for(const [width,height] of [[320,640],[390,844],[768,1024],[1440,900]]){
+  await page.setViewportSize({width,height});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Login overflow '+width);
+  const panel=await page.locator('.login-panel').boundingBox();assert.ok(panel&&panel.width>=Math.min(280,width-40)&&panel.width<=424,'Login panel width '+width);
+  const submitBox=await page.getByRole('button',{name:'تسجيل الدخول',exact:true}).boundingBox();assert.ok(submitBox&&submitBox.height>=44&&submitBox.width>=240,'Login touch target '+width);
+  await page.screenshot({path:join(output,'login-'+width+'.png')});
+ }
+ await page.setViewportSize({width:390,height:844});
  await until(async()=>await page.evaluate(async()=>!!(await navigator.serviceWorker.getRegistration('/'))),'Shared dashboard worker');
  const email=page.locator('input[name=email]'),password=page.locator('input[name=password]');
  const recoverLink=page.getByRole('link',{name:'نسيت كلمة المرور؟'});assert.ok((await recoverLink.boundingBox()).height>=44,'Recovery target height');
@@ -127,6 +138,18 @@ try{
  await page.getByRole('heading',{name:'نظرة عامة',exact:true}).waitFor();
  await page.locator('.admin-metric-value').first().waitFor();
  await until(async()=>await page.getByRole('status',{name:'جارٍ تحميل الإحصائيات'}).count()===0,'First metrics loaded');
+ // Hold auth on reload to inspect the real streamed root fallback.
+ const previousUsers=userRequests;holdUser=true;userGate=new Promise(resolve=>{releaseUser=resolve});
+ await page.reload({waitUntil:'commit'});
+ await until(()=>userRequests>previousUsers,'Held auth request');
+ const loader=page.locator('main.ob-page-loading');await loader.waitFor({timeout:20000});
+ const bounds=await loader.boundingBox();assert.ok(bounds&&bounds.width>=389&&bounds.height>=840,'Loader fills viewport');
+ const mark=await loader.locator('.ob-loading-mark').boundingBox();assert.ok(mark&&Math.abs(mark.width-mark.height)<1&&mark.width>=60,'Branded loader geometry');
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Loader overflow');
+ await page.screenshot({path:join(output,'branded-loading.png')});
+ holdUser=false;releaseUser();
+ await page.getByRole('heading',{name:'نظرة عامة',exact:true}).waitFor();
+ await until(async()=>await loader.count()===0,'Branded loader clears');
  // Hold the actual authenticated REST HEAD queries, not the entire Next response.
  const previous=metricRequests;holdMetrics=true;metricsGate=new Promise(resolve=>{releaseMetrics=resolve});
  const reload=page.reload({waitUntil:'commit'});
@@ -147,6 +170,7 @@ try{
  assert.equal(await page.getByRole('button',{name:'بحث في لوحة الإدارة'}).evaluate(el=>document.activeElement===el),true,'Command focus restored');
  await page.getByRole('button',{name:'بحث في لوحة الإدارة'}).click();await command.waitFor();assert.equal(await command.getByRole('searchbox').inputValue(),'');await command.getByRole('button',{name:'إغلاق',exact:true}).click();await command.waitFor({state:'hidden'});
  await page.getByRole('button',{name:'فتح القائمة'}).click();const drawer=page.getByRole('dialog',{name:'قائمة الإدارة'});await drawer.waitFor();
+ assert.ok(await drawer.getByRole('button',{name:'تثبيت تطبيق الإدارة'}).isVisible(),'Install available after sign-in');
  await drawer.getByRole('button',{name:'توسيع المخزون والمشتريات'}).click();await drawer.getByRole('link',{name:'الموردون',exact:true}).waitFor();await page.keyboard.press('Escape');await drawer.waitFor({state:'hidden'});
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Dashboard mobile overflow');
  const bar=page.getByRole('navigation',{name:'التنقل السريع'});await bar.waitFor();assert.ok(await bar.getByRole('link',{name:'الرئيسية'}).isVisible());
@@ -175,7 +199,7 @@ try{
  console.log('PASS: actual Next dashboard login pending, error recovery, rate-limit feedback, delayed navigation and authorized shell streaming before metrics.');
 }catch(error){await writeFile(join(output,'failure.txt'),String(error.stack??error));throw error;}
 finally{
- releaseAuth?.();releaseMetrics?.();
+ releaseAuth?.();releaseMetrics?.();releaseUser?.();
  await browser?.close();
  if(child?.pid){try{process.kill(-child.pid,'SIGTERM')}catch{}}
  auth.closeAllConnections();await new Promise(resolve=>auth.close(resolve));
