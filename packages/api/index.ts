@@ -400,3 +400,8 @@ export async function loadPurchasePlans(client:SupabaseClient,page:number){
  if(!Number.isInteger(page)||page<0||page>10000)throw Error('invalid purchase page');
  const {data,error}=await client.rpc('overback_purchase_plan_page',{p_page:page});if(error)throw error;const rows=purchasePlanRowSchema.array().max(21).parse(data);return {rows:rows.slice(0,20),more:rows.length>20};
 }
+
+import {purchasePlanReceiveSchema} from '@overback/validation';
+export async function receivePurchasePlan(client:SupabaseClient,input:unknown){
+ const p=purchasePlanReceiveSchema.parse(input);const {data,error}=await client.rpc('overback_receive_purchase_plan',{p_plan:p.plan,p_request:p.request,p_reference:p.reference,p_lines:p.lines});if(error)throw error;return idSchema.parse(data);
+}

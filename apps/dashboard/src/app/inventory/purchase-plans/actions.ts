@@ -4,8 +4,8 @@ import {redirect} from 'next/navigation';
 import {serverAuth,hasAuthConfig} from '../../../lib/server-auth';
 import {resolveStaffAccess} from '../../../lib/staff-access';
 import {canManageInventory} from '../../../lib/inventory-admin';
-import {purchasePlanInputSchema,idSchema} from '@overback/validation';
-import {createPurchasePlan} from '@overback/api';
+import {purchasePlanInputSchema,purchasePlanReceiveSchema,idSchema} from '@overback/validation';
+import {createPurchasePlan,receivePurchasePlan} from '@overback/api';
 const path='/inventory/purchase-plans';
 async function authorized(){if(!hasAuthConfig()||process.env.OVERBACK_PURCHASE_PLANS_ENABLED!=='true')redirect('/inventory');const client=await serverAuth(),access=await resolveStaffAccess(client);if(access.kind!=='allowed'||!canManageInventory(access.role))redirect('/');return {client,role:access.role};}
 export async function createPlan(form:FormData){
@@ -21,5 +21,16 @@ export async function decidePlan(form:FormData){
  const id=idSchema.safeParse(form.get('id')),decision=String(form.get('decision')),note=String(form.get('note')??'').trim();
  if(!id.success||!['approved','cancelled'].includes(decision)||note.length<3||note.length>500)redirect(path+'?result=invalid');
  let result='failed';try{const r=await client.rpc('overback_purchase_plan_decide',{p_id:id.data,p_decision:decision,p_note:note});if(!r.error&&r.data===decision)result='saved';else if(r.error?.code==='40001')result='stale';}catch{}
+ redirect(path+'?result='+result);
+}
+
+export async function receivePlan(form:FormData){
+ const {client}=await authorized(),s=(k:string)=>String(form.get(k)??'').trim();
+ const columns=['variant_id','quantity','lot_code','expires_on'].map(k=>form.getAll(k).map(v=>String(v).trim()));
+ if(columns.some(c=>c.length!==columns[0]!.length))redirect(path+'?result=invalid');
+ const lines=columns[0]!.map((variant_id,i)=>({variant_id,quantity:columns[1]![i],lot_code:columns[2]![i],expires_on:columns[3]![i]})).filter(l=>l.quantity!=='');
+ const p=purchasePlanReceiveSchema.safeParse({plan:s('plan'),request:s('request'),reference:s('reference'),lines});
+ if(!p.success)redirect(path+'?result=invalid');
+ let result='failed';try{await receivePurchasePlan(client,p.data);result='received';}catch(e){if(e&&typeof e==='object'&&'code' in e&&e.code==='40001')result='stale';}
  redirect(path+'?result='+result);
 }
