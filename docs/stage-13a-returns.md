@@ -23,3 +23,6 @@ Fix 13F missing posLinesSchema import (TypeScript gate failed before SQL). POS o
 
 ## 13H — customer partial requests
 13G build reached SQL and failed in 13F inspection due to PL/pgSQL row variable x shadowing JSON alias x. Rename row variable. Customer bounded own-order eligible product options and restart-safe server-generated partial request identity; shared quantity/price/policy validation, same immutable return workflow, mobile selector and original price preview, default-off flag, no new dependencies. Convert mixed inspection fixture into an actual online COD order with cross-customer denial, own exact retry, changed selection/full alias denial, own summary, inventory and payout reconciliation. POS partial/mixed remains; CI pending. No live migration.
+
+## 13I — POS partial/mixed receipt returns
+One return per original receipt remains. Manager specifies actual returned quantities and resellable lot quantities; remaining selected goods nonresellable, original price/FX/cost, no duplicate full/partial alias, independent payout on original drawer for selected amount. Default-off flag, original receipt UI, bounded lot read. Local sale/partial mixed return/payout fixture. CI required, no live payment or migration. Repeat returns and actual enabled UI/hardware verification remain.

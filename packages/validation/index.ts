@@ -175,3 +175,5 @@ export const partialReturnDetailSchema=z.strictObject({id:idSchema,lines:z.stric
 export const posReturnStatusSchema=z.strictObject({sale_id:idSchema,return_id:idSchema.nullable(),status:z.enum(['none','received','refunded']),amount:posPositiveAmountSchema,currency:currencySchema,restock:z.boolean().nullable(),cash_label:z.string().nullable()}).refine(v=>v.status==='none'?v.return_id===null&&v.restock===null:!!v.return_id&&v.restock!==null);
 
 export const ownPartialOptionSchema=z.strictObject({variant_id:idSchema,quantity:z.number().int().min(1).max(99),product_name:z.string(),variant_name:z.string(),unit_display:posPositiveAmountSchema});
+
+export const posReturnLotSchema=z.strictObject({lot_id:idSchema,variant_id:idSchema,lot_code:z.string(),quantity:z.number().int().min(1).max(99),expired:z.boolean()});
