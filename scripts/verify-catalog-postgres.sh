@@ -163,6 +163,13 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/tests/stage-13g-pos-returns-rollback.sql \
  -f supabase/proposals/stage-13i-pos-partial-returns.sql \
  -f supabase/tests/stage-13i-pos-partial-returns-rollback.sql \
+ -f supabase/migrations/20261207211213_stage_14a_promotion_drafts.sql \
+ -f supabase/migrations/20261207211216_stage_14b_promotion_allocation.sql \
+ -f supabase/migrations/20261207213716_stage_14d_coupon_preview.sql \
+ -f supabase/proposals/stage-14e-discounted-order-pricing.sql \
+ -f supabase/proposals/stage-14f-coupon-hold-contract.sql \
+ -f supabase/proposals/stage-14g-coupon-order-conversion.sql \
+ -f supabase/tests/stage-14g-coupon-order-conversion-rollback.sql \
  -f supabase/proposals/stage-06i-supplier-returns.sql \
  -f supabase/tests/stage-06i-supplier-returns-rollback.sql \
  -f supabase/proposals/stage-11g-supplier-settlements.sql \

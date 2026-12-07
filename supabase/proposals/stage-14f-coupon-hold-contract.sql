@@ -44,7 +44,9 @@ begin
  if current_setting('transaction_isolation')<>'read committed' then raise exception 'promotion_requires_read_committed' using errcode='25000';end if;
  if p_request is null or p_code is null or p_code !~ '^[A-Z0-9][A-Z0-9_-]{2,31}$'
  or jsonb_typeof(p_expected_preview) is distinct from 'object' or octet_length(p_expected_preview::text)>30000 then raise exception 'invalid_coupon_hold' using errcode='22023';end if;
- -- Match existing checkout mutex and lock order: customer -> stock/hold -> campaign.
+ -- Match integrated checkout: accounting -> customer -> stock/hold -> campaign.
+ -- First transaction's isolated pre-accounting fixtures also use the same mutex.
+ perform pg_advisory_xact_lock(994116);
  perform pg_advisory_xact_lock(hashtextextended(actor::text,847201));
  select * into h from overback_private.checkout_holds where user_id=actor and request_id=p_request for update;
  if found then
