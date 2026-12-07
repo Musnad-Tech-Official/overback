@@ -128,6 +128,8 @@ try{
  const command=page.getByRole('dialog',{name:'بحث في لوحة الإدارة'});await command.waitFor();
  await command.getByRole('searchbox',{name:'البحث عن قسم'}).fill('الموردون');await command.getByRole('link',{name:/الموردون/}).waitFor();
  await until(async()=>await command.getByRole('link').count()===1,'Command results filtered');await page.keyboard.press('Escape');await command.waitFor({state:'hidden'});
+ assert.equal(await page.getByRole('button',{name:'بحث في لوحة الإدارة'}).evaluate(el=>document.activeElement===el),true,'Command focus restored');
+ await page.getByRole('button',{name:'بحث في لوحة الإدارة'}).click();await command.waitFor();assert.equal(await command.getByRole('searchbox').inputValue(),'');await command.getByRole('button',{name:'إغلاق',exact:true}).click();await command.waitFor({state:'hidden'});
  await page.getByRole('button',{name:'فتح القائمة'}).click();const drawer=page.getByRole('dialog',{name:'قائمة الإدارة'});await drawer.waitFor();
  await drawer.getByRole('button',{name:'توسيع المخزون والمشتريات'}).click();await drawer.getByRole('link',{name:'الموردون',exact:true}).waitFor();await page.keyboard.press('Escape');await drawer.waitFor({state:'hidden'});
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Dashboard mobile overflow');
