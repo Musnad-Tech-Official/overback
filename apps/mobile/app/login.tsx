@@ -13,7 +13,7 @@ export default function Login(){
  try{const {error}=await getAuthClient().auth.signInWithPassword({email:email.trim(),password});if(error)setMessage('تعذر تسجيل الدخول. تحقق من البريد وكلمة المرور وتأكيد الحساب.');else setPassword('');}
  catch{setMessage('تعذر الاتصال. تحقق من إعداد الاتصال وحاول مرة أخرى.');}
  finally{lock.current=false;setBusy(false);}}
- return <AuthLayout title="مرحباً بعودتك" description="سجّل الدخول إلى حسابك لمتابعة طلباتك وإدارة بياناتك." footer={<><Text style={{color:colors.muted,fontSize:13,textAlign:'center'}}>جديد في أوفر باك؟</Text><AuthAction label="إنشاء حساب" onPress={()=>router.push('/account-access')}/><AuthAction label="متابعة التسوق كضيف" onPress={()=>router.replace('/')}/></>}>
+ return <AuthLayout title="مرحباً بعودتك" description="سجّل الدخول إلى حسابك لمتابعة طلباتك وإدارة بياناتك." footer={<><Text style={{color:colors.muted,fontSize:13,textAlign:'center'}}>جديد في أوفر باك؟</Text><AuthAction label="إنشاء حساب" onPress={()=>router.push('/account-access')}/><AuthAction label="متابعة التسوق كضيف" onPress={()=>{useAuthStore.getState().setReturnToCart(false);router.replace('/')}}/></>}>
  {!ready?<Text style={{color:colors.muted,textAlign:'right'}}>جارٍ التحقق من الجلسة…</Text>:<>
  <Field label="البريد الإلكتروني" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" editable={!busy} maxLength={254}/>
  <Field label="كلمة المرور" value={password} onChangeText={setPassword} secureTextEntry autoComplete="current-password" editable={!busy} maxLength={1024}/>

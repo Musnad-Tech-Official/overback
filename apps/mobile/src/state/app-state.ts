@@ -20,5 +20,5 @@ export function hydrateIntro(){
  if(!hydration)hydration=Promise.resolve(useIntroStore.persist.rehydrate()).catch(()=>{}).then(()=>{useIntroStore.getState().markHydrated();});
  return hydration;
 }
-type AuthState={ready:boolean;session:Session|null;receiveSession:(session:Session|null)=>void};
-export const useAuthStore=create<AuthState>()(set=>({ready:false,session:null,receiveSession:session=>set({ready:true,session})}));
+type AuthState={ready:boolean;session:Session|null;returnToCart:boolean;setReturnToCart:(value:boolean)=>void;receiveSession:(session:Session|null)=>void};
+export const useAuthStore=create<AuthState>()(set=>({ready:false,session:null,returnToCart:false,setReturnToCart:returnToCart=>set({returnToCart}),receiveSession:session=>set(s=>({ready:true,session,returnToCart:!session&&!!s.session?false:s.returnToCart}))}));

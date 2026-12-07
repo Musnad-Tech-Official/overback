@@ -20,7 +20,7 @@ export default function ProductRoute(){
  const region=meta.data?.regions.find(r=>r.id===regionId);
  const detail=useQuery({queryKey:productDetailKeys.detail(id??'',regionId??'',currency),enabled:!!id&&!!region&&hydrated&&!!client,queryFn:({signal})=>loadProductDetail(client!,id!,regionId!,currency,signal)});
  const back=()=>router.canGoBack()?router.back():router.replace('/');
- const initial=detail.data?.variants.find(v=>v.variant_id===variant)??detail.data?.variants.find(v=>v.in_stock)??detail.data?.variants[0];
+ const initial=variant?detail.data?.variants.find(v=>v.variant_id===variant):detail.data?.variants.find(v=>v.in_stock)??detail.data?.variants[0];
  if(id&&region&&initial&&!detail.isError)return <ProductDetail key={id+':'+regionId+':'+currency+':'+(variant??'')} standalone initial={initial} client={client} regionName={region.name_ar} favorites={favorites} onFavorite={toggleFavorite} onClose={back} onCart={()=>router.navigate('/cart')}/>;
  return <StoreLayout header={<SectionHeading title="تفاصيل المنتج" action={{label:'رجوع',onPress:back}}/>}>
  {!id?<EmptyState title="رابط المنتج غير صالح" description="اختر منتجاً من المتجر." action={{label:'فتح المتجر',onPress:()=>router.replace('/')}}/>:
