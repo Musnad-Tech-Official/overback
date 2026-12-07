@@ -68,3 +68,38 @@ NODE
 }
 deploy_one "$OVERBACK_WEB_PROJECT_ID" overback-web
 deploy_one "$OVERBACK_DASHBOARD_PROJECT_ID" overback-dashboard
+
+# Keep public prototype URLs stable while retaining the preview environment.
+# Only move aliases after BOTH builds have passed exact SHA and readiness checks.
+# Refuse a late approval of an obsolete branch revision.
+test "$(git ls-remote origin refs/heads/feat/03-auth-rbac | cut -f1)" = "$EXPECTED_SHA"
+node --input-type=module <<'NODE'
+import {readFileSync,writeFileSync} from 'node:fs';
+const team=process.env.VERCEL_ORG_ID;
+const headers={Authorization:"Bearer "+process.env.VERCEL_TOKEN,"Content-Type":"application/json"};
+async function api(path,method="GET",body,allowMissing=false){
+ const res=await fetch("https://api.vercel.com"+path+(path.includes("?")?"&":"?")+"teamId="+encodeURIComponent(team),{method,headers,redirect:"error",signal:AbortSignal.timeout(30000),...(body?{body:JSON.stringify(body)}:{})});
+ if(allowMissing&&res.status===404)return null;
+ if(!res.ok)throw Error("Vercel stable alias "+method+" failed: HTTP "+res.status);
+ return res.json();
+}
+const pairs=[
+ {name:"overback-web",project:process.env.OVERBACK_WEB_PROJECT_ID,alias:"overback-web.vercel.app"},
+ {name:"overback-dashboard",project:process.env.OVERBACK_DASHBOARD_PROJECT_ID,alias:"overback-dashboard.vercel.app"}
+];
+for(const p of pairs){
+ const url=readFileSync("/tmp/overback-vercel-urls/"+p.name+".txt","utf8").trim(),host=new URL(url).hostname;
+ const d=await api("/v13/deployments/"+encodeURIComponent(host));
+ if((d.projectId??d.project?.id)!==p.project||d.url!==host||(d.readyState??d.state)!=="READY"||d.meta?.overbackCommit!==process.env.EXPECTED_SHA||(d.target!=null&&d.target!=="preview"))throw Error("Unverified alias target "+p.name);
+ p.deployment=d.id;
+ const previous=await api("/v4/aliases/"+encodeURIComponent(p.alias),"GET",undefined,true);
+ if(previous&&previous.projectId!==p.project)throw Error("Alias belongs to another project: "+p.alias);
+}
+for(const p of pairs){
+ await api("/v2/deployments/"+encodeURIComponent(p.deployment)+"/aliases","POST",{alias:p.alias});
+ const actual=await api("/v4/aliases/"+encodeURIComponent(p.alias));
+ if(actual.projectId!==p.project||actual.deploymentId!==p.deployment)throw Error("Alias mapping verification failed: "+p.alias);
+ writeFileSync("/tmp/overback-vercel-urls/"+p.name+"-stable.txt","https://"+p.alias+"\n");
+ console.log("Verified stable URL: https://"+p.alias);
+}
+NODE
