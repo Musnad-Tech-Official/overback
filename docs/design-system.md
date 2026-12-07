@@ -1,6 +1,6 @@
 # Overback — brand and UI foundations
 
-The approved concept is a shopping bag with a lime check, purple #673DE6, lime #D6F75B, ink #201B32, background #F8FAF7. The vector mark is in assets/brand; use the inverse mark on purple. Tajawal is the shared Arabic and Latin UI font for now. Keep Arabic spelling “أوفر باك”. The image boards are visual references, not production layouts. Do not use their fictional products/prices/accounts as live data.
+The user approved the O/return-arrow emblem with a small parcel cutout on 7 Dec 2026. The shared UI palette remains purple #673DE6, lime #D6F75B, ink #201B32, background #F8FAF7. Earlier bag/check sections below are historical. The vector mark is in assets/brand; use the inverse mark on purple. Tajawal is the shared Arabic and Latin UI font for now. Keep Arabic spelling “أوفر باك”. The image boards are visual references, not production layouts. Do not use their fictional products/prices/accounts as live data.
 
 ## Foundations gate (before business modules)
 - Implement shared brand, icon assets, native splash and favicon; verify Android/iOS and web.

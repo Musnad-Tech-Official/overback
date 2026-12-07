@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {inflateSync} from 'node:zlib';
-import {theme,brandMark} from '../packages/theme/index.ts';
+import {theme,brandMark,brandGradient} from '../packages/theme/index.ts';
 const root=new URL('../apps/mobile/',import.meta.url);
 const config=JSON.parse(readFileSync(new URL('app.json',root),'utf8')).expo;
 const crc32=buffer=>{let crc=0xffffffff;for(const x of buffer){crc^=x;for(let k=0;k<8;k++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);}return (crc^0xffffffff)>>>0;};
@@ -13,4 +13,4 @@ for(const [path,size,transparent] of [[config.icon,1024,false],[config.android.a
   assert.ok(end&&off===b.length&&ihdr&&palette);assert.equal(ihdr.readUInt32BE(0),size);assert.equal(ihdr.readUInt32BE(4),size);assert.deepEqual([...ihdr.subarray(8)],[8,3,0,0,0]);assert.equal(!!alpha,transparent);if(alpha)assert.ok(alpha.includes(0)&&alpha.includes(255));const raw=inflateSync(Buffer.concat(idat),{maxOutputLength:size*(size+1)});assert.equal(raw.length,size*(size+1));for(let y=0;y<size;y++){assert.equal(raw[y*(size+1)],0);for(let x=1;x<=size;x++)assert.ok(raw[y*(size+1)+x]<palette.length/3);}
  });
 }
-test('SVG shares canonical geometry and palette',()=>{const svg=readFileSync(new URL('../assets/brand/mark.svg',import.meta.url),'utf8');for(const value of Object.values(brandMark))assert.ok(svg.includes(value));assert.ok(svg.includes(theme.brand.primary));assert.ok(svg.includes(theme.brand.accent));assert.equal(svg,readFileSync(new URL('../apps/dashboard/public/overback-mark.svg',import.meta.url),'utf8'));});
+test('SVG shares canonical geometry and palette',()=>{const svg=readFileSync(new URL('../assets/brand/mark.svg',import.meta.url),'utf8');for(const value of Object.values(brandMark))assert.ok(svg.includes(value));for(const color of brandGradient)assert.ok(svg.includes(color));assert.ok(svg.includes('fill-rule="evenodd"'));assert.equal(svg,readFileSync(new URL('../apps/dashboard/public/overback-mark.svg',import.meta.url),'utf8'));});

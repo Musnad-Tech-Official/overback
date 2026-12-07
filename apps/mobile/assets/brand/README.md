@@ -1,3 +1,3 @@
-# Overback native brand assets
+# Overback brand assets
 
-1024×1024 icon (opaque), adaptive foreground and monochrome layers (transparent), and splash icon (transparent); 64×64 favicon. Rasterized from the vector bag/check geometry in assets/brand/mark.svg and packages/theme/index.ts with antialiasing. Purple #673DE6, white and lime #D6F75B. Android foreground is reduced to the adaptive safe zone. Native splash plugin still requires a compatible direct expo-splash-screen dependency and a release build check. No legacy splash config is introduced.
+User-approved O/return-arrow mark with parcel cutout (7 Dec 2026). Vector redrawn from supplied image; shared purple gradient for light UI and white inverse for dark UI and purple native splash/launcher. 1024px native assets and 64px favicon. Existing UI colors preserved. scripts/render-brand-assets.mjs regenerates equivalent indexed PNG pixels; zlib encoding may differ. Native APK still requires a build.
