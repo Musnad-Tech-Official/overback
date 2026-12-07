@@ -141,6 +141,8 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/tests/stage-13g-pos-returns-rollback.sql \
  -f supabase/proposals/stage-13i-pos-partial-returns.sql \
  -f supabase/tests/stage-13i-pos-partial-returns-rollback.sql \
+ -f supabase/proposals/stage-03c-account-deletion-requests.sql \
+ -f supabase/tests/stage-03c-account-deletion-rollback.sql \
  -c 'rollback'
 echo 'Clean accounting cutover contract passed; rolled back.'
 

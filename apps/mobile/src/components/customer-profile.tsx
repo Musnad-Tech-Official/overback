@@ -4,6 +4,7 @@ import {Field,Button,Notice} from './ui';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {useTheme} from '../theme/theme-provider';
 import {readOwnProfile,saveOwnProfile,normalizeDisplayName} from '../lib/customer-profile';
+import {AccountDeletion} from './account-deletion';
 
 export function CustomerProfile({client,userId}:{client:SupabaseClient;userId:string}) {
   const {colors} = useTheme();
@@ -32,5 +33,6 @@ export function CustomerProfile({client,userId}:{client:SupabaseClient;userId:st
       <Button label={busy?'جارٍ الحفظ…':'حفظ الاسم'} busy={busy} onPress={()=>void save()}/></>
       :status?<Button label="إعادة المحاولة" variant="secondary" onPress={()=>setReload(v=>v+1)}/>:<Text style={{color:colors.muted,textAlign:'right'}}>جارٍ تحميل الملف…</Text>}
     {!!status&&<Notice>{status}</Notice>}
+    {process.env.EXPO_PUBLIC_OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED==='true'&&<AccountDeletion client={client} userId={userId}/>}
   </>;
 }

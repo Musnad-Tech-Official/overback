@@ -353,3 +353,14 @@ export async function loadCatalogAttributeChoices(client:SupabaseClient,o:Pick<O
  const {data,error}=await client.rpc('overback_catalog_attribute_choices',{p_region:idSchema.parse(o.regionId),p_currency:currencySchema.parse(o.currency),p_category:o.category?idSchema.parse(o.category):null,p_search:o.search,p_in_stock:o.inStock??false,p_min:o.min??null,p_max:o.max??null}).abortSignal(signal);
  if(error)throw error;return catalogAttributeChoicesSchema.parse(data);
 }
+
+import {accountDeletionStateSchema,accountDeletionQueueRowSchema} from '@overback/validation';
+export async function ownAccountDeletion(client:SupabaseClient,actor:string,action:'state'|'request'|'cancel',request?:string){
+ const {data,error}=await client.rpc('overback_account_deletion',{p_action:action,p_expected_actor:idSchema.parse(actor),p_request:request?idSchema.parse(request):null});
+ if(error)throw error;return accountDeletionStateSchema.parse(data);
+}
+export async function accountDeletionQueue(client:SupabaseClient,actor:string,page:number){
+ if(!Number.isInteger(page)||page<0||page>1000)throw Error('invalid page');
+ const {data,error}=await client.rpc('overback_account_deletion',{p_action:'list',p_expected_actor:idSchema.parse(actor),p_page:page});
+ if(error)throw error;const rows=accountDeletionQueueRowSchema.array().max(21).parse(data);return {rows:rows.slice(0,20),more:rows.length>20};
+}

@@ -219,3 +219,6 @@ export const variantAttributeRowSchema=variantAttributeInputSchema.extend({id:id
 
 const attributeChoiceValues=z.string().min(1).max(80).array().max(50);
 export const catalogAttributeChoicesSchema=z.strictObject({color:attributeChoiceValues,size:attributeChoiceValues,capacity:attributeChoiceValues,material:attributeChoiceValues,truncated:z.boolean()});
+
+export const accountDeletionStateSchema=z.strictObject({state:z.enum(['none','staff','requested','reviewing','cancelled']),id:idSchema.nullable(),requested_at:z.string().nullable()}).refine(x=>['none','staff'].includes(x.state)?x.id===null&&x.requested_at===null:x.id!==null&&x.requested_at!==null);
+export const accountDeletionQueueRowSchema=z.strictObject({id:idSchema,user_id:idSchema,state:z.enum(['requested','reviewing']),requested_at:z.string(),email:z.string().nullable(),has_orders:z.boolean(),has_holds:z.boolean(),staff_account:z.boolean()});
