@@ -210,3 +210,9 @@ export const staffApplicationDecisionSchema=z.strictObject({target:idSchema,deci
 
 export const catalogImportVariantSchema=z.strictObject({name_ar:z.string().trim().min(1).max(120),sku:z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/),barcode:z.string().regex(/^[0-9A-Za-z_-]{1,64}$/).nullable()});
 export const catalogImportSchema=z.strictObject({category_id:idSchema,name_ar:z.string().trim().min(1).max(180),description:z.string().max(4000),variants:catalogImportVariantSchema.array().min(1).max(20)}).array().min(1).max(30).refine(rows=>{const vs=rows.flatMap(r=>r.variants),codes=vs.flatMap(v=>v.barcode===null?[]:[v.barcode]);return vs.length<=100&&new Set(vs.map(v=>v.sku)).size===vs.length&&new Set(codes).size===codes.length});
+
+export const variantAttributeFields=['color_ar','size_ar','capacity_ar','material_ar'] as const;
+export const variantAttributeLabels={color_ar:'اللون',size_ar:'المقاس',capacity_ar:'السعة',material_ar:'الخامة'} as const;
+const variantAttributeValue=z.string().trim().min(1).max(80).nullable();
+export const variantAttributeInputSchema=z.strictObject({color_ar:variantAttributeValue,size_ar:variantAttributeValue,capacity_ar:variantAttributeValue,material_ar:variantAttributeValue});
+export const variantAttributeRowSchema=variantAttributeInputSchema.extend({id:idSchema});

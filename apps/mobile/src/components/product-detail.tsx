@@ -3,6 +3,7 @@ import {ActivityIndicator,Modal,Pressable,ScrollView,View,useWindowDimensions} f
 import {useQuery} from '@tanstack/react-query';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {loadProductDetail,productDetailKeys} from '@overback/api';
+import {variantAttributeFields,variantAttributeLabels} from '@overback/validation';
 import type {Offer} from '@overback/types';
 import {useTheme} from '../theme/theme-provider';
 import {AppText} from '../theme/typography';
@@ -23,8 +24,9 @@ export function ProductDetail({initial,client,regionName,favorites,onFavorite,on
  const cart=useCartState();
  const comparison=useComparison(),[compareOpen,setCompareOpen]=useState(false);
  const [variantId,setVariantId]=useState(initial.variant_id),[imageIndex,setImageIndex]=useState(0),[qty,setQty]=useState(1),[added,setAdded]=useState(false),[preview,setPreview]=useState<string|null>(null);
- const detail=useQuery({queryKey:productDetailKeys.detail(initial.product_id,initial.region_id,initial.currency_code),enabled:!!client,queryFn:({signal})=>loadProductDetail(client!,initial.product_id,initial.region_id,initial.currency_code,signal),staleTime:0});
+ const detail=useQuery({queryKey:productDetailKeys.detail(initial.product_id,initial.region_id,initial.currency_code),enabled:!!client,queryFn:({signal})=>loadProductDetail(client!,initial.product_id,initial.region_id,initial.currency_code,signal,process.env.EXPO_PUBLIC_OVERBACK_VARIANT_ATTRIBUTES_ENABLED==='true'),staleTime:0});
  const variants=detail.data?.variants??[],selected=variants.find(v=>v.variant_id===variantId);
+ const attrs=detail.data?.attributes.find(a=>a.id===variantId);
  const display=selected??initial,images=[...new Set([display.image_url,...(detail.data?.details?.gallery_urls??[])].filter((v):v is string=>!!v))];
  const gallery=useRef<ComponentRef<typeof ScrollView>>(null),[galleryWidth,setGalleryWidth]=useState(Math.min(width-24,540));
  const galleryIdentity=images.join('|');
@@ -54,6 +56,7 @@ export function ProductDetail({initial,client,regionName,favorites,onFavorite,on
  {text('منطقة التسعير: '+regionName)}
  {detail.isPending?<ActivityIndicator color={colors.link}/>:detail.isError?<><Notice>تعذر تحديث تفاصيل المنتج. لا يمكن إضافة الكميات الآن.</Notice><Button label="إعادة المحاولة" variant="secondary" onPress={()=>void detail.refetch()}/></>:!selected?<Notice>هذا المتغير غير متاح في المنطقة الحالية. اختر خياراً متاحاً.</Notice>:null}
  {variants.length>1&&<><AppText style={{color:colors.text,fontWeight:'700',textAlign:'right'}}>الخيارات المتاحة</AppText><View style={{flexDirection:'row-reverse',flexWrap:'wrap',gap:8}}>{variants.map(v=><Chip key={v.variant_id} label={v.variant_name+(v.in_stock?'':' — غير متوفر')} selected={v.variant_id===variantId} onPress={()=>{setVariantId(v.variant_id);setImageIndex(0);setQty(1);setAdded(false)}}/>)}</View></>}
+ {attrs&&variantAttributeFields.map(key=>attrs[key]?<View key={key} style={{flexDirection:'row-reverse',justifyContent:'space-between',gap:8}}>{text(variantAttributeLabels[key])}{text(attrs[key]!)}</View>:null)}
  <View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between'}}><AppText style={{color:colors.text,fontWeight:'700'}}>الكمية</AppText><QuantityStepper value={quantity} max={max} onChange={q=>{setQty(q);setAdded(false)}}/></View>
  <Button label={comparison.items.includes(variantId)?'إزالة من المقارنة':'إضافة إلى المقارنة'} variant="secondary" disabled={!selected||!comparison.items.includes(variantId)&&comparison.items.length>=3} onPress={()=>comparison.toggle(variantId)}/>{comparison.items.length>0&&<Button label={'عرض المقارنة ('+comparison.items.length+')'} variant="ghost" onPress={()=>setCompareOpen(true)}/>}
  {existing>=MAX_QUANTITY&&<Notice>بلغت الحد الأعلى لهذا المنتج في السلة.</Notice>}{added&&<Notice>أضيفت الكمية إلى السلة.</Notice>}

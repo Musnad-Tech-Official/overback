@@ -1,4 +1,4 @@
-import {catalogImageUrlSchema,productGallerySchema,productSpecsSchema,idSchema,wholeYER,deliveryFeeSchema,exchangeRateSchema} from '@overback/validation';
+import {variantAttributeFields,variantAttributeInputSchema,catalogImageUrlSchema,productGallerySchema,productSpecsSchema,idSchema,wholeYER,deliveryFeeSchema,exchangeRateSchema} from '@overback/validation';
 export const sections=['regions','currencies','rates','categories','products','variants','prices','delivery'] as const;
 export type Section=typeof sections[number];
 export const tables:Record<Section,string>={regions:'pricing_regions',currencies:'currencies',rates:'current_exchange_rates',categories:'catalog_categories',products:'catalog_products',variants:'catalog_variants',prices:'catalog_prices',delivery:'delivery_areas'};
@@ -51,7 +51,10 @@ export function parseCatalogMutation(form:FormData):Mutation|null{
  if(section==='variants'){
   const product_id=get('product_id'),sku=get('sku'),barcode=get('barcode');
   if((!id&&!validId(product_id))||!text(name,120)||!validActive||! /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(sku)||(barcode&&!/^[0-9A-Za-z_-]{1,64}$/.test(barcode)))return null;
-  return {table,key:idKey,values:{name_ar:name,sku,barcode:barcode||null,active,...(!id?{product_id}:{})}};
+  const hasAttributes=variantAttributeFields.some(key=>form.has(key));
+  const attrs=variantAttributeInputSchema.safeParse(Object.fromEntries(variantAttributeFields.map(key=>[key,get(key)||null])));
+  if(hasAttributes&&(!attrs.success||process.env.OVERBACK_VARIANT_ATTRIBUTES_ENABLED!=='true'||!variantAttributeFields.every(key=>form.has(key))))return null;
+  return {table,key:idKey,values:{name_ar:name,sku,barcode:barcode||null,active,...(!id?{product_id}:{}),...(hasAttributes&&attrs.success?attrs.data:{})}};
  }
  const variant_id=get('variant_id'),region_id=get('region_id'),price=get('price_yer');
  if(!validId(variant_id)||!validId(region_id)||!validActive||!wholeYER.safeParse(price).success)return null;
