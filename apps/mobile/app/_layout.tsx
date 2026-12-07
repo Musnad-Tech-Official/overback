@@ -24,6 +24,7 @@ function AppNavigator(){
  return <View style={{flex:1}}><StatusBar style={mode==='dark'?'light':'dark'}/><Stack screenOptions={{headerShown:false,contentStyle:{backgroundColor:colors.background}}}>
  <Stack.Screen name="index"/>
  <Stack.Protected guard={policy.shop} redirectTo="/onboarding">
+ <Stack.Screen name="browse"/><Stack.Screen name="favorites"/><Stack.Screen name="cart"/><Stack.Screen name="my-shop"/><Stack.Screen name="product"/>
  <Stack.Protected guard={policy.guest} redirectTo="/account"><Stack.Screen name="login"/><Stack.Screen name="account-access"/></Stack.Protected>
  <Stack.Protected guard={policy.account} redirectTo="/login"><Stack.Screen name="account"/></Stack.Protected>
  </Stack.Protected>

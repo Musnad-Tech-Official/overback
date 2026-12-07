@@ -124,6 +124,10 @@ try{
  holdMetrics=false;releaseMetrics();
  await until(async()=>await page.locator('.admin-metric-value').count()===5,'All metrics visible');
  await until(async()=>await page.getByRole('status',{name:'جارٍ تحميل الإحصائيات'}).count()===0,'Metrics pending clears');
+ await page.getByRole('button',{name:'بحث في لوحة الإدارة'}).click();
+ const command=page.getByRole('dialog',{name:'بحث في لوحة الإدارة'});await command.waitFor();
+ await command.getByRole('searchbox',{name:'البحث عن قسم'}).fill('الموردون');await command.getByRole('link',{name:/الموردون/}).waitFor();
+ assert.equal(await command.getByRole('link').count(),1);await page.keyboard.press('Escape');await command.waitFor({state:'hidden'});
  assert.deepEqual(errors,[]);
  console.log('PASS: actual Next dashboard login pending, error recovery, rate-limit feedback, delayed navigation and authorized shell streaming before metrics.');
 }catch(error){await writeFile(join(output,'failure.txt'),String(error.stack??error));throw error;}

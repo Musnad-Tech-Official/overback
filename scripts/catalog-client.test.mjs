@@ -26,3 +26,11 @@ test('return payloads accept ordinary PostgreSQL decimal strings and reject inte
  assert.equal(ownFailedRefundSchema.safeParse({...refund,account_id:id}).success,false);
  assert.equal(customerReturnRowSchema.safeParse({...row,refund_amount:'1e2'}).success,false);
 });
+
+import {browseParams,browseHref,shopId,accountParam} from '../apps/mobile/src/lib/shop-routes.ts';
+test('route parameters are bounded and validated, not treated as prices or permissions',()=>{
+ assert.deepEqual(browseParams({category:id,q:' %_ هاتف ',sort:'low',stock:'1'}),{category:id,query:'هاتف',sort:'low',inStock:true,allProducts:true});
+ assert.deepEqual(browseParams({category:['bad'],q:['bad'],sort:'invalid',stock:'yes'}),{category:null,query:'',sort:'new',inStock:false,allProducts:false});
+ assert.deepEqual(browseHref(browseParams({q:'هاتف',stock:'1'})),{pathname:'/browse',params:{q:'هاتف',stock:'1',all:'1'}});
+ assert.equal(shopId('bad'),null);assert.equal(accountParam('orders'),'orders');assert.equal(accountParam('admin'),'menu');
+});

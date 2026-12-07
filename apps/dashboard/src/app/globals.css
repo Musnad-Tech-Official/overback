@@ -110,3 +110,12 @@ form{display:grid;gap:14px}label{display:grid;gap:6px}input:not([data-slot=input
 .admin-nav a:focus-visible,.admin-quick-link:focus-visible,.admin-metric:focus-visible,.auth-recover-link:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
 @media(min-width:1250px){.admin-metrics{grid-template-columns:repeat(auto-fit,minmax(164px,1fr))}}
 @media(max-width:640px){.admin-overview-intro{padding:16px;gap:12px}.admin-metric{padding:12px;gap:8px}.admin-metric-label{font-size:.78rem}.admin-overview-intro [data-slot=button]{width:100%}.admin-quick-link{padding:12px}}
+
+/* Accessible module launcher, based on the same role-filtered navigation. */
+.admin-command-trigger{display:flex;align-items:center;gap:8px;min-height:44px;border:1px solid var(--border)!important;border-radius:10px!important;background:var(--bg)!important;color:var(--muted)!important;padding:8px 12px!important;font-size:.85rem!important;font-weight:400!important}
+.admin-command-trigger kbd{border:1px solid var(--border);border-radius:4px;padding:2px 5px;font-size:.7rem;direction:ltr}
+.admin-command{position:fixed;inset:0;margin:12vh auto auto;width:min(520px,calc(100% - 24px));max-height:75dvh;overflow:auto;background:var(--surface);color:var(--ink);border:1px solid var(--border);border-radius:16px;padding:0}
+.admin-command::backdrop{background:#100c208c}.admin-command-panel{display:grid;gap:12px;padding:16px;min-width:0}.admin-command-panel input{min-height:44px}
+.admin-command-result{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;padding:8px 12px;border-radius:10px;color:var(--ink);text-decoration:none}
+.admin-command-result:hover,.admin-command-result:focus-visible{background:var(--bg);outline:2px solid var(--brand);outline-offset:-2px}.admin-command-result small{display:block;font-size:.74rem;color:var(--muted)}
+@media(max-width:640px){.admin-command-trigger span,.admin-command-trigger kbd{display:none}.admin-command-trigger{padding:10px!important}.admin-command{margin:6vh auto auto;max-height:86dvh}}

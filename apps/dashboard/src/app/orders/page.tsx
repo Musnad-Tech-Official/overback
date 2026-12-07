@@ -3,6 +3,7 @@ import {redirect} from 'next/navigation';
 import {AdminShell} from '../../components/admin-shell';
 import {Button} from '../../components/ui/button';
 import {Card} from '../../components/ui/card';
+import {Input} from '../../components/ui/input';
 import {Notice} from '../../components/ui/notice';
 import {serverAuth,hasAuthConfig} from '../../lib/server-auth';
 import {resolveStaffAccess,staffRoleLabels} from '../../lib/staff-access';
@@ -17,7 +18,7 @@ export default async function OrdersPage({searchParams}:{searchParams:Promise<{s
  const p=await searchParams,s=codOrderStatusSchema.safeParse(p.status),status=s.success?s.data:undefined,page=/^\d{1,5}$/.test(p.page??'')?Math.min(10000,Number(p.page)):0;
  const manualEnabled=process.env.OVERBACK_MANUAL_ORDERS_ENABLED==='true',selected=idSchema.safeParse(p.order);
  let data:Awaited<ReturnType<typeof loadOrders>>|null=null;
- try{data=await loadOrders(client,{page,status,includeSource:manualEnabled,orderId:selected.success?selected.data:undefined})}catch{}
+ try{if(p.order&&!selected.success)data={rows:[],more:false};else data=await loadOrders(client,{page,status,includeSource:manualEnabled,orderId:selected.success?selected.data:undefined})}catch{}
  let couriers:Awaited<ReturnType<typeof listCouriers>>=[],assignments:Awaited<ReturnType<typeof loadAssignments>>=[];let preparationAvailable=false;
  const preparationIds=data?.rows.filter(o=>['preparing','ready_for_dispatch'].includes(o.status)).map(o=>o.id)??[];
  // Confirmed orders can start preparation without fetching any courier records.
@@ -26,6 +27,7 @@ export default async function OrdersPage({searchParams}:{searchParams:Promise<{s
  const href=(n:number)=>'/orders?page='+n+(status?'&status='+status:'')+(selected.success?'&order='+selected.data:'');
  return <AdminShell title="إدارة الطلبات" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog={access.role!=='sales'} inventory={access.role!=='sales'} orders active="orders">
  <nav className="module-tabs"><Button asChild variant="outline"><Link href="/orders/pos">نقاط البيع</Link></Button>{process.env.OVERBACK_RETURNS_ENABLED==='true'&&<Button asChild variant="outline"><Link href="/returns">المرتجعات</Link></Button>}{manualEnabled&&<Button asChild><Link href="/orders/manual/new">إنشاء طلب يدوي</Link></Button>}{selected.success&&<Button asChild variant="outline"><Link href="/orders">عرض جميع الطلبات</Link></Button>}</nav>
+ <Card className="!gap-3"><form action="/orders" method="get" className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"><label>البحث برقم الطلب الكامل<Input name="order" dir="ltr" defaultValue={selected.success?selected.data:''} placeholder="UUID" maxLength={36} required/></label><Button type="submit" variant="outline">بحث عن طلب</Button></form>{p.order&&!selected.success&&<Notice error>رقم الطلب غير صالح. استخدم المعرف الكامل من تفاصيل الطلب.</Notice>}</Card>
  <nav className="module-tabs" aria-label="حالة الطلب"><Button asChild variant={!status?'default':'outline'}><Link href="/orders">الكل</Link></Button>{Object.entries(orderStatusLabels).map(([value,label])=><Button key={value} asChild variant={status===value?'default':'outline'}><Link href={'/orders?status='+value}>{label}</Link></Button>)}</nav>
  {p.result==='saved'?<Notice>تم تحديث الطلب.</Notice>:p.result==='failed'||p.result==='invalid'?<Notice error>تعذر تحديث الطلب. تحقق من الحالة والصلاحيات.</Notice>:null}
  {!data?<Notice error>تعذر تحميل الطلبات.</Notice>:data.rows.length===0?<Card>لا توجد طلبات في هذه الصفحة.</Card>:data.rows.map(o=><Card key={o.id} className="grid gap-3"><details className="group"><summary className="flex cursor-pointer flex-wrap items-center justify-between gap-3 list-none"><div><h2 className="font-bold">طلب {o.id.slice(0,8)}</h2>{o.customer_id===null&&<span className="text-sm">{o.source==='phone'?'طلب هاتف':o.source==='whatsapp'?'طلب واتساب':'طلب يدوي'}</span>}<p className="text-sm">{new Date(o.created_at).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})}</p></div><span className="rounded-full bg-[var(--bg)] px-3 py-1 text-sm">{orderStatusLabels[o.status]}</span><strong>{o.quote.total_display} {o.currency_code}</strong><span className="text-[var(--brand)] text-sm">عرض التفاصيل ▾</span></summary><div className="grid gap-4 border-t border-[var(--border)] mt-4 pt-4">
