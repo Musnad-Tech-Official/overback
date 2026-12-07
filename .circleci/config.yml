@@ -117,7 +117,7 @@ jobs:
             node -e '
             const fs = require("node:fs");
             const subdir = process.env.REPORT_SUBDIR || "";
-            if (subdir !== "" && subdir !== "pilot/") throw new Error("Invalid report directory");
+            if (subdir !== "" && subdir !== "pilot/" && subdir !== "ui-audit/") throw new Error("Invalid report directory");
             const root = "/tmp/overback-ci-report/" + subdir;
             function read(name, max) {
               const file = root + name;
@@ -177,7 +177,7 @@ jobs:
               console.log("Published report comment " + result.id);
             }
             (async()=>{
-              await post(header + (rc === "0" ? "\nChecks completed for the stated mode." : "\nBounded, redacted log excerpt:\n\n" + fence + "text\n" + safeLog + "\n" + fence));
+              await post(header + (rc === "0" && mode !== "live-preview-ui-audit" ? "\nChecks completed for the stated mode." : "\nBounded, redacted log excerpt:\n\n" + fence + "text\n" + safeLog + "\n" + fence));
               if (captureError) { process.exitCode = 1; return; }
             })().catch(e=>{ console.error(e.message); process.exitCode=1; });
             '
@@ -266,9 +266,64 @@ jobs:
           path: /tmp/overback-dashboard-browser-qa
           destination: dashboard-browser-qa
 
+  live-preview-audit:
+    docker:
+      - image: mcr.microsoft.com/playwright:v1.64.1-noble
+    resource_class: medium
+    environment:
+      CI: "true"
+      PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+    steps:
+      - checkout
+      - run:
+          name: Inspect live public previews with real Chromium
+          no_output_timeout: 15m
+          command: |
+            set -uo pipefail
+            mkdir -p /tmp/overback-ui-report/ui-audit
+            root=/tmp/overback-ui-report/ui-audit
+            export OVERBACK_BROWSER_TOOL_DIR="$(mktemp -d)"
+            trap 'rm -rf "$OVERBACK_BROWSER_TOOL_DIR"' EXIT
+            rc=0
+            npm install --prefix "$OVERBACK_BROWSER_TOOL_DIR" --ignore-scripts --no-audit --no-fund playwright@1.64.1 > "$root/log.txt" 2>&1 || rc=$?
+            if [ "$rc" = 0 ]; then
+              node scripts/live-preview-audit.mjs >> "$root/log.txt" 2>&1 || rc=$?
+            fi
+            printf '%s\n' "$rc" > "$root/exit-code"
+            printf '%s\n' "Live public preview UI audit" > "$root/stage"
+            git rev-parse HEAD > "$root/sha"
+            printf '%s\n' "${CIRCLE_BUILD_URL:-}" > "$root/job-url"
+            exit 0
+      - store_artifacts:
+          path: /tmp/overback-live-preview-audit
+          destination: live-preview-ui
+      - persist_to_workspace:
+          root: /tmp/overback-ui-report
+          paths:
+            - ui-audit
+      - run:
+          name: Preserve audit result
+          command: exit "$(cat /tmp/overback-ui-report/ui-audit/exit-code)"
+
 workflows:
   verify:
     jobs:
+      - live-preview-audit:
+          filters:
+            branches:
+              only: feat/03-auth-rbac
+      - report-to-github:
+          name: report-live-preview-audit
+          mode: live-preview-ui-audit
+          subdirectory: ui-audit/
+          context: GITHUB_REPORT_TOKEN
+          requires:
+            - live-preview-audit:
+                - success
+                - failed
+          filters:
+            branches:
+              only: feat/03-auth-rbac
       - verify:
           filters:
             branches:
