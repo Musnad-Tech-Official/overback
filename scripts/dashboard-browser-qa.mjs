@@ -17,6 +17,7 @@ let membershipRole='owner';
 let applicationState='none',applicationSubmissions=0,decisionRequests=0,releaseDecision;
 let holdUser=false,releaseUser,userGate,userRequests=0;
 let holdMetrics=false,releaseMetrics,metricsGate,metricRequests=0;
+let holdCatalog=false,releaseCatalog,catalogGate,catalogRequests=0;
 const qaUser={id:'507eb380-0000-4000-8000-000000000001',aud:'authenticated',role:'authenticated',email:'qa@example.invalid',email_confirmed_at:'2026-01-01T00:00:00Z',created_at:'2026-01-01T00:00:00Z',app_metadata:{provider:'email',providers:['email']},user_metadata:{},is_anonymous:false};
 const b64=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
 const jwtBody=b64({alg:'HS256',typ:'JWT'})+'.'+b64({sub:qaUser.id,aud:'authenticated',role:'authenticated',exp:Math.floor(Date.now()/1000)+3600,iat:Math.floor(Date.now()/1000),session_id:'507eb380-0000-4000-8000-000000000002'});
@@ -38,6 +39,8 @@ const auth=createServer(async(req,res)=>{
   if(url.pathname==='/rest/v1/rpc/overback_staff_application'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw||'{}');if(p.p_action==='list'){json(res,200,applicationState==='pending'?[{user_id:'507eb380-0000-4000-8000-000000000099',full_name:'QA applicant',phone:'777123456',email:'applicant@example.invalid',created_at:'2026-12-07T00:00:00Z',status:'pending'}]:[]);return;}if(p.p_action==='approve'||p.p_action==='reject'){decisionRequests++;await new Promise(resolve=>{releaseDecision=resolve});applicationState=p.p_action==='approve'?'approved':'rejected';json(res,200,{state:applicationState});return;}if(p.p_action==='submit'&&!membershipRole&&applicationState==='none'){applicationSubmissions++;applicationState='pending';}json(res,200,{state:membershipRole?'active':applicationState});return;}
   if(url.pathname==='/rest/v1/rpc/overback_courier_queue'||url.pathname==='/rest/v1/rpc/overback_courier_workspace_queue'){json(res,200,[]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_courier_workspace_summary'){json(res,200,{tasks:'0',delivered:'0',custody:[]});return;}
+  if(req.method==='GET'&&url.pathname==='/rest/v1/catalog_products'){catalogRequests++;if(holdCatalog)await catalogGate;json(res,200,[]);return;}
+  if(req.method==='GET'&&url.pathname==='/rest/v1/catalog_categories'){json(res,200,[]);return;}
   if(req.method==='HEAD'&&['/rest/v1/catalog_products','/rest/v1/catalog_categories','/rest/v1/inventory_balances','/rest/v1/inventory_suppliers','/rest/v1/customer_orders'].includes(url.pathname)){
    metricRequests++;if(holdMetrics)await metricsGate;
    res.writeHead(200,{'Content-Range':'0-0/7','Content-Type':'application/json'});res.end();return;
@@ -181,6 +184,16 @@ try{
  await page.setViewportSize({width:360,height:780});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'360px overflow');
  await page.setViewportSize({width:768,height:1024});assert.ok(await bar.isVisible());assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Tablet overflow');
  await page.setViewportSize({width:1440,height:900});await bar.waitFor({state:'hidden'});assert.ok(await page.locator('.admin-sidebar').isVisible());assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Desktop overflow');
+ // Hold catalog data, not auth. The module header and navigation must arrive before its list.
+ await page.setViewportSize({width:390,height:844});
+ const beforeCatalog=catalogRequests;holdCatalog=true;catalogGate=new Promise(resolve=>{releaseCatalog=resolve});
+ const navStart=Date.now();await page.getByRole('navigation',{name:'التنقل السريع'}).getByRole('link',{name:'الكتالوج',exact:true}).click();
+ await until(()=>catalogRequests>beforeCatalog,'Held catalog request');
+ await page.getByRole('heading',{name:'الكتالوج والتسعير',exact:true}).waitFor();
+ await page.getByRole('status',{name:'جارٍ تحميل المحتوى'}).waitFor();
+ assert.ok(await page.getByRole('navigation',{name:'التنقل السريع'}).isVisible());
+ console.log('Catalog shell visible before data in '+(Date.now()-navStart)+' ms (local isolated QA)');
+ holdCatalog=false;releaseCatalog();await page.getByRole('status',{name:'جارٍ تحميل المحتوى'}).waitFor({state:'hidden'});
  // Same install identity and role-specific navigation for every authorized staff role.
  await page.setViewportSize({width:390,height:844});
  for(const role of ['admin','accountant','inventory','sales','support','content']){
@@ -189,7 +202,9 @@ try{
   const quick=page.getByRole('navigation',{name:'التنقل السريع'});await quick.waitFor();assert.ok(await quick.getByRole('link',{name:'الرئيسية'}).isVisible());
   assert.equal(await quick.getByRole('link',{name:'الموظفون',exact:true}).count(),0,'Non-owner staff shortcut');
   if(role==='sales')assert.ok(await quick.getByRole('link',{name:'الطلبات',exact:true}).isVisible());
-  if(role==='accountant')assert.ok(await quick.getByRole('link',{name:'المالية',exact:true}).isVisible());
+  if(role==='accountant'){assert.ok(await quick.getByRole('link',{name:'المالية',exact:true}).isVisible());assert.ok(await quick.getByRole('link',{name:'التحصيل',exact:true}).isVisible());}
+  if(role==='inventory')assert.ok(await quick.getByRole('link',{name:'الموردون',exact:true}).isVisible());
+  if(role==='support'||role==='content'){assert.ok(await quick.getByRole('link',{name:'حسابي',exact:true}).isVisible());assert.equal(await quick.getByRole('link',{name:'الكتالوج',exact:true}).count(),0);}
   assert.equal(await page.locator('link[rel=manifest]').getAttribute('href'),'/dashboard.webmanifest');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Role overflow '+role);
  }
@@ -228,7 +243,7 @@ try{
  console.log('PASS: actual Next dashboard login pending, error recovery, rate-limit feedback, delayed navigation and authorized shell streaming before metrics.');
 }catch(error){await writeFile(join(output,'failure.txt'),String(error.stack??error));throw error;}
 finally{
- releaseAuth?.();releaseMetrics?.();releaseUser?.();releaseDecision?.();
+ releaseAuth?.();releaseMetrics?.();releaseUser?.();releaseDecision?.();releaseCatalog?.();
  await browser?.close();
  if(child?.pid){try{process.kill(-child.pid,'SIGTERM')}catch{}}
  auth.closeAllConnections();await new Promise(resolve=>auth.close(resolve));

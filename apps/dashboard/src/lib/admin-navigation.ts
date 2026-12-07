@@ -1,5 +1,5 @@
 export type Destination={label:string;href:string;group:string};
-export type NavArea='home'|'staff'|'catalog'|'inventory'|'orders'|'content'|'payments'|'courier';
+export type NavArea='home'|'staff'|'catalog'|'inventory'|'orders'|'content'|'payments'|'courier'|'account';
 type Permissions={owner:boolean;catalog:boolean;inventory:boolean;orders:boolean;payments:boolean;courier:boolean};
 export const catalogLinks=[['products','المنتجات'],['categories','التصنيفات'],['variants','المتغيرات'],['prices','أسعار البيع'],['regions','مناطق التسعير'],['currencies','العملات'],['rates','أسعار الصرف'],['delivery','رسوم التوصيل']] as const;
 export const inventoryLinks=[['balances','أرصدة المخزون'],['suppliers','الموردون'],['receipts','المشتريات'],['lots','الدفعات والجرد'],['movements','حركات المخزون']] as const;
@@ -11,14 +11,19 @@ export function navigationGroups(p:Permissions):{label:string;items:NavItem[]}[]
  group('مساحة العمل',[{area:'home',label:'نظرة عامة',href:'/'},...(p.courier?[{area:'courier' as const,label:'مهام التوصيل',href:'/courier'}]:[])]),
  group('المتجر والعمليات',[...(p.catalog||p.owner?[{area:'catalog' as const,label:'الكتالوج والتسعير',href:'/catalog',children:catalogLinks.map(([id,label])=>child(label,'/catalog?section='+id,'الكتالوج والتسعير'))}]:[]),...(p.inventory||p.owner?[{area:'inventory' as const,label:'المخزون والمشتريات',href:'/inventory',children:[...inventoryLinks.map(([id,label])=>child(label,'/inventory?tab='+id,'المخزون والمشتريات')),child('تسليم واستلام الطلبات','/inventory/dispatch','المخزون والمشتريات')]}]:[]),...(p.orders||p.owner?[{area:'orders' as const,label:'الطلبات والمبيعات',href:'/orders',children:[child('نقاط البيع','/orders/pos','المبيعات')]}]:[])]),
  group('المالية والتسويق',[...(p.payments||p.catalog||p.owner?[{area:'payments' as const,label:'المدفوعات والمالية',href:'/payments',children:[child('مراجعة التحويلات','/payments?tab=review','المدفوعات'),child('الحسابات المالية','/payments/accounts','المالية'),child('ميزان المراجعة','/payments/trial-balance','المالية'),child('تحصيل المندوبين','/payments/collections','المالية'),child('التسويات الافتتاحية','/payments/opening','المالية'),child('الأرصدة وربط الدفع','/payments/accounts/details','المالية')]}]:[]),...(p.catalog||p.owner?[{area:'content' as const,label:'المحتوى التسويقي',href:'/content'}]:[])]),
- group('الإعدادات',p.owner?[{area:'staff',label:'إدارة الموظفين',href:'/staff'}]:[])
+ group('الإعدادات',[...(p.owner?[{area:'staff' as const,label:'إدارة الموظفين',href:'/staff'}]:[]),{area:'account',label:'حسابي',href:'/account'}])
  ].filter(g=>g.items.length>0);
 }
 export function mobileDestinations(groups:ReturnType<typeof navigationGroups>,_active:NavArea):NavItem[]{
- // Stable order based on permitted modules, not the page currently being visited.
- const all=groups.flatMap(g=>g.items);
- const priority:NavArea[]=all.some(i=>i.area==='staff')?['home','orders','staff','inventory','payments','catalog','content','courier']:['home','orders','inventory','payments','catalog','content','courier','staff'];
- return priority.flatMap(area=>all.filter(i=>i.area===area)).slice(0,3);
+ const all=groups.flatMap(g=>g.items),has=(a:NavArea)=>all.some(i=>i.area===a);
+ const item=(area:NavArea,label:string,href:string):NavItem=>({area,label,href});
+ const home=item('home','الرئيسية','/'),account=item('account','حسابي','/account');
+ if(has('staff'))return [home,item('orders','الطلبات','/orders'),item('catalog','الكتالوج','/catalog'),item('staff','الموظفون','/staff')];
+ if(has('catalog')&&has('inventory')&&has('orders'))return [home,item('orders','الطلبات','/orders'),item('inventory','المخزون','/inventory'),item('catalog','الكتالوج','/catalog')];
+ if(has('inventory'))return [home,item('inventory','المخزون','/inventory'),item('inventory','الموردون','/inventory?tab=suppliers'),item('inventory','المشتريات','/inventory?tab=receipts')];
+ if(has('orders'))return [home,item('orders','الطلبات','/orders'),item('orders','نقاط البيع','/orders/pos'),account];
+ if(has('payments'))return [home,item('payments','المالية','/payments'),item('payments','الحسابات','/payments/accounts'),item('payments','التحصيل','/payments/collections')];
+ return [home,account];
 }
 
 export function commandDestinations(groups:ReturnType<typeof navigationGroups>):Destination[]{
