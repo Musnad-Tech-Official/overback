@@ -48,6 +48,9 @@ deploy_one(){
       # Verify only the non-secret flag; never print the pulled environment.
       env -u OVERBACK_PAYMENT_LOGOS_ENABLED -u VERCEL_TOKEN node --env-file=.vercel/.env.preview.local -e 'if(process.env.OVERBACK_PAYMENT_LOGOS_ENABLED!=="true"){console.error("Payment logo preview flag missing or disabled");process.exit(1)}console.log("Verified payment logo preview flag")'
     fi
+    if [[ "$name" == "overback-web" ]]; then
+      env -u EXPO_PUBLIC_CHECKOUT_TEST_ENABLED -u VERCEL_TOKEN node --env-file=.vercel/.env.preview.local -e 'if(process.env.EXPO_PUBLIC_CHECKOUT_TEST_ENABLED!=="true"){console.error("Checkout readiness preview flag missing or disabled");process.exit(1)}console.log("Verified checkout readiness preview flag; server accounting gate unchanged")'
+    fi
     # Preview configuration must be supplied in Vercel, not as secret-bearing build context.
     echo "Building: $name"
     # The approved preview builds expose the isolated, non-data design gallery for QA only.

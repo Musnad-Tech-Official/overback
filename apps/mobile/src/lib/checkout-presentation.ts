@@ -9,5 +9,5 @@ export function checkoutAvailability(enabled:boolean,hasQuote:boolean){
 
 /** The deployment flag and confirmed server state are both required. Unknown fails closed. */
 export function checkoutGate(flag:boolean,state:'pending'|'failed'|'ready'|'blocked'){
- return {enabled:flag&&state==='ready',message:!flag?null:state==='pending'?'جارٍ التحقق من توفر الشراء…':state==='failed'?'تعذر التحقق من توفر الشراء. أعد المحاولة.':state==='blocked'?'إرسال الطلبات غير متاح حالياً. يمكنك مراجعة السعر والتوصيل.':null};
+ return {enabled:flag&&state==='ready',message:!flag?null:state==='pending'?'جارٍ التحقق من توفر الشراء…':state==='failed'?'تعذر التحقق من توفر الشراء. أعد المحاولة.':state==='blocked'?'الشراء غير متاح حالياً لأن إعداد المتجر المالي لم يكتمل. يمكنك مراجعة السعر والتوصيل، ولم يُحجز المخزون.':null};
 }
