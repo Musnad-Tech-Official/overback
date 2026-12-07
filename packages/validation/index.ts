@@ -216,3 +216,6 @@ export const variantAttributeLabels={color_ar:'اللون',size_ar:'المقاس
 const variantAttributeValue=z.string().trim().min(1).max(80).nullable();
 export const variantAttributeInputSchema=z.strictObject({color_ar:variantAttributeValue,size_ar:variantAttributeValue,capacity_ar:variantAttributeValue,material_ar:variantAttributeValue});
 export const variantAttributeRowSchema=variantAttributeInputSchema.extend({id:idSchema});
+
+const attributeChoiceValues=z.string().min(1).max(80).array().max(50);
+export const catalogAttributeChoicesSchema=z.strictObject({color:attributeChoiceValues,size:attributeChoiceValues,capacity:attributeChoiceValues,material:attributeChoiceValues,truncated:z.boolean()});

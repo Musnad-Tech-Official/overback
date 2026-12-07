@@ -347,3 +347,9 @@ import {catalogImportSchema} from '@overback/validation';
 export async function importCatalogDrafts(client:SupabaseClient,input:unknown){const rows=catalogImportSchema.parse(input);const expected=rows.reduce((n,r)=>n+r.variants.length,0);const {data,error}=await client.rpc('overback_import_catalog_drafts',{p_rows:rows});if(error)throw error;if(data!==expected)throw Error('catalog import count mismatch');return expected;}
 
 import {variantAttributeRowSchema} from '@overback/validation';
+
+import {catalogAttributeChoicesSchema} from '@overback/validation';
+export async function loadCatalogAttributeChoices(client:SupabaseClient,o:Pick<Options,'regionId'|'currency'|'category'|'search'|'inStock'|'min'|'max'>,signal:AbortSignal){
+ const {data,error}=await client.rpc('overback_catalog_attribute_choices',{p_region:idSchema.parse(o.regionId),p_currency:currencySchema.parse(o.currency),p_category:o.category?idSchema.parse(o.category):null,p_search:o.search,p_in_stock:o.inStock??false,p_min:o.min??null,p_max:o.max??null}).abortSignal(signal);
+ if(error)throw error;return catalogAttributeChoicesSchema.parse(data);
+}
