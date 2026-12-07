@@ -62,6 +62,10 @@ try{
  const page=await context.newPage();
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
  await page.goto(base,{waitUntil:'networkidle'});
+ const manifest=await (await fetch(base+'/dashboard.webmanifest')).json();assert.equal(manifest.id,'/');assert.equal(manifest.start_url,'/');assert.equal(manifest.display,'standalone');
+ assert.equal(await page.locator('link[rel=manifest]').getAttribute('href'),'/dashboard.webmanifest');
+ await page.getByRole('button',{name:'تثبيت تطبيق الإدارة'}).waitFor();
+ await until(async()=>await page.evaluate(async()=>!!(await navigator.serviceWorker.getRegistration('/'))),'Shared dashboard worker');
  const email=page.locator('input[name=email]'),password=page.locator('input[name=password]');
  const recoverLink=page.getByRole('link',{name:'نسيت كلمة المرور؟'});assert.ok((await recoverLink.boundingBox()).height>=44,'Recovery target height');
  await email.fill('qa@example.invalid');await password.fill('local-qa-not-a-real-account');
@@ -133,6 +137,9 @@ try{
  await page.getByRole('button',{name:'فتح القائمة'}).click();const drawer=page.getByRole('dialog',{name:'قائمة الإدارة'});await drawer.waitFor();
  await drawer.getByRole('button',{name:'توسيع المخزون والمشتريات'}).click();await drawer.getByRole('link',{name:'الموردون',exact:true}).waitFor();await page.keyboard.press('Escape');await drawer.waitFor({state:'hidden'});
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Dashboard mobile overflow');
+ const bar=page.getByRole('navigation',{name:'التنقل السريع'});await bar.waitFor();assert.ok(await bar.getByRole('link',{name:'الرئيسية'}).isVisible());
+ await page.setViewportSize({width:360,height:780});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'360px overflow');
+ await page.setViewportSize({width:1440,height:900});await bar.waitFor({state:'hidden'});assert.ok(await page.locator('.admin-sidebar').isVisible());assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Desktop overflow');
  assert.deepEqual(errors,[]);
  console.log('PASS: actual Next dashboard login pending, error recovery, rate-limit feedback, delayed navigation and authorized shell streaming before metrics.');
 }catch(error){await writeFile(join(output,'failure.txt'),String(error.stack??error));throw error;}

@@ -14,9 +14,9 @@ import {courierView,courierRows,courierPhone,courierCustody,type CourierView} fr
 import {loadCourierQueue,loadCourierWorkspaceQueue,loadCourierWorkspaceSummary,orderStatusLabels} from '@overback/api';
 import {updateDelivery} from './actions';
 import {logout} from '../actions';
-import {InstallCourier} from './install-courier';
+import {InstallDashboard} from '../../components/dashboard-pwa';
 export const dynamic='force-dynamic';
-export const metadata:Metadata={title:'أوفر باك | المندوب',manifest:'/courier.webmanifest',appleWebApp:{capable:true,title:'مندوب أوفر باك'},icons:{apple:'/courier-icon-192.svg'}};
+export const metadata:Metadata={title:'أوفر باك | المندوب',manifest:'/dashboard.webmanifest'};
 const tabs:ReadonlyArray<[CourierView,string]>=[['all','الكل'],['tasks','مهامي'],['history','السجل'],['cash','العهدة']];
 export default async function CourierPage({searchParams}:{searchParams:Promise<{page?:string;result?:string;view?:string}>}){
  if(!hasAuthConfig())redirect('/');const client=await serverAuth(),access=await resolveStaffAccess(client);if(access.kind!=='allowed'||access.role!=='courier')redirect('/');
@@ -30,7 +30,7 @@ export default async function CourierPage({searchParams}:{searchParams:Promise<{
  const rows=data?courierRows(data.rows,view):[],custody=global?summary?.custody??null:data?courierCustody(data.rows):null;
  return <div className="courier-shell"><header className="courier-header"><Brand compact/><div className="flex items-center gap-2"><ThemeSwitch compact/><form action={logout}><SubmitButton variant="outline">خروج</SubmitButton></form></div></header>
  <main className="courier-main"><div className="courier-intro"><div><h1>مهام التوصيل</h1><p>مساحة عمل مندوب أوفر باك</p></div><Button asChild variant="outline"><Link href={href(view)}>تحديث</Link></Button></div>
- <InstallCourier/>
+ <InstallDashboard/>
  {!enabled&&<Notice>عمليات التسليم والتحصيل غير مفعلة حالياً.</Notice>}
  {p.result==='saved'?<Notice>تم تسجيل نتيجة التوصيل.</Notice>:p.result==='disabled'?<Notice>عملية التسليم غير مفعلة حالياً.</Notice>:p.result?<Notice error>تعذر حفظ العملية. تحقق من الحالة والمبلغ.</Notice>:null}
  {data&&<div className="courier-summary"><div><small>{global?'مهامي النشطة':'مهام الصفحة الحالية'}</small><strong>{summary?.tasks??data.rows.filter(r=>r.status==='out_for_delivery').length}</strong></div><div><small>{global?'إجمالي ما تم تسليمه':'تم التسليم في الصفحة'}</small><strong>{summary?.delivered??data.rows.filter(r=>r.status==='delivered').length}</strong></div></div>}

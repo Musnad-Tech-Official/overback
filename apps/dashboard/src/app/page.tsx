@@ -1,3 +1,4 @@
+import {InstallDashboard} from '../components/dashboard-pwa';
 import {Suspense} from 'react';
 import {LaunchReadiness} from '../components/launch-readiness';
 import type {SupabaseClient} from '@supabase/supabase-js';
@@ -33,7 +34,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{status?
     <div className="grid gap-4 lg:grid-cols-2"><Card><CardHeader><CardTitle>إجراءات سريعة</CardTitle><CardDescription>انتقل مباشرة إلى مهامك اليومية.</CardDescription></CardHeader>{links.length?links.map(item=><Link key={item.href} href={item.href} className="admin-quick-link"><span><strong>{item.label}</strong><span className="block text-sm text-[var(--muted)]">{item.description}</span></span><span aria-hidden="true">←</span></Link>):<p>لا توجد إجراءات إضافية متاحة لدورك.</p>}</Card>{orders&&<Suspense fallback={<MetricPlaceholder count={1} label="جارٍ تحميل الطلبات المعلقة"/>}><PendingOrders client={client}/></Suspense>}</div>
    </AdminShell>;
   }
-  return <main className="auth-page"><section><Brand/><ThemeSwitch/><h1>لوحة إدارة أوفر باك</h1>
+  return <main className="auth-page"><section><Brand/><ThemeSwitch/><h1>لوحة إدارة أوفر باك</h1><InstallDashboard/>
     {access.kind==='denied' ? <><p role="alert">هذا الحساب غير مخول للوصول إلى لوحة الإدارة.</p><form action={logout}><Button type="submit" pendingLabel="جارٍ تسجيل الخروج…">تسجيل الخروج</Button></form></> :
     <form action={login}><label>البريد الإلكتروني<Input type="email" name="email" required maxLength={254} autoComplete="email" dir="ltr"/></label><label>كلمة المرور<PasswordInput  name="password" required maxLength={1024} autoComplete="current-password" dir="ltr"/></label><Button type="submit" pendingLabel="جارٍ تسجيل الدخول…">تسجيل الدخول</Button></form>}
     {access.kind==='signed-out' && <p><Link href="/recover" prefetch={false} className="auth-recover-link">نسيت كلمة المرور؟</Link></p>}
