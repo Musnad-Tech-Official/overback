@@ -15,6 +15,7 @@ import {loadCourierQueue,loadCourierWorkspaceQueue,loadCourierWorkspaceSummary,o
 import {updateDelivery} from './actions';
 import {logout} from '../actions';
 import {InstallDashboard} from '../../components/dashboard-pwa';
+import {CourierRefresh} from './refresh';
 export const dynamic='force-dynamic';
 export const metadata:Metadata={title:'أوفر باك | المندوب',manifest:'/dashboard.webmanifest'};
 const tabs:ReadonlyArray<[CourierView,string]>=[['all','الكل'],['tasks','مهامي'],['history','السجل'],['cash','العهدة']];
@@ -29,12 +30,12 @@ export default async function CourierPage({searchParams}:{searchParams:Promise<{
  }
  const rows=data?courierRows(data.rows,view):[],custody=global?summary?.custody??null:data?courierCustody(data.rows):null;
  return <div className="courier-shell"><header className="courier-header"><Brand compact/><div className="flex items-center gap-2"><ThemeSwitch compact/><form action={logout}><SubmitButton variant="outline">خروج</SubmitButton></form></div></header>
- <main className="courier-main"><div className="courier-intro"><div><h1>مهام التوصيل</h1></div><Button asChild variant="outline"><a href={href(view,page)}>تحديث</a></Button></div>
+ <main className="courier-main"><div className="courier-intro"><div><h1>مهام التوصيل</h1></div><CourierRefresh/></div>
  <details className="courier-install-settings"><summary>إعدادات التطبيق وتثبيته</summary><InstallDashboard label="تثبيت تطبيق المندوب"/></details>
  {!enabled&&<Notice>وضع المعاينة — تسجيل نتائج التسليم والتحصيل غير متاح بعد.</Notice>}
  {p.result==='saved'?<Notice>تم تسجيل نتيجة التوصيل.</Notice>:p.result==='disabled'?<Notice>عملية التسليم غير مفعلة حالياً.</Notice>:p.result?<Notice error>تعذر حفظ العملية. تحقق من الحالة والمبلغ.</Notice>:null}
  {data&&<div className="courier-summary"><div><small>{global?'قيد التوصيل':'مهام الصفحة الحالية'}</small><strong>{summary?.tasks??data.rows.filter(r=>r.status==='out_for_delivery').length}</strong></div><div><small>{global?'تم التسليم':'تم التسليم في الصفحة'}</small><strong>{summary?.delivered??data.rows.filter(r=>r.status==='delivered').length}</strong></div></div>}
- <nav className="courier-tabs" aria-label="عرض مهام المندوب">{tabs.map(([id,label])=><Link key={id} href={href(id,0)} aria-current={view===id?'page':undefined}>{label}</Link>)}</nav>
+ <nav className="courier-tabs courier-desktop-tabs" aria-label="عرض مهام المندوب">{tabs.map(([id,label])=><Link key={id} href={href(id,0)} aria-current={view===id?'page':undefined}>{label}</Link>)}</nav>
  {data&&(!global||page>0||data.more)&&<p className="text-sm">الصفحة {page+1}{!global?' · النتائج والأعداد لهذه الصفحة فقط.':''}</p>}
  {view==='cash'&&data&&<Card className="grid gap-2"><h2 className="font-bold">{global?'إجمالي عهدتك غير المسوّاة':'المبالغ غير المسوّاة في هذه الصفحة'}</h2>{custody===null?<Notice error>تعذر حساب الإجمالي من البيانات الحالية.</Notice>:custody.length?custody.map(c=><div key={c.currency} className="courier-amount"><bdi>{c.amount} {c.currency}</bdi></div>):<p>{global?'لا توجد مبالغ غير مسوّاة.':'لا توجد مبالغ غير مسوّاة في الصفحة.'}</p>}<p className="text-sm">لا تجمع العملات معاً. التسوية تتم بواسطة المحاسب فقط.</p></Card>}
  {!data?<Notice error>تعذر تحميل مهام التوصيل. تحقق من الاتصال واضغط تحديث.</Notice>:!rows.length?<Card className="courier-empty"><div className="courier-empty-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d="M3 5h12v13H3z M15 10h4l3 4v4h-7"/><circle cx="7" cy="19" r="2"/><circle cx="19" cy="19" r="2"/></svg></div><h2>{page>0?'لا توجد نتائج في هذه الصفحة':view==='tasks'?'لا توجد مهام توصيل حالياً':view==='history'?'لا توجد عمليات سابقة':view==='cash'?'لا توجد مبالغ بانتظار التسوية':'لا توجد طلبات مسندة إليك'}</h2><p>{view==='tasks'?'ستظهر طلباتك هنا بعد إسنادها إليك من الإدارة.':'ستظهر العمليات هنا عند توفرها.'}</p>{view!=='all'&&<Button asChild variant="ghost"><Link href={href('all')}>عرض الكل</Link></Button>}</Card>:rows.map(o=><Card key={o.order_id} className="courier-order grid gap-3"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold">طلب <bdi>{o.order_id.slice(0,8)}</bdi></h2><span className={'courier-status '+(o.status==='out_for_delivery'?'courier-active':o.status==='delivered'?'courier-delivered':'')}>{orderStatusLabels[o.status]}</span></div><p>{o.area_name}</p>
@@ -45,5 +46,5 @@ export default async function CourierPage({searchParams}:{searchParams:Promise<{
  {o.collected_amount!==null&&<div className="courier-amount"><small>{o.settled_at?'تم التسليم للمحاسب':'بعهدتك حتى التسوية'}</small><strong><bdi>{o.collected_amount} {o.currency_code}</bdi></strong></div>}{o.outcome_note&&<p>{o.outcome_note}</p>}
  </Card>)}
  <div className="courier-pagination">{page>0&&<Button asChild variant="outline"><Link href={href(view,page-1)}>السابق</Link></Button>}{data?.more&&<Button asChild variant="outline"><Link href={href(view,page+1)}>التالي</Link></Button>}</div>
- </main></div>
+ </main><nav className="admin-mobile-bar courier-bottom-bar" aria-label="التنقل السريع">{tabs.map(([id,label])=><Link key={id} href={href(id,0)} aria-current={view===id?'page':undefined}><svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={id==='all'?'M4 5h16v14H4z M4 10h16 M9 5v14':id==='tasks'?'M3 5h12v13H3z M15 10h4l3 4v4h-7 M7 18v2 M19 18v2':id==='history'?'M12 8v5l3 2 M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18':'M3 6h18v12H3z M3 10h18 M7 15h4'}/></svg><span>{label}</span></Link>)}</nav></div>
 }

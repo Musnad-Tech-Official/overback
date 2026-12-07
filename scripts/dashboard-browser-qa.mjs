@@ -186,7 +186,7 @@ try{
  for(const role of ['admin','accountant','inventory','sales','support','content']){
   membershipRole=role;await page.goto(base,{waitUntil:'domcontentloaded'});
   await page.getByRole('heading',{name:'نظرة عامة',exact:true}).waitFor();
-  const quick=page.getByRole('navigation',{name:'التنقل السريع'});await quick.waitFor();
+  const quick=page.getByRole('navigation',{name:'التنقل السريع'});await quick.waitFor();assert.ok(await quick.getByRole('link',{name:'الرئيسية'}).isVisible());
   assert.equal(await quick.getByRole('link',{name:'الموظفون',exact:true}).count(),0,'Non-owner staff shortcut');
   if(role==='sales')assert.ok(await quick.getByRole('link',{name:'الطلبات',exact:true}).isVisible());
   if(role==='accountant')assert.ok(await quick.getByRole('link',{name:'المالية',exact:true}).isVisible());
@@ -196,7 +196,7 @@ try{
  membershipRole='courier';await page.goto(base,{waitUntil:'domcontentloaded'});
  await page.getByRole('heading',{name:'مهام التوصيل',exact:true}).waitFor();
  assert.equal(new URL(page.url()).pathname,'/courier');assert.equal(await page.locator('link[rel=manifest]').getAttribute('href'),'/dashboard.webmanifest');
- await page.getByRole('heading',{name:'لا توجد مهام توصيل حالياً'}).waitFor();assert.equal(await page.getByRole('link',{name:'مهامي',exact:true}).getAttribute('aria-current'),'page');assert.ok(await page.getByText('قيد التوصيل',{exact:true}).isVisible());await page.getByRole('link',{name:'العهدة',exact:true}).click();await page.getByRole('heading',{name:'إجمالي عهدتك غير المسوّاة'}).waitFor();await page.getByRole('link',{name:'مهامي',exact:true}).click();await page.getByRole('heading',{name:'لا توجد مهام توصيل حالياً'}).waitFor();await page.getByText('إعدادات التطبيق وتثبيته',{exact:true}).click();assert.ok(await page.getByRole('button',{name:'تثبيت تطبيق المندوب'}).isVisible());assert.equal(await page.locator('.admin-sidebar').count(),0);
+ await page.getByRole('heading',{name:'لا توجد مهام توصيل حالياً'}).waitFor();const courierBar=page.getByRole('navigation',{name:'التنقل السريع'});await courierBar.waitFor();assert.equal(await courierBar.getByRole('link',{name:'مهامي',exact:true}).getAttribute('aria-current'),'page');assert.equal(await courierBar.getByRole('link').count(),4);assert.ok(await page.getByText('قيد التوصيل',{exact:true}).isVisible());await courierBar.getByRole('link',{name:'العهدة',exact:true}).click();await page.getByRole('heading',{name:'إجمالي عهدتك غير المسوّاة'}).waitFor();await courierBar.getByRole('link',{name:'مهامي',exact:true}).click();await page.getByRole('heading',{name:'لا توجد مهام توصيل حالياً'}).waitFor();await page.getByText('إعدادات التطبيق وتثبيته',{exact:true}).click();assert.ok(await page.getByRole('button',{name:'تثبيت تطبيق المندوب'}).isVisible());assert.equal(await page.locator('.admin-sidebar').count(),0);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Courier mobile overflow');
  await page.setViewportSize({width:1440,height:900});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Courier desktop overflow');
  // A verified but unapproved session can only see its own application.

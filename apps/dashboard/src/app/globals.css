@@ -195,3 +195,8 @@ main.ob-page-loading{display:grid;place-items:center;align-content:center;width:
 @media(max-width:380px){.staff-application-actions{grid-template-columns:minmax(0,1fr)}.courier-header{gap:6px}.courier-intro h1{font-size:1.2rem}}
 
 .staff-register-link{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding-inline:12px}
+
+/* Role-specific mobile navigation, no redundant top tabs on courier. */
+.admin-mobile-bar>button[data-active=true]{background:color-mix(in srgb,var(--brand) 12%,var(--surface))!important;color:var(--brand)!important}
+@media(max-width:820px){.courier-desktop-tabs{display:none}.courier-main{padding-bottom:calc(86px + env(safe-area-inset-bottom))}.courier-bottom-bar{display:flex}}
+@media(min-width:821px){.courier-bottom-bar{display:none}}
