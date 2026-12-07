@@ -427,3 +427,10 @@ export async function loadSupplierStatement(client:SupabaseClient,account:string
 export async function postSupplierSettlement(client:SupabaseClient,input:unknown){
  const p=supplierSettlementInputSchema.parse(input);const {data,error}=await client.rpc('overback_post_supplier_settlement',{p_id:p.id,p_supplier:p.supplier,p_funding:p.funding,p_amount:p.amount,p_reference:p.reference,p_note:p.note});if(error)throw error;return idSchema.parse(data);
 }
+
+import {purchasePlanHistorySchema} from '@overback/validation';
+export async function loadPurchasePlanHistory(client:SupabaseClient,plan:string,receiptPage:number,revisionPage:number){
+ const {data,error}=await client.rpc('overback_purchase_plan_history',{p_plan:idSchema.parse(plan),p_receipt_page:receiptPage,p_revision_page:revisionPage});if(error)throw error;
+ if(data===null)return null;
+ const p=purchasePlanHistorySchema.parse(data);return {...p,receipts:p.receipts.slice(0,20),moreReceipts:p.receipts.length>20,revisions:p.revisions.slice(0,20),moreRevisions:p.revisions.length>20};
+}

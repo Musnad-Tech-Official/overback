@@ -252,3 +252,11 @@ const supplierPaymentMoney=z.string().regex(/^[0-9]{1,20}(\.[0-9]{1,2})?$/).refi
 export const supplierSettlementInputSchema=z.strictObject({id:idSchema,supplier:idSchema,funding:idSchema,amount:supplierPaymentMoney,reference:z.string().trim().min(1).max(120),note:z.string().trim().min(3).max(500)}).refine(v=>v.supplier!==v.funding);
 export const supplierFinanceOptionSchema=z.strictObject({id:idSchema,label:z.string(),kind:financeKindSchema,currency_code:z.literal('YER'),state:financeAccountStateSchema,balance_yer:ledgerSignedDecimal});
 export const supplierStatementSchema=z.strictObject({id:idSchema,label:z.string(),state:financeAccountStateSchema,balance_yer:ledgerSignedDecimal,enabled:z.boolean(),rows:z.strictObject({journal_id:idSchema,line_no:z.number().int().positive(),source_type:z.string(),source_id:idSchema,description:z.string(),business_date:z.string(),created_at:z.string(),debit_yer:receiptExactMoney,credit_yer:receiptExactMoney,reference:z.string().nullable()}).array().max(51)});
+
+export const purchasePlanHistorySchema=z.strictObject({
+ id:idSchema,supplier_name:z.string(),status:purchasePlanStatusSchema,note:z.string(),created_at:z.string(),created_by:idSchema,
+ decided_at:z.string().nullable(),decided_by:idSchema.nullable(),decision_note:z.string().nullable(),closed_at:z.string().nullable(),closed_by:idSchema.nullable(),closure_note:z.string().nullable(),
+ original_total_yer:receiptExactMoney,received_total_yer:receiptExactMoney,
+ receipts:z.strictObject({request_id:idSchema,receipt_id:idSchema,supplier_reference:z.string(),received_at:z.string(),linked_at:z.string(),total_yer:receiptExactMoney,actor_id:idSchema,received_quantity:z.string().regex(/^\d+$/)}).array().max(21),
+ revisions:z.strictObject({id:idSchema,version:z.number().int().positive(),variant_id:idSchema,sku:z.string(),name_ar:z.string(),prior_revision:idSchema.nullable(),old_cost:receiptExactMoney,new_cost:receiptExactMoney,note:z.string(),actor_id:idSchema,created_at:z.string()}).array().max(21)
+});
