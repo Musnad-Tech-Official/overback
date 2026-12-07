@@ -43,9 +43,14 @@ try{
      const expected=route==='/design-gallery'?['معرض المكونات']:route==='/login'?['مرحباً بعودتك']:['كل ما تحتاجه، في مكان واحد','أقسام التسوق'];
      await page.waitForFunction(labels=>labels.some(label=>document.body.innerText.includes(label)),expected,{timeout:25000});
     }else{
-     const expected=route==='/'?'لوحة إدارة أوفر باك':'';
-     if(expected)await page.getByRole('heading',{name:expected,exact:true}).waitFor({timeout:20000});
-     else await page.locator('button').first().waitFor({state:'visible',timeout:20000});
+     if(route==='/'){
+      // Accept either deployed login heading during an intentional preview rollout.
+      // Assert the actual sign-in form, not just the brand heading or an HTTP 200.
+      await page.getByRole('heading',{name:/^(تسجيل الدخول|لوحة إدارة أوفر باك)$/}).first().waitFor({timeout:20000});
+      await page.locator('input[type=email][name=email]').waitFor({state:'visible',timeout:20000});
+      await page.locator('input[type=password][name=password]').waitFor({state:'visible',timeout:20000});
+      await page.getByRole('button',{name:'تسجيل الدخول',exact:true}).waitFor({state:'visible',timeout:20000});
+     }else await page.locator('button').first().waitFor({state:'visible',timeout:20000});
     }
     const skip=page.getByRole('button',{name:'تخطي',exact:true});
     if(target.name==='store'&&route==='/'&&await skip.isVisible()){
