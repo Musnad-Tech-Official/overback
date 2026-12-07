@@ -461,3 +461,8 @@ export async function replySupportTicket(client:SupabaseClient,input:unknown,sta
 export async function closeSupportTicket(client:SupabaseClient,ticket:string,staff:boolean){
  const {data,error}=await client.rpc('overback_close_support_ticket',{p_ticket:idSchema.parse(ticket),p_staff:staff});if(error)throw error;return supportStateSchema.parse(data);
 }
+
+import {draftFinanceSetupSchema} from '@overback/validation';
+export async function prepareMissingFinanceAccounts(client:SupabaseClient){
+ const {data,error}=await client.rpc('overback_prepare_missing_finance_accounts');if(error)throw error;return draftFinanceSetupSchema.parse(data);
+}

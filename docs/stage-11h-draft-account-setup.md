@@ -1,0 +1,1 @@
+Owner-only atomic draft identities, no balances or journal or payment mapping or activation. Existing account registration, accounting mutex and table lock, no prior opening/journals/cutover. UI default-off. Tests verify repeated invocation, permissions and no financial posting. New candidate requires CI. No hosted changes.

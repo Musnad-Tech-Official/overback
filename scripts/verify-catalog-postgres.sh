@@ -134,6 +134,8 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/migrations/20261207211204_stage_11e_deferred_accounting_permissions.sql \
  -f supabase/tests/stage-11e-deferred-accounting-permissions.sql \
  -f supabase/migrations/20261207211207_stage_11f_customer_checkout_readiness.sql \
+ -f supabase/proposals/stage-11h-draft-account-setup.sql \
+ -f supabase/tests/stage-11h-draft-account-setup-rollback.sql \
  -f supabase/tests/stage-11d2a-clean-cutover-rollback.sql \
  -f supabase/tests/stage-11d2b-owner-cutover-rollback.sql \
  -f supabase/migrations/20261207194057_stage_10d_courier_workspace.sql \

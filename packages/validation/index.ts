@@ -299,3 +299,5 @@ export const supportOpenSchema=z.strictObject({id:idSchema,subject:z.string().tr
 export const supportReplySchema=z.strictObject({ticket:idSchema,id:idSchema,body:supportBodySchema});
 export const supportTicketSchema=z.strictObject({id:idSchema,order_id:idSchema.nullable(),subject:z.string(),state:supportStateSchema,created_at:z.string(),updated_at:z.string()});
 export const supportThreadSchema=supportTicketSchema.extend({messages:z.strictObject({id:idSchema,sender:z.enum(['customer','staff']),body:z.string(),created_at:z.string()}).array().max(100)});
+
+export const draftFinanceSetupSchema=z.strictObject({cash_created:z.number().int().min(0).max(10),suppliers_created:z.number().int().min(0).max(150)});
