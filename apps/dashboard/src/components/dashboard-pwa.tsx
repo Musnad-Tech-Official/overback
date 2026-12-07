@@ -19,8 +19,8 @@ export function DashboardPwaProvider({children}:{children:ReactNode}){
  const install=async()=>{if(lock.current)return true;const e=event.current;if(!e)return false;lock.current=true;setBusy(true);event.current=null;setCanPrompt(false);try{await e.prompt();const choice=await e.userChoice;return choice.outcome==='accepted'}catch{return false}finally{lock.current=false;setBusy(false)}};
  return <Context.Provider value={{installed,canPrompt,busy,install}}>{children}</Context.Provider>;
 }
-export function InstallDashboard(){
+export function InstallDashboard({label='تثبيت تطبيق الإدارة'}:{label?:string}={}){
  const pwa=useContext(Context),[help,setHelp]=useState(false);
  if(!pwa||pwa.installed)return null;
- return <div className="pwa-install"><Button type="button" variant="outline" disabled={pwa.busy} aria-expanded={help} onClick={async()=>{if(!pwa.canPrompt){setHelp(v=>!v);return}setHelp(!(await pwa.install()))}}>تثبيت تطبيق الإدارة</Button>{help&&<p role="status">من قائمة المتصفح اختر تثبيت التطبيق أو إضافة إلى الشاشة الرئيسية. على iPhone افتح Safari ثم مشاركة ثم إضافة إلى الشاشة الرئيسية. يتطلب العمل اتصالاً بالإنترنت.</p>}</div>;
+ return <div className="pwa-install"><Button type="button" variant="outline" disabled={pwa.busy} aria-expanded={help} onClick={async()=>{if(!pwa.canPrompt){setHelp(v=>!v);return}setHelp(!(await pwa.install()))}}>{label}</Button>{help&&<p role="status">من قائمة المتصفح اختر تثبيت التطبيق أو إضافة إلى الشاشة الرئيسية. على iPhone افتح Safari ثم مشاركة ثم إضافة إلى الشاشة الرئيسية. يتطلب العمل اتصالاً بالإنترنت.</p>}</div>;
 }

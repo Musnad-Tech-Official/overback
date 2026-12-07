@@ -14,7 +14,7 @@ const output='/tmp/overback-dashboard-browser-qa';
 await mkdir(output,{recursive:true});
 let authRequests=0,releaseAuth,authStatus=400,logs='',child,browser;
 let membershipRole='owner';
-let applicationState='none',applicationSubmissions=0;
+let applicationState='none',applicationSubmissions=0,decisionRequests=0,releaseDecision;
 let holdUser=false,releaseUser,userGate,userRequests=0;
 let holdMetrics=false,releaseMetrics,metricsGate,metricRequests=0;
 const qaUser={id:'507eb380-0000-4000-8000-000000000001',aud:'authenticated',role:'authenticated',email:'qa@example.invalid',email_confirmed_at:'2026-01-01T00:00:00Z',created_at:'2026-01-01T00:00:00Z',app_metadata:{provider:'email',providers:['email']},user_metadata:{},is_anonymous:false};
@@ -35,7 +35,7 @@ const auth=createServer(async(req,res)=>{
   if(url.pathname!=='/rest/v1/rpc/overback_staff_application')req.resume();
   if(url.pathname==='/auth/v1/user'){json(res,200,qaUser);return;}
   if(url.pathname==='/rest/v1/staff_memberships'){userRequests++;if(holdUser)await userGate;json(res,200,membershipRole?[{role:membershipRole,active:true}]:[]);return;}
-  if(url.pathname==='/rest/v1/rpc/overback_staff_application'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw||'{}');if(p.p_action==='submit'&&!membershipRole&&applicationState==='none'){applicationSubmissions++;applicationState='pending';}json(res,200,{state:membershipRole?'active':applicationState});return;}
+  if(url.pathname==='/rest/v1/rpc/overback_staff_application'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw||'{}');if(p.p_action==='list'){json(res,200,applicationState==='pending'?[{user_id:'507eb380-0000-4000-8000-000000000099',full_name:'QA applicant',phone:'777123456',email:'applicant@example.invalid',created_at:'2026-12-07T00:00:00Z',status:'pending'}]:[]);return;}if(p.p_action==='approve'||p.p_action==='reject'){decisionRequests++;await new Promise(resolve=>{releaseDecision=resolve});applicationState=p.p_action==='approve'?'approved':'rejected';json(res,200,{state:applicationState});return;}if(p.p_action==='submit'&&!membershipRole&&applicationState==='none'){applicationSubmissions++;applicationState='pending';}json(res,200,{state:membershipRole?'active':applicationState});return;}
   if(url.pathname==='/rest/v1/rpc/overback_courier_queue'){json(res,200,[]);return;}
   if(req.method==='HEAD'&&['/rest/v1/catalog_products','/rest/v1/catalog_categories','/rest/v1/inventory_balances','/rest/v1/inventory_suppliers','/rest/v1/customer_orders'].includes(url.pathname)){
    metricRequests++;if(holdMetrics)await metricsGate;
@@ -195,7 +195,7 @@ try{
  membershipRole='courier';await page.goto(base,{waitUntil:'domcontentloaded'});
  await page.getByRole('heading',{name:'مهام التوصيل',exact:true}).waitFor();
  assert.equal(new URL(page.url()).pathname,'/courier');assert.equal(await page.locator('link[rel=manifest]').getAttribute('href'),'/dashboard.webmanifest');
- assert.ok(await page.getByRole('button',{name:'تثبيت تطبيق الإدارة'}).isVisible());assert.equal(await page.locator('.admin-sidebar').count(),0);
+ await page.getByText('إعدادات التطبيق وتثبيته',{exact:true}).click();assert.ok(await page.getByRole('button',{name:'تثبيت تطبيق المندوب'}).isVisible());assert.equal(await page.locator('.admin-sidebar').count(),0);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Courier mobile overflow');
  await page.setViewportSize({width:1440,height:900});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Courier desktop overflow');
  // A verified but unapproved session can only see its own application.
@@ -214,11 +214,20 @@ try{
  await page.getByRole('heading',{name:'لم يتم قبول طلب الانضمام'}).waitFor();assert.equal(await page.locator('input[name=name]').count(),0);
  applicationState='disabled';await page.getByRole('link',{name:'تحديث حالة الحساب'}).click();await page.getByRole('heading',{name:'الحساب معطّل'}).waitFor();
  membershipRole='courier';await page.getByRole('link',{name:'تحديث حالة الحساب'}).click();await page.getByRole('heading',{name:'مهام التوصيل',exact:true}).waitFor();
+ // Owner decision: lock both actions while only the chosen submitter displays loading.
+ membershipRole='owner';applicationState='pending';await page.goto(base+'/staff/applications',{waitUntil:'domcontentloaded'});
+ await page.getByRole('heading',{name:'QA applicant'}).waitFor();
+ await page.locator('select[name=role]').selectOption('courier');await page.locator('input[name=note]').fill('QA approval');
+ await page.locator('input[name=confirmed]').check();await page.getByRole('button',{name:'قبول وتعيين الدور'}).click();
+ await until(()=>decisionRequests===1&&typeof releaseDecision==='function','Held approval RPC');
+ const approve=page.getByRole('button',{name:'جارٍ الاعتماد…'}),reject=page.getByRole('button',{name:'رفض الطلب'});
+ await approve.waitFor();assert.ok(await approve.isDisabled());assert.ok(await reject.isDisabled());assert.equal(await reject.getAttribute('aria-busy'),'false');
+ releaseDecision();await page.getByText('تم تسجيل القرار.',{exact:true}).waitFor();await page.getByText('لا توجد طلبات معلقة.',{exact:true}).waitFor();
  assert.deepEqual(errors,[]);
  console.log('PASS: actual Next dashboard login pending, error recovery, rate-limit feedback, delayed navigation and authorized shell streaming before metrics.');
 }catch(error){await writeFile(join(output,'failure.txt'),String(error.stack??error));throw error;}
 finally{
- releaseAuth?.();releaseMetrics?.();releaseUser?.();
+ releaseAuth?.();releaseMetrics?.();releaseUser?.();releaseDecision?.();
  await browser?.close();
  if(child?.pid){try{process.kill(-child.pid,'SIGTERM')}catch{}}
  auth.closeAllConnections();await new Promise(resolve=>auth.close(resolve));

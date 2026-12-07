@@ -113,7 +113,7 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/proposals/stage-11f-customer-checkout-readiness.sql \
  -f supabase/tests/stage-11d2a-clean-cutover-rollback.sql \
  -f supabase/tests/stage-11d2b-owner-cutover-rollback.sql \
- -f supabase/proposals/stage-10d-courier-workspace.sql \
+ -f supabase/migrations/20261207194057_stage_10d_courier_workspace.sql \
  -f supabase/proposals/stage-16a-verified-product-reviews.sql \
  -f supabase/tests/stage-11f-online-customer-lifecycle.sql \
  -f supabase/proposals/stage-12a-pos-cash-sale.sql \
