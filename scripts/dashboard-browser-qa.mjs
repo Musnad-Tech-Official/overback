@@ -127,7 +127,10 @@ try{
  await page.getByRole('button',{name:'بحث في لوحة الإدارة'}).click();
  const command=page.getByRole('dialog',{name:'بحث في لوحة الإدارة'});await command.waitFor();
  await command.getByRole('searchbox',{name:'البحث عن قسم'}).fill('الموردون');await command.getByRole('link',{name:/الموردون/}).waitFor();
- assert.equal(await command.getByRole('link').count(),1);await page.keyboard.press('Escape');await command.waitFor({state:'hidden'});
+ await until(async()=>await command.getByRole('link').count()===1,'Command results filtered');await page.keyboard.press('Escape');await command.waitFor({state:'hidden'});
+ await page.getByRole('button',{name:'فتح القائمة'}).click();const drawer=page.getByRole('dialog',{name:'قائمة الإدارة'});await drawer.waitFor();
+ await drawer.getByRole('button',{name:'توسيع المخزون والمشتريات'}).click();await drawer.getByRole('link',{name:'الموردون',exact:true}).waitFor();await page.keyboard.press('Escape');await drawer.waitFor({state:'hidden'});
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Dashboard mobile overflow');
  assert.deepEqual(errors,[]);
  console.log('PASS: actual Next dashboard login pending, error recovery, rate-limit feedback, delayed navigation and authorized shell streaming before metrics.');
 }catch(error){await writeFile(join(output,'failure.txt'),String(error.stack??error));throw error;}

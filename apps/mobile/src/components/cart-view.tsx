@@ -15,7 +15,7 @@ import {EmptyState} from './storefront';
 import {QuantityStepper} from './design-primitives';
 import {Icon} from './icons';
 import type {Offer} from '@overback/types';
-import {Button} from './ui';
+import {Button,Notice} from './ui';
 import {ConfirmDialog,useToast} from './overlays';
 import {CheckoutQuote} from './checkout-quote';
 import {ActiveCheckout} from './active-checkout';
