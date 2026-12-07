@@ -14,9 +14,12 @@ export async function loadRates(client:SupabaseClient,regionId:string,signal:Abo
  const {data,error}=await client.from('current_exchange_rates').select('currency_code').eq('region_id',regionId).abortSignal(signal);
  if(error)throw error;return (data??[]).map(r=>currencySchema.parse(r.currency_code));
 }
-type Options={regionId:string;currency:Currency;category:string|null;search:string;sort:'new'|'low'|'high';inStock?:boolean;min?:string;max?:string;favorites:string[]|null};
+type Options={regionId:string;currency:Currency;category:string|null;search:string;sort:'new'|'low'|'high';inStock?:boolean;min?:string;max?:string;color?:string;size?:string;capacity?:string;material?:string;favorites:string[]|null};
 export async function loadOffers(client:SupabaseClient,o:Options,offset:number,signal:AbortSignal){
- let q=client.from('catalog_offers').select(OFFER_FIELDS).eq('region_id',o.regionId).eq('currency_code',o.currency);
+ const attrs=[['color_ar',o.color],['size_ar',o.size],['capacity_ar',o.capacity],['material_ar',o.material]] as const;
+ const filtered=attrs.some(([,v])=>v!==undefined);
+ let q=client.from(filtered?'catalog_offers_with_attributes':'catalog_offers').select(OFFER_FIELDS).eq('region_id',o.regionId).eq('currency_code',o.currency);
+ for(const [key,value] of attrs){if(value!==undefined){if(!value.trim()||value.trim().length>80||/[\u0000-\u001f\u007f]/.test(value))throw Error('invalid attribute filter');q=q.eq(key,value.trim());}}
  if(o.favorites!==null)q=q.in('variant_id',o.favorites);
  else {if(o.category)q=q.eq('category_id',o.category);if(o.search)q=q.ilike('search_text','%'+o.search+'%');}
  if(o.inStock)q=q.eq('in_stock',true);
