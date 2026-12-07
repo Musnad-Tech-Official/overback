@@ -244,3 +244,6 @@ export const purchasePlanRowSchema=z.strictObject({id:idSchema,supplier_name:z.s
 export const purchasePlanReceiveSchema=z.strictObject({plan:idSchema,request:idSchema,reference:z.string().trim().min(1).max(120),lines:z.strictObject({variant_id:idSchema,lot_code:z.string().trim().min(1).max(100),quantity:receiptQuantity,expires_on:expiry,cost_revision:idSchema.nullable().optional()}).array().min(1).max(50)}).refine(v=>new Set(v.lines.map(l=>l.variant_id.toLowerCase()+'\u0000'+l.lot_code)).size===v.lines.length);
 
 export const purchaseCostRevisionSchema=z.strictObject({id:idSchema,plan:idSchema,variant:idSchema,expected:idSchema.nullable(),cost:receiptCost,note:z.string().trim().min(3).max(500)});
+
+export const supplierReturnInputSchema=z.strictObject({id:idSchema,receipt:idSchema,lot:idSchema,quantity:receiptQuantity,expected:monitorQuantity,reference:z.string().trim().min(1).max(120),reason:z.string().trim().min(3).max(500)});
+export const supplierReturnPageSchema=z.strictObject({enabled:z.boolean(),rows:z.strictObject({id:idSchema,lot_id:idSchema,lot_code:z.string(),quantity:monitorQuantity,credit_reference:z.string(),reason:z.string(),credit_yer:receiptExactMoney,stock_cost_yer:receiptExactMoney,created_at:z.string()}).array().max(21)});

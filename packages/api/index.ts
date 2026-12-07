@@ -405,3 +405,12 @@ import {purchasePlanReceiveSchema} from '@overback/validation';
 export async function receivePurchasePlan(client:SupabaseClient,input:unknown){
  const p=purchasePlanReceiveSchema.parse(input);const {data,error}=await client.rpc('overback_receive_purchase_plan',{p_plan:p.plan,p_request:p.request,p_reference:p.reference,p_lines:p.lines});if(error)throw error;return idSchema.parse(data);
 }
+
+import {supplierReturnInputSchema,supplierReturnPageSchema} from '@overback/validation';
+export async function loadSupplierReturns(client:SupabaseClient,receipt:string,page:number){
+ const {data,error}=await client.rpc('overback_supplier_return_page',{p_receipt:idSchema.parse(receipt),p_page:page});if(error)throw error;
+ const parsed=supplierReturnPageSchema.parse(data);return {enabled:parsed.enabled,rows:parsed.rows.slice(0,20),more:parsed.rows.length>20};
+}
+export async function postSupplierReturn(client:SupabaseClient,input:unknown){
+ const p=supplierReturnInputSchema.parse(input);const {data,error}=await client.rpc('overback_post_supplier_return',{p_id:p.id,p_receipt:p.receipt,p_lot:p.lot,p_qty:Number(p.quantity),p_expected:p.expected,p_reference:p.reference,p_reason:p.reason});if(error)throw error;return idSchema.parse(data);
+}
