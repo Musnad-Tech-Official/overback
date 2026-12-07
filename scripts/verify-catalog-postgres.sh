@@ -29,15 +29,15 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/migrations/20261207192116_stage_05e_attribute_search.sql \
  -f supabase/tests/stage-05c-variant-attributes-rollback.sql \
  -f supabase/tests/stage-06-inventory-rollback.sql \
- -f supabase/proposals/stage-06b-inventory-alerts.sql \
+ -f supabase/migrations/20261207202853_stage_06b_inventory_alerts.sql \
  -f supabase/tests/stage-06b-inventory-alerts-rollback.sql \
- -f supabase/proposals/stage-06c-receipt-details.sql \
+ -f supabase/migrations/20261207202856_stage_06c_receipt_details.sql \
  -f supabase/tests/stage-06c-receipt-details-rollback.sql \
- -f supabase/proposals/stage-06d-inventory-reconciliation.sql \
+ -f supabase/migrations/20261207202859_stage_06d_inventory_reconciliation.sql \
  -f supabase/tests/stage-06d-inventory-reconciliation-rollback.sql \
- -f supabase/proposals/stage-06e-purchase-plans.sql \
+ -f supabase/migrations/20261207202901_stage_06e_purchase_plans.sql \
  -f supabase/tests/stage-06e-purchase-plans-rollback.sql \
- -f supabase/proposals/stage-06f-purchase-plan-receiving.sql \
+ -f supabase/migrations/20261207202904_stage_06f_purchase_plan_receiving.sql \
  -f supabase/tests/stage-06f-purchase-plan-receiving-rollback.sql \
  -f supabase/proposals/stage-06g-purchase-plan-close.sql \
  -f supabase/tests/stage-06g-purchase-plan-close-rollback.sql \
