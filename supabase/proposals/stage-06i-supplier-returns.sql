@@ -7,6 +7,7 @@ create table overback_private.supplier_returns(
  lot_id uuid not null references public.inventory_lots(id) on delete restrict,
  supplier_id uuid not null references public.inventory_suppliers(id) on delete restrict,
  quantity integer not null check(quantity between 1 and 1000000),
+ expected_quantity bigint not null check(expected_quantity between 1 and 1000000000),
  credit_reference text not null check(char_length(btrim(credit_reference)) between 1 and 120),
  reason text not null check(char_length(btrim(reason)) between 3 and 500),
  credit_yer numeric(26,6) not null check(credit_yer>0),stock_cost_yer numeric(26,6) not null check(stock_cost_yer>=0),
@@ -30,7 +31,7 @@ begin
  perform pg_advisory_xact_lock(994116);
  select * into prior from overback_private.supplier_returns where id=p_id;
  if found then
-  if prior.actor_id<>actor or prior.receipt_id<>p_receipt or prior.lot_id<>p_lot or prior.quantity<>p_qty or prior.credit_reference<>btrim(p_reference) or prior.reason<>btrim(p_reason) then raise exception 'supplier_return_conflict' using errcode='22023';end if;
+  if prior.actor_id<>actor or prior.receipt_id<>p_receipt or prior.lot_id<>p_lot or prior.quantity<>p_qty or prior.expected_quantity<>p_expected::bigint or prior.credit_reference<>btrim(p_reference) or prior.reason<>btrim(p_reason) then raise exception 'supplier_return_conflict' using errcode='22023';end if;
   return p_id;
  end if;
  if not exists(select 1 from overback_private.accounting_cutover) then raise exception 'accounting_not_enabled' using errcode='22023';end if;
@@ -58,8 +59,8 @@ begin
  elsif credit>cost then entries:=entries||jsonb_build_array(jsonb_build_object('account','5200','debit',0,'credit',credit-cost));end if;
  journal:=overback_private.post_journal('supplier_return',p_id,'مرتجع مشتريات مؤكد من المورد',actor,entries);
  insert into overback_private.finance_subledger_lines(journal_id,line_no,subaccount_id,currency_code,original_amount,rate_id,yer_per_unit,amount_yer) values(journal,1,aid,'YER',credit,null,1,credit);
- insert into overback_private.supplier_returns(id,receipt_id,lot_id,supplier_id,quantity,credit_reference,reason,credit_yer,stock_cost_yer,journal_id,actor_id)
- values(p_id,r.id,l.id,r.supplier_id,p_qty,btrim(p_reference),btrim(p_reason),credit,cost,journal,actor);
+ insert into overback_private.supplier_returns(id,receipt_id,lot_id,supplier_id,quantity,expected_quantity,credit_reference,reason,credit_yer,stock_cost_yer,journal_id,actor_id)
+ values(p_id,r.id,l.id,r.supplier_id,p_qty,p_expected::bigint,btrim(p_reference),btrim(p_reason),credit,cost,journal,actor);
  update public.inventory_lots set quantity=quantity-p_qty where id=l.id;
  update public.inventory_balances set quantity=quantity-p_qty,stock_value_yer=stock_value_yer-cost,updated_at=clock_timestamp() where variant_id=v;
  insert into public.inventory_movements(variant_id,lot_id,receipt_id,kind,quantity_delta,value_delta_yer,reason,actor_id,request_id)

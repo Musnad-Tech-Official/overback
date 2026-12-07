@@ -28,9 +28,9 @@ begin
 end $test$;
 set constraints all immediate;
 reset role;
-do $test$ declare id uuid:=current_setting('qa.supplier_settlement_id')::uuid;cash uuid:=current_setting('qa.cutover_yer')::uuid;begin
+do $test$ declare settlement_id uuid:=current_setting('qa.supplier_settlement_id')::uuid;cash uuid:=current_setting('qa.cutover_yer')::uuid;begin
  if (select balance_yer from overback_private.finance_account_balance(cash))<>current_setting('qa.supplier_cash_before')::numeric-125.25 then raise exception 'cash settlement mismatch';end if;
- if (select count(*) from overback_private.ledger_journals where source_type='supplier_settlement' and source_id=id)<>1 then raise exception 'duplicate journal';end if;
+ if (select count(*) from overback_private.ledger_journals where source_type='supplier_settlement' and source_id=settlement_id)<>1 then raise exception 'duplicate journal';end if;
 end $test$;
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);

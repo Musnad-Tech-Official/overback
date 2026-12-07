@@ -14,6 +14,7 @@ const output='/tmp/overback-dashboard-browser-qa';
 await mkdir(output,{recursive:true});
 let authRequests=0,releaseAuth,authStatus=400,logs='',child,browser;
 let membershipRole='owner';
+const qaPayment={id:'507eb380-0000-4000-8000-000000000077',kind:'wallet',provider:'QA wallet',beneficiary:'QA owner',account_number:'QA-WALLET',currency_code:'YER',region_id:null,instructions:'QA only',active:false,logo_path:'payment-logos/507eb380-0000-4000-8000-000000000078.png'};
 let applicationState='none',applicationSubmissions=0,decisionRequests=0,releaseDecision;
 let holdUser=false,releaseUser,userGate,userRequests=0;
 let holdMetrics=false,releaseMetrics,metricsGate,metricRequests=0;
@@ -40,6 +41,9 @@ const auth=createServer(async(req,res)=>{
   if(url.pathname==='/rest/v1/rpc/overback_staff_application'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw||'{}');if(p.p_action==='list'){json(res,200,applicationState==='pending'?[{user_id:'507eb380-0000-4000-8000-000000000099',full_name:'QA applicant',phone:'777123456',email:'applicant@example.invalid',created_at:'2026-12-07T00:00:00Z',status:'pending'}]:[]);return;}if(p.p_action==='approve'||p.p_action==='reject'){decisionRequests++;await new Promise(resolve=>{releaseDecision=resolve});applicationState=p.p_action==='approve'?'approved':'rejected';json(res,200,{state:applicationState});return;}if(p.p_action==='submit'&&!membershipRole&&applicationState==='none'){applicationSubmissions++;applicationState='pending';}json(res,200,{state:membershipRole?'active':applicationState});return;}
   if(url.pathname==='/rest/v1/rpc/overback_courier_queue'||url.pathname==='/rest/v1/rpc/overback_courier_workspace_queue'){courierRequests++;if(holdCourier)await courierGate;json(res,200,[]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_courier_workspace_summary'){json(res,200,{tasks:'0',delivered:'0',custody:[]});return;}
+  if(req.method==='GET'&&url.pathname==='/rest/v1/payment_destinations'){json(res,200,url.searchParams.has('id')?[qaPayment]:[qaPayment]);return;}
+  if(req.method==='GET'&&url.pathname==='/rest/v1/pricing_regions'){json(res,200,[]);return;}
+  if(req.method==='GET'&&url.pathname==='/rest/v1/currencies'){json(res,200,[{code:'YER',name_ar:'ريال يمني'}]);return;}
   if(req.method==='GET'&&url.pathname==='/rest/v1/catalog_products'){catalogRequests++;if(holdCatalog)await catalogGate;json(res,200,[]);return;}
   if(req.method==='GET'&&url.pathname==='/rest/v1/catalog_categories'){json(res,200,[]);return;}
   if(req.method==='HEAD'&&['/rest/v1/catalog_products','/rest/v1/catalog_categories','/rest/v1/inventory_balances','/rest/v1/inventory_suppliers','/rest/v1/customer_orders'].includes(url.pathname)){
@@ -56,7 +60,7 @@ await listen(auth);
 const reservation=createServer();await listen(reservation);const port=reservation.address().port;
 await new Promise(resolve=>reservation.close(resolve));
 const base='http://127.0.0.1:'+port;
-const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'true',OVERBACK_DISPATCH_TEST_ENABLED:'false',NEXT_TELEMETRY_DISABLED:'1'};
+const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'true',OVERBACK_DISPATCH_TEST_ENABLED:'false',OVERBACK_PAYMENT_LOGOS_ENABLED:'true',NEXT_TELEMETRY_DISABLED:'1'};
 function start(args){return spawn('pnpm',['--filter','@overback/dashboard','exec','next',...args],{env,stdio:['ignore','pipe','pipe'],detached:true});}
 function capture(proc){for(const stream of [proc.stdout,proc.stderr])stream.on('data',chunk=>{logs=(logs+String(chunk)).slice(-200000)});}
 async function until(fn,label,timeout=30000){const end=Date.now()+timeout;while(Date.now()<end){if(await fn())return;await sleep(100)}throw Error(label+' timed out');}
@@ -195,6 +199,20 @@ try{
  assert.ok(await page.getByRole('navigation',{name:'التنقل السريع'}).isVisible());
  console.log('Catalog shell visible before data in '+(Date.now()-navStart)+' ms (local isolated QA)');
  holdCatalog=false;releaseCatalog();await page.getByRole('status',{name:'جارٍ تحميل المحتوى'}).waitFor({state:'hidden'});
+ // Payment logo visibility and saved-path restoration on a real production Next build, isolated mock data only.
+ await page.goto(base+'/payments?new=1',{waitUntil:'domcontentloaded'});
+ const addPayment=page.getByRole('dialog',{name:'إضافة حساب تحويل'});await addPayment.waitFor();
+ await addPayment.getByRole('button',{name:'رفع الشعار',exact:true}).waitFor();
+ assert.equal(await addPayment.locator('input[name=logo_path]').inputValue(),'');
+ assert.equal(await addPayment.locator('input[type=file]').getAttribute('accept'),'image/jpeg,image/png,image/webp');
+ await page.screenshot({path:join(output,'payment-logo-add.png')});
+ await page.goto(base+'/payments?edit='+qaPayment.id,{waitUntil:'domcontentloaded'});
+ const editPayment=page.getByRole('dialog',{name:'تعديل حالة الحساب'});await editPayment.waitFor();
+ await editPayment.getByRole('button',{name:'رفع الشعار',exact:true}).waitFor();
+ assert.equal(await editPayment.locator('input[name=logo_path]').inputValue(),qaPayment.logo_path,'Stored logo path restored');
+ await editPayment.getByRole('button',{name:'إزالة الصورة 1'}).click();
+ assert.equal(await editPayment.locator('input[name=logo_path]').inputValue(),'','Logo remove clears path');
+ await page.screenshot({path:join(output,'payment-logo-edit.png')});
  // Same install identity and role-specific navigation for every authorized staff role.
  await page.setViewportSize({width:390,height:844});
  for(const role of ['admin','accountant','inventory','sales','support','content']){

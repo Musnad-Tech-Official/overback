@@ -160,6 +160,11 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/tests/stage-06i-supplier-returns-rollback.sql \
  -f supabase/proposals/stage-11g-supplier-settlements.sql \
  -f supabase/tests/stage-11g-supplier-settlements-rollback.sql \
+ -f supabase/migrations/20261207202901_stage_06e_purchase_plans.sql \
+ -f supabase/migrations/20261207202904_stage_06f_purchase_plan_receiving.sql \
+ -f supabase/migrations/20261207204605_stage_06g_purchase_plan_close.sql \
+ -f supabase/migrations/20261207204608_stage_06h_purchase_cost_revisions.sql \
+ -f supabase/tests/stage-06-11-purchase-to-settlement-rollback.sql \
  -f supabase/proposals/stage-03c-account-deletion-requests.sql \
  -f supabase/tests/stage-03c-account-deletion-rollback.sql \
  -c 'rollback'

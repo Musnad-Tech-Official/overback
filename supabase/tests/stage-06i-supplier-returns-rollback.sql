@@ -12,6 +12,7 @@ begin
  begin perform public.overback_post_supplier_return(p,r,l,1,'3','QA-CR-STALE','QA stale');raise exception 'stale return accepted';exception when serialization_failure then null;end;
  if public.overback_post_supplier_return(p,r,l,2,'4','QA-CR-1','QA confirmed')<>p or public.overback_post_supplier_return(p,r,l,2,'4','QA-CR-1','QA confirmed')<>p then raise exception 'return replay';end if;
  begin perform public.overback_post_supplier_return(p,r,l,1,'4','QA-CR-1','QA confirmed');raise exception 'conflicting return accepted';exception when invalid_parameter_value then null;end;
+ begin perform public.overback_post_supplier_return(p,r,l,2,'2','QA-CR-1','QA confirmed');raise exception 'different expected quantity accepted';exception when invalid_parameter_value then null;end;
  select quantity into after_qty from public.inventory_balances where variant_id=v;
  if after_qty<>before_qty+2 or (select quantity from public.inventory_lots where id=l)<>2 or (select total_yer from public.purchase_receipts where id=r)<>401 then raise exception 'stock or receipt mismatch';end if;
  if (public.overback_supplier_return_page(r)->'rows'->0->>'credit_yer')::numeric<>200.5 then raise exception 'credit view mismatch';end if;
