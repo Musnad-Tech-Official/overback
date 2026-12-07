@@ -5,7 +5,7 @@ begin
  if not overback_private.order_manager() then raise exception 'manual_order_access_denied' using errcode='42501';end if;
  if not exists(select 1 from public.pricing_regions where id=p_region and active) or not exists(select 1 from public.currencies where code=p_currency and enabled) then raise exception 'currency_unavailable' using errcode='22023';end if;
  return (select coalesce(jsonb_agg(to_jsonb(d) order by d.provider,d.id),'[]'::jsonb) from (
- select d.id,d.kind,d.provider,d.beneficiary,d.account_number,d.currency_code,d.region_id,d.instructions,d.active
+ select d.id,d.kind,d.provider,d.beneficiary,d.account_number,d.currency_code,d.region_id,d.instructions,d.active,d.logo_path
  from public.payment_destinations d join overback_private.finance_destination_links l on l.destination_id=d.id
  join overback_private.finance_subaccounts s on s.id=l.subaccount_id
  where d.active and d.currency_code=p_currency and (d.region_id is null or d.region_id=p_region)

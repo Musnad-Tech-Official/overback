@@ -4,7 +4,12 @@ grant select,insert,update on qa_transfers to authenticated;
 update public.staff_memberships set role='accountant',active=true where user_id='34050000-0000-4000-8000-000000000090';
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
-with d as (insert into public.payment_destinations(kind,provider,beneficiary,account_number,currency_code,active) values('wallet','QA provider','QA merchant','QA-123','YER',true) returning id) insert into qa_transfers(destination_id) select id from d;
+insert into storage.objects(bucket_id,name) values('catalog-media','payment-logos/00000000-0000-4000-8000-000000000001.webp');
+do $logo$ begin
+ begin insert into storage.objects(bucket_id,name) values('catalog-media','payment-logos/bad.svg');raise exception 'unsafe logo allowed';exception when insufficient_privilege then null;end;
+ begin insert into public.payment_destinations(kind,provider,beneficiary,account_number,currency_code,logo_path) values('bank','QA missing','QA merchant','QA-999','YER','payment-logos/00000000-0000-4000-8000-000000000099.webp');raise exception 'missing logo allowed';exception when check_violation then null;end;
+end $logo$;
+with d as (insert into public.payment_destinations(kind,provider,beneficiary,account_number,currency_code,active,logo_path) values('wallet','QA provider','QA merchant','QA-123','YER',true,'payment-logos/00000000-0000-4000-8000-000000000001.webp') returning id) insert into qa_transfers(destination_id) select id from d;
 insert into public.payment_destinations(kind,provider,beneficiary,account_number,currency_code,active) values('bank','QA hidden','QA merchant','QA-456','YER',false);
 reset role;
 set local role anon;
@@ -18,6 +23,8 @@ set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000010","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000011"}',true);
 do $$declare a uuid;q jsonb;r jsonb;h uuid;o uuid;d uuid;lines jsonb:='[{"variant_id":"34050000-0000-4000-8000-000000000030","quantity":2}]';begin
  if (select count(*) from public.payment_destinations)<>1 then raise exception 'destination visibility';end if;
+ begin insert into storage.objects(bucket_id,name) values('catalog-media','payment-logos/00000000-0000-4000-8000-000000000002.webp');raise exception 'customer logo upload allowed';exception when insufficient_privilege then null;end;
+ update public.payment_destinations set logo_path=null;if found then raise exception 'customer logo change';end if;
  select destination_id into strict d from qa_transfers;
  select id into strict a from public.customer_addresses where active;
  q:=public.overback_checkout_quote(a,'YER',lines);
@@ -27,6 +34,7 @@ do $$declare a uuid;q jsonb;r jsonb;h uuid;o uuid;d uuid;lines jsonb:='[{"varian
  if o is distinct from public.overback_place_transfer_order(h,d) then raise exception 'duplicate transfer order';end if;
  begin perform public.overback_place_cod_order(h);raise exception 'payment method changed';exception when invalid_parameter_value then null;end;
  if not exists(select 1 from public.order_transfers where order_id=o and expected_amount=(q->>'total_display')::numeric and status='awaiting_proof') then raise exception 'transfer snapshot missing';end if;
+ if (select destination_snapshot->>'logo_path' from public.order_transfers where order_id=o) is distinct from 'payment-logos/00000000-0000-4000-8000-000000000001.webp' then raise exception 'logo snapshot missing';end if;
  if public.overback_receipt_present(o) then raise exception 'missing receipt reported present';end if;
  begin perform public.overback_submit_transfer(o,'QA-ref');raise exception 'missing receipt accepted';exception when invalid_parameter_value then null;end;
  begin perform public.overback_change_order(o,'cancel');raise exception 'generic transfer cancel';exception when invalid_parameter_value then null;end;

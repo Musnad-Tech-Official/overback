@@ -118,8 +118,11 @@ export async function loadBannerProduct(client:SupabaseClient,productId:string,r
 
 export const transferKeys={own:(userId:string,orderId:string)=>['payments',userId,orderId] as const,destinations:(userId:string,regionId:string,currency:Currency)=>['payments','destinations',userId,regionId,currency] as const};
 export async function loadPaymentDestinations(client:SupabaseClient,regionId:string,currency:Currency,signal:AbortSignal){
- const {data,error}=await client.from('payment_destinations').select('id,kind,provider,beneficiary,account_number,currency_code,region_id,instructions,active').eq('active',true).eq('currency_code',currencySchema.parse(currency)).or('region_id.is.null,region_id.eq.'+idSchema.parse(regionId)).order('provider').limit(100).abortSignal(signal);
- if(error)throw error;return paymentDestinationSchema.array().parse(data??[]);
+ const fields='id,kind,provider,beneficiary,account_number,currency_code,region_id,instructions,active';
+ const query=(columns:string)=>client.from('payment_destinations').select(columns).eq('active',true).eq('currency_code',currencySchema.parse(currency)).or('region_id.is.null,region_id.eq.'+idSchema.parse(regionId)).order('provider').limit(100).abortSignal(signal);
+ let result=await query(fields+',logo_path');
+ if(result.error?.code==='42703')result=await query(fields);
+ if(result.error)throw result.error;return paymentDestinationSchema.array().parse(result.data??[]);
 }
 export async function placeTransferOrder(client:SupabaseClient,holdId:string,destinationId:string){
  const {data,error}=await client.rpc('overback_place_transfer_order',{p_hold:idSchema.parse(holdId),p_destination:idSchema.parse(destinationId)});if(error)throw error;return idSchema.parse(data);

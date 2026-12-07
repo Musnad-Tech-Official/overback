@@ -9,6 +9,7 @@ import {checkoutTestEnabled,nativeTransferTestEnabled} from '../lib/checkout-con
 import {Surface} from './store-layout';
 import {Button,Field,Notice} from './ui';
 import {ReceiptPicker} from './receipt-picker';
+import {PaymentLogo} from './payment-logo';
 const labels={awaiting_proof:'بانتظار الإيصال',submitted:'بانتظار مراجعة التحويل',verified:'تم التحقق من وصول المبلغ',rejected:'مرفوض — راجع الإدارة'} as const;
 export function TransferDetails({userId,orderId}:{userId:string;orderId:string}){
  const qc=useQueryClient(),[reference,setReference]=useState(''),[uploaded,setUploaded]=useState(false),[uploading,setUploading]=useState(false);
@@ -22,7 +23,7 @@ export function TransferDetails({userId,orderId}:{userId:string;orderId:string})
  if(q.isPending)return <Notice>جارٍ تحميل تفاصيل التحويل…</Notice>;
  if(q.isError||!q.data)return <Button label="إعادة تحميل التحويل" variant="secondary" onPress={()=>void q.refetch()}/>;
  const t=q.data,deadline=Date.parse(t.proof_due_at);
- return <Surface><Notice>{labels[t.status]}</Notice>{t.status==='awaiting_proof'&&<>
+ return <Surface><PaymentLogo path={t.destination_snapshot.logo_path} provider={t.destination_snapshot.provider}/><Notice>{labels[t.status]}</Notice>{t.status==='awaiting_proof'&&<>
  <Notice>{'الحساب: '+t.destination_snapshot.provider+'\nالمستفيد: '+t.destination_snapshot.beneficiary+'\nالرقم: '+t.destination_snapshot.account_number+'\nالمبلغ: '+formatCatalogPrice(t.expected_amount,t.currency_code)+'\n'+t.destination_snapshot.instructions+'\nمهلة الإيصال: '+new Date(deadline).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})}</Notice>
  <Notice>هذه نسخة اختبارية؛ لا تحول أموالاً حقيقية. يجب مطابقة المبلغ والعملة مع الطلب.</Notice>
  {allowed?<>{!present&&proof.isPending&&<Notice>جارٍ التحقق من وجود إيصال سابق…</Notice>}
