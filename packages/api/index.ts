@@ -434,3 +434,12 @@ export async function loadPurchasePlanHistory(client:SupabaseClient,plan:string,
  if(data===null)return null;
  const p=purchasePlanHistorySchema.parse(data);return {...p,receipts:p.receipts.slice(0,20),moreReceipts:p.receipts.length>20,revisions:p.revisions.slice(0,20),moreRevisions:p.revisions.length>20};
 }
+
+import {checkoutCouponPreviewSchema,couponPreviewCodeSchema} from '@overback/validation';
+export async function requestCheckoutCouponPreview(client:SupabaseClient,addressId:string,regionId:string,currency:Currency,lines:CartLine[],code:string){
+ const {data,error}=await client.rpc('overback_checkout_coupon_preview',{p_address:idSchema.parse(addressId),p_currency:currencySchema.parse(currency),p_lines:checkoutLinesSchema.parse(lines).map(l=>({variant_id:l.variantId,quantity:l.quantity})),p_code:couponPreviewCodeSchema.parse(code)});
+ if(error)throw error;
+ const result=checkoutCouponPreviewSchema.parse(data);
+ if(result.base_quote.address_id!==addressId||result.base_quote.region_id!==regionId||result.base_quote.currency!==currency)throw Error('quote identity mismatch');
+ return result;
+}

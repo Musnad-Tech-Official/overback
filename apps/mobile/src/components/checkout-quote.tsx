@@ -2,8 +2,8 @@ import {useRef,useState} from 'react';
 import {checkoutTestEnabled} from '../lib/checkout-config';
 import {useCheckoutReadiness} from '../lib/use-checkout-readiness';
 import {useQuery,useMutation,useQueryClient} from '@tanstack/react-query';
-import {checkoutKeys,loadAddresses,saveAddress,requestCheckoutQuote,reserveCheckout,loadActiveCheckout,orderKeys} from '@overback/api';
-import {addressInputSchema} from '@overback/validation';
+import {checkoutKeys,loadAddresses,saveAddress,requestCheckoutQuote,requestCheckoutCouponPreview,reserveCheckout,loadActiveCheckout,orderKeys} from '@overback/api';
+import {addressInputSchema,couponPreviewCodeSchema} from '@overback/validation';
 import {View} from 'react-native';
 import {CheckoutSteps,ChoiceCard,AmountRow} from './commerce-primitives';
 import {useTheme} from '../theme/theme-provider';
@@ -17,6 +17,8 @@ import type {CartLine} from '../lib/cart';
 import type {Currency} from '../state/catalog-state';
 import {Surface,SectionHeading} from './store-layout';
 import {Field,Button,Notice} from './ui';
+const couponPreviewEnabled=process.env.EXPO_PUBLIC_OVERBACK_COUPON_PREVIEW_ENABLED==='true';
+const minorAmount=(value:string,factor:number)=>factor===1?value:value.padStart(3,'0').slice(0,-2)+'.'+value.padStart(3,'0').slice(-2);
 export function CheckoutQuote({regionId,currency,lines}:{regionId:string;currency:Currency;lines:CartLine[]}){
  const user=useAuthStore(s=>s.session?.user.id),queryClient=useQueryClient(),{colors}=useTheme();
  const readiness=useCheckoutReadiness(user);
@@ -26,18 +28,22 @@ export function CheckoutQuote({regionId,currency,lines}:{regionId:string;currenc
  const [recipient,setRecipient]=useState(''),[phone,setPhone]=useState(''),[details,setDetails]=useState(''),[adding,setAdding]=useState(false);
  const addressesQuery=useQuery({queryKey:checkoutKeys.addresses(user,regionId),enabled:!!user,staleTime:0,gcTime:0,queryFn:({signal})=>loadAddresses(getAuthClient(),user!,regionId,signal)});
  const areas=addressesQuery.data?.areas??[],addresses=addressesQuery.data?.addresses??[];
- const key=JSON.stringify([user,regionId,currency,addressId,lines]);
+ const [coupon,setCoupon]=useState('');
+ const code=couponPreviewEnabled?coupon.trim().toUpperCase():'';
+ const validCode=!code||couponPreviewCodeSchema.safeParse(code).success;
+ const key=JSON.stringify([user,regionId,currency,addressId,lines,code]);
  const input=addressInputSchema.safeParse({area_id:areaId,recipient,phone,details});
  const saveMutation=useMutation({mutationFn:async()=>{assertUser();if(!input.success)throw Error('address invalid');await saveAddress(getAuthClient(),input.data)},onSuccess:async()=>{setAdding(false);setRecipient('');setPhone('');setDetails('');setAreaId('');await queryClient.invalidateQueries({queryKey:checkoutKeys.addresses(user,regionId)})},onSettled:()=>{lock.current=false},gcTime:0});
- const quoteMutation=useMutation({mutationFn:async()=>{assertUser();return {key,value:await requestCheckoutQuote(getAuthClient(),addressId,regionId,currency,lines)}},onSettled:()=>{lock.current=false},gcTime:0});
+ const quoteMutation=useMutation({mutationFn:async()=>{assertUser();if(code){const r=await requestCheckoutCouponPreview(getAuthClient(),addressId,regionId,currency,lines,code);assertUser();return {key,value:r.base_quote,preview:r.preview};}return {key,value:await requestCheckoutQuote(getAuthClient(),addressId,regionId,currency,lines),preview:null}},onSettled:()=>{lock.current=false},gcTime:0});
  const hold=useQuery({queryKey:orderKeys.hold(user??''),enabled:!!user&&checkoutTestEnabled,queryFn:({signal})=>loadActiveCheckout(getAuthClient(),signal),staleTime:0,gcTime:0});
  const attempt=useRef<{key:string;id:string}|null>(null);
- const reservation=useMutation({mutationFn:async()=>{assertUser();if(!readiness.enabled||!current||hold.isFetching||hold.isError||hold.data!==null)throw Error('checkout not available');if(attempt.current?.key!==key){const id=globalThis.crypto?.randomUUID?.()??'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const n=Math.floor(Math.random()*16);return (c==='x'?n:(n&3)|8).toString(16)});attempt.current={key,id};}return reserveCheckout(getAuthClient(),attempt.current.id,addressId,currency,lines,current);},onSettled:async()=>{if(user)await queryClient.invalidateQueries({queryKey:orderKeys.hold(user)});await queryClient.invalidateQueries({queryKey:['catalog']});lock.current=false;},gcTime:0});
+ const reservation=useMutation({mutationFn:async()=>{assertUser();if(code||!readiness.enabled||!current||hold.isFetching||hold.isError||hold.data!==null)throw Error('checkout not available');if(attempt.current?.key!==key){const id=globalThis.crypto?.randomUUID?.()??'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const n=Math.floor(Math.random()*16);return (c==='x'?n:(n&3)|8).toString(16)});attempt.current={key,id};}return reserveCheckout(getAuthClient(),attempt.current.id,addressId,currency,lines,current);},onSettled:async()=>{if(user)await queryClient.invalidateQueries({queryKey:orderKeys.hold(user)});await queryClient.invalidateQueries({queryKey:['catalog']});lock.current=false;},gcTime:0});
  const busy=saveMutation.isPending||quoteMutation.isPending||reservation.isPending;
- const error=reservation.isError?'تعذر تأكيد الحجز. حدّث الحالة قبل إعادة المحاولة.':saveMutation.isError?'تعذر حفظ العنوان. تحقق من الاسم والهاتف والتفاصيل.':quoteMutation.isError?'تعذر تأكيد السعر أو الكميات أو التوصيل. حدّث السلة وتحقق من العنوان.':addressesQuery.isError?'تعذر تحميل العناوين ومناطق التوصيل.':'';
+ const error=reservation.isError?'تعذر تأكيد الحجز. حدّث الحالة قبل إعادة المحاولة.':saveMutation.isError?'تعذر حفظ العنوان. تحقق من الاسم والهاتف والتفاصيل.':quoteMutation.isError?(code?'تعذر حساب المعاينة. تحقق من الكوبون والعنوان وتوفر المنتجات.':'تعذر تأكيد السعر أو الكميات أو التوصيل. حدّث السلة وتحقق من العنوان.'):addressesQuery.isError?'تعذر تحميل العناوين ومناطق التوصيل.':'';
  const validAddress=addresses.some(a=>a.id===addressId&&areas.some(x=>x.id===a.area_id));
  const current=validAddress&&!addressesQuery.isError&&!addressesQuery.isFetching&&quoteMutation.isSuccess&&quoteMutation.data?.key===key?quoteMutation.data.value:null;
- const availability=checkoutAvailability(readiness.enabled,!!current);
+ const preview=current?quoteMutation.data?.preview:null;
+ const availability=checkoutAvailability(readiness.enabled&&!code,!!current);
  const run=(fn:()=>void)=>{if(lock.current)return;lock.current=true;fn()};
  if(hold.data)return null; // ActiveCheckout owns the payment step; never present a second checkout form.
  return <Surface>{readiness.enabled&&<CheckoutSteps phase={checkoutPhase(false,!!current)}/>}<SectionHeading title={readiness.enabled?"العنوان والتوصيل":"حساب السعر والتوصيل"}/>
@@ -51,11 +57,12 @@ export function CheckoutQuote({regionId,currency,lines}:{regionId:string;currenc
  <Field label="رقم الهاتف" value={phone} keyboardType="phone-pad" maxLength={16} editable={!busy} onChangeText={setPhone}/>
  <Field label="تفاصيل العنوان" value={details} maxLength={500} editable={!busy} multiline onChangeText={setDetails}/>
  <Button label="حفظ العنوان" busy={busy} disabled={!input.success||!areas.some(a=>a.id===areaId)} onPress={()=>run(()=>{quoteMutation.reset();saveMutation.mutate()})}/></View>}
- <Button label={quoteMutation.isPending?"جارٍ حساب الإجمالي…":current?"تحديث الإجمالي":"حساب الإجمالي والتوصيل"} busy={busy} disabled={!validAddress||addressesQuery.isFetching||adding} onPress={()=>run(()=>{saveMutation.reset();quoteMutation.mutate()})}/>
- {current&&<View style={{borderWidth:1,borderColor:colors.border,borderRadius:14,padding:14,gap:10}}><SectionHeading title="مراجعة المبلغ"/><AmountRow label="المنتجات" value={formatCatalogPrice(current.products_display,currency)}/><AmountRow label="التوصيل" value={formatCatalogPrice(current.delivery_display,currency)}/><AmountRow label="الإجمالي" value={formatCatalogPrice(current.total_display,currency)} total/><AppText style={{color:colors.muted,fontSize:13,textAlign:'right'}}>هذا عرض سعر فقط، لا يحجز المخزون.</AppText></View>}
+ {couponPreviewEnabled&&<View style={{gap:8}}><Field label="رمز كوبون تجريبي (اختياري)" value={coupon} autoCapitalize="characters" autoCorrect={false} maxLength={32} editable={!busy} onChangeText={v=>{setCoupon(v);quoteMutation.reset()}}/><Notice>المعاينة لا تمنح خصماً فعلياً ولا تحجز استخداماً للكوبون. أزل الرمز قبل متابعة شراء بالسعر العادي.</Notice>{!!coupon&&<Button label="إزالة الكوبون التجريبي" variant="secondary" disabled={busy} onPress={()=>{setCoupon('');quoteMutation.reset()}}/>}</View>}
+ <Button label={quoteMutation.isPending?"جارٍ حساب الإجمالي…":current?"تحديث الإجمالي":"حساب الإجمالي والتوصيل"} busy={busy} disabled={!validAddress||!validCode||addressesQuery.isFetching||adding} onPress={()=>run(()=>{saveMutation.reset();quoteMutation.mutate()})}/>
+ {current&&<View style={{borderWidth:1,borderColor:colors.border,borderRadius:14,padding:14,gap:10}}><SectionHeading title="مراجعة المبلغ"/><AmountRow label="المنتجات" value={formatCatalogPrice(current.products_display,currency)}/><AmountRow label="التوصيل" value={formatCatalogPrice(current.delivery_display,currency)}/><AmountRow label="الإجمالي" value={formatCatalogPrice(current.total_display,currency)} total/>{preview&&<><AmountRow label="خصم المنتجات التجريبي" value={formatCatalogPrice(minorAmount(preview.products_discount_display_minor,preview.minor_factor),currency)}/><AmountRow label="خصم التوصيل التجريبي" value={formatCatalogPrice(minorAmount(preview.delivery_discount_display_minor,preview.minor_factor),currency)}/><AmountRow label="الإجمالي الافتراضي بعد الخصم" value={formatCatalogPrice(minorAmount(preview.net_total_display_minor,preview.minor_factor),currency)} total/></>}<AppText style={{color:colors.muted,fontSize:13,textAlign:'right'}}>هذا عرض سعر فقط، لا يحجز المخزون.</AppText></View>}
  </>}
  </>}
- {availability.showReserve&&<Button label="متابعة إلى الدفع" busy={busy} disabled={hold.isFetching||hold.isError||hold.data!==null||adding} onPress={()=>run(()=>reservation.mutate())}/>}
+ {!code&&availability.showReserve&&<Button label="متابعة إلى الدفع" busy={busy} disabled={hold.isFetching||hold.isError||hold.data!==null||adding} onPress={()=>run(()=>reservation.mutate())}/>}
  {checkoutTestEnabled&&hold.isError&&<Button label="إعادة التحقق من الحجز" variant="secondary" disabled={busy} onPress={()=>void hold.refetch()}/>}
  {(readiness.message??availability.message)&&<Notice>{readiness.message??availability.message}</Notice>}{checkoutTestEnabled&&readiness.state==='failed'&&<Button label="إعادة التحقق من توفر الشراء" variant="secondary" onPress={()=>void readiness.refetch()}/>}
  </Surface>;

@@ -260,3 +260,11 @@ export const purchasePlanHistorySchema=z.strictObject({
  receipts:z.strictObject({request_id:idSchema,receipt_id:idSchema,supplier_reference:z.string(),received_at:z.string(),linked_at:z.string(),total_yer:receiptExactMoney,actor_id:idSchema,received_quantity:z.string().regex(/^\d+$/)}).array().max(21),
  revisions:z.strictObject({id:idSchema,version:z.number().int().positive(),variant_id:idSchema,sku:z.string(),name_ar:z.string(),prior_revision:idSchema.nullable(),old_cost:receiptExactMoney,new_cost:receiptExactMoney,note:z.string(),actor_id:idSchema,created_at:z.string()}).array().max(21)
 });
+
+export const couponPreviewCodeSchema=z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9_-]{2,31}$/);
+const couponInteger=z.string().regex(/^\d{1,18}$/);
+export const checkoutCouponPreviewSchema=z.strictObject({
+ base_quote:quoteSchema,preview:z.strictObject({simulation_only:z.literal(true),campaign_id:idSchema,campaign_kind:z.enum(['percentage','fixed_yer','free_delivery']),campaign_amount:couponInteger,currency:currencySchema,minor_factor:z.union([z.literal(1),z.literal(100)]),
+ products_discount_yer:couponInteger,delivery_discount_yer:couponInteger,products_discount_display_minor:couponInteger,delivery_discount_display_minor:couponInteger,net_total_yer:couponInteger,net_total_display_minor:couponInteger,
+ line_discounts:z.strictObject({variant_id:idSchema,discount_yer:couponInteger,discount_display_minor:couponInteger}).array().min(1).max(30)})
+}).refine(v=>v.preview.currency===v.base_quote.currency&&v.preview.minor_factor===(v.base_quote.currency==='YER'?1:100)&&v.preview.line_discounts.length===v.base_quote.lines.length&&new Set(v.preview.line_discounts.map(l=>l.variant_id)).size===v.base_quote.lines.length&&v.base_quote.lines.every(l=>v.preview.line_discounts.some(d=>d.variant_id===l.variant_id)));

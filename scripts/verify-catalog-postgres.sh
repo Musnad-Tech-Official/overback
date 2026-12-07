@@ -59,6 +59,8 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/tests/stage-14b-promotion-allocation-rollback.sql \
  -f supabase/proposals/stage-14c-promotion-capacity-trials.sql \
  -f supabase/tests/stage-14c-promotion-capacity-trials-rollback.sql \
+ -f supabase/proposals/stage-14d-coupon-preview.sql \
+ -f supabase/tests/stage-14d-coupon-preview-rollback.sql \
  -f supabase/tests/catalog-storage-local-bootstrap.sql \
  -f supabase/migrations/20261206004126_stage_15_public_media.sql \
  -f supabase/tests/stage-15-public-media-rollback.sql \
