@@ -49,3 +49,13 @@ test('preview quotation cannot expose reservation even after obtaining a price',
 
 import {checkoutGate} from '../apps/mobile/src/lib/checkout-presentation.ts';
 test('checkout launch requires both deployment permission and confirmed server cutover',()=>{for(const s of ['pending','failed','blocked','ready'])assert.equal(checkoutGate(false,s).enabled,false);for(const s of ['pending','failed','blocked'])assert.equal(checkoutGate(true,s).enabled,false);assert.equal(checkoutGate(true,'ready').enabled,true);});
+
+import {checkoutCouponPreviewSchema,couponPreviewCodeSchema} from '../packages/validation/index.ts';
+test('coupon preview normalizes integer-valued PostgreSQL decimals and verifies exact net and allocation',()=>{
+ const q={region_id:id,address_id:id,currency:'SAR',rate_id:id,yer_per_unit:'125',lines:[{variant_id:id,quantity:2,unit_yer:'12500',unit_display:'100.00'}],products_yer:'25000',delivery_yer:'500',total_yer:'25500',products_display:'200.00',delivery_display:'4.00',total_display:'204.00',reserved:false};
+ const p={simulation_only:true,campaign_id:id,campaign_kind:'percentage',campaign_amount:'10.00',currency:'SAR',minor_factor:100,products_discount_yer:'2500',delivery_discount_yer:'0',products_discount_display_minor:'2000',delivery_discount_display_minor:'0',net_total_yer:'23000',net_total_display_minor:'18400.00',line_discounts:[{variant_id:id,discount_yer:'2500',discount_display_minor:'2000'}]};
+ const r=checkoutCouponPreviewSchema.parse({base_quote:q,preview:p});assert.equal(r.preview.net_total_display_minor,'18400');assert.equal(r.preview.campaign_amount,'10');
+ assert.equal(couponPreviewCodeSchema.parse(' qa-10 '),'QA-10');assert.equal(couponPreviewCodeSchema.safeParse('a!').success,false);
+ for(const patch of [{net_total_display_minor:'18401'},{net_total_display_minor:'18400.01'},{simulation_only:false},{line_discounts:[{variant_id:id,discount_yer:'2501',discount_display_minor:'2000'}]}])assert.equal(checkoutCouponPreviewSchema.safeParse({base_quote:q,preview:{...p,...patch}}).success,false);
+ assert.equal(quoteSchema.safeParse({base_quote:q,preview:p}).success,false);
+});

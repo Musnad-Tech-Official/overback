@@ -262,9 +262,33 @@ export const purchasePlanHistorySchema=z.strictObject({
 });
 
 export const couponPreviewCodeSchema=z.string().trim().toUpperCase().regex(/^[A-Z0-9][A-Z0-9_-]{2,31}$/);
-const couponInteger=z.string().regex(/^\d{1,18}$/);
+const couponInteger=z.string().regex(/^\d{1,18}(?:\.0{1,12})?$/).transform(v=>v.split('.')[0]!);
+function previewMinor(value:string,factor:number):bigint{
+ const [whole,fraction='']=value.split('.');
+ const hundred=BigInt(whole!)*100n+BigInt(fraction.padEnd(2,'0')||'0');
+ if(factor===1&&hundred%100n!==0n)throw Error('invalid YER minor units');
+ return factor===1?hundred/100n:hundred;
+}
 export const checkoutCouponPreviewSchema=z.strictObject({
  base_quote:quoteSchema,preview:z.strictObject({simulation_only:z.literal(true),campaign_id:idSchema,campaign_kind:z.enum(['percentage','fixed_yer','free_delivery']),campaign_amount:couponInteger,currency:currencySchema,minor_factor:z.union([z.literal(1),z.literal(100)]),
  products_discount_yer:couponInteger,delivery_discount_yer:couponInteger,products_discount_display_minor:couponInteger,delivery_discount_display_minor:couponInteger,net_total_yer:couponInteger,net_total_display_minor:couponInteger,
  line_discounts:z.strictObject({variant_id:idSchema,discount_yer:couponInteger,discount_display_minor:couponInteger}).array().min(1).max(30)})
-}).refine(v=>v.preview.currency===v.base_quote.currency&&v.preview.minor_factor===(v.base_quote.currency==='YER'?1:100)&&v.preview.line_discounts.length===v.base_quote.lines.length&&new Set(v.preview.line_discounts.map(l=>l.variant_id)).size===v.base_quote.lines.length&&v.base_quote.lines.every(l=>v.preview.line_discounts.some(d=>d.variant_id===l.variant_id)));
+}).refine(v=>v.preview.currency===v.base_quote.currency&&v.preview.minor_factor===(v.base_quote.currency==='YER'?1:100)&&v.preview.line_discounts.length===v.base_quote.lines.length&&new Set(v.preview.line_discounts.map(l=>l.variant_id)).size===v.base_quote.lines.length&&v.base_quote.lines.every(l=>v.preview.line_discounts.some(d=>d.variant_id===l.variant_id))).refine(v=>{
+ try{
+  const p=v.preview,q=v.base_quote,f=p.minor_factor;
+  const product=previewMinor(q.products_display,f),delivery=previewMinor(q.delivery_display,f);
+  const py=previewMinor(q.products_yer,1),dy=previewMinor(q.delivery_yer,1);
+  const pd=BigInt(p.products_discount_display_minor),dd=BigInt(p.delivery_discount_display_minor),pdy=BigInt(p.products_discount_yer),ddy=BigInt(p.delivery_discount_yer);
+  if(pd>product||dd>delivery||pdy>py||ddy>dy||product+delivery!==previewMinor(q.total_display,f)||py+dy!==previewMinor(q.total_yer,1))return false;
+  if(product+delivery-pd-dd!==BigInt(p.net_total_display_minor)||py+dy-pdy-ddy!==BigInt(p.net_total_yer))return false;
+  let sumY=0n,sumD=0n;
+  for(const l of q.lines){
+   const d=p.line_discounts.find(x=>x.variant_id===l.variant_id);
+   if(!d)return false;
+   const y=BigInt(d.discount_yer),m=BigInt(d.discount_display_minor);
+   if(y>previewMinor(l.unit_yer,1)*BigInt(l.quantity)||m>previewMinor(l.unit_display,f)*BigInt(l.quantity))return false;
+   sumY+=y;sumD+=m;
+  }
+  return sumY===pdy&&sumD===pd;
+ }catch{return false;}
+});
