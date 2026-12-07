@@ -113,6 +113,7 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/proposals/stage-13e-prepaid-cancellation.sql \
  -f supabase/tests/stage-13e-prepaid-cancellation-rollback.sql \
  -f supabase/proposals/stage-13f-partial-returns.sql \
+ -f supabase/proposals/stage-13h-own-partial-returns.sql \
  -f supabase/tests/stage-13f-partial-returns-rollback.sql \
  -f supabase/proposals/stage-13g-pos-returns.sql \
  -f supabase/tests/stage-13g-pos-returns-rollback.sql \

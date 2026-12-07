@@ -161,7 +161,7 @@ end $fn$;
 
 create function overback_private.inspect_partial_return(p_id uuid,p_lots jsonb,p_note text)
 returns text language plpgsql volatile security definer set search_path='' as $fn$
-declare r overback_private.customer_returns%rowtype;x overback_private.return_inspections%rowtype;prior jsonb;
+declare r overback_private.customer_returns%rowtype;existing_inspection overback_private.return_inspections%rowtype;prior jsonb;
  item jsonb;lot uuid;qty integer;seen uuid[]:='{}';normalized jsonb;row record;variant uuid;cost numeric:=0;part numeric;lines jsonb;jid uuid;why text:=btrim(p_note);
 begin
  if not overback_private.inventory_manager() then raise exception 'return_inspection_denied' using errcode='42501';end if;
@@ -175,10 +175,10 @@ begin
  perform overback_private.require_commercial_accounting();
  select * into r from overback_private.customer_returns where id=p_id for update;
  if not found or r.policy_snapshot->>'kind' is distinct from 'partial' then raise exception 'partial_return_unavailable' using errcode='22023';end if;
- select * into x from overback_private.return_inspections where return_id=p_id;
+ select * into existing_inspection from overback_private.return_inspections where return_id=p_id;
  if found then
   select lots into prior from overback_private.partial_return_inspection_payloads where return_id=p_id;
-  if prior is distinct from normalized or x.note is distinct from why then raise exception 'return_inspection_conflict' using errcode='22023';end if;
+  if prior is distinct from normalized or existing_inspection.note is distinct from why then raise exception 'return_inspection_conflict' using errcode='22023';end if;
   return 'received';
  end if;
  if not exists(select 1 from overback_private.return_reviews where return_id=p_id and approved) then raise exception 'return_not_approved' using errcode='22023';end if;
