@@ -6,3 +6,8 @@ export function checkoutPhase(hasHold:boolean,hasQuote:boolean):1|2|3{return has
 export function checkoutAvailability(enabled:boolean,hasQuote:boolean){
  return enabled?{showReserve:hasQuote,message:null}: {showReserve:false,message:hasQuote?'تم حساب الإجمالي. إرسال الطلب غير متاح في هذه النسخة التجريبية، ولم يُحجز المخزون.':'يمكنك حساب السعر ورسوم التوصيل. إرسال الطلب غير متاح في هذه النسخة التجريبية.'};
 }
+
+/** The deployment flag and confirmed server state are both required. Unknown fails closed. */
+export function checkoutGate(flag:boolean,state:'pending'|'failed'|'ready'|'blocked'){
+ return {enabled:flag&&state==='ready',message:!flag?null:state==='pending'?'جارٍ التحقق من توفر الشراء…':state==='failed'?'تعذر التحقق من توفر الشراء. أعد المحاولة.':state==='blocked'?'إرسال الطلبات غير متاح حالياً. يمكنك مراجعة السعر والتوصيل.':null};
+}

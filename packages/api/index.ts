@@ -56,6 +56,12 @@ export async function reserveCheckout(client:SupabaseClient,requestId:string,add
  const {data,error}=await client.rpc('overback_reserve_checkout',{p_request_id:idSchema.parse(requestId),p_address:idSchema.parse(addressId),p_currency:currencySchema.parse(currency),p_lines:checkoutLinesSchema.parse(lines).map(l=>({variant_id:l.variantId,quantity:l.quantity})),p_expected_quote:quote});
  if(error)throw error;return checkoutHoldSchema.parse(data);
 }
+export async function loadCheckoutReadiness(client:SupabaseClient,signal:AbortSignal){
+ const {data,error}=await client.rpc('overback_customer_checkout_ready').abortSignal(signal);
+ if(error)throw error;
+ if(typeof data!=='boolean')throw Error('checkout readiness response invalid');
+ return data;
+}
 export async function loadActiveCheckout(client:SupabaseClient,signal:AbortSignal){
  const {data,error}=await client.rpc('overback_active_checkout').abortSignal(signal);
  if(error)throw error;return data===null?null:checkoutHoldSchema.parse(data);

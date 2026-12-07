@@ -1,4 +1,7 @@
 -- Clean local launch boundary, separate rollback transaction. No old orders or ledger activity.
+set local role anon;
+do $$begin begin perform public.overback_customer_checkout_ready();raise exception 'anonymous checkout status exposed';exception when insufficient_privilege then null;end;end$$;
+reset role;
 reset role;
 insert into auth.users(id,email,email_confirmed_at,is_anonymous) values('11b40000-0000-4000-8000-000000000090','owner-cutover-qa@example.invalid',now(),false);
 insert into auth.sessions(id,user_id) values('11b40000-0000-4000-8000-000000000091','11b40000-0000-4000-8000-000000000090');
@@ -8,6 +11,7 @@ set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000010","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000011"}',true);
 do $$declare a uuid;q jsonb;lines jsonb:='[{"variant_id":"34050000-0000-4000-8000-000000000030","quantity":1}]';begin
  select id into strict a from public.customer_addresses where active;
+ if public.overback_customer_checkout_ready() is distinct from false then raise exception 'pre-cutover checkout incorrectly ready';end if;
  q:=public.overback_checkout_quote(a,'YER',lines);
  begin perform public.overback_reserve_checkout(gen_random_uuid(),a,'YER',lines,q);raise exception 'pre-cutover reserve allowed';exception when invalid_parameter_value then if sqlerrm<>'accounting_not_enabled' then raise;end if;end;
  begin perform public.overback_place_cod_order(gen_random_uuid());raise exception 'pre-cutover order allowed';exception when invalid_parameter_value then if sqlerrm<>'accounting_not_enabled' then raise;end if;end;
@@ -68,6 +72,7 @@ set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000010","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000011"}',true);
 do $$declare a uuid;q jsonb;r jsonb;o uuid;lines jsonb:='[{"variant_id":"34050000-0000-4000-8000-000000000030","quantity":1}]';begin
  select id into strict a from public.customer_addresses where active;
+ if public.overback_customer_checkout_ready() is distinct from true then raise exception 'post-cutover checkout not ready';end if;
  q:=public.overback_checkout_quote(a,'YER',lines);
  r:=public.overback_reserve_checkout(gen_random_uuid(),a,'YER',lines,q);
  o:=public.overback_place_cod_order((r->>'hold_id')::uuid);

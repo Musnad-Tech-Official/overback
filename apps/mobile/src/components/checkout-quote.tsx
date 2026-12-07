@@ -1,5 +1,6 @@
 import {useRef,useState} from 'react';
 import {checkoutTestEnabled} from '../lib/checkout-config';
+import {useCheckoutReadiness} from '../lib/use-checkout-readiness';
 import {useQuery,useMutation,useQueryClient} from '@tanstack/react-query';
 import {checkoutKeys,loadAddresses,saveAddress,requestCheckoutQuote,reserveCheckout,loadActiveCheckout,orderKeys} from '@overback/api';
 import {addressInputSchema} from '@overback/validation';
@@ -18,6 +19,7 @@ import {Surface,SectionHeading} from './store-layout';
 import {Field,Button,Notice} from './ui';
 export function CheckoutQuote({regionId,currency,lines}:{regionId:string;currency:Currency;lines:CartLine[]}){
  const user=useAuthStore(s=>s.session?.user.id),queryClient=useQueryClient(),{colors}=useTheme();
+ const readiness=useCheckoutReadiness(user);
  const lock=useRef(false);
  const assertUser=()=>{if(!user||useAuthStore.getState().session?.user.id!==user)throw Error('session changed');};
  const [areaId,setAreaId]=useState(''),[addressId,setAddressId]=useState('');
@@ -30,15 +32,15 @@ export function CheckoutQuote({regionId,currency,lines}:{regionId:string;currenc
  const quoteMutation=useMutation({mutationFn:async()=>{assertUser();return {key,value:await requestCheckoutQuote(getAuthClient(),addressId,regionId,currency,lines)}},onSettled:()=>{lock.current=false},gcTime:0});
  const hold=useQuery({queryKey:orderKeys.hold(user??''),enabled:!!user&&checkoutTestEnabled,queryFn:({signal})=>loadActiveCheckout(getAuthClient(),signal),staleTime:0,gcTime:0});
  const attempt=useRef<{key:string;id:string}|null>(null);
- const reservation=useMutation({mutationFn:async()=>{assertUser();if(!checkoutTestEnabled||!current||hold.isFetching||hold.isError||hold.data!==null)throw Error('checkout not available');if(attempt.current?.key!==key){const id=globalThis.crypto?.randomUUID?.()??'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const n=Math.floor(Math.random()*16);return (c==='x'?n:(n&3)|8).toString(16)});attempt.current={key,id};}return reserveCheckout(getAuthClient(),attempt.current.id,addressId,currency,lines,current);},onSettled:async()=>{if(user)await queryClient.invalidateQueries({queryKey:orderKeys.hold(user)});await queryClient.invalidateQueries({queryKey:['catalog']});lock.current=false;},gcTime:0});
+ const reservation=useMutation({mutationFn:async()=>{assertUser();if(!readiness.enabled||!current||hold.isFetching||hold.isError||hold.data!==null)throw Error('checkout not available');if(attempt.current?.key!==key){const id=globalThis.crypto?.randomUUID?.()??'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const n=Math.floor(Math.random()*16);return (c==='x'?n:(n&3)|8).toString(16)});attempt.current={key,id};}return reserveCheckout(getAuthClient(),attempt.current.id,addressId,currency,lines,current);},onSettled:async()=>{if(user)await queryClient.invalidateQueries({queryKey:orderKeys.hold(user)});await queryClient.invalidateQueries({queryKey:['catalog']});lock.current=false;},gcTime:0});
  const busy=saveMutation.isPending||quoteMutation.isPending||reservation.isPending;
  const error=reservation.isError?'تعذر تأكيد الحجز. حدّث الحالة قبل إعادة المحاولة.':saveMutation.isError?'تعذر حفظ العنوان. تحقق من الاسم والهاتف والتفاصيل.':quoteMutation.isError?'تعذر تأكيد السعر أو الكميات أو التوصيل. حدّث السلة وتحقق من العنوان.':addressesQuery.isError?'تعذر تحميل العناوين ومناطق التوصيل.':'';
  const validAddress=addresses.some(a=>a.id===addressId&&areas.some(x=>x.id===a.area_id));
  const current=validAddress&&!addressesQuery.isError&&!addressesQuery.isFetching&&quoteMutation.isSuccess&&quoteMutation.data?.key===key?quoteMutation.data.value:null;
- const availability=checkoutAvailability(checkoutTestEnabled,!!current);
+ const availability=checkoutAvailability(readiness.enabled,!!current);
  const run=(fn:()=>void)=>{if(lock.current)return;lock.current=true;fn()};
  if(hold.data)return null; // ActiveCheckout owns the payment step; never present a second checkout form.
- return <Surface>{checkoutTestEnabled&&<CheckoutSteps phase={checkoutPhase(false,!!current)}/>}<SectionHeading title={checkoutTestEnabled?"العنوان والتوصيل":"حساب السعر والتوصيل"}/>
+ return <Surface>{readiness.enabled&&<CheckoutSteps phase={checkoutPhase(false,!!current)}/>}<SectionHeading title={readiness.enabled?"العنوان والتوصيل":"حساب السعر والتوصيل"}/>
  {!!error&&<Notice>{error}</Notice>}
  {addressesQuery.isPending?<><Skeleton style={{height:66}}/><Skeleton style={{height:66}}/></>:addressesQuery.isError?<Button label="تحديث مناطق التوصيل" variant="secondary" disabled={busy} onPress={()=>void addressesQuery.refetch()}/>:<>
  {!areas.length?<Notice>لا توجد مناطق توصيل مفعّلة لهذه المنطقة حالياً.</Notice>:<>
@@ -55,6 +57,6 @@ export function CheckoutQuote({regionId,currency,lines}:{regionId:string;currenc
  </>}
  {availability.showReserve&&<Button label="متابعة إلى الدفع" busy={busy} disabled={hold.isFetching||hold.isError||hold.data!==null||adding} onPress={()=>run(()=>reservation.mutate())}/>}
  {checkoutTestEnabled&&hold.isError&&<Button label="إعادة التحقق من الحجز" variant="secondary" disabled={busy} onPress={()=>void hold.refetch()}/>}
- {availability.message&&<Notice>{availability.message}</Notice>}
+ {(readiness.message??availability.message)&&<Notice>{readiness.message??availability.message}</Notice>}{checkoutTestEnabled&&readiness.state==='failed'&&<Button label="إعادة التحقق من توفر الشراء" variant="secondary" onPress={()=>void readiness.refetch()}/>}
  </Surface>;
 }

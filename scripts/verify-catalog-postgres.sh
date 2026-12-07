@@ -100,6 +100,7 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/migrations/20261206192140_stage_11_accounting_integration.sql \
  -f supabase/proposals/stage-11e-deferred-accounting-permissions.sql \
  -f supabase/tests/stage-11e-deferred-accounting-permissions.sql \
+ -f supabase/proposals/stage-11f-customer-checkout-readiness.sql \
  -f supabase/tests/stage-11d2a-clean-cutover-rollback.sql \
  -f supabase/tests/stage-11d2b-owner-cutover-rollback.sql \
  -f supabase/proposals/stage-12a-pos-cash-sale.sql \

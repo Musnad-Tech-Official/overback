@@ -46,3 +46,6 @@ test('preview quotation cannot expose reservation even after obtaining a price',
  assert.deepEqual(checkoutAvailability(true,false),{showReserve:false,message:null});
  assert.deepEqual(checkoutAvailability(true,true),{showReserve:true,message:null});
 });
+
+import {checkoutGate} from '../apps/mobile/src/lib/checkout-presentation.ts';
+test('checkout launch requires both deployment permission and confirmed server cutover',()=>{for(const s of ['pending','failed','blocked','ready'])assert.equal(checkoutGate(false,s).enabled,false);for(const s of ['pending','failed','blocked'])assert.equal(checkoutGate(true,s).enabled,false);assert.equal(checkoutGate(true,'ready').enabled,true);});
