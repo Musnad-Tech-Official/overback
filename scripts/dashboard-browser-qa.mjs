@@ -14,6 +14,12 @@ const output='/tmp/overback-dashboard-browser-qa';
 await mkdir(output,{recursive:true});
 let authRequests=0,releaseAuth,authStatus=400,logs='',child,browser;
 let membershipRole='owner';
+const fixtureId=n=>'507eb380-0000-4000-8000-'+String(n).padStart(12,'0');
+const deliveredId='a107eb38-0000-4000-8000-000000000001',preparingId='b107eb38-0000-4000-8000-000000000002',variantId=fixtureId(30),addressId=fixtureId(31),regionId=fixtureId(32);
+const qaOrder=(id,status,recipient,phone)=>({id,customer_id:fixtureId(33),status,payment_method:'cash_on_delivery',currency_code:'YER',created_at:'2026-12-07T00:00:00Z',address_snapshot:{address_id:addressId,region_id:regionId,area_id:fixtureId(34),recipient,phone,details:'عنوان الاختبار',area_name:'منطقة الاختبار',region_name:'مدينة الاختبار'},quote:{region_id:regionId,address_id:addressId,currency:'YER',rate_id:null,yer_per_unit:'1',lines:[{variant_id:variantId,quantity:2,unit_yer:'1000',unit_display:'1000'}],products_yer:'2000',delivery_yer:'500',total_yer:'2500',products_display:'2000',delivery_display:'500',total_display:'2500',reserved:false},customer_order_lines:[{variant_id:variantId,product_name:'منتج الاختبار',variant_name:'قياسي',sku:'QA-1',quantity:2}]});
+const qaOrders=[qaOrder(deliveredId,'delivered','عميل المرتجع','777111222'),qaOrder(preparingId,'preparing','عميل التجهيز','777333444')];
+const qaCouriers=Array.from({length:6},(_,i)=>({user_id:fixtureId(40+i),label:'مندوب الاختبار '+(i+1)}));
+let assigned=null,assignmentRequests=0;const orderQueries=[];
 const qaPayment={id:'507eb380-0000-4000-8000-000000000077',kind:'wallet',provider:'QA wallet',beneficiary:'QA owner',account_number:'QA-WALLET',currency_code:'YER',region_id:null,instructions:'QA only',active:false,logo_path:'payment-logos/507eb380-0000-4000-8000-000000000078.png'};
 let applicationState='none',applicationSubmissions=0,decisionRequests=0,releaseDecision;
 let holdUser=false,releaseUser,userGate,userRequests=0;
@@ -35,7 +41,12 @@ const auth=createServer(async(req,res)=>{
   res.writeHead(authStatus,{'Content-Type':'application/json','x-sb-error-code':authStatus===429?'over_request_rate_limit':'invalid_credentials'});
   res.end(JSON.stringify({code:authStatus===429?'over_request_rate_limit':'invalid_credentials',msg:'Local test rejection'}));
  }else if(req.headers.authorization==='Bearer '+qaToken){
+  if(url.pathname==='/rest/v1/rpc/overback_prepare_order'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_order,preparingId);assert.equal(p.p_action,'assign');assert.ok(qaCouriers.some(c=>c.user_id===p.p_courier));assigned=p.p_courier;assignmentRequests++;json(res,200,'preparing');return;}
   if(url.pathname!=='/rest/v1/rpc/overback_staff_application')req.resume();
+  if(req.method==='GET'&&url.pathname==='/rest/v1/customer_orders'){const q=url.searchParams;orderQueries.push(Object.fromEntries(q));let rows=qaOrders.slice();for(const [key,field] of [['address_snapshot->>recipient','recipient'],['address_snapshot->>phone','phone']]){const term=q.get(key);if(term)rows=rows.filter(o=>o.address_snapshot[field].includes(term.replace(/^ilike\./,'').replace(/[%*]/g,'')));}const status=q.get('status');if(status)rows=rows.filter(o=>o.status===status.slice(3));const ids=q.getAll('id');for(const id of ids){if(id.startsWith('eq.'))rows=rows.filter(o=>o.id===id.slice(3));if(id.startsWith('gte.'))rows=rows.filter(o=>o.id>=id.slice(4));if(id.startsWith('lte.'))rows=rows.filter(o=>o.id<=id.slice(4));}json(res,200,rows);return;}
+  if(url.pathname==='/rest/v1/rpc/overback_list_couriers'){json(res,200,qaCouriers);return;}
+  if(url.pathname==='/rest/v1/delivery_assignments'){json(res,200,assigned?[{order_id:preparingId,courier_id:assigned,assigned_at:'2026-12-07T00:00:00Z'}]:[]);return;}
+  if(url.pathname==='/rest/v1/rpc/overback_customer_return_queue'){json(res,200,[]);return;}
   if(url.pathname==='/auth/v1/user'){json(res,200,qaUser);return;}
   if(url.pathname==='/rest/v1/staff_memberships'){userRequests++;if(holdUser)await userGate;json(res,200,membershipRole?[{role:membershipRole,active:true}]:[]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_staff_application'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw||'{}');if(p.p_action==='list'){json(res,200,applicationState==='pending'?[{user_id:'507eb380-0000-4000-8000-000000000099',full_name:'QA applicant',phone:'777123456',email:'applicant@example.invalid',created_at:'2026-12-07T00:00:00Z',status:'pending'}]:[]);return;}if(p.p_action==='approve'||p.p_action==='reject'){decisionRequests++;await new Promise(resolve=>{releaseDecision=resolve});applicationState=p.p_action==='approve'?'approved':'rejected';json(res,200,{state:applicationState});return;}if(p.p_action==='submit'&&!membershipRole&&applicationState==='none'){applicationSubmissions++;applicationState='pending';}json(res,200,{state:membershipRole?'active':applicationState});return;}
@@ -60,7 +71,7 @@ await listen(auth);
 const reservation=createServer();await listen(reservation);const port=reservation.address().port;
 await new Promise(resolve=>reservation.close(resolve));
 const base='http://127.0.0.1:'+port;
-const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'true',OVERBACK_DISPATCH_TEST_ENABLED:'false',OVERBACK_PAYMENT_LOGOS_ENABLED:'true',NEXT_TELEMETRY_DISABLED:'1'};
+const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'true',OVERBACK_DISPATCH_TEST_ENABLED:'false',OVERBACK_PAYMENT_LOGOS_ENABLED:'true',OVERBACK_RETURNS_ENABLED:'true',OVERBACK_PARTIAL_RETURNS_ENABLED:'true',NEXT_TELEMETRY_DISABLED:'1'};
 function start(args){return spawn('pnpm',['--filter','@overback/dashboard','exec','next',...args],{env,stdio:['ignore','pipe','pipe'],detached:true});}
 function capture(proc){for(const stream of [proc.stdout,proc.stderr])stream.on('data',chunk=>{logs=(logs+String(chunk)).slice(-200000)});}
 async function until(fn,label,timeout=30000){const end=Date.now()+timeout;while(Date.now()<end){if(await fn())return;await sleep(100)}throw Error(label+' timed out');}
@@ -213,6 +224,27 @@ try{
  await editPayment.getByRole('button',{name:'إزالة الصورة 1'}).click();
  assert.equal(await editPayment.locator('input[name=logo_path]').inputValue(),'','Logo remove clears path');
  await page.screenshot({path:join(output,'payment-logo-edit.png')});
+ // Experience batch 1: actual built UI on isolated fixture data, no live writes.
+ await page.goto(base+'/orders',{waitUntil:'domcontentloaded'});
+ const search=page.locator('input[name=q]');await search.fill('777111222');await page.getByRole('button',{name:'بحث عن طلب'}).click();
+ await page.getByRole('heading',{name:'طلب '+deliveredId.slice(0,8),exact:true}).waitFor();await until(()=>orderQueries.some(q=>q['address_snapshot->>phone']?.includes('777111222')),'Phone filter');
+ await until(async()=>await page.getByRole('heading',{name:'طلب '+preparingId.slice(0,8),exact:true}).count()===0,'Phone results narrowed');
+ await page.getByRole('heading',{name:'طلب '+deliveredId.slice(0,8),exact:true}).click();
+ await page.getByRole('link',{name:'طلب إرجاع المنتجات'}).click();
+ await page.getByRole('button',{name:'تسجيل طلب الإرجاع'}).waitFor();assert.equal(await page.locator('input[name=order]').getAttribute('type'),'hidden');
+ await page.getByRole('link',{name:'جزء من الطلب'}).click();const amount=page.locator('input[name="variant:'+variantId+'"]');await amount.waitFor();
+ await page.getByRole('button',{name:'زيادة كمية منتج الاختبار — قياسي'}).click();assert.equal(await amount.inputValue(),'1');
+ await page.getByRole('button',{name:'منتج تالف',exact:true}).click();assert.equal(await page.locator('input[name=note]').inputValue(),'منتج تالف');
+ assert.equal(await page.getByRole('button',{name:'تسجيل طلب الإرجاع'}).count(),1);
+ await page.screenshot({path:join(output,'experience-return-partial.png')});
+ await page.getByRole('link',{name:'سياسات الإرجاع'}).click();await page.getByRole('heading',{name:'ضبط سياسة الإرجاع'}).waitFor();assert.equal(await page.locator('input[name=order]').count(),0);
+ await page.goto(base+'/orders?order='+preparingId,{waitUntil:'domcontentloaded'});
+ const picker=page.getByRole('group',{name:'اختيار المندوب'});await picker.waitFor();const courierSearch=picker.getByRole('textbox',{name:'البحث: اختيار المندوب'});await courierSearch.fill('لا يوجد مطابق');await picker.getByRole('status').waitFor();assert.equal(await picker.getByRole('radio').count(),0);
+ await courierSearch.fill('مندوب الاختبار 2');await picker.getByRole('radio',{name:'مندوب الاختبار 2'}).check();
+ const assignment=page.locator('form').filter({has:picker});await assignment.locator('input[name=confirmed]').check();await assignment.getByRole('button',{name:'حفظ التعيين'}).click();
+ await page.getByText('تم تحديث الطلب.',{exact:true}).waitFor();assert.equal(assignmentRequests,1);assert.equal(assigned,qaCouriers[1].user_id);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Experience mobile overflow');
+ await page.screenshot({path:join(output,'experience-courier-picker.png')});
  // Same install identity and role-specific navigation for every authorized staff role.
  await page.setViewportSize({width:390,height:844});
  for(const role of ['admin','accountant','inventory','sales','support','content']){
