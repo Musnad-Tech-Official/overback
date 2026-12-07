@@ -16,7 +16,7 @@ create index staff_applications_queue_idx on overback_private.staff_applications
 
 create function overback_private.staff_application(p_action text,p_name text,p_phone text,p_target uuid,p_role text,p_note text,p_page integer)
 returns jsonb language plpgsql security definer set search_path='' as $fn$
-declare actor uuid:=auth.uid(); a overback_private.staff_applications%rowtype; member public.staff_memberships%rowtype; target_email text; state text;
+declare actor uuid:=auth.uid(); app overback_private.staff_applications%rowtype; member public.staff_memberships%rowtype; target_email text; state text;
 begin
  if actor is null or coalesce(auth.jwt()->>'is_anonymous','false')<>'false' or not exists(
  select 1 from auth.sessions s join auth.users u on u.id=s.user_id
@@ -30,8 +30,8 @@ begin
    if p_name is null or char_length(btrim(p_name)) not between 2 and 100 or p_phone is null or p_phone !~ '^\+?[0-9]{7,15}$' then raise exception 'invalid_staff_application' using errcode='22023';end if;
    insert into overback_private.staff_applications(user_id,full_name,phone) values(actor,btrim(p_name),p_phone) on conflict(user_id) do nothing;
   end if;
-  select * into a from overback_private.staff_applications where user_id=actor;
-  return jsonb_build_object('state',coalesce(a.status,'none'));
+  select * into app from overback_private.staff_applications where user_id=actor;
+  return jsonb_build_object('state',coalesce(app.status,'none'));
  end if;
  if p_action in ('approve','reject') then lock table public.staff_memberships in share row exclusive mode;end if;
  perform 1 from public.staff_memberships where user_id=actor and role='owner' and active for share;
@@ -46,8 +46,8 @@ begin
   )q),'[]'::jsonb);
  end if;
  if p_action is null or p_action not in ('approve','reject') or p_target is null or p_target=actor or p_note is null or char_length(btrim(p_note)) not between 3 and 500 then raise exception 'invalid_staff_application_decision' using errcode='22023';end if;
- select * into a from overback_private.staff_applications where user_id=p_target for update;
- if not found or a.status<>'pending' or exists(select 1 from public.staff_memberships where user_id=p_target) then raise exception 'staff_application_not_pending' using errcode='22023';end if;
+ select * into app from overback_private.staff_applications where user_id=p_target for update;
+ if not found or app.status<>'pending' or exists(select 1 from public.staff_memberships where user_id=p_target) then raise exception 'staff_application_not_pending' using errcode='22023';end if;
  if p_action='approve' then
   if p_role is null or p_role not in ('admin','accountant','inventory','sales','support','content','courier') then raise exception 'invalid_staff_role' using errcode='22023';end if;
   select email into target_email from auth.users where id=p_target and email_confirmed_at is not null and not is_anonymous and (banned_until is null or banned_until<=now()) for share;

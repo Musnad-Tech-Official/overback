@@ -202,3 +202,8 @@ export const productReviewSummarySchema=z.strictObject({count:z.string().regex(/
 
 export const bulkPriceRowSchema=z.strictObject({variant_id:idSchema,expected:wholeYER,price:wholeYER});
 export const bulkPriceInputSchema=z.strictObject({region:idSchema,rows:bulkPriceRowSchema.array().min(1).max(50)}).refine(v=>new Set(v.rows.map(r=>r.variant_id.toLowerCase())).size===v.rows.length);
+
+export const staffApplicationSchema=z.strictObject({name:z.string().trim().min(2).max(100),phone:z.string().regex(/^\+?[0-9]{7,15}$/)});
+export const staffApplicationStateSchema=z.strictObject({state:z.enum(['none','pending','approved','rejected','disabled','active'])});
+export const staffApplicationRowSchema=z.strictObject({user_id:idSchema,full_name:z.string(),phone:z.string(),email:z.string(),created_at:z.string(),status:z.literal('pending')});
+export const staffApplicationDecisionSchema=z.strictObject({target:idSchema,decision:z.enum(['approve','reject']),role:managedRoleSchema,note:z.string().trim().min(3).max(500)});
