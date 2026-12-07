@@ -97,3 +97,16 @@ form{display:grid;gap:14px}label{display:grid;gap:6px}input:not([data-slot=input
 /* Login/recovery action targets: preserve keyboard focus and a comfortable touch area. */
 .auth-page .auth-recover-link{display:inline-flex;min-height:44px;align-items:center;padding-inline:8px;text-decoration:underline;text-underline-offset:3px}
 .auth-page [aria-label="مظهر لوحة الإدارة"] button{min-height:44px}
+
+/* Unified commerce workspace refinement: logical RTL, comfortable touch targets. */
+.admin-overview-intro{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:20px 22px;border:1px solid var(--border);border-radius:16px;background:linear-gradient(115deg,var(--surface),color-mix(in srgb,var(--primary) 5%,var(--surface)))}
+.admin-overview-kicker{font-size:.76rem;color:var(--brand);font-weight:700;display:block;margin-bottom:6px}
+.admin-quick-link{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;min-height:62px;border:1px solid var(--border);border-radius:12px;text-decoration:none;color:var(--ink);transition:background .15s,border-color .15s}
+.admin-quick-link:hover{background:var(--bg);border-color:var(--brand)}.admin-quick-link>span:last-child{color:var(--brand);font-size:1.15rem}
+.admin-metric{padding:16px;gap:10px;border-radius:14px}.admin-metric-value{font-size:clamp(1.45rem,3vw,2rem)}.admin-metric-label{font-size:.85rem}
+.admin-nav .admin-subnav a{min-height:40px;display:flex;align-items:center}
+.admin-content [data-slot=button],.admin-modal [data-slot=button],.admin-header [data-slot=button]{min-height:44px}
+.admin-content .module-tabs a{min-height:44px!important}.admin-theme-select{min-height:44px!important}
+.admin-nav a:focus-visible,.admin-quick-link:focus-visible,.admin-metric:focus-visible,.auth-recover-link:focus-visible{outline:2px solid var(--brand);outline-offset:3px}
+@media(min-width:1250px){.admin-metrics{grid-template-columns:repeat(auto-fit,minmax(164px,1fr))}}
+@media(max-width:640px){.admin-overview-intro{padding:16px;gap:12px}.admin-metric{padding:12px;gap:8px}.admin-metric-label{font-size:.78rem}.admin-overview-intro [data-slot=button]{width:100%}.admin-quick-link{padding:12px}}

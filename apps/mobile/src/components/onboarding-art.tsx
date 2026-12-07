@@ -4,7 +4,7 @@ import {theme,brandMark} from '@overback/theme';
 export type IntroArt='discover'|'browse'|'delivery'|'start';
 const purple='#673DE6',lime='#D6F75B',ink='#201B32',lavender='#C9B5FF';
 function Bag({x=0,y=0,scale=1}:{x?:number;y?:number;scale?:number}){
- return <G transform={`translate(${x} ${y}) scale(${scale})`}><Path d={brandMark.handle} stroke={purple} strokeWidth={10} strokeLinecap="round" fill="none"/><Path d={brandMark.bag} fill={purple}/><Path d={brandMark.check} stroke={lime} strokeWidth={11} strokeLinecap="round" strokeLinejoin="round" fill="none"/></G>;
+ return <G transform={`translate(${x} ${y}) scale(${scale})`}><Path d={brandMark.outline+' '+brandMark.parcel} fill={purple} fillRule="evenodd"/></G>;
 }
 function Spark({x,y}:{x:number;y:number}){return <Path transform={`translate(${x} ${y})`} d="M0 -9 Q2 -2 9 0 Q2 2 0 9 Q-2 2 -9 0 Q-2 -2 0 -9Z" fill={lime}/>;}
 /** Original scalable scenes; no remote resources, no text baked into illustrations. */

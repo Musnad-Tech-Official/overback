@@ -63,6 +63,7 @@ try{
  const errors=[];page.on('pageerror',error=>errors.push(error.message));
  await page.goto(base,{waitUntil:'networkidle'});
  const email=page.locator('input[name=email]'),password=page.locator('input[name=password]');
+ const recoverLink=page.getByRole('link',{name:'نسيت كلمة المرور؟'});assert.ok((await recoverLink.boundingBox()).height>=44,'Recovery target height');
  await email.fill('qa@example.invalid');await password.fill('local-qa-not-a-real-account');
  // Prove client hydration before testing a server action.
  await page.getByRole('button',{name:'إظهار كلمة المرور'}).click();

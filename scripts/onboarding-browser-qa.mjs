@@ -59,6 +59,7 @@ try{
   await button(page,'ابدأ التسوّق');
   await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)??'null')?.state?.completed===true,key);
   await visible(page,'أقسام التسوق');
+  const search=page.getByLabel('البحث',{exact:true});await search.waitFor();assert.ok((await search.boundingBox()).height>=44,'Search touch height');await noOverflow(page);
   await page.goto(base+'/');await visible(page,'أقسام التسوق');assert.equal(await completed(page),true);
   await page.goto(base+'/onboarding-preview');await visible(page,titles[0]);await button(page,'إغلاق المعاينة');
   await visible(page,'معرض المكونات');assert.equal(await completed(page),true);
