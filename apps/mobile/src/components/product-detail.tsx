@@ -1,5 +1,5 @@
 import {useEffect,useRef,useState,type ComponentRef} from 'react';
-import {ActivityIndicator,Image,Modal,Pressable,ScrollView,View,useWindowDimensions} from 'react-native';
+import {ActivityIndicator,Modal,Pressable,ScrollView,View,useWindowDimensions} from 'react-native';
 import {useQuery} from '@tanstack/react-query';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {loadProductDetail,productDetailKeys} from '@overback/api';
@@ -14,10 +14,11 @@ import {Icon} from './icons';
 import {StoreLayout,Surface,IconAction} from './store-layout';
 import {Button,Notice} from './ui';
 import {Accordion} from './accordion';
+import {ProductImage} from './commerce-primitives';
 export function ProductDetail({initial,client,regionName,favorites,onFavorite,onClose,onCart,standalone=false}:{initial:Offer;client:SupabaseClient|null;regionName:string;favorites:string[];onFavorite:(id:string)=>void;onClose:()=>void;onCart:()=>void;standalone?:boolean}){
  const {colors}=useTheme(),{width}=useWindowDimensions();
  const cart=useCartState();
- const [variantId,setVariantId]=useState(initial.variant_id),[imageIndex,setImageIndex]=useState(0),[qty,setQty]=useState(1),[added,setAdded]=useState(false);
+ const [variantId,setVariantId]=useState(initial.variant_id),[imageIndex,setImageIndex]=useState(0),[qty,setQty]=useState(1),[added,setAdded]=useState(false),[preview,setPreview]=useState<string|null>(null);
  const detail=useQuery({queryKey:productDetailKeys.detail(initial.product_id,initial.region_id,initial.currency_code),enabled:!!client,queryFn:({signal})=>loadProductDetail(client!,initial.product_id,initial.region_id,initial.currency_code,signal),staleTime:0});
  const variants=detail.data?.variants??[],selected=variants.find(v=>v.variant_id===variantId);
  const display=selected??initial,images=[...new Set([display.image_url,...(detail.data?.details?.gallery_urls??[])].filter((v):v is string=>!!v))];
@@ -37,10 +38,10 @@ export function ProductDetail({initial,client,regionName,favorites,onFavorite,on
  const screen=<StoreLayout header={header} footer={footer}>
  <View style={{flexDirection:width>=850?'row-reverse':'column',gap:12}}>
  <View style={{flex:1,minWidth:0,gap:8}}>
- <View onLayout={e=>{const w=Math.floor(e.nativeEvent.layout.width);if(w>0)setGalleryWidth(w)}} style={{height:Math.min(Math.max(180,galleryWidth*.66),340),borderRadius:16,backgroundColor:colors.surface,overflow:'hidden'}}>
- {images.length?<ScrollView ref={gallery} horizontal pagingEnabled snapToInterval={galleryWidth} showsHorizontalScrollIndicator={false} style={{direction:'ltr'}} contentContainerStyle={{direction:'ltr'}} scrollEventThrottle={32} onScroll={e=>setImageIndex(Math.max(0,Math.min(images.length-1,Math.round(e.nativeEvent.contentOffset.x/Math.max(1,galleryWidth)))))}>{images.map((url,i)=><View key={url} style={{width:galleryWidth,height:'100%',padding:10}}><Image accessibilityLabel={display.product_name+'، صورة '+(i+1)} source={{uri:url}} resizeMode="contain" style={{width:'100%',height:'100%'}}/></View>)}</ScrollView>:<View style={{flex:1,alignItems:'center',justifyContent:'center'}}><Icon name="package" size={70} color={colors.muted}/></View>}
+ <View onLayout={e=>{const w=Math.floor(e.nativeEvent.layout.width);if(w>0)setGalleryWidth(w)}} style={{height:Math.min(Math.max(200,galleryWidth*.85),440),borderRadius:16,backgroundColor:colors.surface,overflow:'hidden'}}>
+ {images.length?<ScrollView ref={gallery} horizontal pagingEnabled snapToInterval={galleryWidth} showsHorizontalScrollIndicator={false} style={{direction:'ltr'}} contentContainerStyle={{direction:'ltr'}} scrollEventThrottle={32} onScroll={e=>setImageIndex(Math.max(0,Math.min(images.length-1,Math.round(e.nativeEvent.contentOffset.x/Math.max(1,galleryWidth)))))}>{images.map((url,i)=><View key={url} style={{width:galleryWidth,height:'100%',padding:10}}><Pressable accessibilityRole="button" accessibilityLabel={'عرض الصورة '+(i+1)+' بحجم أكبر'} onPress={()=>setPreview(url)} style={{flex:1}}><ProductImage label={display.product_name+'، صورة '+(i+1)} source={{uri:url}}/></Pressable></View>)}</ScrollView>:<View style={{flex:1,alignItems:'center',justifyContent:'center'}}><Icon name="package" size={70} color={colors.muted}/></View>}
  <View style={{position:'absolute',left:10,top:10}}><Pressable accessibilityRole="button" accessibilityLabel={favorites.includes(variantId)?'إزالة من المفضلة':'حفظ في المفضلة'} onPress={()=>onFavorite(variantId)} style={{width:44,height:44,borderRadius:22,backgroundColor:colors.background,alignItems:'center',justifyContent:'center'}}><Icon name="heart" filled={favorites.includes(variantId)} color={favorites.includes(variantId)?colors.danger:colors.text}/></Pressable></View>
- {images.length>1&&<View style={{position:'absolute',bottom:9,left:0,right:0,flexDirection:'row',justifyContent:'center',gap:6}}>{images.map((url,i)=><Pressable key={url} accessibilityRole="button" accessibilityLabel={'صورة '+(i+1)} accessibilityState={{selected:i===imageIndex}} onPress={()=>{setImageIndex(i);gallery.current?.scrollTo({x:i*galleryWidth,animated:true})}} style={{height:32,minWidth:22,alignItems:'center',justifyContent:'center'}}><View style={{width:i===imageIndex?18:7,height:7,borderRadius:4,backgroundColor:i===imageIndex?colors.link:colors.border}}/></Pressable>)}</View>}
+ {images.length>1&&<View style={{position:'absolute',bottom:9,left:0,right:0,flexDirection:'row',justifyContent:'center',gap:6}}>{images.map((url,i)=><Pressable key={url} accessibilityRole="button" accessibilityLabel={'صورة '+(i+1)} accessibilityState={{selected:i===imageIndex}} onPress={()=>{setImageIndex(i);gallery.current?.scrollTo({x:i*galleryWidth,animated:true})}} style={{height:44,minWidth:30,alignItems:'center',justifyContent:'center'}}><View style={{width:i===imageIndex?18:7,height:7,borderRadius:4,backgroundColor:i===imageIndex?colors.link:colors.border}}/></Pressable>)}</View>}
  </View></View>
  <View style={{flex:1,minWidth:0,gap:12}}><Surface>
  {text(display.category_name)}
@@ -50,12 +51,13 @@ export function ProductDetail({initial,client,regionName,favorites,onFavorite,on
  {detail.isPending?<ActivityIndicator color={colors.link}/>:detail.isError?<><Notice>تعذر تحديث تفاصيل المنتج. لا يمكن إضافة الكميات الآن.</Notice><Button label="إعادة المحاولة" variant="secondary" onPress={()=>void detail.refetch()}/></>:!selected?<Notice>هذا المتغير غير متاح في المنطقة الحالية. اختر خياراً متاحاً.</Notice>:null}
  {variants.length>1&&<><AppText style={{color:colors.text,fontWeight:'700',textAlign:'right'}}>الخيارات المتاحة</AppText><View style={{flexDirection:'row-reverse',flexWrap:'wrap',gap:8}}>{variants.map(v=><Chip key={v.variant_id} label={v.variant_name+(v.in_stock?'':' — غير متوفر')} selected={v.variant_id===variantId} onPress={()=>{setVariantId(v.variant_id);setImageIndex(0);setQty(1);setAdded(false)}}/>)}</View></>}
  <View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between'}}><AppText style={{color:colors.text,fontWeight:'700'}}>الكمية</AppText><QuantityStepper value={quantity} max={max} onChange={q=>{setQty(q);setAdded(false)}}/></View>
- {added&&<Notice>أضيفت الكمية إلى السلة.</Notice>}
+ {existing>=MAX_QUANTITY&&<Notice>بلغت الحد الأعلى لهذا المنتج في السلة.</Notice>}{added&&<Notice>أضيفت الكمية إلى السلة.</Notice>}
  </Surface><Accordion title="التوصيل">
  {detail.data?.areas.length? <>{text('مناطق التوصيل المفعلة في '+regionName)}{detail.data.areas.map(a=><View key={a.id} style={{flexDirection:'row-reverse',justifyContent:'space-between',gap:8}}>{text(a.name_ar)}{text(formatCatalogPrice(a.fee_yer,'YER'))}</View>)}{text('تُحدد رسوم الطلب النهائية حسب العنوان والعملة عند إتمام الشراء.')}</>:text(detail.isFetching?'جارٍ التحقق من التوصيل…':'لا توجد مناطق توصيل مؤكدة للعرض حالياً.')}
  </Accordion></View></View>
  <Accordion title="وصف المنتج" initialOpen>{text(display.description||'لم يضف وصف بعد.')}</Accordion>
  <Accordion title="المواصفات">{detail.data?.details?.specifications.length?detail.data.details.specifications.map((s,i)=><View key={i} style={{borderBottomWidth:1,borderColor:colors.border,paddingVertical:8}}>{text(s)}</View>):text('لا توجد مواصفات إضافية منشورة.')}</Accordion>
+ <Modal visible={!!preview} animationType="fade" onRequestClose={()=>setPreview(null)}><StoreLayout header={<View style={{padding:12,flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between'}}><AppText style={{color:colors.text,fontWeight:'700'}}>صورة المنتج</AppText><IconAction icon="close" label="إغلاق الصورة" onPress={()=>setPreview(null)}/></View>}><View style={{height:Math.max(240,Math.min(width,700)),backgroundColor:colors.surface,borderRadius:16,overflow:'hidden'}}><ProductImage source={preview?{uri:preview}:undefined} label={display.product_name}/></View></StoreLayout></Modal>
  </StoreLayout>;
  return standalone?screen:<Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>{screen}</Modal>;
 }

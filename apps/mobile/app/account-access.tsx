@@ -9,7 +9,7 @@ type Mode='signup'|'confirm'|'recover'|'reset';
 const enabled=process.env.EXPO_PUBLIC_EMAIL_OTP_ENABLED==='true';
 const titles:Record<Mode,string>={signup:'إنشاء حساب',confirm:'تأكيد البريد الإلكتروني',recover:'استرداد كلمة المرور',reset:'تعيين كلمة مرور جديدة'};
 export default function AccountAccess(){
- const router=useRouter(),params=useLocalSearchParams<{mode?:string}>();
+ const router=useRouter(),params=useLocalSearchParams<{mode?:string;next?:string}>();
  const [mode,setMode]=useState<Mode>(()=>params.mode==='recover'?'recover':'signup');
  const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[repeat,setRepeat]=useState(''),[code,setCode]=useState('');
  const [busy,setBusy]=useState(false),[message,setMessage]=useState('');
@@ -45,7 +45,7 @@ export default function AccountAccess(){
  }
  const descriptions:Record<Mode,string>={signup:'ابدأ تجربتك في أوفر باك باستخدام بريدك الإلكتروني.',confirm:'أدخل الرمز المرسل إلى بريدك لتأكيد الحساب.',recover:'أدخل بريد حسابك لإرسال رمز الاسترداد.',reset:'أدخل رمز الاسترداد وكلمة المرور الجديدة.'};
  const action=(label:string,onPress:()=>void)=><AuthAction label={label} disabled={busy} onPress={onPress}/>;
- return <AuthLayout title={titles[mode]} description={descriptions[mode]} footer={<AuthAction label="العودة إلى تسجيل الدخول" disabled={busy} onPress={()=>router.replace('/login')}/>}>
+ return <AuthLayout title={titles[mode]} description={descriptions[mode]} footer={<AuthAction label="العودة إلى تسجيل الدخول" disabled={busy} onPress={()=>router.replace({pathname:'/login',params:params.next==='cart'?{next:'cart'}:{}})}/>}>
  {!enabled?<Notice>إنشاء الحسابات والاسترداد غير متاحين حالياً حتى تفعيل خدمة البريد.</Notice>:<>
  <Field label="البريد الإلكتروني" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" editable={!busy} maxLength={254}/>
  {(mode==='confirm'||mode==='reset')&&<Field label="رمز التحقق" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" editable={!busy} maxLength={8}/>}

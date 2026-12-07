@@ -34,3 +34,6 @@ test('route parameters are bounded and validated, not treated as prices or permi
  assert.deepEqual(browseHref(browseParams({q:'هاتف',stock:'1'})),{pathname:'/browse',params:{q:'هاتف',stock:'1',all:'1'}});
  assert.equal(shopId('bad'),null);assert.equal(accountParam('orders'),'orders');assert.equal(accountParam('admin'),'menu');
 });
+
+import {authDestination,checkoutPhase} from '../apps/mobile/src/lib/checkout-presentation.ts';
+test('post-login return target is allowlisted and checkout steps never imply payment',()=>{assert.equal(authDestination('cart'),'/cart');for(const v of [null,undefined,'https://external.invalid','/cart','orders',['cart']])assert.equal(authDestination(v),'/my-shop');assert.equal(checkoutPhase(false,false),1);assert.equal(checkoutPhase(false,true),2);assert.equal(checkoutPhase(true,true),3);});

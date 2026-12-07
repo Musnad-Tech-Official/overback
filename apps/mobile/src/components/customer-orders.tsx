@@ -1,5 +1,8 @@
 import {ledgerMicros,ledgerDisplay} from '@overback/validation';
 import {useState,useRef} from 'react';
+import {View} from 'react-native';
+import {StatusBadge,Skeleton} from './design-primitives';
+import {AmountRow} from './commerce-primitives';
 import {useAuthStore} from '../state/app-state';
 import {loadMyReturnSummaries,requestMyReturn,loadMyFailedRefunds,loadMyPartialOptions,requestMyPartialReturn} from '@overback/api';
 import {TransferDetails} from './transfer-details';
@@ -29,8 +32,8 @@ export function CustomerOrders({userId}:{userId:string}){
  const returnLabels={requested:'بانتظار المراجعة',approved:'بانتظار استلام المنتجات',rejected:'مرفوض',received:'بانتظار استرداد المبلغ',refunded:'تم استرداد المبلغ'};
  const label=(s:string)=><AppText style={{color:colors.text,textAlign:'right'}}>{s}</AppText>;
  return <Surface><SectionHeading title="طلباتي"/>
- {orders.isPending?<Notice>جارٍ تحميل الطلبات…</Notice>:orders.isError?<Notice>تعذر تحميل الطلبات.</Notice>:!orders.data?.rows.length?<Notice>لا توجد طلبات في هذه الصفحة.</Notice>:orders.data.rows.map(o=><Surface key={o.id}>
- {label('طلب '+o.id.slice(0,8)+' · '+orderStatusLabels[o.status])}{label(formatCatalogPrice(o.quote.total_display,o.currency_code)+' — '+(o.payment_method==='cash_on_delivery'?'الدفع عند الاستلام':'تحويل يدوي'))}
+ {orders.isPending?<><Skeleton style={{height:92}}/><Skeleton style={{height:92}}/></>:orders.isError?<><Notice>تعذر تحميل الطلبات.</Notice><Button label="إعادة المحاولة" variant="secondary" onPress={()=>void orders.refetch()}/></>:!orders.data?.rows.length?<Notice>لا توجد طلبات في هذه الصفحة.</Notice>:orders.data.rows.map(o=><Surface key={o.id}>
+ <View style={{flexDirection:'row-reverse',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between',gap:8}}><AppText style={{color:colors.text,fontWeight:'700',fontSize:16}}>طلب {o.id.slice(0,8)}</AppText><StatusBadge label={orderStatusLabels[o.status]} tone={o.status==='delivered'?'success':o.status==='cancelled'||o.status==='delivery_failed'?'danger':'info'}/></View><AmountRow label={o.payment_method==='cash_on_delivery'?'الدفع عند الاستلام':'تحويل يدوي'} value={formatCatalogPrice(o.quote.total_display,o.currency_code)} total/>
  {label(new Date(o.created_at).toLocaleDateString('ar-YE'))}
  {o.customer_order_lines.map(l=><AppText key={l.variant_id} style={{color:colors.muted,textAlign:'right'}}>{l.product_name+' · '+l.variant_name+' × '+l.quantity}</AppText>)}
  {label(o.address_snapshot.area_name+' — '+o.address_snapshot.details)}

@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useState,useRef} from 'react';
 import {Platform,View} from 'react-native';
 import {PaymentLogo} from './payment-logo';
 import {useQuery,useMutation,useQueryClient} from '@tanstack/react-query';
@@ -10,32 +10,38 @@ import {formatCatalogPrice} from '../lib/catalog';
 import {useCartState,hydrateCart} from '../state/cart-state';
 import {Surface,SectionHeading} from './store-layout';
 import {Button,Notice} from './ui';
+import {CheckoutSteps,ChoiceCard,AmountRow} from './commerce-primitives';
+import {ConfirmDialog} from './overlays';
+import {useTheme} from '../theme/theme-provider';
+import {AppText} from '../theme/typography';
 export function ActiveCheckout({userId}:{userId:string}){
- const qc=useQueryClient(),[completed,setCompleted]=useState<string|null>(null),[confirm,setConfirm]=useState(false),[destinationId,setDestinationId]=useState<string|null>(null);
+ const qc=useQueryClient(),[completed,setCompleted]=useState<string|null>(null),[confirm,setConfirm]=useState<string|null>(null),[cancelHold,setCancelHold]=useState<string|null>(null),[destinationId,setDestinationId]=useState<string|null>(null);
+ const {colors}=useTheme(),lock=useRef(false);
+ const run=(fn:()=>void)=>{if(lock.current)return;lock.current=true;fn()};
  const q=useQuery({queryKey:orderKeys.hold(userId),queryFn:({signal})=>loadActiveCheckout(getAuthClient(),signal),staleTime:0,gcTime:0});
  const transferEnabled=checkoutTestEnabled&&(Platform.OS==='web'||nativeTransferTestEnabled);
  const destinations=useQuery({queryKey:transferKeys.destinations(userId,q.data?.quote.region_id??'',q.data?.quote.currency??'YER'),enabled:transferEnabled&&!!q.data,queryFn:({signal})=>loadPaymentDestinations(getAuthClient(),q.data!.quote.region_id,q.data!.quote.currency,signal),staleTime:0,gcTime:0});
  const refresh=async()=>{await Promise.all([qc.invalidateQueries({queryKey:orderKeys.hold(userId)}),qc.invalidateQueries({queryKey:['catalog']}),qc.invalidateQueries({queryKey:orderKeys.own(userId)})]);};
- const release=useMutation({mutationFn:(id:string)=>releaseCheckout(getAuthClient(),id),onSuccess:async()=>{setConfirm(false);await refresh()},gcTime:0});
+ const release=useMutation({mutationFn:(id:string)=>{if(useAuthStore.getState().session?.user.id!==userId)throw Error('session changed');return releaseCheckout(getAuthClient(),id)},onSuccess:async()=>{setConfirm(null);setCancelHold(null);await refresh()},onSettled:()=>{lock.current=false},gcTime:0});
  const place=useMutation({mutationFn:async({h,destination}:{h:NonNullable<typeof q.data>;destination:string|null})=>{if(!checkoutTestEnabled||useAuthStore.getState().session?.user.id!==userId||(destination&&!transferEnabled))throw Error('checkout unavailable');return {id:destination?await placeTransferOrder(getAuthClient(),h.hold_id,destination):await placeCodOrder(getAuthClient(),h.hold_id),lines:h.quote.lines}},onSuccess:async({id,lines})=>{
-  setCompleted(id);setConfirm(false);setDestinationId(null);
+  setCompleted(id);setConfirm(null);setDestinationId(null);
   await hydrateCart();
   if(useAuthStore.getState().session?.user.id===userId){
    for(const line of lines){const state=useCartState.getState();const existing=state.lines.find(l=>l.variantId===line.variant_id);if(existing&&existing.quantity===line.quantity)state.setQuantity(line.variant_id,0);}
   }
   await refresh();
- },gcTime:0});
+ },onSettled:()=>{lock.current=false},gcTime:0});
  const h=q.data,busy=release.isPending||place.isPending,chosen=destinations.data?.find(d=>d.id===destinationId);
  if(q.isPending)return <Notice>جارٍ التحقق من الحجز…</Notice>;
  if(q.isError)return <Surface><Notice>تعذر التحقق من الحجز. أعد المحاولة قبل إنشاء طلب آخر.</Notice><Button label="إعادة المحاولة" variant="secondary" onPress={()=>void q.refetch()}/></Surface>;
  if(!h&&!completed&&!place.isError&&!release.isError)return null;
- return <Surface><SectionHeading title="الحجز والطلب"/>
+ return <Surface>{h&&<CheckoutSteps phase={3}/>}<SectionHeading title="الحجز والطلب"/>
  {completed&&<Notice>تم إنشاء الطلب بنجاح. يمكنك متابعته من طلباتي.</Notice>}
  {place.isError&&<Notice>لم نتأكد من نتيجة إرسال الطلب. حدّث الحجز وراجع طلباتي قبل إعادة الطلب.</Notice>}
  {release.isError&&<Notice>تعذر تأكيد إلغاء الحجز. حدّث الحالة.</Notice>}
- {h&&<><Notice>{'الإجمالي المحجوز: '+formatCatalogPrice(h.quote.total_display,h.quote.currency)+'\nعدد البنود: '+h.quote.lines.length+'\nينتهي الحجز: '+new Date(h.expires_at).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})}</Notice>
- {checkoutTestEnabled&&<>{confirm?<><Notice>{destinationId?'إنشاء طلب تحويل يدوي. ستجد تعليمات التحويل والإيصال في طلباتي. هذه نسخة اختبارية؛ لا تحول أموالاً حقيقية.':'تأكيد طلب دفع عند الاستلام بالقيمة المحجوزة أعلاه؟'}</Notice>{chosen&&<><PaymentLogo path={chosen.logo_path} provider={chosen.provider}/><Notice>{chosen.provider+' · '+chosen.beneficiary+' · '+chosen.currency_code}</Notice></>}<Button label="إرسال الطلب" busy={busy} disabled={!!destinationId&&(!chosen||destinations.isFetching||destinations.isError)} onPress={()=>place.mutate({h,destination:destinationId})}/><Button label="رجوع" variant="secondary" disabled={busy} onPress={()=>{setConfirm(false);setDestinationId(null)}}/></>:<><Button label="الدفع عند الاستلام" disabled={busy||q.isFetching} onPress={()=>{setDestinationId(null);setConfirm(true)}}/>{transferEnabled&&destinations.data?.map(d=><View key={d.id} style={{flexDirection:'row',alignItems:'center',gap:8}}><PaymentLogo path={d.logo_path} provider={d.provider}/><View style={{flex:1}}><Button label={'تحويل يدوي — '+d.provider} variant="secondary" disabled={busy||q.isFetching||destinations.isFetching||destinations.isError} onPress={()=>{setDestinationId(d.id);setConfirm(true)}}/></View></View>)}{transferEnabled&&destinations.isError&&<Button label="تحديث طرق التحويل" variant="secondary" onPress={()=>void destinations.refetch()}/>}</>}</>}
- <Button label="إلغاء الحجز" variant="danger" busy={busy} onPress={()=>release.mutate(h.hold_id)}/></>}
+ {h&&<><View style={{gap:9,padding:14,borderRadius:14,borderWidth:1,borderColor:colors.border}}><AmountRow label="المنتجات" value={formatCatalogPrice(h.quote.products_display,h.quote.currency)}/><AmountRow label="التوصيل" value={formatCatalogPrice(h.quote.delivery_display,h.quote.currency)}/><AmountRow label="الإجمالي المحجوز" value={formatCatalogPrice(h.quote.total_display,h.quote.currency)} total/><AppText style={{color:colors.muted,textAlign:'right',fontSize:13}}>ينتهي الحجز: {new Date(h.expires_at).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})}</AppText></View>
+ {checkoutTestEnabled&&<>{confirm===h.hold_id?<><Notice>{destinationId?'إنشاء طلب تحويل يدوي. ستجد تعليمات التحويل والإيصال في طلباتي. هذه نسخة اختبارية؛ لا تحول أموالاً حقيقية.':'تأكيد طلب دفع عند الاستلام بالقيمة المحجوزة أعلاه؟'}</Notice>{chosen&&<><PaymentLogo path={chosen.logo_path} provider={chosen.provider}/><Notice>{chosen.provider+' · '+chosen.beneficiary+' · '+chosen.currency_code}</Notice></>}<Button label="إرسال الطلب" busy={busy} disabled={q.isFetching||!!destinationId&&(!chosen||destinations.isFetching||destinations.isError)} onPress={()=>run(()=>place.mutate({h,destination:destinationId}))}/><Button label="رجوع" variant="secondary" disabled={busy} onPress={()=>{setConfirm(null);setDestinationId(null)}}/></>:<><SectionHeading title="اختر طريقة الدفع"/><ChoiceCard title="الدفع عند الاستلام" description="ادفع قيمة الطلب عند استلامه" disabled={busy||q.isFetching} onPress={()=>{setDestinationId(null);setConfirm(h.hold_id)}}/>{transferEnabled&&destinations.data?.map(d=><ChoiceCard key={d.id} title={d.provider} description={d.beneficiary+' · '+d.currency_code} leading={<PaymentLogo path={d.logo_path} provider={d.provider}/>} disabled={busy||q.isFetching||destinations.isFetching||destinations.isError} onPress={()=>{setDestinationId(d.id);setConfirm(h.hold_id)}}/>)}{transferEnabled&&destinations.isPending&&<Notice>جارٍ تحميل طرق التحويل…</Notice>}{transferEnabled&&destinations.isSuccess&&!destinations.data?.length&&<Notice>لا توجد حسابات تحويل مفعلة لهذه المنطقة والعملة.</Notice>}{transferEnabled&&destinations.isError&&<Button label="تحديث طرق التحويل" variant="secondary" onPress={()=>void destinations.refetch()}/>}</>}</>}
+ <Button label="إلغاء الحجز" variant="danger" busy={busy} disabled={q.isFetching} onPress={()=>setCancelHold(h.hold_id)}/><ConfirmDialog open={cancelHold===h.hold_id} title="إلغاء الحجز" message="سيتم تحرير الكميات المحجوزة. تبقى المنتجات في السلة." danger confirmLabel="إلغاء الحجز" busy={busy} onClose={()=>setCancelHold(null)} onConfirm={()=>{if(!q.isFetching&&cancelHold===h.hold_id)run(()=>release.mutate(h.hold_id))}}/></>}
  <Button label="تحديث الحجز" variant="secondary" disabled={busy} onPress={()=>void refresh()}/>
  </Surface>;
 }

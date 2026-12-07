@@ -1,5 +1,9 @@
 import {useState} from 'react';
-import {Platform} from 'react-native';
+import {Platform,View} from 'react-native';
+import {useTheme} from '../theme/theme-provider';
+import {AppText} from '../theme/typography';
+import {AmountRow} from './commerce-primitives';
+import {StatusBadge} from './design-primitives';
 import {useQuery,useMutation,useQueryClient} from '@tanstack/react-query';
 import {loadTransfer,submitTransfer,receiptPresent,transferKeys,orderKeys} from '@overback/api';
 import {getAuthClient} from '../lib/auth-client';
@@ -12,7 +16,7 @@ import {ReceiptPicker} from './receipt-picker';
 import {PaymentLogo} from './payment-logo';
 const labels={awaiting_proof:'بانتظار الإيصال',submitted:'بانتظار مراجعة التحويل',verified:'تم التحقق من وصول المبلغ',rejected:'مرفوض — راجع الإدارة'} as const;
 export function TransferDetails({userId,orderId}:{userId:string;orderId:string}){
- const qc=useQueryClient(),[reference,setReference]=useState(''),[uploaded,setUploaded]=useState(false),[uploading,setUploading]=useState(false);
+ const {colors}=useTheme(),qc=useQueryClient(),[reference,setReference]=useState(''),[uploaded,setUploaded]=useState(false),[uploading,setUploading]=useState(false);
  const q=useQuery({queryKey:transferKeys.own(userId,orderId),queryFn:({signal})=>loadTransfer(getAuthClient(),orderId,signal),gcTime:0,staleTime:0});
  const allowed=checkoutTestEnabled&&(Platform.OS==='web'||nativeTransferTestEnabled);
  const proofKey=[...transferKeys.own(userId,orderId),'receipt-present'] as const;
@@ -23,8 +27,8 @@ export function TransferDetails({userId,orderId}:{userId:string;orderId:string})
  if(q.isPending)return <Notice>جارٍ تحميل تفاصيل التحويل…</Notice>;
  if(q.isError||!q.data)return <Button label="إعادة تحميل التحويل" variant="secondary" onPress={()=>void q.refetch()}/>;
  const t=q.data,deadline=Date.parse(t.proof_due_at);
- return <Surface><PaymentLogo path={t.destination_snapshot.logo_path} provider={t.destination_snapshot.provider}/><Notice>{labels[t.status]}</Notice>{t.status==='awaiting_proof'&&<>
- <Notice>{'الحساب: '+t.destination_snapshot.provider+'\nالمستفيد: '+t.destination_snapshot.beneficiary+'\nالرقم: '+t.destination_snapshot.account_number+'\nالمبلغ: '+formatCatalogPrice(t.expected_amount,t.currency_code)+'\n'+t.destination_snapshot.instructions+'\nمهلة الإيصال: '+new Date(deadline).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})}</Notice>
+ return <Surface><View style={{flexDirection:'row-reverse',alignItems:'center',gap:12}}><PaymentLogo path={t.destination_snapshot.logo_path} provider={t.destination_snapshot.provider}/><View style={{flex:1,gap:6}}><AppText style={{color:colors.text,fontSize:16,fontWeight:'700',textAlign:'right'}}>{t.destination_snapshot.provider}</AppText><StatusBadge label={labels[t.status]} tone={t.status==='verified'?'success':t.status==='rejected'?'danger':'warning'}/></View></View>{t.status==='awaiting_proof'&&<>
+ <View style={{gap:10,padding:14,borderRadius:14,borderWidth:1,borderColor:colors.border}}><AmountRow label="المستفيد" value={t.destination_snapshot.beneficiary}/><AppText style={{textAlign:'right',color:colors.muted}}>رقم الحساب</AppText><AppText selectable style={{color:colors.text,fontSize:20,fontWeight:'700',textAlign:'left'}}>{t.destination_snapshot.account_number}</AppText><AmountRow label="المبلغ المطلوب" value={formatCatalogPrice(t.expected_amount,t.currency_code)} total/>{!!t.destination_snapshot.instructions&&<AppText style={{color:colors.muted,textAlign:'right'}}>{t.destination_snapshot.instructions}</AppText>}<AppText style={{color:colors.muted,textAlign:'right',fontSize:13}}>مهلة الإيصال: {new Date(deadline).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})}</AppText></View>
  <Notice>هذه نسخة اختبارية؛ لا تحول أموالاً حقيقية. يجب مطابقة المبلغ والعملة مع الطلب.</Notice>
  {allowed?<>{!present&&proof.isPending&&<Notice>جارٍ التحقق من وجود إيصال سابق…</Notice>}
  {!present&&proof.isError&&<Button label="إعادة التحقق من الإيصال" variant="secondary" disabled={uploading||submit.isPending} onPress={()=>void proof.refetch()}/>}
