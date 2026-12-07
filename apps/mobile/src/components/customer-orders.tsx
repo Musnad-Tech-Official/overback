@@ -15,9 +15,9 @@ import {Surface,SectionHeading} from './store-layout';
 import {Button,Notice,Field} from './ui';
 import {AppText} from '../theme/typography';
 import {useTheme} from '../theme/theme-provider';
-export function CustomerOrders({userId}:{userId:string}){
+export function CustomerOrders({userId,orderId}:{userId:string;orderId?:string}){
  const [page,setPage]=useState(0),[cancelId,setCancelId]=useState<string|null>(null),qc=useQueryClient(),{colors}=useTheme();
- const orders=useQuery({queryKey:[...orderKeys.own(userId),page],queryFn:({signal})=>loadOrders(getAuthClient(),{userId,page},signal),gcTime:0,staleTime:0});
+ const orders=useQuery({queryKey:[...orderKeys.own(userId),page,orderId??null],queryFn:({signal})=>loadOrders(getAuthClient(),{userId,page:orderId?0:page,orderId},signal),gcTime:0,staleTime:0});
  const cancel=useMutation({mutationFn:(id:string)=>changeOrder(getAuthClient(),id,'cancel'),onSuccess:async()=>{setCancelId(null);await Promise.all([qc.invalidateQueries({queryKey:orderKeys.own(userId)}),qc.invalidateQueries({queryKey:['catalog']})]);},gcTime:0});
  const enabled=process.env.EXPO_PUBLIC_OVERBACK_RETURNS_ENABLED==='true';
  const delivered=orders.data?.rows.filter(o=>o.status==='delivered').map(o=>o.id)??[];

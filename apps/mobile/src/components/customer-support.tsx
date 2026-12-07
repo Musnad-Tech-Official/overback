@@ -10,8 +10,8 @@ import {AppText} from '../theme/typography';
 import {Surface,SectionHeading} from './store-layout';
 import {Button,Field,Notice} from './ui';
 const uuid=()=>globalThis.crypto?.randomUUID?.()??'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const n=Math.floor(Math.random()*16);return(c==='x'?n:(n&3)|8).toString(16)});
-export function CustomerSupport({userId}:{userId:string}){
- const {colors}=useTheme(),qc=useQueryClient(),[page,setPage]=useState(0),[selected,setSelected]=useState<string|null>(null),[creating,setCreating]=useState(false),[subject,setSubject]=useState(''),[body,setBody]=useState(''),[reply,setReply]=useState(''),[confirm,setConfirm]=useState(false);
+export function CustomerSupport({userId,ticketId}:{userId:string;ticketId?:string}){
+ const {colors}=useTheme(),qc=useQueryClient(),[page,setPage]=useState(0),[selected,setSelected]=useState<string|null>(ticketId??null),[creating,setCreating]=useState(false),[subject,setSubject]=useState(''),[body,setBody]=useState(''),[reply,setReply]=useState(''),[confirm,setConfirm]=useState(false);
  const attempt=useRef<{key:string;id:string}|null>(null),lock=useRef(false);
  const prefix=['support',userId],assertUser=()=>{if(useAuthStore.getState().session?.user.id!==userId)throw Error('session changed')};
  const list=useQuery({queryKey:[...prefix,'list',page],queryFn:async()=>{assertUser();return loadSupportTickets(getAuthClient(),false,null,page)},gcTime:0,staleTime:0});
