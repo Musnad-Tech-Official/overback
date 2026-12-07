@@ -222,3 +222,10 @@ export const catalogAttributeChoicesSchema=z.strictObject({color:attributeChoice
 
 export const accountDeletionStateSchema=z.strictObject({state:z.enum(['none','staff','requested','reviewing','cancelled']),id:idSchema.nullable(),requested_at:z.string().nullable()}).refine(x=>['none','staff'].includes(x.state)?x.id===null&&x.requested_at===null:x.id!==null&&x.requested_at!==null);
 export const accountDeletionQueueRowSchema=z.strictObject({id:idSchema,user_id:idSchema,state:z.enum(['requested','reviewing']),requested_at:z.string(),email:z.string().nullable(),has_orders:z.boolean(),has_holds:z.boolean(),staff_account:z.boolean()});
+
+export const inventoryMonitorModes=['low','expiry','expired','settings'] as const;
+export const inventoryMonitorModeSchema=z.enum(inventoryMonitorModes);
+const monitorQuantity=z.string().regex(/^(0|[1-9][0-9]{0,9})$/).refine(x=>Number(x)<=1000000000);
+export const reorderSettingSchema=z.strictObject({variant:idSchema,threshold:monitorQuantity.nullable(),expected:monitorQuantity.nullable()});
+export const inventoryMonitorStockSchema=z.strictObject({variant_id:idSchema,sku:z.string(),name_ar:z.string(),product_name:z.string(),physical_quantity:monitorQuantity,reorder_quantity:monitorQuantity.nullable()});
+export const inventoryMonitorLotSchema=z.strictObject({lot_id:idSchema,variant_id:idSchema,sku:z.string(),name_ar:z.string(),product_name:z.string(),lot_code:z.string(),expires_on:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),physical_quantity:monitorQuantity});

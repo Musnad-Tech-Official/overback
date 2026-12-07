@@ -364,3 +364,12 @@ export async function accountDeletionQueue(client:SupabaseClient,actor:string,pa
  const {data,error}=await client.rpc('overback_account_deletion',{p_action:'list',p_expected_actor:idSchema.parse(actor),p_page:page});
  if(error)throw error;const rows=accountDeletionQueueRowSchema.array().max(21).parse(data);return {rows:rows.slice(0,20),more:rows.length>20};
 }
+
+import {inventoryMonitorModeSchema,inventoryMonitorStockSchema,inventoryMonitorLotSchema} from '@overback/validation';
+export async function loadInventoryMonitor(client:SupabaseClient,mode:'low'|'expiry'|'expired'|'settings',page:number,days:number){
+ if(!Number.isInteger(page)||page<0||page>10000||![7,30,60,90].includes(days))throw Error('invalid inventory monitor page');
+ const {data,error}=await client.rpc('overback_inventory_monitor',{p_action:inventoryMonitorModeSchema.parse(mode),p_page:page,p_days:days});if(error)throw error;
+ const stock=mode==='low'||mode==='settings';
+ if(stock){const rows=inventoryMonitorStockSchema.array().max(31).parse(data);return {stock:rows.slice(0,30),lots:[],more:rows.length>30};}
+ const rows=inventoryMonitorLotSchema.array().max(31).parse(data);return {stock:[],lots:rows.slice(0,30),more:rows.length>30};
+}
