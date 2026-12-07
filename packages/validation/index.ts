@@ -208,7 +208,7 @@ export const staffApplicationStateSchema=z.strictObject({state:z.enum(['none','p
 export const staffApplicationRowSchema=z.strictObject({user_id:idSchema,full_name:z.string(),phone:z.string(),email:z.string(),created_at:z.string(),status:z.literal('pending')});
 export const staffApplicationDecisionSchema=z.strictObject({target:idSchema,decision:z.enum(['approve','reject']),role:managedRoleSchema,note:z.string().trim().min(3).max(500)});
 
-export const catalogImportVariantSchema=z.strictObject({name_ar:z.string().trim().min(1).max(120),sku:z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/),barcode:z.string().regex(/^[0-9A-Za-z_-]{1,64}$/).nullable()});
+export const catalogImportVariantSchema=z.strictObject({name_ar:z.string().trim().min(1).max(120),sku:z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/),barcode:z.string().regex(/^[0-9A-Za-z_-]{1,64}$/).nullable(),color_ar:z.string().trim().min(1).max(80).nullable().optional(),size_ar:z.string().trim().min(1).max(80).nullable().optional(),capacity_ar:z.string().trim().min(1).max(80).nullable().optional(),material_ar:z.string().trim().min(1).max(80).nullable().optional()});
 export const catalogImportSchema=z.strictObject({category_id:idSchema,name_ar:z.string().trim().min(1).max(180),description:z.string().max(4000),variants:catalogImportVariantSchema.array().min(1).max(20)}).array().min(1).max(30).refine(rows=>{const vs=rows.flatMap(r=>r.variants),codes=vs.flatMap(v=>v.barcode===null?[]:[v.barcode]);return vs.length<=100&&new Set(vs.map(v=>v.sku)).size===vs.length&&new Set(codes).size===codes.length});
 
 export const variantAttributeFields=['color_ar','size_ar','capacity_ar','material_ar'] as const;
