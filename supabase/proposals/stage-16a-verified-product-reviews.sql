@@ -88,3 +88,32 @@ revoke all on function overback_private.review_moderation_page(text,integer),pub
 grant execute on function overback_private.review_moderation_page(text,integer),public.overback_review_moderation_page(text,integer) to authenticated;
 revoke all on function overback_private.moderate_product_review(uuid,text,text),public.overback_moderate_product_review(uuid,text,text) from public,anon,authenticated;
 grant execute on function overback_private.moderate_product_review(uuid,text,text),public.overback_moderate_product_review(uuid,text,text) to authenticated;
+
+-- Customer-owned options: never accept a client-provided purchase assertion.
+create function overback_private.my_review_options(p_order uuid)
+returns jsonb language plpgsql stable security definer set search_path='' as $fn$
+begin
+ if not overback_private.checkout_customer() then raise exception 'review_access_denied' using errcode='42501';end if;
+ if not exists(select 1 from public.customer_orders o where o.id=p_order and o.customer_id=auth.uid() and o.status='delivered') then raise exception 'review_purchase_required' using errcode='42501';end if;
+ return coalesce((select jsonb_agg(to_jsonb(q) order by q.product_name,q.product_id) from (
+ select distinct p.id as product_id,p.name_ar as product_name,r.status,r.rating
+ from public.customer_order_lines l join public.catalog_variants v on v.id=l.variant_id join public.catalog_products p on p.id=v.product_id
+ left join overback_private.product_reviews r on r.product_id=p.id and r.customer_id=auth.uid()
+ where l.order_id=p_order limit 30
+ )q),'[]'::jsonb);
+end $fn$;
+create function public.overback_my_review_options(p_order uuid)
+returns jsonb language sql stable security invoker set search_path='' as $fn$ select overback_private.my_review_options(p_order) $fn$;
+revoke all on function overback_private.my_review_options(uuid),public.overback_my_review_options(uuid) from public,anon,authenticated;
+grant execute on function overback_private.my_review_options(uuid),public.overback_my_review_options(uuid) to authenticated;
+
+create function overback_private.product_review_summary(p_product uuid)
+returns jsonb language sql stable security definer set search_path='' as $fn$
+ select jsonb_build_object('count',count(*)::text,'average',round(avg(r.rating),1)::text)
+ from overback_private.product_reviews r join public.catalog_products p on p.id=r.product_id join public.catalog_categories c on c.id=p.category_id
+ where r.product_id=p_product and r.status='approved' and p.active and c.active
+$fn$;
+create function public.overback_product_review_summary(p_product uuid)
+returns jsonb language sql stable security invoker set search_path='' as $fn$ select overback_private.product_review_summary(p_product) $fn$;
+revoke all on function overback_private.product_review_summary(uuid),public.overback_product_review_summary(uuid) from public,anon,authenticated;
+grant execute on function overback_private.product_review_summary(uuid),public.overback_product_review_summary(uuid) to anon,authenticated;

@@ -196,3 +196,6 @@ export const reviewSubmissionSchema=z.strictObject({order:idSchema,product:idSch
 export const publishedReviewSchema=z.strictObject({rating:z.number().int().min(1).max(5),body:z.string().max(1000),date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/)});
 export const moderationReviewSchema=z.strictObject({id:idSchema,product_name:z.string(),rating:z.number().int().min(1).max(5),body:z.string().max(1000),status:reviewStatusSchema,created_at:z.string()});
 export const reviewDecisionSchema=z.strictObject({id:idSchema,decision:z.enum(['approved','rejected']),note:z.string().trim().min(3).max(500)});
+
+export const ownReviewOptionSchema=z.strictObject({product_id:idSchema,product_name:z.string(),status:reviewStatusSchema.nullable(),rating:z.number().int().min(1).max(5).nullable()}).refine(v=>(v.status===null)===(v.rating===null));
+export const productReviewSummarySchema=z.strictObject({count:z.string().regex(/^\d{1,20}$/),average:z.string().regex(/^[1-5](\.[0-9])?$/).nullable()}).refine(v=>v.count==='0'?v.average===null:v.average!==null&&Number(v.average)<=5);

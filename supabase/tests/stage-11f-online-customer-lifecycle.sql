@@ -119,7 +119,10 @@ select set_config('qa.review_product',(select product_id::text from public.catal
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000010","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000011"}',true);
 do $declare p uuid:=current_setting('qa.review_product')::uuid;o uuid:=current_setting('qa.online_good')::uuid;r uuid;begin
+ if not exists(select 1 from jsonb_array_elements(public.overback_my_review_options(o)) x where x->>'product_id'=p::text and x->>'status' is null) then raise exception 'missing review option';end if;
  r:=public.overback_submit_product_review(o,p,4,'QA verified review');
+ if not exists(select 1 from jsonb_array_elements(public.overback_my_review_options(o)) x where x->>'product_id'=p::text and x->>'status'='pending') then raise exception 'missing own review status';end if;
+ if public.overback_product_review_summary(p)->>'count'<>'0' then raise exception 'pending review counted';end if;
  if r is distinct from public.overback_submit_product_review(o,p,4,'QA verified review') then raise exception 'review replay mismatch';end if;
  perform set_config('qa.review_id',r::text,true);
  if jsonb_array_length(public.overback_product_review_page(p,0))<>0 then raise exception 'pending review public';end if;
@@ -140,6 +143,7 @@ reset role;
 set local role anon;
 select set_config('request.jwt.claims','{"role":"anon"}',true);
 do $declare result jsonb;begin
+ if public.overback_product_review_summary(current_setting('qa.review_product')::uuid)->>'count'<>'1' or (public.overback_product_review_summary(current_setting('qa.review_product')::uuid)->>'average')::numeric<>4 then raise exception 'review summary mismatch';end if;
  result:=public.overback_product_review_page(current_setting('qa.review_product')::uuid,0);
  if jsonb_array_length(result)<>1 or result->0->>'rating'<>'4' or (result->0) ?| array['customer_id','order_id','id'] then raise exception 'public review privacy or content mismatch';end if;
  begin perform public.overback_review_moderation_page('pending',0);raise exception 'anonymous moderation access';exception when insufficient_privilege then null;end;

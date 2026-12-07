@@ -14,6 +14,7 @@ import {Icon} from './icons';
 import {StoreLayout,Surface,IconAction} from './store-layout';
 import {Button,Notice} from './ui';
 import {Accordion} from './accordion';
+import {ProductReviews} from './product-reviews';
 import {ProductImage} from './commerce-primitives';
 export function ProductDetail({initial,client,regionName,favorites,onFavorite,onClose,onCart,standalone=false}:{initial:Offer;client:SupabaseClient|null;regionName:string;favorites:string[];onFavorite:(id:string)=>void;onClose:()=>void;onCart:()=>void;standalone?:boolean}){
  const {colors}=useTheme(),{width}=useWindowDimensions();
@@ -57,6 +58,7 @@ export function ProductDetail({initial,client,regionName,favorites,onFavorite,on
  </Accordion></View></View>
  <Accordion title="وصف المنتج" initialOpen>{text(display.description||'لم يضف وصف بعد.')}</Accordion>
  <Accordion title="المواصفات">{detail.data?.details?.specifications.length?detail.data.details.specifications.map((s,i)=><View key={i} style={{borderBottomWidth:1,borderColor:colors.border,paddingVertical:8}}>{text(s)}</View>):text('لا توجد مواصفات إضافية منشورة.')}</Accordion>
+ {process.env.EXPO_PUBLIC_OVERBACK_REVIEWS_ENABLED==='true'&&client&&<ProductReviews key={display.product_id} client={client} product={display.product_id}/>}
  <Modal visible={!!preview} animationType="fade" onRequestClose={()=>setPreview(null)}><StoreLayout header={<View style={{padding:12,flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between'}}><AppText style={{color:colors.text,fontWeight:'700'}}>صورة المنتج</AppText><IconAction icon="close" label="إغلاق الصورة" onPress={()=>setPreview(null)}/></View>}><View style={{height:Math.max(240,Math.min(width,700)),backgroundColor:colors.surface,borderRadius:16,overflow:'hidden'}}><ProductImage source={preview?{uri:preview}:undefined} label={display.product_name}/></View></StoreLayout></Modal>
  </StoreLayout>;
  return standalone?screen:<Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>{screen}</Modal>;

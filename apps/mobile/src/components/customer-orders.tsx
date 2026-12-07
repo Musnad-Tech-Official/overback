@@ -5,6 +5,7 @@ import {StatusBadge,Skeleton} from './design-primitives';
 import {AmountRow} from './commerce-primitives';
 import {useAuthStore} from '../state/app-state';
 import {loadMyReturnSummaries,requestMyReturn,loadMyFailedRefunds,loadMyPartialOptions,requestMyPartialReturn} from '@overback/api';
+import {OrderReviews} from './order-reviews';
 import {TransferDetails} from './transfer-details';
 import {useQuery,useMutation,useQueryClient} from '@tanstack/react-query';
 import {loadOrders,changeOrder,orderKeys,orderStatusLabels} from '@overback/api';
@@ -37,6 +38,7 @@ export function CustomerOrders({userId}:{userId:string}){
  {label(new Date(o.created_at).toLocaleDateString('ar-YE'))}
  {o.customer_order_lines.map(l=><AppText key={l.variant_id} style={{color:colors.muted,textAlign:'right'}}>{l.product_name+' · '+l.variant_name+' × '+l.quantity}</AppText>)}
  {label(o.address_snapshot.area_name+' — '+o.address_snapshot.details)}
+ {process.env.EXPO_PUBLIC_OVERBACK_REVIEWS_ENABLED==='true'&&o.status==='delivered'&&<OrderReviews key={userId+':'+o.id} order={o.id} userId={userId}/>}
  {o.payment_method==='manual_transfer'&&<TransferDetails userId={userId} orderId={o.id}/>}
  {failedEnabled&&(o.status==='returned_to_warehouse'||o.status==='cancelled')&&o.payment_method==='manual_transfer'&&<Surface>{failedRefunds.isPending?<Notice>جارٍ تحميل حالة استرداد الحوالة…</Notice>:failedRefunds.isError?<Button label="إعادة تحميل حالة الاسترداد" variant="secondary" onPress={()=>void failedRefunds.refetch()}/>:<Notice>{(()=>{const r=failedRefunds.data?.find(x=>x.order_id===o.id);return r?(r.status==='refunded'?'تم استرداد كامل الحوالة: ':'بانتظار استرداد كامل الحوالة: ')+formatCatalogPrice(r.amount,r.currency_code):'لا توجد حالة استرداد مؤكدة لهذا الطلب.'})()}</Notice>}</Surface>}
  {enabled&&o.status==='delivered'&&<Surface>{returns.isPending?<Notice>جارٍ التحقق من سياسة الإرجاع…</Notice>:returns.isError?<Button label="إعادة تحميل حالة الإرجاع" variant="secondary" onPress={()=>void returns.refetch()}/>:<>{(()=>{const r=returns.data?.find(x=>x.order_id===o.id);if(!r)return <Notice>تعذر التحقق من أهلية الإرجاع.</Notice>;if(r.status)return <><Notice>{'المرتجع: '+returnLabels[r.status]+' — '+formatCatalogPrice(r.refund_amount!,r.currency_code)}</Notice>{r.review_note&&<Notice>{r.review_note}</Notice>}{returnOrder===o.id&&<Button label="تم" variant="secondary" disabled={submitReturn.isPending} onPress={()=>{setReturnOrder(null);setReason('');setUncertain(false)}}/>}</>;if(returnOrder!==o.id)return <>{r.eligible&&<Button label="طلب إرجاع كامل" variant="secondary" disabled={!!returnOrder||submitReturn.isPending||returns.isFetching} onPress={()=>{setMode('full');setReturnOrder(o.id);setReason('');setQuantities({});setUncertain(false)}}/>}{partialEnabled&&<Button label="طلب إرجاع جزئي" variant="secondary" disabled={!!returnOrder||submitReturn.isPending||returns.isFetching} onPress={()=>{setMode('partial');setReturnOrder(o.id);setReason('');setQuantities({});setUncertain(false)}}/>}{!r.eligible&&!partialEnabled&&<Notice>هذا الطلب غير مؤهل للإرجاع الكامل وفق السياسة الحالية.</Notice>}</>;
