@@ -1,3 +1,5 @@
+import {Suspense} from 'react';
+import {ModuleLoading} from '../../components/module-loading';
 import Link from '../../components/ui/pending-link';
 import {redirect} from 'next/navigation';
 import {AdminShell} from '../../components/admin-shell';
@@ -15,6 +17,9 @@ export default async function OrdersPage({searchParams}:{searchParams:Promise<{s
  if(!hasAuthConfig())redirect('/');
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!['owner','admin','sales'].includes(access.role))redirect('/');
+ return <AdminShell title="إدارة الطلبات" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog={access.role!=='sales'} inventory={access.role!=='sales'} orders active="orders"><Suspense key={JSON.stringify(await searchParams)} fallback={<ModuleLoading/>}><ModuleBody client={client} searchParams={searchParams}/></Suspense></AdminShell>;
+}
+async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeof serverAuth>>;searchParams:Parameters<typeof OrdersPage>[0]['searchParams']}){
  const p=await searchParams,s=codOrderStatusSchema.safeParse(p.status),status=s.success?s.data:undefined,page=/^\d{1,5}$/.test(p.page??'')?Math.min(10000,Number(p.page)):0;
  const manualEnabled=process.env.OVERBACK_MANUAL_ORDERS_ENABLED==='true',selected=idSchema.safeParse(p.order);
  let data:Awaited<ReturnType<typeof loadOrders>>|null=null;
@@ -25,7 +30,8 @@ export default async function OrdersPage({searchParams}:{searchParams:Promise<{s
  if(!preparationIds.length)preparationAvailable=true;
  else try{[couriers,assignments]=await Promise.all([listCouriers(client),loadAssignments(client,preparationIds)]);preparationAvailable=true}catch{}
  const href=(n:number)=>'/orders?page='+n+(status?'&status='+status:'')+(selected.success?'&order='+selected.data:'');
- return <AdminShell title="إدارة الطلبات" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog={access.role!=='sales'} inventory={access.role!=='sales'} orders active="orders">
+
+ return <>
  <nav className="module-tabs" aria-label="عمليات الطلبات"><Button asChild variant="outline"><Link href="/orders/pos">نقاط البيع</Link></Button>{process.env.OVERBACK_RETURNS_ENABLED==='true'&&<Button asChild variant="outline"><Link href="/returns">المرتجعات</Link></Button>}{manualEnabled&&<Button asChild><Link href="/orders/manual/new">إنشاء طلب يدوي</Link></Button>}{selected.success&&<Button asChild variant="outline"><Link href="/orders">عرض جميع الطلبات</Link></Button>}</nav>
  <Card className="!gap-3"><form action="/orders" method="get" className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"><label>البحث برقم الطلب الكامل<Input name="order" dir="ltr" defaultValue={selected.success?selected.data:''} placeholder="UUID" maxLength={36} required/></label><Button type="submit" variant="outline">بحث عن طلب</Button></form>{p.order&&!selected.success&&<Notice error>رقم الطلب غير صالح. استخدم المعرف الكامل من تفاصيل الطلب.</Notice>}</Card>
  <nav className="module-tabs" aria-label="حالة الطلب"><Button asChild variant={!status?'default':'outline'}><Link href="/orders">الكل</Link></Button>{Object.entries(orderStatusLabels).map(([value,label])=><Button key={value} asChild variant={status===value?'default':'outline'}><Link href={'/orders?status='+value}>{label}</Link></Button>)}</nav>
@@ -40,5 +46,5 @@ export default async function OrdersPage({searchParams}:{searchParams:Promise<{s
  {o.status==='ready_for_dispatch'&&<Notice>الشحن الفعلي غير مفعّل حتى اكتمال خصم المخزون والتسوية.</Notice>}</>)}
  </div></details></Card>)}
  <div className="operation-pagination">{page>0&&<Button asChild variant="outline"><Link href={href(page-1)}>السابق</Link></Button>}{data?.more&&<Button asChild variant="outline"><Link href={href(page+1)}>التالي</Link></Button>}</div>
- </AdminShell>;
+ </>;
 }

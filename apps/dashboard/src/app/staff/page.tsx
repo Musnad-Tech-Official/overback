@@ -1,3 +1,5 @@
+import {Suspense} from 'react';
+import {ModuleLoading} from '../../components/module-loading';
 import Link from '../../components/ui/pending-link';
 import {AdminShell} from '../../components/admin-shell';
 import {Button} from '../../components/ui/button';
@@ -22,9 +24,13 @@ export default async function StaffPage({searchParams}:{searchParams:Promise<{st
  const client=await serverAuth();
  const access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||access.role!=='owner')redirect('/');
+ return <AdminShell title="إدارة الموظفين" roleLabel={staffRoleLabels[access.role]} owner active="staff"><Suspense key={JSON.stringify(await searchParams)} fallback={<ModuleLoading/>}><ModuleBody client={client} searchParams={searchParams}/></Suspense></AdminShell>;
+}
+async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeof serverAuth>>;searchParams:Parameters<typeof StaffPage>[0]['searchParams']}){
  const directory=await readStaffDirectory(client),{status,new:formMode}=await searchParams;
  const names=new Map(directory?.members.map(m=>[m.user_id,m.email??m.user_id])??[]);
- return <AdminShell title="إدارة الموظفين" roleLabel={staffRoleLabels[access.role]} owner active="staff">
+
+ return <>
  <p>إضافة موظف مسجل ومؤكد أو تعديل دوره وحالته. لا يمكن تعديل عضوية المالك من هذه الصفحة.</p>
  {staffApplicationsEnabled()&&<Button asChild variant="outline"><Link href="/staff/applications">طلبات الانضمام</Link></Button>}
  {typeof status==='string'&&Object.hasOwn(messages,status)&&<Notice error={!["saved","unchanged"].includes(status)}>{messages[status]}</Notice>}
@@ -45,5 +51,5 @@ export default async function StaffPage({searchParams}:{searchParams:Promise<{st
  {directory.audit.map(a=><tr key={a.id}><td dir="ltr">{names.get(a.target_id)??a.target_id}</td><td dir="ltr">{names.get(a.actor_id)??a.actor_id}</td><td>{a.previous_role?staffRoleLabels[a.previous_role]:'جديد'} / {stateLabel(a.previous_active)}</td><td>{staffRoleLabels[a.new_role]} / {stateLabel(a.new_active)}</td><td>{dateLabel(a.created_at)}</td></tr>)}
  </tbody></table></div></>}</Card>
  </>}
- </AdminShell>;
+ </>;
 }

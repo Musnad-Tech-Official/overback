@@ -1,3 +1,5 @@
+import {Suspense} from 'react';
+import {ModuleLoading} from '../../components/module-loading';
 import Link from '../../components/ui/pending-link';
 import {redirect} from 'next/navigation';
 import {AdminShell} from '../../components/admin-shell';
@@ -22,18 +24,23 @@ export default async function ContentPage({searchParams}:{searchParams:Promise<{
  if(!hasAuthConfig())redirect('/');
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!['owner','admin'].includes(access.role))redirect('/');
+ return <AdminShell title="المحتوى التسويقي" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog inventory orders active="content"><Suspense key={JSON.stringify(await searchParams)} fallback={<ModuleLoading/>}><ModuleBody client={client} searchParams={searchParams}/></Suspense></AdminShell>;
+}
+async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeof serverAuth>>;searchParams:Parameters<typeof ContentPage>[0]['searchParams']}){
  const p=await searchParams,page=/^\d{1,5}$/.test(p.page??'')?Math.min(Number(p.page),10000):0,edit=idSchema.safeParse(p.edit);
+ const needForm=p.new==='1'||edit.success,empty={data:[],error:null};
  const [list,products,categories,regions,editing]=await Promise.all([
  client.from('home_banners').select('*').order('sort_order').order('id').range(page*30,page*30+30),
- client.from('catalog_products').select('id,name_ar,active').order('name_ar').limit(1000),
- client.from('catalog_categories').select('id,name_ar,active').order('name_ar').limit(1000),
- client.from('pricing_regions').select('id,name_ar,active').order('name_ar').limit(1000),
+ needForm?client.from('catalog_products').select('id,name_ar,active').order('name_ar').limit(1000):Promise.resolve(empty),
+ needForm?client.from('catalog_categories').select('id,name_ar,active').order('name_ar').limit(1000):Promise.resolve(empty),
+ needForm?client.from('pricing_regions').select('id,name_ar,active').order('name_ar').limit(1000):Promise.resolve(empty),
  edit.success?client.from('home_banners').select('*').eq('id',edit.data).maybeSingle():Promise.resolve({data:null,error:null})]);
  const rows=homeBannerSchema.array().safeParse(list.data??[]),item=homeBannerSchema.safeParse(editing.data),b=item.success?item.data:null;
  const failed=[list,products,categories,regions,editing].some(x=>!!x.error)||!rows.success,formMode=!failed&&(!!b||p.new==='1');
  const selectTarget=(name:string,label:string,options:{id:string;name_ar:string;active:boolean}[],value:string|null|undefined)=><label>{label}<Select name={name} defaultValue={value??''}><option value="">بدون تحديد</option>{options.map(o=><option key={o.id} value={o.id}>{o.name_ar}{!o.active?' (غير نشط)':''}</option>)}</Select></label>;
  const visible=(row:{active:boolean;starts_at:string|null;ends_at:string|null})=>!row.active?'مسودة':row.ends_at&&Date.parse(row.ends_at)<=Date.now()?'منتهي':row.starts_at&&Date.parse(row.starts_at)>Date.now()?'مجدول':'مفعّل';
- return <AdminShell title="المحتوى التسويقي" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog inventory orders active="content">
+
+ return <>
  <div className="flex flex-wrap justify-between items-center gap-3"><div><h2 className="text-2xl font-bold">كاروسيل الرئيسية</h2><p>تحكم في الشرائح وترتيبها ووجهاتها ومواعيد النشر.</p></div>{process.env.OVERBACK_REVIEWS_ENABLED==='true'&&<Button asChild variant="outline"><Link href="/reviews">تقييمات المنتجات</Link></Button>}{process.env.OVERBACK_PROMOTIONS_DRAFTS_ENABLED==='true'&&<Button asChild variant="outline"><Link href="/promotions">العروض والكوبونات</Link></Button>}<Button asChild variant={formMode?'outline':'default'}><Link href={formMode?'/content':'/content?new=1'}>{formMode?'العودة للقائمة':'+ إضافة شريحة'}</Link></Button></div>
  {p.status==='saved'?<Notice>تم حفظ الشريحة.</Notice>:p.status==='invalid'||p.status==='failed'?<Notice error>تعذر الحفظ. تحقق من الروابط والوجهة والتواريخ والصلاحيات.</Notice>:null}
  {failed?<Notice error>تعذر تحميل المحتوى. تحقق من تطبيق ترحيل قاعدة البيانات.</Notice>:<>{formMode&&<RouteDialog title={b?'تعديل الشريحة':'إضافة شريحة'} closeHref={'/content?page='+page}><form action={saveBanner} className="grid gap-4 sm:grid-cols-2"><input type="hidden" name="id" value={b?.id??''}/>
@@ -44,5 +51,5 @@ export default async function ContentPage({searchParams}:{searchParams:Promise<{
  {selectTarget('region_id','المنطقة (فارغ = كل المناطق)',regions.data??[],b?.region_id)}<label>ترتيب الظهور<Input name="sort_order" type="number" min={0} max={100000} required defaultValue={b?.sort_order??0}/></label>
  <label>بداية النشر — توقيت اليمن<Input name="starts_at" type="datetime-local" defaultValue={local(b?.starts_at)}/></label><label>نهاية النشر — توقيت اليمن<Input name="ends_at" type="datetime-local" defaultValue={local(b?.ends_at)}/></label>
  <label>الحالة<Select name="active" defaultValue={String(b?.active??false)}><option value="false">مسودة / إيقاف النشر</option><option value="true">مفعّل</option></Select></label><SubmitButton className="sm:col-span-2">حفظ الشريحة</SubmitButton></form>{b&&<div className="rounded-xl border border-[var(--border)] overflow-hidden max-w-lg"><img src={b.image_url} alt={b.title} className="w-full aspect-[16/7] object-cover" referrerPolicy="no-referrer"/><div className="p-3"><strong>{b.title}</strong><p>{b.subtitle}</p></div></div>}</RouteDialog>}<Card><div className="staff-mobile-records" aria-label="شرائح الرئيسية">{(rows.success?rows.data.slice(0,30):[]).map(row=><article key={row.id} className="staff-mobile-record"><img src={row.image_url} alt="" loading="lazy" referrerPolicy="no-referrer" className="w-full aspect-[16/7] rounded-lg object-cover"/><div className="flex flex-wrap justify-between items-center gap-2"><strong>{row.title}</strong><Badge tone={visible(row)==='مفعّل'?'success':'neutral'}>{visible(row)}</Badge></div><dl><dt>الوجهة</dt><dd>{kinds[row.target_kind]}</dd><dt>الترتيب</dt><dd>{row.sort_order}</dd></dl><Button asChild variant="outline"><Link href={'/content?edit='+row.id}>تعديل الشريحة</Link></Button></article>)}</div><div className="staff-wide-table"><Table label="شرائح الرئيسية"><thead><tr><th>الشريحة</th><th>الوجهة</th><th>الترتيب</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>{(rows.success?rows.data.slice(0,30):[]).map(row=><tr key={row.id}><td><div className="flex items-center gap-3"><img src={row.image_url} alt="" loading="lazy" referrerPolicy="no-referrer" className="w-24 h-12 rounded-lg object-cover"/><strong>{row.title}</strong></div></td><td>{kinds[row.target_kind]}</td><td>{row.sort_order}</td><td><Badge tone={visible(row)==='مفعّل'?'success':'neutral'}>{visible(row)}</Badge></td><td><Button asChild variant="outline"><Link href={'/content?edit='+row.id}>تعديل</Link></Button></td></tr>)}</tbody></Table></div>{rows.success&&!rows.data.length&&<p className="text-center py-8">لا توجد شرائح بعد. أضف أول إعلان.</p>}<div className="flex gap-2">{page>0&&<Button asChild variant="outline"><Link href={'/content?page='+(page-1)}>السابق</Link></Button>}{rows.success&&rows.data.length>30&&<Button asChild variant="outline"><Link href={'/content?page='+(page+1)}>التالي</Link></Button>}</div></Card></>}
- </AdminShell>
+ </>;
 }

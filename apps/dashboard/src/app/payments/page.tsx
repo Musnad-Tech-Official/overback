@@ -1,3 +1,5 @@
+import {Suspense} from 'react';
+import {ModuleLoading} from '../../components/module-loading';
 import Link from '../../components/ui/pending-link';
 import {redirect} from 'next/navigation';
 import {AdminShell} from '../../components/admin-shell';
@@ -18,12 +20,16 @@ export const dynamic='force-dynamic';
 const labels={awaiting_proof:'بانتظار الإيصال',submitted:'بانتظار المراجعة',verified:'تم التحقق',rejected:'مرفوض — لا أموال مستلمة'} as const;
 export default async function Payments({searchParams}:{searchParams:Promise<{tab?:string;new?:string;edit?:string;status?:string;result?:string;page?:string}>}){
  if(!hasAuthConfig())redirect('/');const client=await serverAuth(),access=await resolveStaffAccess(client);if(access.kind!=='allowed'||!['owner','admin','accountant'].includes(access.role))redirect('/');
+ return <AdminShell title="المدفوعات والتحويلات" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog={access.role!=='accountant'} inventory={access.role!=='accountant'} orders={access.role!=='accountant'} payments active="payments"><Suspense key={JSON.stringify(await searchParams)} fallback={<ModuleLoading/>}><ModuleBody client={client} searchParams={searchParams}/></Suspense></AdminShell>;
+}
+async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeof serverAuth>>;searchParams:Parameters<typeof Payments>[0]['searchParams']}){
  const p=await searchParams,review=p.tab==='review',page=/^\d{1,5}$/.test(p.page??'')?Math.min(Number(p.page),10000):0,filter=transferStatusSchema.safeParse(p.status),edit=idSchema.safeParse(p.edit);
- const [accounts,regions,currencies,item]=await Promise.all([client.from('payment_destinations').select('*').order('provider').order('id').range(page*50,page*50+50),client.from('pricing_regions').select('id,name_ar').eq('active',true).order('name_ar'),client.from('currencies').select('code,name_ar').eq('enabled',true),edit.success?client.from('payment_destinations').select('*').eq('id',edit.data).maybeSingle():Promise.resolve({data:null,error:null})]);
+ const needForm=!review&&(p.new==='1'||edit.success),empty={data:[],error:null};
+ const [accounts,regions,currencies,item,queue]=await Promise.all([review?Promise.resolve(empty):client.from('payment_destinations').select('*').order('provider').order('id').range(page*50,page*50+50),needForm?client.from('pricing_regions').select('id,name_ar').eq('active',true).order('name_ar'):Promise.resolve(empty),needForm?client.from('currencies').select('code,name_ar').eq('enabled',true):Promise.resolve(empty),!review&&edit.success?client.from('payment_destinations').select('*').eq('id',edit.data).maybeSingle():Promise.resolve({data:null,error:null}),review?loadTransferQueue(client,page,filter.success?filter.data:undefined).catch(()=>null):Promise.resolve(null)]);
  const parsed=paymentDestinationSchema.array().safeParse(accounts.data??[]),selected=paymentDestinationSchema.safeParse(item.data),d=selected.success?selected.data:null,failed=!!(accounts.error||regions.error||currencies.error||item.error)||!parsed.success;
- let queue:Awaited<ReturnType<typeof loadTransferQueue>>|null=null;if(review)try{queue=await loadTransferQueue(client,page,filter.success?filter.data:undefined)}catch{}
  const href=(n:number)=>'/payments?'+(review?'tab=review&':'')+'page='+n+(review&&filter.success?'&status='+filter.data:'');
- return <AdminShell title="المدفوعات والتحويلات" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog={access.role!=='accountant'} inventory={access.role!=='accountant'} orders={access.role!=='accountant'} payments active="payments">
+
+ return <>
  <nav className="module-tabs">{process.env.OVERBACK_RETURNS_ENABLED==='true'&&<Button asChild variant="outline"><Link href="/returns">المرتجعات والاسترداد</Link></Button>}{process.env.OVERBACK_FAILED_PREPAID_REFUNDS_ENABLED==='true'&&<Button asChild variant="outline"><Link href="/payments/failed-refunds">استرداد الطلبات غير المسلمة</Link></Button>}<Button asChild variant="outline"><Link href="/payments/accounts">الحسابات المالية</Link></Button><Button asChild variant="outline"><Link href="/payments/trial-balance">ميزان المراجعة</Link></Button><Button asChild variant="outline"><Link href="/payments/collections">تحصيل المندوبين</Link></Button><Button asChild variant={!review?'default':'outline'}><Link href="/payments">حسابات التحويل</Link></Button><Button asChild variant={review?'default':'outline'}><Link href="/payments?tab=review">مراجعة التحويلات</Link></Button></nav>
  {p.result==='saved'?<Notice>تم حفظ العملية.</Notice>:p.result==='failed'||p.result==='invalid'?<Notice error>تعذر حفظ العملية. تحقق من المدخلات والحالة والصلاحيات.</Notice>:null}
  {review?<><nav className="module-tabs"><Button asChild variant={!filter.success?'default':'outline'}><Link href="/payments?tab=review">الكل</Link></Button>{Object.entries(labels).map(([v,label])=><Button key={v} asChild variant={p.status===v?'default':'outline'}><Link href={'/payments?tab=review&status='+v}>{label}</Link></Button>)}</nav>
@@ -42,5 +48,5 @@ export default async function Payments({searchParams}:{searchParams:Promise<{tab
  {parsed.success&&!parsed.data.length&&<Card>لم تُضف حسابات تحويل بعد.</Card>}
  {parsed.success&&parsed.data.slice(0,50).map(a=><Card key={a.id}><div className="flex justify-between items-start gap-2"><div>{a.logo_path&&<img src={client.storage.from('catalog-media').getPublicUrl(a.logo_path).data.publicUrl} alt={'شعار '+a.provider} width={56} height={56} className="size-14 rounded-lg bg-white object-contain p-1"/>}<h3 className="font-bold">{a.provider} — {a.kind==='bank'?'بنك':'محفظة'}</h3><p>{a.beneficiary}</p><p><bdi>{a.account_number}</bdi> · {a.currency_code}</p><p>{a.active?'نشط':'غير نشط'} · {a.region_id?(regions.data??[]).find(r=>r.id===a.region_id)?.name_ar??'منطقة محددة':'كل المناطق'}</p></div><Button asChild variant="outline"><Link href={href(page)+'&edit='+a.id}>تعديل</Link></Button></div></Card>)}</>}
  <div className="flex gap-2">{page>0&&<Button asChild variant="outline"><Link href={href(page-1)}>السابق</Link></Button>}{(review?queue?.more:parsed.success&&parsed.data.length>50)&&<Button asChild variant="outline"><Link href={href(page+1)}>التالي</Link></Button>}</div>
- </AdminShell>
+ </>;
 }
