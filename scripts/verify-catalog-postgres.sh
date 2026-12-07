@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
+node scripts/test-barcode-label.mjs
 # Strictly local CI only. Never use a project/database URL from the environment.
 export PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGDATABASE=overback_qa PGPASSWORD=overback_local_qa
 if ! command -v psql >/dev/null; then
