@@ -292,3 +292,10 @@ export const checkoutCouponPreviewSchema=z.strictObject({
   return sumY===pdy&&sumD===pd;
  }catch{return false;}
 });
+
+export const supportStateSchema=z.enum(['open','closed']);
+export const supportBodySchema=z.string().trim().min(3).max(2000);
+export const supportOpenSchema=z.strictObject({id:idSchema,subject:z.string().trim().min(3).max(120),body:supportBodySchema,orderId:idSchema.nullable()});
+export const supportReplySchema=z.strictObject({ticket:idSchema,id:idSchema,body:supportBodySchema});
+export const supportTicketSchema=z.strictObject({id:idSchema,order_id:idSchema.nullable(),subject:z.string(),state:supportStateSchema,created_at:z.string(),updated_at:z.string()});
+export const supportThreadSchema=supportTicketSchema.extend({messages:z.strictObject({id:idSchema,sender:z.enum(['customer','staff']),body:z.string(),created_at:z.string()}).array().max(100)});

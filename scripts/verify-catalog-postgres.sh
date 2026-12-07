@@ -65,6 +65,8 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/tests/stage-14e-discounted-order-pricing-rollback.sql \
  -f supabase/proposals/stage-14f-coupon-hold-contract.sql \
  -f supabase/tests/stage-14f-coupon-hold-contract-rollback.sql \
+ -f supabase/proposals/stage-16c-support-tickets.sql \
+ -f supabase/tests/stage-16c-support-tickets-rollback.sql \
  -f supabase/tests/catalog-storage-local-bootstrap.sql \
  -f supabase/migrations/20261206004126_stage_15_public_media.sql \
  -f supabase/tests/stage-15-public-media-rollback.sql \

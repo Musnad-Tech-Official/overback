@@ -443,3 +443,21 @@ export async function requestCheckoutCouponPreview(client:SupabaseClient,address
  if(result.base_quote.address_id!==addressId||result.base_quote.region_id!==regionId||result.base_quote.currency!==currency)throw Error('quote identity mismatch');
  return result;
 }
+
+import {supportStateSchema,supportTicketSchema,supportThreadSchema,supportOpenSchema,supportReplySchema} from '@overback/validation';
+export async function loadSupportTickets(client:SupabaseClient,staff:boolean,state:'open'|'closed'|null,page:number){
+ const {data,error}=await client.rpc('overback_support_ticket_page',{p_staff:staff,p_state:state===null?null:supportStateSchema.parse(state),p_page:page});if(error)throw error;
+ const rows=supportTicketSchema.array().max(21).parse(data);return {rows:rows.slice(0,20),more:rows.length>20};
+}
+export async function loadSupportThread(client:SupabaseClient,ticket:string,staff:boolean){
+ const {data,error}=await client.rpc('overback_support_ticket_thread',{p_ticket:idSchema.parse(ticket),p_staff:staff});if(error)throw error;return supportThreadSchema.parse(data);
+}
+export async function openSupportTicket(client:SupabaseClient,input:unknown){
+ const p=supportOpenSchema.parse(input);const {data,error}=await client.rpc('overback_open_support_ticket',{p_id:p.id,p_subject:p.subject,p_body:p.body,p_order:p.orderId});if(error)throw error;return idSchema.parse(data);
+}
+export async function replySupportTicket(client:SupabaseClient,input:unknown,staff:boolean){
+ const p=supportReplySchema.parse(input);const {data,error}=await client.rpc('overback_reply_support_ticket',{p_ticket:p.ticket,p_id:p.id,p_body:p.body,p_staff:staff});if(error)throw error;return idSchema.parse(data);
+}
+export async function closeSupportTicket(client:SupabaseClient,ticket:string,staff:boolean){
+ const {data,error}=await client.rpc('overback_close_support_ticket',{p_ticket:idSchema.parse(ticket),p_staff:staff});if(error)throw error;return supportStateSchema.parse(data);
+}
