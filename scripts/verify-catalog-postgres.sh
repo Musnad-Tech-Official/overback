@@ -67,8 +67,8 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/tests/stage-14f-coupon-hold-contract-rollback.sql \
  -f supabase/migrations/20261207221852_stage_16c_support_tickets.sql \
  -f supabase/tests/stage-16c-support-tickets-rollback.sql \
- -f supabase/proposals/stage-17a-notification-inbox.sql \
- -f supabase/proposals/stage-18a-order-operations-report.sql \
+ -f supabase/migrations/20261207223707_stage_17a_notification_inbox.sql \
+ -f supabase/migrations/20261207223710_stage_18a_order_operations_report.sql \
  -f supabase/tests/stage-17a-18a-operations-rollback.sql \
  -f supabase/tests/catalog-storage-local-bootstrap.sql \
  -f supabase/migrations/20261206004126_stage_15_public_media.sql \
@@ -141,7 +141,7 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/tests/stage-11h-draft-account-setup-rollback.sql \
  -f supabase/tests/stage-11d2a-clean-cutover-rollback.sql \
  -f supabase/tests/stage-11d2b-owner-cutover-rollback.sql \
- -f supabase/proposals/stage-18b-period-finance-report.sql \
+ -f supabase/migrations/20261207223713_stage_18b_period_finance_report.sql \
  -f supabase/tests/stage-18b-period-finance-report-rollback.sql \
  -f supabase/migrations/20261207194057_stage_10d_courier_workspace.sql \
  -f supabase/migrations/20261207221849_stage_16a_verified_product_reviews.sql \
