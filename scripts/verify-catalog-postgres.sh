@@ -132,3 +132,6 @@ echo 'Clean accounting cutover contract passed; rolled back.'
 
 bash scripts/verify-accounting-cutover-concurrency.sh
 bash scripts/verify-reservation-concurrency.sh
+
+# Shares only the disposable committed fixtures left by reservation race.
+bash scripts/verify-promotion-capacity-concurrency.sh
