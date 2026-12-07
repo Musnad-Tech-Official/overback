@@ -45,7 +45,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{status?
       <div className="login-field"><label htmlFor="login-password">كلمة المرور</label><PasswordInput id="login-password" compact name="password" required maxLength={1024} autoComplete="current-password" dir="ltr" placeholder="••••••••"/></div>
       <div className="login-recovery"><Link href="/recover" prefetch={false} className="auth-recover-link">نسيت كلمة المرور؟</Link></div>
       <Button type="submit" className="login-submit" pendingLabel="جارٍ تسجيل الدخول…">تسجيل الدخول</Button>
-    </form>{staffApplicationsEnabled()&&<p className="text-center text-sm"><Link href="/staff-register" className="auth-recover-link">إنشاء حساب موظف</Link></p>}
+    </form>{staffApplicationsEnabled()&&<p className="text-center text-sm"><Link href="/staff-register" className="auth-recover-link staff-register-link">إنشاء حساب موظف</Link></p>}
     </>}
   </section></main>;
 }

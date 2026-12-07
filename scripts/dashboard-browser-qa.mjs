@@ -36,7 +36,8 @@ const auth=createServer(async(req,res)=>{
   if(url.pathname==='/auth/v1/user'){json(res,200,qaUser);return;}
   if(url.pathname==='/rest/v1/staff_memberships'){userRequests++;if(holdUser)await userGate;json(res,200,membershipRole?[{role:membershipRole,active:true}]:[]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_staff_application'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw||'{}');if(p.p_action==='list'){json(res,200,applicationState==='pending'?[{user_id:'507eb380-0000-4000-8000-000000000099',full_name:'QA applicant',phone:'777123456',email:'applicant@example.invalid',created_at:'2026-12-07T00:00:00Z',status:'pending'}]:[]);return;}if(p.p_action==='approve'||p.p_action==='reject'){decisionRequests++;await new Promise(resolve=>{releaseDecision=resolve});applicationState=p.p_action==='approve'?'approved':'rejected';json(res,200,{state:applicationState});return;}if(p.p_action==='submit'&&!membershipRole&&applicationState==='none'){applicationSubmissions++;applicationState='pending';}json(res,200,{state:membershipRole?'active':applicationState});return;}
-  if(url.pathname==='/rest/v1/rpc/overback_courier_queue'){json(res,200,[]);return;}
+  if(url.pathname==='/rest/v1/rpc/overback_courier_queue'||url.pathname==='/rest/v1/rpc/overback_courier_workspace_queue'){json(res,200,[]);return;}
+  if(url.pathname==='/rest/v1/rpc/overback_courier_workspace_summary'){json(res,200,{tasks:'0',delivered:'0',custody:[]});return;}
   if(req.method==='HEAD'&&['/rest/v1/catalog_products','/rest/v1/catalog_categories','/rest/v1/inventory_balances','/rest/v1/inventory_suppliers','/rest/v1/customer_orders'].includes(url.pathname)){
    metricRequests++;if(holdMetrics)await metricsGate;
    res.writeHead(200,{'Content-Range':'0-0/7','Content-Type':'application/json'});res.end();return;
@@ -51,7 +52,7 @@ await listen(auth);
 const reservation=createServer();await listen(reservation);const port=reservation.address().port;
 await new Promise(resolve=>reservation.close(resolve));
 const base='http://127.0.0.1:'+port;
-const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'false',OVERBACK_DISPATCH_TEST_ENABLED:'false',NEXT_TELEMETRY_DISABLED:'1'};
+const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'true',OVERBACK_DISPATCH_TEST_ENABLED:'false',NEXT_TELEMETRY_DISABLED:'1'};
 function start(args){return spawn('pnpm',['--filter','@overback/dashboard','exec','next',...args],{env,stdio:['ignore','pipe','pipe'],detached:true});}
 function capture(proc){for(const stream of [proc.stdout,proc.stderr])stream.on('data',chunk=>{logs=(logs+String(chunk)).slice(-200000)});}
 async function until(fn,label,timeout=30000){const end=Date.now()+timeout;while(Date.now()<end){if(await fn())return;await sleep(100)}throw Error(label+' timed out');}
@@ -195,7 +196,7 @@ try{
  membershipRole='courier';await page.goto(base,{waitUntil:'domcontentloaded'});
  await page.getByRole('heading',{name:'مهام التوصيل',exact:true}).waitFor();
  assert.equal(new URL(page.url()).pathname,'/courier');assert.equal(await page.locator('link[rel=manifest]').getAttribute('href'),'/dashboard.webmanifest');
- await page.getByText('إعدادات التطبيق وتثبيته',{exact:true}).click();assert.ok(await page.getByRole('button',{name:'تثبيت تطبيق المندوب'}).isVisible());assert.equal(await page.locator('.admin-sidebar').count(),0);
+ await page.getByRole('heading',{name:'لا توجد مهام توصيل حالياً'}).waitFor();assert.equal(await page.getByRole('link',{name:'مهامي',exact:true}).getAttribute('aria-current'),'page');assert.ok(await page.getByText('قيد التوصيل',{exact:true}).isVisible());await page.getByRole('link',{name:'العهدة',exact:true}).click();await page.getByRole('heading',{name:'إجمالي عهدتك غير المسوّاة'}).waitFor();await page.getByRole('link',{name:'مهامي',exact:true}).click();await page.getByRole('heading',{name:'لا توجد مهام توصيل حالياً'}).waitFor();await page.getByText('إعدادات التطبيق وتثبيته',{exact:true}).click();assert.ok(await page.getByRole('button',{name:'تثبيت تطبيق المندوب'}).isVisible());assert.equal(await page.locator('.admin-sidebar').count(),0);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Courier mobile overflow');
  await page.setViewportSize({width:1440,height:900});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Courier desktop overflow');
  // A verified but unapproved session can only see its own application.
