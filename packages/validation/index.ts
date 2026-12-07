@@ -247,3 +247,8 @@ export const purchaseCostRevisionSchema=z.strictObject({id:idSchema,plan:idSchem
 
 export const supplierReturnInputSchema=z.strictObject({id:idSchema,receipt:idSchema,lot:idSchema,quantity:receiptQuantity,expected:monitorQuantity,reference:z.string().trim().min(1).max(120),reason:z.string().trim().min(3).max(500)});
 export const supplierReturnPageSchema=z.strictObject({enabled:z.boolean(),rows:z.strictObject({id:idSchema,lot_id:idSchema,lot_code:z.string(),quantity:monitorQuantity,credit_reference:z.string(),reason:z.string(),credit_yer:receiptExactMoney,stock_cost_yer:receiptExactMoney,created_at:z.string()}).array().max(21)});
+
+const supplierPaymentMoney=z.string().regex(/^[0-9]{1,20}(\.[0-9]{1,2})?$/).refine(v=>/[1-9]/.test(v));
+export const supplierSettlementInputSchema=z.strictObject({id:idSchema,supplier:idSchema,funding:idSchema,amount:supplierPaymentMoney,reference:z.string().trim().min(1).max(120),note:z.string().trim().min(3).max(500)}).refine(v=>v.supplier!==v.funding);
+export const supplierFinanceOptionSchema=z.strictObject({id:idSchema,label:z.string(),kind:financeKindSchema,currency_code:z.literal('YER'),state:financeAccountStateSchema,balance_yer:ledgerSignedDecimal});
+export const supplierStatementSchema=z.strictObject({id:idSchema,label:z.string(),state:financeAccountStateSchema,balance_yer:ledgerSignedDecimal,enabled:z.boolean(),rows:z.strictObject({journal_id:idSchema,line_no:z.number().int().positive(),source_type:z.string(),source_id:idSchema,description:z.string(),business_date:z.string(),created_at:z.string(),debit_yer:receiptExactMoney,credit_yer:receiptExactMoney,reference:z.string().nullable()}).array().max(51)});

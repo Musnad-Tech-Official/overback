@@ -414,3 +414,16 @@ export async function loadSupplierReturns(client:SupabaseClient,receipt:string,p
 export async function postSupplierReturn(client:SupabaseClient,input:unknown){
  const p=supplierReturnInputSchema.parse(input);const {data,error}=await client.rpc('overback_post_supplier_return',{p_id:p.id,p_receipt:p.receipt,p_lot:p.lot,p_qty:Number(p.quantity),p_expected:p.expected,p_reference:p.reference,p_reason:p.reason});if(error)throw error;return idSchema.parse(data);
 }
+
+import {supplierSettlementInputSchema,supplierFinanceOptionSchema,supplierStatementSchema} from '@overback/validation';
+export async function loadSupplierFinanceOptions(client:SupabaseClient,kind:'supplier'|'funding',search:string,page:number){
+ const {data,error}=await client.rpc('overback_supplier_finance_options',{p_kind:kind,p_search:search,p_page:page});if(error)throw error;
+ const rows=supplierFinanceOptionSchema.array().max(51).parse(data);return {rows:rows.slice(0,50),more:rows.length>50};
+}
+export async function loadSupplierStatement(client:SupabaseClient,account:string,page:number){
+ const {data,error}=await client.rpc('overback_supplier_statement',{p_account:idSchema.parse(account),p_page:page});if(error)throw error;
+ const parsed=supplierStatementSchema.parse(data);return {...parsed,rows:parsed.rows.slice(0,50),more:parsed.rows.length>50};
+}
+export async function postSupplierSettlement(client:SupabaseClient,input:unknown){
+ const p=supplierSettlementInputSchema.parse(input);const {data,error}=await client.rpc('overback_post_supplier_settlement',{p_id:p.id,p_supplier:p.supplier,p_funding:p.funding,p_amount:p.amount,p_reference:p.reference,p_note:p.note});if(error)throw error;return idSchema.parse(data);
+}
