@@ -141,7 +141,7 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/migrations/20261207194057_stage_10d_courier_workspace.sql \
  -f supabase/proposals/stage-16a-verified-product-reviews.sql \
  -f supabase/tests/stage-11f-online-customer-lifecycle.sql \
- -f supabase/proposals/stage-12a-pos-cash-sale.sql \
+ -f supabase/migrations/20261207220704_stage_12a_pos_cash_sale.sql \
  -f supabase/tests/stage-12a-pos-cash-sale-rollback.sql \
  -f supabase/proposals/stage-12e1-manual-orders.sql \
  -f supabase/tests/stage-12e1-manual-orders-rollback.sql \
@@ -149,19 +149,19 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/proposals/stage-12e4-manual-transfer.sql \
  -f supabase/proposals/stage-12e6-manual-transfer-options.sql \
  -f supabase/tests/stage-12e4-manual-transfer-rollback.sql \
- -f supabase/proposals/stage-13a-delivered-returns.sql \
+ -f supabase/migrations/20261207220709_stage_13a_delivered_returns.sql \
  -f supabase/tests/stage-13a-delivered-returns-rollback.sql \
- -f supabase/proposals/stage-13b-customer-returns.sql \
+ -f supabase/migrations/20261207220712_stage_13b_customer_returns.sql \
  -f supabase/tests/stage-13b-customer-returns-rollback.sql \
  -f supabase/tests/stage-11f-online-transfer-lifecycle.sql \
- -f supabase/proposals/stage-13c-failed-prepaid-refunds.sql \
+ -f supabase/migrations/20261207220718_stage_13c_failed_prepaid_refunds.sql \
  -f supabase/tests/stage-13c-failed-prepaid-refunds-rollback.sql \
- -f supabase/proposals/stage-13d-own-failed-refunds.sql \
+ -f supabase/migrations/20261207220721_stage_13d_own_failed_refunds.sql \
  -f supabase/tests/stage-13d-own-failed-refunds-rollback.sql \
- -f supabase/proposals/stage-13e-prepaid-cancellation.sql \
+ -f supabase/migrations/20261207220725_stage_13e_prepaid_cancellation.sql \
  -f supabase/tests/stage-13e-prepaid-cancellation-rollback.sql \
- -f supabase/proposals/stage-13f-partial-returns.sql \
- -f supabase/proposals/stage-13h-own-partial-returns.sql \
+ -f supabase/migrations/20261207220729_stage_13f_partial_returns.sql \
+ -f supabase/migrations/20261207220732_stage_13h_own_partial_returns.sql \
  -f supabase/tests/stage-13f-partial-returns-rollback.sql \
  -f supabase/proposals/stage-13g-pos-returns.sql \
  -f supabase/tests/stage-13g-pos-returns-rollback.sql \

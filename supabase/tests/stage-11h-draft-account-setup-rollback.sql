@@ -6,7 +6,7 @@ insert into public.staff_memberships(user_id,role,active) values('11b40000-0000-
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000010","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000011"}',true);
 do $$begin
- begin perform public.overback_prepare_missing_finance_accounts();raise exception 'customer draft setup';exception when insufficient_privilege then null;end if;
+ begin perform public.overback_prepare_missing_finance_accounts();raise exception 'customer draft setup';exception when insufficient_privilege then null;end;
 end$$;
 select set_config('request.jwt.claims','{"sub":"11b40000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"11b40000-0000-4000-8000-000000000091"}',true);
 do $$declare r jsonb;begin
@@ -22,7 +22,7 @@ do $$begin
 end$$;
 set local role anon;
 do $$begin
- begin perform public.overback_prepare_missing_finance_accounts();raise exception 'anonymous draft setup';exception when insufficient_privilege then null;end if;
+ begin perform public.overback_prepare_missing_finance_accounts();raise exception 'anonymous draft setup';exception when insufficient_privilege then null;end;
 end$$;
 reset role;
 rollback to savepoint qa_draft_accounts;
