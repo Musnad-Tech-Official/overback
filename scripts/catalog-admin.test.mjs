@@ -19,3 +19,6 @@ test('promotion drafts reject invalid coupon, discount, dates and limits',()=>{
  assert.equal(promotionCampaignSchema.safeParse(valid).success,true);
  for(const invalid of [{code:'qa10'},{amount:101},{amount:1.5},{kind:'free_delivery',amount:1},{ends_at:valid.starts_at},{max_per_customer:11},{minimum_yer:-1}])assert.equal(promotionCampaignSchema.safeParse({...valid,...invalid}).success,false);
 });
+
+import {simulateDraft} from '../apps/dashboard/src/lib/promotion-simulation.ts';
+test('draft calculator uses exact integer arithmetic and caps discounts',()=>{assert.deepEqual(simulateDraft('percentage','10','0','109','20'),{eligible:true,discount:'10',total:'119'});assert.deepEqual(simulateDraft('fixed_yer','500','0','100','20'),{eligible:true,discount:'100',total:'20'});assert.deepEqual(simulateDraft('free_delivery','0','100','99','20'),{eligible:false,discount:'0',total:'119'});assert.equal(simulateDraft('percentage','101','0','100','0'),null);assert.equal(simulateDraft('fixed_yer','1.2','0','100','0'),null);});

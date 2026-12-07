@@ -32,6 +32,10 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/tests/stage-15-home-banners-rollback.sql \
  -f supabase/proposals/stage-14a-promotion-drafts.sql \
  -f supabase/tests/stage-14a-promotion-drafts-rollback.sql \
+ -f supabase/proposals/stage-14b-promotion-allocation.sql \
+ -f supabase/tests/stage-14b-promotion-allocation-rollback.sql \
+ -f supabase/proposals/stage-14c-promotion-capacity-trials.sql \
+ -f supabase/tests/stage-14c-promotion-capacity-trials-rollback.sql \
  -f supabase/tests/catalog-storage-local-bootstrap.sql \
  -f supabase/migrations/20261206004126_stage_15_public_media.sql \
  -f supabase/tests/stage-15-public-media-rollback.sql \
@@ -128,3 +132,6 @@ echo 'Clean accounting cutover contract passed; rolled back.'
 
 bash scripts/verify-accounting-cutover-concurrency.sh
 bash scripts/verify-reservation-concurrency.sh
+
+# Shares only the disposable committed fixtures left by reservation race.
+bash scripts/verify-promotion-capacity-concurrency.sh

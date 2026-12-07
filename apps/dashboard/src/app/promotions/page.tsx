@@ -12,6 +12,7 @@ import {serverAuth,hasAuthConfig} from '../../lib/server-auth';
 import {resolveStaffAccess,staffRoleLabels} from '../../lib/staff-access';
 import {idSchema} from '@overback/validation';
 import {saveCampaign,archiveCampaign} from './actions';
+import {PromotionSimulator} from './promotion-simulator';
 export const dynamic='force-dynamic';
 const kinds={percentage:'خصم نسبة مئوية',fixed_yer:'خصم ثابت بالريال اليمني',free_delivery:'توصيل مجاني'} as const;
 const local=(v:string|null|undefined)=>v&&Number.isFinite(Date.parse(v))?new Date(Date.parse(v)+3*3600000).toISOString().slice(0,16):'';
@@ -28,7 +29,7 @@ export default async function PromotionsPage({searchParams}:{searchParams:Promis
  const failed=!!(list.error||regions.error||editing.error),item=editing.data,open=!failed&&(p.new==='1'||(!!item&&!item.archived));
  return <AdminShell title="العروض والكوبونات" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog inventory orders active="content">
  <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl font-bold">الحملات التسويقية</h2><p>إدارة مسودات الخصومات والكوبونات حسب المنطقة والفترة.</p></div><div className="flex gap-2"><Button asChild variant="outline"><Link href="/content">المحتوى</Link></Button><Button asChild><Link href="/promotions?new=1">إضافة حملة</Link></Button></div></div>
- <Notice>الحملات مسودات فقط؛ لا تطبق على الأسعار أو الطلبات حتى اكتمال الربط المالي.</Notice>
+ <Notice>الحملات مسودات فقط؛ لا تطبق على الأسعار أو الطلبات حتى اكتمال الربط المالي.</Notice><PromotionSimulator/>
  {p.status==='saved'?<Notice>تم حفظ الحملة.</Notice>:p.status==='failed'||p.status==='invalid'?<Notice error>تعذر الحفظ. تحقق من القيم والرمز والتواريخ.</Notice>:null}
  {failed?<Notice error>تعذر تحميل الحملات. تحقق من جاهزية قاعدة البيانات.</Notice>:<>
  {open&&<RouteDialog title={item?'تعديل الحملة':'إضافة حملة'} closeHref={'/promotions?page='+n}>
