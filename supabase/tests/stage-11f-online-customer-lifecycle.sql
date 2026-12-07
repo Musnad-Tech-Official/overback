@@ -118,7 +118,7 @@ reset role;
 select set_config('qa.review_product',(select product_id::text from public.catalog_variants where id='34050000-0000-4000-8000-000000000030'),true);
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000010","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000011"}',true);
-do $declare p uuid:=current_setting('qa.review_product')::uuid;o uuid:=current_setting('qa.online_good')::uuid;r uuid;begin
+do $$declare p uuid:=current_setting('qa.review_product')::uuid;o uuid:=current_setting('qa.online_good')::uuid;r uuid;begin
  if not exists(select 1 from jsonb_array_elements(public.overback_my_review_options(o)) x where x->>'product_id'=p::text and x->>'status' is null) then raise exception 'missing review option';end if;
  r:=public.overback_submit_product_review(o,p,4,'QA verified review');
  if not exists(select 1 from jsonb_array_elements(public.overback_my_review_options(o)) x where x->>'product_id'=p::text and x->>'status'='pending') then raise exception 'missing own review status';end if;
@@ -130,24 +130,24 @@ do $declare p uuid:=current_setting('qa.review_product')::uuid;o uuid:=current_s
  begin perform public.overback_submit_product_review(current_setting('qa.online_failed')::uuid,p,4,'QA failed delivery');raise exception 'failed delivery review accepted';exception when insufficient_privilege then null;end;
  begin perform public.overback_moderate_product_review(r,'approved','QA forbidden');raise exception 'customer moderation accepted';exception when insufficient_privilege then null;end;
  begin perform count(*) from overback_private.product_reviews;raise exception 'private review rows exposed';exception when insufficient_privilege then null;end;
-end$;
+end$$;
 reset role;
 update public.staff_memberships set role='owner' where user_id='34050000-0000-4000-8000-000000000090';
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
-do $declare r uuid:=current_setting('qa.review_id')::uuid;begin
+do $$declare r uuid:=current_setting('qa.review_id')::uuid;begin
  if not exists(select 1 from jsonb_array_elements(public.overback_review_moderation_page('pending',0)) x where x->>'id'=r::text) then raise exception 'pending review missing';end if;
  if public.overback_moderate_product_review(r,'approved','QA moderation')<>'approved' then raise exception 'review approval failed';end if;
-end$;
+end$$;
 reset role;
 set local role anon;
 select set_config('request.jwt.claims','{"role":"anon"}',true);
-do $declare result jsonb;begin
+do $$declare result jsonb;begin
  if public.overback_product_review_summary(current_setting('qa.review_product')::uuid)->>'count'<>'1' or (public.overback_product_review_summary(current_setting('qa.review_product')::uuid)->>'average')::numeric<>4 then raise exception 'review summary mismatch';end if;
  result:=public.overback_product_review_page(current_setting('qa.review_product')::uuid,0);
  if jsonb_array_length(result)<>1 or result->0->>'rating'<>'4' or (result->0) ?| array['customer_id','order_id','id'] then raise exception 'public review privacy or content mismatch';end if;
  begin perform public.overback_review_moderation_page('pending',0);raise exception 'anonymous moderation access';exception when insufficient_privilege then null;end;
-end$;
+end$$;
 reset role;
 rollback to savepoint qa_online_lifecycle;
 release savepoint qa_online_lifecycle;
