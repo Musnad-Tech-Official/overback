@@ -11,7 +11,7 @@ end $test$;
 set local role anon;
 select set_config('request.jwt.claims','{"role":"anon"}',true);
 do $test$ begin
- if not exists(select 1 from public.catalog_offers_with_attributes where variant_id='34050000-0000-4000-8000-000000000030' and color_ar='أزرق' and size_ar='M') then raise exception 'filtered offer missing';end if;
+ if not exists(select 1 from public.catalog_offers_with_attributes where variant_id='34050000-0000-4000-8000-000000000030' and color_ar='أزرق' and size_ar='M' and in_stock=false) then raise exception 'filtered offer missing';end if;
  if exists(select 1 from public.catalog_offers_with_attributes where variant_id='34050000-0000-4000-8000-000000000030' and color_ar='أزرق' and size_ar='XL') then raise exception 'attribute mismatch';end if;
  if (select color_ar from public.catalog_variants where id='34050000-0000-4000-8000-000000000030') is distinct from 'أزرق' then raise exception 'public attribute missing';end if;
  begin update public.catalog_variants set color_ar='red' where id='34050000-0000-4000-8000-000000000030';raise exception 'anon attribute edit';exception when insufficient_privilege then null;end;

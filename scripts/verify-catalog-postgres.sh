@@ -25,9 +25,9 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/proposals/stage-05c-variant-attributes.sql \
  -f supabase/proposals/stage-05b-catalog-import.sql \
  -f supabase/tests/stage-05b-catalog-import-rollback.sql \
+ -f supabase/migrations/20261205224633_stage_06_inventory.sql \
  -f supabase/proposals/stage-05e-attribute-search.sql \
  -f supabase/tests/stage-05c-variant-attributes-rollback.sql \
- -f supabase/migrations/20261205224633_stage_06_inventory.sql \
  -f supabase/tests/stage-06-inventory-rollback.sql \
  -f supabase/migrations/20261205230312_stage_08_delivery_quote.sql \
  -f supabase/tests/stage-08-delivery-quote-rollback.sql \
