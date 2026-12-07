@@ -32,8 +32,8 @@ const auth=createServer(async(req,res)=>{
   res.end(JSON.stringify({code:authStatus===429?'over_request_rate_limit':'invalid_credentials',msg:'Local test rejection'}));
  }else if(req.headers.authorization==='Bearer '+qaToken){
   req.resume();
-  if(url.pathname==='/auth/v1/user'){userRequests++;if(holdUser)await userGate;json(res,200,qaUser);return;}
-  if(url.pathname==='/rest/v1/staff_memberships'){json(res,200,[{role:membershipRole,active:true}]);return;}
+  if(url.pathname==='/auth/v1/user'){json(res,200,qaUser);return;}
+  if(url.pathname==='/rest/v1/staff_memberships'){userRequests++;if(holdUser)await userGate;json(res,200,[{role:membershipRole,active:true}]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_courier_queue'){json(res,200,[]);return;}
   if(req.method==='HEAD'&&['/rest/v1/catalog_products','/rest/v1/catalog_categories','/rest/v1/inventory_balances','/rest/v1/inventory_suppliers','/rest/v1/customer_orders'].includes(url.pathname)){
    metricRequests++;if(holdMetrics)await metricsGate;
@@ -138,10 +138,10 @@ try{
  await page.getByRole('heading',{name:'نظرة عامة',exact:true}).waitFor();
  await page.locator('.admin-metric-value').first().waitFor();
  await until(async()=>await page.getByRole('status',{name:'جارٍ تحميل الإحصائيات'}).count()===0,'First metrics loaded');
- // Hold auth on reload to inspect the real streamed root fallback.
+ // Hold membership lookup inside the page, not auth.getClaims in proxy.
  const previousUsers=userRequests;holdUser=true;userGate=new Promise(resolve=>{releaseUser=resolve});
  await page.reload({waitUntil:'commit'});
- await until(()=>userRequests>previousUsers,'Held auth request');
+ await until(()=>userRequests>previousUsers,'Held membership request');
  const loader=page.locator('main.ob-page-loading');await loader.waitFor({timeout:20000});
  const bounds=await loader.boundingBox();assert.ok(bounds&&bounds.width>=389&&bounds.height>=840,'Loader fills viewport');
  const mark=await loader.locator('.ob-loading-mark').boundingBox();assert.ok(mark&&Math.abs(mark.width-mark.height)<1&&mark.width>=60,'Branded loader geometry');
