@@ -12,8 +12,8 @@ trap cleanup EXIT
 # Reuse the committed disposable reservation race fixtures; do not run against a hosted database.
 psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/migrations/20261205232602_stage_08c_cod_orders.sql \
- -f supabase/proposals/stage-14a-promotion-drafts.sql \
- -f supabase/proposals/stage-14b-promotion-allocation.sql \
+ -f supabase/migrations/20261207211213_stage_14a_promotion_drafts.sql \
+ -f supabase/migrations/20261207211216_stage_14b_promotion_allocation.sql \
  -f supabase/proposals/stage-14c-promotion-capacity-trials.sql \
  -f supabase/tests/stage-14c-capacity-race-fixture.sql -c 'commit'
 PGAPPNAME=overback-promo-a timeout 40 psql -X -v ON_ERROR_STOP=1 >"$QA_RACE_DIR/a.log" 2>&1 <<'SQL' &

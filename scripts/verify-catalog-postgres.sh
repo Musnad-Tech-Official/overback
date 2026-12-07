@@ -53,9 +53,9 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/tests/stage-05-product-content-rollback.sql \
  -f supabase/migrations/20261206002752_stage_15_home_banners.sql \
  -f supabase/tests/stage-15-home-banners-rollback.sql \
- -f supabase/proposals/stage-14a-promotion-drafts.sql \
+ -f supabase/migrations/20261207211213_stage_14a_promotion_drafts.sql \
  -f supabase/tests/stage-14a-promotion-drafts-rollback.sql \
- -f supabase/proposals/stage-14b-promotion-allocation.sql \
+ -f supabase/migrations/20261207211216_stage_14b_promotion_allocation.sql \
  -f supabase/tests/stage-14b-promotion-allocation-rollback.sql \
  -f supabase/proposals/stage-14c-promotion-capacity-trials.sql \
  -f supabase/tests/stage-14c-promotion-capacity-trials-rollback.sql \
@@ -90,7 +90,7 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/proposals/stage-11c4-delivery-accounting.sql \
  -f supabase/tests/stage-11c4-delivery-accounting-rollback.sql \
  -f supabase/proposals/stage-11c5-settlement-accounting.sql \
- -f supabase/proposals/stage-11e-deferred-accounting-permissions.sql \
+ -f supabase/migrations/20261207211204_stage_11e_deferred_accounting_permissions.sql \
  -f supabase/tests/stage-11e-deferred-accounting-permissions.sql \
  -f supabase/tests/stage-11c5-settlement-accounting-rollback.sql \
  -f supabase/proposals/stage-11d1-owner-accounting-actions.sql \
@@ -123,9 +123,9 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/migrations/20261206113936_stage_10c_courier_delivery.sql \
  -f supabase/migrations/20261206115615_stage_11a_accounting_ledger.sql \
  -f supabase/migrations/20261206192140_stage_11_accounting_integration.sql \
- -f supabase/proposals/stage-11e-deferred-accounting-permissions.sql \
+ -f supabase/migrations/20261207211204_stage_11e_deferred_accounting_permissions.sql \
  -f supabase/tests/stage-11e-deferred-accounting-permissions.sql \
- -f supabase/proposals/stage-11f-customer-checkout-readiness.sql \
+ -f supabase/migrations/20261207211207_stage_11f_customer_checkout_readiness.sql \
  -f supabase/tests/stage-11d2a-clean-cutover-rollback.sql \
  -f supabase/tests/stage-11d2b-owner-cutover-rollback.sql \
  -f supabase/migrations/20261207194057_stage_10d_courier_workspace.sql \
@@ -164,7 +164,7 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/migrations/20261207202904_stage_06f_purchase_plan_receiving.sql \
  -f supabase/migrations/20261207204605_stage_06g_purchase_plan_close.sql \
  -f supabase/migrations/20261207204608_stage_06h_purchase_cost_revisions.sql \
- -f supabase/proposals/stage-06j-purchase-plan-history.sql \
+ -f supabase/migrations/20261207211210_stage_06j_purchase_plan_history.sql \
  -f supabase/tests/stage-06-11-purchase-to-settlement-rollback.sql \
  -f supabase/proposals/stage-03c-account-deletion-requests.sql \
  -f supabase/tests/stage-03c-account-deletion-rollback.sql \
