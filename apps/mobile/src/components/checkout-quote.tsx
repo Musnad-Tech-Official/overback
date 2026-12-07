@@ -8,7 +8,7 @@ import {CheckoutSteps,ChoiceCard,AmountRow} from './commerce-primitives';
 import {useTheme} from '../theme/theme-provider';
 import {AppText} from '../theme/typography';
 import {Skeleton} from './design-primitives';
-import {checkoutPhase} from '../lib/checkout-presentation';
+import {checkoutPhase,checkoutAvailability} from '../lib/checkout-presentation';
 import {getAuthClient} from '../lib/auth-client';
 import {useAuthStore} from '../state/app-state';
 import {formatCatalogPrice} from '../lib/catalog';
@@ -35,9 +35,10 @@ export function CheckoutQuote({regionId,currency,lines}:{regionId:string;currenc
  const error=reservation.isError?'تعذر تأكيد الحجز. حدّث الحالة قبل إعادة المحاولة.':saveMutation.isError?'تعذر حفظ العنوان. تحقق من الاسم والهاتف والتفاصيل.':quoteMutation.isError?'تعذر تأكيد السعر أو الكميات أو التوصيل. حدّث السلة وتحقق من العنوان.':addressesQuery.isError?'تعذر تحميل العناوين ومناطق التوصيل.':'';
  const validAddress=addresses.some(a=>a.id===addressId&&areas.some(x=>x.id===a.area_id));
  const current=validAddress&&!addressesQuery.isError&&!addressesQuery.isFetching&&quoteMutation.isSuccess&&quoteMutation.data?.key===key?quoteMutation.data.value:null;
+ const availability=checkoutAvailability(checkoutTestEnabled,!!current);
  const run=(fn:()=>void)=>{if(lock.current)return;lock.current=true;fn()};
  if(hold.data)return null; // ActiveCheckout owns the payment step; never present a second checkout form.
- return <Surface><CheckoutSteps phase={checkoutPhase(false,!!current)}/><SectionHeading title="العنوان والتوصيل"/>
+ return <Surface>{checkoutTestEnabled&&<CheckoutSteps phase={checkoutPhase(false,!!current)}/>}<SectionHeading title={checkoutTestEnabled?"العنوان والتوصيل":"حساب السعر والتوصيل"}/>
  {!!error&&<Notice>{error}</Notice>}
  {addressesQuery.isPending?<><Skeleton style={{height:66}}/><Skeleton style={{height:66}}/></>:addressesQuery.isError?<Button label="تحديث مناطق التوصيل" variant="secondary" disabled={busy} onPress={()=>void addressesQuery.refetch()}/>:<>
  {!areas.length?<Notice>لا توجد مناطق توصيل مفعّلة لهذه المنطقة حالياً.</Notice>:<>
@@ -48,10 +49,12 @@ export function CheckoutQuote({regionId,currency,lines}:{regionId:string;currenc
  <Field label="رقم الهاتف" value={phone} keyboardType="phone-pad" maxLength={16} editable={!busy} onChangeText={setPhone}/>
  <Field label="تفاصيل العنوان" value={details} maxLength={500} editable={!busy} multiline onChangeText={setDetails}/>
  <Button label="حفظ العنوان" busy={busy} disabled={!input.success||!areas.some(a=>a.id===areaId)} onPress={()=>run(()=>{quoteMutation.reset();saveMutation.mutate()})}/></View>}
- <Button label="تحقق من الإجمالي والتوصيل" busy={busy} disabled={!validAddress||addressesQuery.isFetching||adding} onPress={()=>run(()=>{saveMutation.reset();quoteMutation.mutate()})}/>
+ <Button label={quoteMutation.isPending?"جارٍ حساب الإجمالي…":current?"تحديث الإجمالي":"حساب الإجمالي والتوصيل"} busy={busy} disabled={!validAddress||addressesQuery.isFetching||adding} onPress={()=>run(()=>{saveMutation.reset();quoteMutation.mutate()})}/>
  {current&&<View style={{borderWidth:1,borderColor:colors.border,borderRadius:14,padding:14,gap:10}}><SectionHeading title="مراجعة المبلغ"/><AmountRow label="المنتجات" value={formatCatalogPrice(current.products_display,currency)}/><AmountRow label="التوصيل" value={formatCatalogPrice(current.delivery_display,currency)}/><AmountRow label="الإجمالي" value={formatCatalogPrice(current.total_display,currency)} total/><AppText style={{color:colors.muted,fontSize:13,textAlign:'right'}}>هذا عرض سعر فقط، لا يحجز المخزون.</AppText></View>}
  </>}
  </>}
- {checkoutTestEnabled?<Button label="حجز الكميات ومتابعة الطلب" busy={busy} disabled={!current||hold.isFetching||hold.isError||hold.data!==null||adding} onPress={()=>run(()=>reservation.mutate())}/>:<Button label="تأكيد الطلب — غير مفعّل بعد" disabled/>}
+ {availability.showReserve&&<Button label="متابعة إلى الدفع" busy={busy} disabled={hold.isFetching||hold.isError||hold.data!==null||adding} onPress={()=>run(()=>reservation.mutate())}/>}
+ {checkoutTestEnabled&&hold.isError&&<Button label="إعادة التحقق من الحجز" variant="secondary" disabled={busy} onPress={()=>void hold.refetch()}/>}
+ {availability.message&&<Notice>{availability.message}</Notice>}
  </Surface>;
 }

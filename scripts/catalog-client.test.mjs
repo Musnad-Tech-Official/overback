@@ -37,3 +37,12 @@ test('route parameters are bounded and validated, not treated as prices or permi
 
 import {authDestination,checkoutPhase} from '../apps/mobile/src/lib/checkout-presentation.ts';
 test('post-login return target is allowlisted and checkout steps never imply payment',()=>{assert.equal(authDestination('cart'),'/cart');for(const v of [null,undefined,'https://external.invalid','/cart','orders',['cart']])assert.equal(authDestination(v),'/my-shop');assert.equal(checkoutPhase(false,false),1);assert.equal(checkoutPhase(false,true),2);assert.equal(checkoutPhase(true,true),3);});
+
+import {checkoutAvailability} from '../apps/mobile/src/lib/checkout-presentation.ts';
+test('preview quotation cannot expose reservation even after obtaining a price',()=>{
+ assert.equal(checkoutAvailability(false,false).showReserve,false);
+ assert.equal(checkoutAvailability(false,true).showReserve,false);
+ assert.match(checkoutAvailability(false,true).message,/لم يُحجز المخزون/);
+ assert.deepEqual(checkoutAvailability(true,false),{showReserve:false,message:null});
+ assert.deepEqual(checkoutAvailability(true,true),{showReserve:true,message:null});
+});
