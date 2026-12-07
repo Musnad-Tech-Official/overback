@@ -14,6 +14,7 @@ const output='/tmp/overback-dashboard-browser-qa';
 await mkdir(output,{recursive:true});
 let authRequests=0,releaseAuth,authStatus=400,logs='',child,browser;
 let membershipRole='owner';
+let applicationState='none',applicationSubmissions=0;
 let holdUser=false,releaseUser,userGate,userRequests=0;
 let holdMetrics=false,releaseMetrics,metricsGate,metricRequests=0;
 const qaUser={id:'507eb380-0000-4000-8000-000000000001',aud:'authenticated',role:'authenticated',email:'qa@example.invalid',email_confirmed_at:'2026-01-01T00:00:00Z',created_at:'2026-01-01T00:00:00Z',app_metadata:{provider:'email',providers:['email']},user_metadata:{},is_anonymous:false};
@@ -31,9 +32,10 @@ const auth=createServer(async(req,res)=>{
   res.writeHead(authStatus,{'Content-Type':'application/json','x-sb-error-code':authStatus===429?'over_request_rate_limit':'invalid_credentials'});
   res.end(JSON.stringify({code:authStatus===429?'over_request_rate_limit':'invalid_credentials',msg:'Local test rejection'}));
  }else if(req.headers.authorization==='Bearer '+qaToken){
-  req.resume();
+  if(url.pathname!=='/rest/v1/rpc/overback_staff_application')req.resume();
   if(url.pathname==='/auth/v1/user'){json(res,200,qaUser);return;}
-  if(url.pathname==='/rest/v1/staff_memberships'){userRequests++;if(holdUser)await userGate;json(res,200,[{role:membershipRole,active:true}]);return;}
+  if(url.pathname==='/rest/v1/staff_memberships'){userRequests++;if(holdUser)await userGate;json(res,200,membershipRole?[{role:membershipRole,active:true}]:[]);return;}
+  if(url.pathname==='/rest/v1/rpc/overback_staff_application'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw||'{}');if(p.p_action==='submit'&&!membershipRole&&applicationState==='none'){applicationSubmissions++;applicationState='pending';}json(res,200,{state:membershipRole?'active':applicationState});return;}
   if(url.pathname==='/rest/v1/rpc/overback_courier_queue'){json(res,200,[]);return;}
   if(req.method==='HEAD'&&['/rest/v1/catalog_products','/rest/v1/catalog_categories','/rest/v1/inventory_balances','/rest/v1/inventory_suppliers','/rest/v1/customer_orders'].includes(url.pathname)){
    metricRequests++;if(holdMetrics)await metricsGate;
@@ -49,7 +51,7 @@ await listen(auth);
 const reservation=createServer();await listen(reservation);const port=reservation.address().port;
 await new Promise(resolve=>reservation.close(resolve));
 const base='http://127.0.0.1:'+port;
-const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_COURIER_WORKSPACE_ENABLED:'false',OVERBACK_DISPATCH_TEST_ENABLED:'false',NEXT_TELEMETRY_DISABLED:'1'};
+const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'false',OVERBACK_DISPATCH_TEST_ENABLED:'false',NEXT_TELEMETRY_DISABLED:'1'};
 function start(args){return spawn('pnpm',['--filter','@overback/dashboard','exec','next',...args],{env,stdio:['ignore','pipe','pipe'],detached:true});}
 function capture(proc){for(const stream of [proc.stdout,proc.stderr])stream.on('data',chunk=>{logs=(logs+String(chunk)).slice(-200000)});}
 async function until(fn,label,timeout=30000){const end=Date.now()+timeout;while(Date.now()<end){if(await fn())return;await sleep(100)}throw Error(label+' timed out');}
@@ -78,6 +80,7 @@ try{
  const manifest=await (await fetch(base+'/dashboard.webmanifest')).json();assert.equal(manifest.id,'/');assert.equal(manifest.start_url,'/');assert.equal(manifest.display,'standalone');
  assert.equal(await page.locator('link[rel=manifest]').getAttribute('href'),'/dashboard.webmanifest');
  await page.getByRole('heading',{name:'تسجيل الدخول',exact:true}).waitFor();
+ await page.getByRole('link',{name:'إنشاء حساب موظف'}).waitFor();
  assert.equal(await page.getByRole('button',{name:'تثبيت تطبيق الإدارة'}).count(),0,'Login is single-purpose');
  assert.equal(await page.locator('[aria-label="مظهر لوحة الإدارة"]').count(),0,'No theme control on login');
  for(const [width,height] of [[320,640],[390,844],[768,1024],[1440,900]]){
@@ -195,6 +198,22 @@ try{
  assert.ok(await page.getByRole('button',{name:'تثبيت تطبيق الإدارة'}).isVisible());assert.equal(await page.locator('.admin-sidebar').count(),0);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Courier mobile overflow');
  await page.setViewportSize({width:1440,height:900});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Courier desktop overflow');
+ // A verified but unapproved session can only see its own application.
+ membershipRole=null;applicationState='none';
+ await page.setViewportSize({width:390,height:844});await page.goto(base,{waitUntil:'domcontentloaded'});
+ await page.getByRole('heading',{name:'طلب الانضمام إلى الفريق'}).waitFor();
+ assert.equal(await page.locator('.admin-sidebar').count(),0);
+ await page.locator('input[name=name]').fill('QA applicant');await page.locator('input[name=phone]').fill('777123456');
+ await page.getByRole('button',{name:'إرسال طلب الانضمام'}).click();
+ await page.getByRole('heading',{name:'حسابك قيد المراجعة'}).waitFor();
+ assert.equal(applicationSubmissions,1);
+ for(const path of ['/catalog','/staff','/orders','/courier']){
+  await page.goto(base+path,{waitUntil:'domcontentloaded'});await page.getByRole('heading',{name:'حسابك قيد المراجعة'}).waitFor();assert.equal(await page.locator('.admin-sidebar').count(),0);
+ }
+ applicationState='rejected';await page.getByRole('link',{name:'تحديث حالة الحساب'}).click();
+ await page.getByRole('heading',{name:'لم يتم قبول طلب الانضمام'}).waitFor();assert.equal(await page.locator('input[name=name]').count(),0);
+ applicationState='disabled';await page.getByRole('link',{name:'تحديث حالة الحساب'}).click();await page.getByRole('heading',{name:'الحساب معطّل'}).waitFor();
+ membershipRole='courier';await page.getByRole('link',{name:'تحديث حالة الحساب'}).click();await page.getByRole('heading',{name:'مهام التوصيل',exact:true}).waitFor();
  assert.deepEqual(errors,[]);
  console.log('PASS: actual Next dashboard login pending, error recovery, rate-limit feedback, delayed navigation and authorized shell streaming before metrics.');
 }catch(error){await writeFile(join(output,'failure.txt'),String(error.stack??error));throw error;}
