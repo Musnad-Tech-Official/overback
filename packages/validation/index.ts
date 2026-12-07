@@ -190,3 +190,9 @@ export const promotionCampaignSchema=z.strictObject({
  (v.max_uses===null||v.max_per_customer===null||v.max_per_customer<=v.max_uses));
 
 export const courierWorkspaceSummarySchema=z.strictObject({tasks:z.string().regex(/^\d{1,20}$/),delivered:z.string().regex(/^\d{1,20}$/),custody:z.array(z.strictObject({currency:currencySchema,amount:z.string().regex(/^\d{1,40}(\.\d{1,2})?$/)})).max(3)}).refine(v=>new Set(v.custody.map(c=>c.currency)).size===v.custody.length);
+
+export const reviewStatusSchema=z.enum(['pending','approved','rejected']);
+export const reviewSubmissionSchema=z.strictObject({order:idSchema,product:idSchema,rating:z.number().int().min(1).max(5),body:z.string().trim().min(3).max(1000)});
+export const publishedReviewSchema=z.strictObject({rating:z.number().int().min(1).max(5),body:z.string().max(1000),date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/)});
+export const moderationReviewSchema=z.strictObject({id:idSchema,product_name:z.string(),rating:z.number().int().min(1).max(5),body:z.string().max(1000),status:reviewStatusSchema,created_at:z.string()});
+export const reviewDecisionSchema=z.strictObject({id:idSchema,decision:z.enum(['approved','rejected']),note:z.string().trim().min(3).max(500)});
