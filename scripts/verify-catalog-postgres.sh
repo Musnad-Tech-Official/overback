@@ -41,6 +41,8 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/tests/stage-06f-purchase-plan-receiving-rollback.sql \
  -f supabase/proposals/stage-06g-purchase-plan-close.sql \
  -f supabase/tests/stage-06g-purchase-plan-close-rollback.sql \
+ -f supabase/proposals/stage-06h-purchase-cost-revisions.sql \
+ -f supabase/tests/stage-06h-purchase-cost-revisions-rollback.sql \
  -f supabase/migrations/20261205230312_stage_08_delivery_quote.sql \
  -f supabase/tests/stage-08-delivery-quote-rollback.sql \
  -f supabase/migrations/20261205232558_stage_08b_reservations.sql \
