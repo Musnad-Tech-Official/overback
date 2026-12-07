@@ -117,7 +117,7 @@ jobs:
             node -e '
             const fs = require("node:fs");
             const subdir = process.env.REPORT_SUBDIR || "";
-            if (subdir !== "" && subdir !== "pilot/" && subdir !== "ui-audit/") throw new Error("Invalid report directory");
+            if (subdir !== "" && subdir !== "pilot/" && subdir !== "ui-audit/" && subdir !== "dashboard-qa/") throw new Error("Invalid report directory");
             const root = "/tmp/overback-ci-report/" + subdir;
             function read(name, max) {
               const file = root + name;
@@ -244,27 +244,48 @@ jobs:
     steps:
       - checkout
       - run:
-          name: Install locked dashboard dependencies and Chromium
-          no_output_timeout: 10m
+          name: Capture locked dashboard setup and browser result
+          no_output_timeout: 15m
           command: |
-            set -euo pipefail
-            export PATH="$HOME/.overback-ci-tools/bin:$PATH"
-            npm install --global --prefix "$HOME/.overback-ci-tools" --no-audit --no-fund pnpm@12.26.0
-            pnpm install --frozen-lockfile --filter @overback/dashboard...
-            npm install --prefix /tmp/overback-dashboard-browser-tools --ignore-scripts --no-audit --no-fund playwright@1.64.1
-            /tmp/overback-dashboard-browser-tools/node_modules/.bin/playwright install --with-deps chromium
-            git diff --exit-code -- pnpm-lock.yaml
-      - run:
-          name: Exercise dashboard login and navigation against local delayed auth
-          no_output_timeout: 10m
-          command: |
-            set -euo pipefail
+            set -uo pipefail
+            root=/tmp/overback-dashboard-report/dashboard-qa
+            mkdir -p "$root" /tmp/overback-dashboard-browser-qa
             export PATH="$HOME/.overback-ci-tools/bin:$PATH"
             export OVERBACK_BROWSER_TOOL_DIR=/tmp/overback-dashboard-browser-tools
-            node scripts/dashboard-browser-qa.mjs
+            rc=0
+            stage="Dashboard browser dependencies"
+            (
+              set -e
+              npm install --global --prefix "$HOME/.overback-ci-tools" --no-audit --no-fund pnpm@12.26.0 &&
+              pnpm install --frozen-lockfile --filter @overback/dashboard... &&
+              npm install --prefix "$OVERBACK_BROWSER_TOOL_DIR" --ignore-scripts --no-audit --no-fund playwright@1.64.1 &&
+              "$OVERBACK_BROWSER_TOOL_DIR/node_modules/.bin/playwright" install --with-deps chromium &&
+              git diff --exit-code -- pnpm-lock.yaml
+            ) > /tmp/overback-dashboard-browser-qa/setup.log 2>&1 || rc=$?
+            if [ "$rc" = 0 ]; then
+              stage="Dashboard browser interactions"
+              node scripts/dashboard-browser-qa.mjs > /tmp/overback-dashboard-browser-qa/test.log 2>&1 || rc=$?
+            fi
+            {
+              tail -c 24000 /tmp/overback-dashboard-browser-qa/setup.log
+              if [ -f /tmp/overback-dashboard-browser-qa/test.log ]; then tail -c 24000 /tmp/overback-dashboard-browser-qa/test.log; fi
+              if [ -f /tmp/overback-dashboard-browser-qa/failure.txt ]; then tail -c 8000 /tmp/overback-dashboard-browser-qa/failure.txt; fi
+            } > "$root/log.txt"
+            printf '%s\n' "$rc" > "$root/exit-code"
+            printf '%s\n' "$stage" > "$root/stage"
+            git rev-parse HEAD > "$root/sha"
+            printf '%s\n' "${CIRCLE_BUILD_URL:-}" > "$root/job-url"
+            exit 0
       - store_artifacts:
           path: /tmp/overback-dashboard-browser-qa
           destination: dashboard-browser-qa
+      - persist_to_workspace:
+          root: /tmp/overback-dashboard-report
+          paths:
+            - dashboard-qa
+      - run:
+          name: Preserve dashboard browser result
+          command: exit "$(cat /tmp/overback-dashboard-report/dashboard-qa/exit-code)"
 
   live-preview-audit:
     docker:
@@ -346,6 +367,18 @@ workflows:
       - dashboard-browser-qa:
           requires:
             - verify
+          filters:
+            branches:
+              only: feat/03-auth-rbac
+      - report-to-github:
+          name: report-dashboard-browser-qa
+          mode: dashboard-browser-qa
+          subdirectory: dashboard-qa/
+          context: GITHUB_REPORT_TOKEN
+          requires:
+            - dashboard-browser-qa:
+                - success
+                - failed
           filters:
             branches:
               only: feat/03-auth-rbac
