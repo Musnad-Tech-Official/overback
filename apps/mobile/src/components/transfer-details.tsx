@@ -34,10 +34,10 @@ export function TransferDetails({userId,orderId}:{userId:string;orderId:string})
  {!present&&proof.isError&&<Button label="إعادة التحقق من الإيصال" variant="secondary" disabled={uploading||submit.isPending} onPress={()=>void proof.refetch()}/>}
  {deadline>Date.now()&&!present&&proof.isSuccess&&<ReceiptPicker disabled={submit.isPending||proof.isFetching} onBusy={setUploading} onFile={async(bytes,mime)=>{assertOwner();const {error}=await getAuthClient().storage.from('payment-receipts').upload(orderId+'/receipt',bytes,{contentType:mime,upsert:false});assertOwner();if(error&&!await receiptPresent(getAuthClient(),orderId))throw error;setUploaded(true);qc.setQueryData(proofKey,true)}}/>}
  {!present&&proof.isSuccess&&deadline<=Date.now()&&<Notice>انتهت مهلة رفع الإيصال. تواصل مع الإدارة إذا كنت قد حولت المبلغ.</Notice>}
- {present&&<Notice>الصورة مرفوعة بالفعل. أرسل المرجع لإكمال تقديمها، ولا يلزم رفعها مرة أخرى.</Notice>}
- <Field label="مرجع التحويل" value={reference} onChangeText={setReference} maxLength={120} editable={!submit.isPending&&!uploading}/>
+ {present&&<Notice>بقيت خطوة أخيرة: تم رفع الصورة، لكن لم يُرسل الإيصال إلى الإدارة بعد. اكتب مرجع التحويل ثم اضغط «إرسال الإيصال للمراجعة». لا تحتاج إلى رفع الصورة مرة أخرى.</Notice>}
+ <Field label="مرجع التحويل (مطلوب)" value={reference} onChangeText={setReference} maxLength={120} editable={!submit.isPending&&!uploading}/>
  <Button label="إرسال الإيصال للمراجعة" disabled={!reference.trim()||uploading||!present} busy={submit.isPending} onPress={()=>submit.mutate()}/>
  {submit.isError&&<Notice>تعذر تقديم الإيصال. تحقق من رفع الصورة ومرجع التحويل. إذا رُفعت الصورة سابقاً فلا يلزم رفعها مجدداً.</Notice>}</>:<Notice>إرسال الإيصال غير مفعّل على هذه النسخة.</Notice>}
- </>}{t.customer_reference&&<Notice>{'مرجع التحويل: '+t.customer_reference}</Notice>}{t.review_note&&<Notice>{t.review_note}</Notice>}
+ </>}{t.status==='submitted'&&<Notice>تم إرسال الإيصال بنجاح. سيُراجع فريق المدفوعات التحويل قبل تأكيد الطلب.</Notice>}{t.customer_reference&&<Notice>{'مرجع التحويل: '+t.customer_reference}</Notice>}{t.review_note&&<Notice>{t.review_note}</Notice>}
  <Button label="تحديث حالة التحويل" variant="secondary" disabled={submit.isPending||uploading} onPress={()=>{void q.refetch();if(allowed&&t.status==='awaiting_proof')void proof.refetch()}}/></Surface>;
 }

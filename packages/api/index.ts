@@ -146,9 +146,10 @@ const TRANSFER_FIELDS='order_id,destination_id,destination_snapshot,currency_cod
 export async function loadTransfer(client:SupabaseClient,orderId:string,signal:AbortSignal){
  const {data,error}=await client.from('order_transfers').select(TRANSFER_FIELDS).eq('order_id',idSchema.parse(orderId)).abortSignal(signal).maybeSingle();if(error)throw error;return data?transferViewSchema.parse(data):null;
 }
-export async function loadTransferQueue(client:SupabaseClient,page:number,status?:ReturnType<typeof transferStatusSchema.parse>){
+export async function loadTransferQueue(client:SupabaseClient,page:number,status?:ReturnType<typeof transferStatusSchema.parse>,orderId?:string){
  let q=client.from('order_transfers').select(TRANSFER_FIELDS).order('proof_due_at',{ascending:false}).order('order_id').range(page*30,page*30+30);
  if(status)q=q.eq('status',transferStatusSchema.parse(status));
+ if(orderId)q=q.eq('order_id',idSchema.parse(orderId));
  const {data,error}=await q;if(error)throw error;const rows=transferViewSchema.array().parse(data??[]);return {rows:rows.slice(0,30),more:rows.length>30};
 }
 export async function reviewTransfer(client:SupabaseClient,input:unknown){
@@ -465,4 +466,10 @@ export async function closeSupportTicket(client:SupabaseClient,ticket:string,sta
 import {draftFinanceSetupSchema} from '@overback/validation';
 export async function prepareMissingFinanceAccounts(client:SupabaseClient){
  const {data,error}=await client.rpc('overback_prepare_missing_finance_accounts');if(error)throw error;return draftFinanceSetupSchema.parse(data);
+}
+
+export async function loadOrderTransferStates(client:SupabaseClient,ids:string[]){
+ if(!ids.length)return [];
+ const {data,error}=await client.from('order_transfers').select('order_id,status').in('order_id',idSchema.array().max(20).parse(ids));if(error)throw error;
+ return (data??[]).map(r=>({order_id:idSchema.parse(r.order_id),status:transferStatusSchema.parse(r.status)}));
 }

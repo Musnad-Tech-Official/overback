@@ -119,7 +119,7 @@ echo 'Accounting cutover race passed: customer waited on activation, then exactl
 
 # Reuse the disposable cutover fixture: 13 physical units, one committed COD hold.
 psql -X -v ON_ERROR_STOP=1 -c 'begin' \
- -f supabase/proposals/stage-12a-pos-cash-sale.sql \
+ -f supabase/migrations/20261207220704_stage_12a_pos_cash_sale.sql \
  -c "update public.staff_memberships set role='sales' where user_id='34050000-0000-4000-8000-000000000090'" \
  -c 'commit'
 rm -f "$QA_CUTOVER_DIR/ready" "$QA_CUTOVER_DIR/release"

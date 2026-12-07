@@ -22,5 +22,5 @@ export async function reviewPayment(form:FormData){
  const client=await authorized();if(form.get('confirmed')!=='yes')redirect('/payments?tab=review&result=invalid');
  const v=transferReviewSchema.safeParse({action:form.get('action'),order_id:form.get('order_id'),reference:form.get('reference'),amount:form.get('amount'),note:form.get('note')});if(!v.success)redirect('/payments?tab=review&result=invalid');
  let ok=false;try{const result=await reviewTransfer(client,v.data);ok=result===(v.data.action==='verify'?'verified':'rejected')}catch{}
- redirect('/payments?tab=review&result='+(ok?'saved':'failed'));
+ redirect('/payments?tab=review&order='+v.data.order_id+'&result='+(ok?'saved':'failed'));
 }
