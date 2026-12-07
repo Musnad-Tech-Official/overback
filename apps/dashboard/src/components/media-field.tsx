@@ -7,15 +7,18 @@ import {Button} from './ui/button';
 type Folder='products'|'categories'|'banners'|'payment-logos';
 const MAX=1048576;
 async function compress(file:File,maxDimension=1280){
- if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>15*MAX)throw Error('format');
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size===0||file.size>15*MAX)throw Error('format');
  const source=await createImageBitmap(file);
  try{
   const canvas=document.createElement('canvas'),context=canvas.getContext('2d');if(!context)throw Error('canvas');
-  const ratio=Math.min(1,maxDimension/Math.max(source.width,source.height));canvas.width=Math.max(1,Math.round(source.width*ratio));canvas.height=Math.max(1,Math.round(source.height*ratio));
-  context.drawImage(source,0,0,canvas.width,canvas.height);
-  for(const quality of [.86,.74,.58,.42]){
-   const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/webp',quality));
-   if(blob&&blob.size<=MAX&&['image/webp','image/png','image/jpeg'].includes(blob.type))return blob;
+  if(source.width*source.height>40000000)throw Error('dimensions');
+  for(const dimension of [maxDimension,Math.round(maxDimension*.8),Math.round(maxDimension*.6)]){
+   const ratio=Math.min(1,dimension/Math.max(source.width,source.height));canvas.width=Math.max(1,Math.round(source.width*ratio));canvas.height=Math.max(1,Math.round(source.height*ratio));
+   context.drawImage(source,0,0,canvas.width,canvas.height);
+   for(const quality of [.86,.74,.58,.42]){
+    const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/webp',quality));
+    if(blob&&blob.size>0&&blob.size<=MAX&&['image/webp','image/png','image/jpeg'].includes(blob.type))return blob;
+   }
   }
   throw Error('size');
  }finally{source.close()}

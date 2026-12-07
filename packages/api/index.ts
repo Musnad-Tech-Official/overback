@@ -338,3 +338,6 @@ export async function loadProductReviewSummary(client:SupabaseClient,product:str
 
 import {bulkPriceInputSchema} from '@overback/validation';
 export async function updateRegionalPrices(client:SupabaseClient,input:unknown){const p=bulkPriceInputSchema.parse(input);const {data,error}=await client.rpc('overback_update_regional_prices',{p_region:p.region,p_rows:p.rows});if(error)throw error;if(data!==p.rows.length)throw Error('price batch count mismatch');return p.rows.length;}
+
+import {catalogImportSchema} from '@overback/validation';
+export async function importCatalogDrafts(client:SupabaseClient,input:unknown){const rows=catalogImportSchema.parse(input);const expected=rows.reduce((n,r)=>n+r.variants.length,0);const {data,error}=await client.rpc('overback_import_catalog_drafts',{p_rows:rows});if(error)throw error;if(data!==expected)throw Error('catalog import count mismatch');return expected;}

@@ -202,3 +202,6 @@ export const productReviewSummarySchema=z.strictObject({count:z.string().regex(/
 
 export const bulkPriceRowSchema=z.strictObject({variant_id:idSchema,expected:wholeYER,price:wholeYER});
 export const bulkPriceInputSchema=z.strictObject({region:idSchema,rows:bulkPriceRowSchema.array().min(1).max(50)}).refine(v=>new Set(v.rows.map(r=>r.variant_id.toLowerCase())).size===v.rows.length);
+
+export const catalogImportVariantSchema=z.strictObject({name_ar:z.string().trim().min(1).max(120),sku:z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/),barcode:z.string().regex(/^[0-9A-Za-z_-]{1,64}$/).nullable()});
+export const catalogImportSchema=z.strictObject({category_id:idSchema,name_ar:z.string().trim().min(1).max(180),description:z.string().max(4000),variants:catalogImportVariantSchema.array().min(1).max(20)}).array().min(1).max(30).refine(rows=>{const vs=rows.flatMap(r=>r.variants),codes=vs.flatMap(v=>v.barcode===null?[]:[v.barcode]);return vs.length<=100&&new Set(vs.map(v=>v.sku)).size===vs.length&&new Set(codes).size===codes.length});
