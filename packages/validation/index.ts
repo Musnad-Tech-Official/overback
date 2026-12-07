@@ -232,3 +232,7 @@ export const inventoryMonitorLotSchema=z.strictObject({lot_id:idSchema,variant_i
 
 const receiptExactMoney=z.string().regex(/^\d{1,26}(\.\d{1,6})?$/);
 export const inventoryReceiptDetailSchema=z.strictObject({id:idSchema,supplier_name:z.string(),supplier_reference:z.string(),received_at:z.string(),total_yer:receiptExactMoney,lot_count:z.string().regex(/^\d+$/),lots:z.strictObject({id:idSchema,sku:z.string(),name_ar:z.string(),product_name:z.string(),lot_code:z.string(),expires_on:z.string().nullable(),received_quantity:monitorQuantity,current_quantity:monitorQuantity,unit_cost_yer:receiptExactMoney,received_cost_yer:receiptExactMoney}).array().max(31)});
+
+const reconcileQuantity=z.string().regex(/^(0|[1-9][0-9]{0,29})$/);
+const reconcileSigned=z.string().regex(/^-?(0|[1-9][0-9]{0,29})$/);
+export const inventoryReconciliationRowSchema=z.strictObject({variant_id:idSchema,sku:z.string(),name_ar:z.string(),product_name:z.string(),balance_quantity:reconcileQuantity,lot_quantity:reconcileQuantity,movement_quantity:reconcileSigned,lot_difference:reconcileSigned,movement_difference:reconcileSigned}).refine(r=>BigInt(r.balance_quantity)-BigInt(r.lot_quantity)===BigInt(r.lot_difference)&&BigInt(r.balance_quantity)-BigInt(r.movement_quantity)===BigInt(r.movement_difference));

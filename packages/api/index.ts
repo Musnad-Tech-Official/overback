@@ -381,3 +381,12 @@ export async function loadInventoryReceiptDetail(client:SupabaseClient,id:string
  if(data===null)return null;
  const receipt=inventoryReceiptDetailSchema.parse(data);return {...receipt,lots:receipt.lots.slice(0,30),more:receipt.lots.length>30};
 }
+
+import {inventoryReconciliationRowSchema} from '@overback/validation';
+export async function loadInventoryReconciliation(client:SupabaseClient,page:number,onlyDifferences:boolean){
+ if(!Number.isInteger(page)||page<0||page>10000)throw Error('invalid reconciliation page');
+ const {data,error}=await client.rpc('overback_inventory_reconciliation',{p_page:page,p_only_differences:onlyDifferences});if(error)throw error;
+ const rows=inventoryReconciliationRowSchema.array().max(31).parse(data);
+ if(new Set(rows.map(r=>r.variant_id)).size!==rows.length||onlyDifferences&&rows.some(r=>r.lot_difference==='0'&&r.movement_difference==='0'))throw Error('invalid reconciliation result');
+ return {rows:rows.slice(0,30),more:rows.length>30};
+}

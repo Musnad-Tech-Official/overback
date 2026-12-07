@@ -33,6 +33,8 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/tests/stage-06b-inventory-alerts-rollback.sql \
  -f supabase/proposals/stage-06c-receipt-details.sql \
  -f supabase/tests/stage-06c-receipt-details-rollback.sql \
+ -f supabase/proposals/stage-06d-inventory-reconciliation.sql \
+ -f supabase/tests/stage-06d-inventory-reconciliation-rollback.sql \
  -f supabase/migrations/20261205230312_stage_08_delivery_quote.sql \
  -f supabase/tests/stage-08-delivery-quote-rollback.sql \
  -f supabase/migrations/20261205232558_stage_08b_reservations.sql \
