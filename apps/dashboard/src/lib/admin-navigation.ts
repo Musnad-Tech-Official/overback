@@ -14,6 +14,13 @@ export function navigationGroups(p:Permissions):{label:string;items:NavItem[]}[]
  group('الإعدادات',p.owner?[{area:'staff',label:'إدارة الموظفين',href:'/staff'}]:[])
  ].filter(g=>g.items.length>0);
 }
+export function mobileDestinations(groups:ReturnType<typeof navigationGroups>,active:NavArea):NavItem[]{
+ const all=groups.flatMap(g=>g.items),home=all.find(i=>i.area==='home'),current=all.find(i=>i.area===active&&active!=='home');
+ const priority:NavArea[]=['orders','inventory','payments','catalog','content','staff','courier'];
+ const chosen:NavItem[]=[];if(home)chosen.push(home);if(current)chosen.push(current);
+ for(const area of priority){const item=all.find(i=>i.area===area);if(item&&!chosen.some(i=>i.area===area)&&chosen.length<3)chosen.push(item)}
+ return chosen;
+}
 export function commandDestinations(groups:ReturnType<typeof navigationGroups>):Destination[]{
  return groups.flatMap(g=>g.items.flatMap(i=>[{label:i.label,href:i.href,group:g.label},...(i.children??[])]));
 }

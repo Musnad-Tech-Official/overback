@@ -2,8 +2,9 @@ import {createServer} from 'node:http';
 import {createHmac} from 'node:crypto';
 import {spawn} from 'node:child_process';
 import {createRequire} from 'node:module';
-import {mkdir,writeFile} from 'node:fs/promises';
+import {mkdir,writeFile,readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
+import {runInNewContext} from 'node:vm';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {join} from 'node:path';
 
@@ -12,6 +13,7 @@ const {chromium}=requireTool('playwright');
 const output='/tmp/overback-dashboard-browser-qa';
 await mkdir(output,{recursive:true});
 let authRequests=0,releaseAuth,authStatus=400,logs='',child,browser;
+let membershipRole='owner';
 let holdMetrics=false,releaseMetrics,metricsGate,metricRequests=0;
 const qaUser={id:'507eb380-0000-4000-8000-000000000001',aud:'authenticated',role:'authenticated',email:'qa@example.invalid',email_confirmed_at:'2026-01-01T00:00:00Z',created_at:'2026-01-01T00:00:00Z',app_metadata:{provider:'email',providers:['email']},user_metadata:{},is_anonymous:false};
 const b64=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -30,7 +32,8 @@ const auth=createServer(async(req,res)=>{
  }else if(req.headers.authorization==='Bearer '+qaToken){
   req.resume();
   if(url.pathname==='/auth/v1/user'){json(res,200,qaUser);return;}
-  if(url.pathname==='/rest/v1/staff_memberships'){json(res,200,[{role:'owner',active:true}]);return;}
+  if(url.pathname==='/rest/v1/staff_memberships'){json(res,200,[{role:membershipRole,active:true}]);return;}
+  if(url.pathname==='/rest/v1/rpc/overback_courier_queue'){json(res,200,[]);return;}
   if(req.method==='HEAD'&&['/rest/v1/catalog_products','/rest/v1/catalog_categories','/rest/v1/inventory_balances','/rest/v1/inventory_suppliers','/rest/v1/customer_orders'].includes(url.pathname)){
    metricRequests++;if(holdMetrics)await metricsGate;
    res.writeHead(200,{'Content-Range':'0-0/7','Content-Type':'application/json'});res.end();return;
@@ -45,11 +48,20 @@ await listen(auth);
 const reservation=createServer();await listen(reservation);const port=reservation.address().port;
 await new Promise(resolve=>reservation.close(resolve));
 const base='http://127.0.0.1:'+port;
-const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',NEXT_TELEMETRY_DISABLED:'1'};
+const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_COURIER_WORKSPACE_ENABLED:'false',OVERBACK_DISPATCH_TEST_ENABLED:'false',NEXT_TELEMETRY_DISABLED:'1'};
 function start(args){return spawn('pnpm',['--filter','@overback/dashboard','exec','next',...args],{env,stdio:['ignore','pipe','pipe'],detached:true});}
 function capture(proc){for(const stream of [proc.stdout,proc.stderr])stream.on('data',chunk=>{logs=(logs+String(chunk)).slice(-200000)});}
 async function until(fn,label,timeout=30000){const end=Date.now()+timeout;while(Date.now()<end){if(await fn())return;await sleep(100)}throw Error(label+' timed out');}
 try{
+ // Independently exercise the actual network-only worker source, without browser install heuristics.
+ const listeners=new Map();let networkFail=false,fetches=0;
+ runInNewContext(await readFile('apps/dashboard/public/dashboard-sw.js','utf8'),{self:{location:{origin:base},addEventListener:(name,handler)=>listeners.set(name,handler)},URL,Response,fetch:async(request,options)=>{fetches++;assert.equal(options.cache,'no-store');if(networkFail)throw Error('offline');return new Response('network response')}});
+ const swFetch=listeners.get('fetch');
+ const request={method:'GET',mode:'navigate',url:base+'/'};
+ const dispatch=r=>{let response;swFetch({request:r,respondWith:v=>{response=v}});return response};
+ assert.equal(await (await dispatch(request)).text(),'network response');
+ networkFail=true;const offline=await dispatch(request);assert.equal(offline.status,503);assert.equal(offline.headers.get('Cache-Control'),'no-store');assert.match(await offline.text(),/لا يوجد اتصال بالإنترنت/);
+ assert.equal(dispatch({...request,method:'POST'}),undefined);assert.equal(dispatch({...request,mode:'cors'}),undefined);assert.equal(dispatch({...request,url:'https://example.invalid/'}),undefined);assert.equal(fetches,2);
  // Build and run the actual production Next.js dashboard with loopback-only Auth.
  const build=start(['build']);capture(build);
  const code=await new Promise((resolve,reject)=>{build.once('error',reject);build.once('exit',resolve)});
@@ -139,7 +151,26 @@ try{
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Dashboard mobile overflow');
  const bar=page.getByRole('navigation',{name:'التنقل السريع'});await bar.waitFor();assert.ok(await bar.getByRole('link',{name:'الرئيسية'}).isVisible());
  await page.setViewportSize({width:360,height:780});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'360px overflow');
+ await page.setViewportSize({width:768,height:1024});assert.ok(await bar.isVisible());assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Tablet overflow');
  await page.setViewportSize({width:1440,height:900});await bar.waitFor({state:'hidden'});assert.ok(await page.locator('.admin-sidebar').isVisible());assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Desktop overflow');
+ // Same install identity and role-specific navigation for every authorized staff role.
+ await page.setViewportSize({width:390,height:844});
+ for(const role of ['admin','accountant','inventory','sales','support','content']){
+  membershipRole=role;await page.goto(base,{waitUntil:'domcontentloaded'});
+  await page.getByRole('heading',{name:'نظرة عامة',exact:true}).waitFor();
+  const quick=page.getByRole('navigation',{name:'التنقل السريع'});await quick.waitFor();
+  assert.equal(await quick.getByRole('link',{name:'الموظفون',exact:true}).count(),0,'Non-owner staff shortcut');
+  if(role==='sales')assert.ok(await quick.getByRole('link',{name:'الطلبات',exact:true}).isVisible());
+  if(role==='accountant')assert.ok(await quick.getByRole('link',{name:'المالية',exact:true}).isVisible());
+  assert.equal(await page.locator('link[rel=manifest]').getAttribute('href'),'/dashboard.webmanifest');
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Role overflow '+role);
+ }
+ membershipRole='courier';await page.goto(base,{waitUntil:'domcontentloaded'});
+ await page.getByRole('heading',{name:'مهام التوصيل',exact:true}).waitFor();
+ assert.equal(new URL(page.url()).pathname,'/courier');assert.equal(await page.locator('link[rel=manifest]').getAttribute('href'),'/dashboard.webmanifest');
+ assert.ok(await page.getByRole('button',{name:'تثبيت تطبيق الإدارة'}).isVisible());assert.equal(await page.locator('.admin-sidebar').count(),0);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Courier mobile overflow');
+ await page.setViewportSize({width:1440,height:900});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Courier desktop overflow');
  assert.deepEqual(errors,[]);
  console.log('PASS: actual Next dashboard login pending, error recovery, rate-limit feedback, delayed navigation and authorized shell streaming before metrics.');
 }catch(error){await writeFile(join(output,'failure.txt'),String(error.stack??error));throw error;}

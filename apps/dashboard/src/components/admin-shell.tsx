@@ -5,7 +5,7 @@ import {useEffect,useRef,useState,type ReactNode} from 'react';
 import Link from './ui/pending-link';
 import {ThemeSwitch} from './theme-switch';
 import {AdminCommand} from './admin-command';
-import {navigationGroups,commandDestinations,type NavArea,type NavItem} from '../lib/admin-navigation';
+import {navigationGroups,commandDestinations,mobileDestinations,type NavArea,type NavItem} from '../lib/admin-navigation';
 import {usePathname,useSearchParams} from 'next/navigation';
 import {Button} from './ui/button';
 import {logout} from '../app/actions';
@@ -17,11 +17,14 @@ function Glyph({name}:{name:keyof typeof paths}){return <svg aria-hidden="true" 
 export function AdminShell({title,roleLabel,owner,catalog=false,inventory=false,orders=false,payments=false,courier=false,active,activeSection,children}:Props){
  const [collapsed,setCollapsed]=useState(false),drawer=useRef<HTMLDialogElement>(null);
  const [mobileOpen,setMobileOpen]=useState(false);
- useEffect(()=>{const d=drawer.current;if(!d)return;if(mobileOpen&&!d.open)d.showModal();else if(!mobileOpen&&d.open)d.close();},[mobileOpen]);
+ const drawerTrigger=useRef<HTMLElement|null>(null);
+ const openDrawer=(trigger:HTMLElement)=>{drawerTrigger.current=trigger;setMobileOpen(true)};
+ useEffect(()=>{const d=drawer.current;if(!d)return;if(mobileOpen&&!d.open)d.showModal();else if(!mobileOpen&&d.open){d.close();drawerTrigger.current?.focus();drawerTrigger.current=null;}},[mobileOpen]);
+ useEffect(()=>{const mq=window.matchMedia('(min-width: 821px)');const close=()=>{if(mq.matches)setMobileOpen(false)};mq.addEventListener('change',close);return()=>mq.removeEventListener('change',close)},[]);
  const pathname=usePathname(),params=useSearchParams();
  const groups=navigationGroups({owner,catalog,inventory,orders,payments,courier});
  const destinations=commandDestinations(groups);
- const mobileItems=groups.flatMap(g=>g.items).slice(0,3);
+ const mobileItems=mobileDestinations(groups,active);
  const [expanded,setExpanded]=useState<Area[]>([active]);
  useEffect(()=>{setExpanded(old=>old.includes(active)?old:[...old,active]);},[active]);
  const current=(href:string)=>{const [path,query]=href.split('?');if(path!==pathname)return false;if(!query)return !params.has('section')&&!params.has('tab');return [...new URLSearchParams(query)].every(([k,v])=>params.get(k)===v)};
@@ -29,7 +32,7 @@ export function AdminShell({title,roleLabel,owner,catalog=false,inventory=false,
  const navigation=<><Link href="/" className="admin-brand" aria-label="أوفر باك — نظرة عامة" onClick={()=>setMobileOpen(false)}><Brand compact/></Link><nav aria-label="التنقل الإداري" className="admin-nav">{groups.map(g=><div key={g.label} className="admin-nav-section"><p className="admin-nav-label">{g.label}</p>{g.items.map(renderItem)}</div>)}</nav><div className="admin-sidebar-footer"><div className="admin-install-wrap"><InstallDashboard/></div><div className="admin-user"><span className="admin-avatar" aria-hidden="true">{roleLabel.slice(0,1)}</span><span><strong>{roleLabel}</strong><small>إدارة أوفر باك</small></span></div><form action={logout}><Button variant="ghost" type="submit" pendingLabel="جارٍ تسجيل الخروج…" className="justify-start w-full" title="تسجيل الخروج"><Glyph name="logout"/><span>تسجيل الخروج</span></Button></form></div></>;
  return <div dir="rtl" className={'admin-shell'+(collapsed?' admin-collapsed':'')}>
  <a href="#admin-main" className="admin-skip-link">انتقل إلى المحتوى</a><aside className="admin-sidebar">{navigation}</aside>
- <dialog ref={drawer} className="admin-drawer" aria-label="قائمة الإدارة" onCancel={e=>{e.preventDefault();setMobileOpen(false)}} onClick={e=>{if(e.target===e.currentTarget)setMobileOpen(false)}}><div className="admin-drawer-inner"><Button variant="ghost" type="button" aria-label="إغلاق القائمة" className="self-end" onClick={()=>setMobileOpen(false)}><Glyph name="close"/></Button>{navigation}</div></dialog>
- <div className="admin-workspace"><header className="admin-header"><div className="flex min-w-0 items-center gap-3"><Button className="admin-desktop-toggle !px-2" variant="ghost" type="button" aria-label={collapsed?'توسيع القائمة':'طي القائمة'} aria-expanded={!collapsed} onClick={()=>setCollapsed(v=>!v)}><Glyph name="menu"/></Button><Button className="admin-mobile-toggle !px-2" variant="ghost" type="button" aria-label="فتح القائمة" aria-expanded={mobileOpen} onClick={()=>setMobileOpen(true)}><Glyph name="menu"/></Button><div className="min-w-0"><small>مساحة العمل / {title}</small><h1>{title}</h1></div></div><div className="flex items-center gap-2"><AdminCommand destinations={destinations}/><ThemeSwitch compact/></div></header><main id="admin-main" className="admin-content">{children}</main><nav className="admin-mobile-bar" aria-label="التنقل السريع">{mobileItems.map(item=><Link key={item.area} href={item.href} aria-current={active===item.area?'page':undefined}><Glyph name={item.area}/><span>{{home:'الرئيسية',staff:'الموظفون',catalog:'الكتالوج',inventory:'المخزون',orders:'الطلبات',content:'المحتوى',payments:'المالية',courier:'التوصيل'}[item.area]}</span></Link>)}<button type="button" aria-label="جميع الأقسام" aria-expanded={mobileOpen} onClick={()=>setMobileOpen(true)}><Glyph name="menu"/><span>المزيد</span></button></nav></div>
+ <dialog id="admin-mobile-drawer" ref={drawer} className="admin-drawer" aria-label="قائمة الإدارة" onCancel={e=>{e.preventDefault();setMobileOpen(false)}} onClick={e=>{if(e.target===e.currentTarget)setMobileOpen(false)}}><div className="admin-drawer-inner"><Button variant="ghost" type="button" aria-label="إغلاق القائمة" className="self-end" onClick={()=>setMobileOpen(false)}><Glyph name="close"/></Button>{navigation}</div></dialog>
+ <div className="admin-workspace"><header className="admin-header"><div className="flex min-w-0 items-center gap-3"><Button className="admin-desktop-toggle !px-2" variant="ghost" type="button" aria-label={collapsed?'توسيع القائمة':'طي القائمة'} aria-expanded={!collapsed} onClick={()=>setCollapsed(v=>!v)}><Glyph name="menu"/></Button><Button className="admin-mobile-toggle !px-2" variant="ghost" type="button" aria-label="فتح القائمة" aria-expanded={mobileOpen} aria-controls="admin-mobile-drawer" onClick={e=>openDrawer(e.currentTarget)}><Glyph name="menu"/></Button><div className="min-w-0"><small>مساحة العمل / {title}</small><h1>{title}</h1></div></div><div className="flex items-center gap-2"><AdminCommand destinations={destinations}/><ThemeSwitch compact/></div></header><main id="admin-main" className="admin-content">{children}</main><nav className="admin-mobile-bar" aria-label="التنقل السريع">{mobileItems.map(item=><Link key={item.area} href={item.href} aria-current={active===item.area?'page':undefined}><Glyph name={item.area}/><span>{{home:'الرئيسية',staff:'الموظفون',catalog:'الكتالوج',inventory:'المخزون',orders:'الطلبات',content:'المحتوى',payments:'المالية',courier:'التوصيل'}[item.area]}</span></Link>)}<button type="button" aria-label="جميع الأقسام" aria-expanded={mobileOpen} onClick={e=>openDrawer(e.currentTarget)}><Glyph name="menu"/><span>المزيد</span></button></nav></div>
  </div>;
 }
