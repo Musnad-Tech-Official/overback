@@ -44,6 +44,10 @@ deploy_one(){
     echo "Pulling preview environment: $name"
     if ! vercel pull --yes --environment=preview >"$work/.vercel/pull.log" 2>&1; then echo "Vercel pull failed: $name (private logs not published)"; exit 1; fi
     rm -f "$work/.vercel/pull.log"
+    if [[ "$name" == "overback-dashboard" ]]; then
+      # Verify only the non-secret flag; never print the pulled environment.
+      env -u OVERBACK_PAYMENT_LOGOS_ENABLED -u VERCEL_TOKEN node --env-file=.vercel/.env.preview.local -e 'if(process.env.OVERBACK_PAYMENT_LOGOS_ENABLED!=="true"){console.error("Payment logo preview flag missing or disabled");process.exit(1)}console.log("Verified payment logo preview flag")'
+    fi
     # Preview configuration must be supplied in Vercel, not as secret-bearing build context.
     echo "Building: $name"
     # The approved preview builds expose the isolated, non-data design gallery for QA only.
