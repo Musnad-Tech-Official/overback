@@ -2,6 +2,7 @@
 import { redirect } from 'next/navigation';
 import { serverAuth, hasAuthConfig } from '../lib/server-auth';
 import { resolveSignedInStaff } from '../lib/staff-access';
+import {staffApplicationsEnabled,applicationState} from '../lib/staff-applications';
 
 export async function login(form: FormData) {
   if (!hasAuthConfig()) redirect('/?status=unavailable');
@@ -12,7 +13,7 @@ export async function login(form: FormData) {
   const {data,error}=await client.auth.signInWithPassword({email,password});
   if(error||!data.user){if(error?.status===429||!error?.status||error.status>=500)redirect('/?status=unavailable');redirect('/?status=invalid');}
   const access=await resolveSignedInStaff(client,data.user);
-  if (access.kind!=='allowed') { await client.auth.signOut({scope:'local'}); redirect('/?status=denied'); }
+  if (access.kind!=='allowed') { if(staffApplicationsEnabled()){const state=await applicationState(client);if(state&&state!=='active')redirect('/staff-access');} await client.auth.signOut({scope:'local'}); redirect('/?status=denied'); }
   redirect('/');
 }
 export async function logout() {

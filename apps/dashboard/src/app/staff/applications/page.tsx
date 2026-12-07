@@ -1,0 +1,26 @@
+import {redirect} from 'next/navigation';
+import Link from '../../../components/ui/pending-link';
+import {AdminShell} from '../../../components/admin-shell';
+import {Card} from '../../../components/ui/card';
+import {Button} from '../../../components/ui/button';
+import {Input} from '../../../components/ui/input';
+import {Select} from '../../../components/ui/select';
+import {SubmitButton} from '../../../components/ui/submit-button';
+import {Notice} from '../../../components/ui/notice';
+import {hasAuthConfig,serverAuth} from '../../../lib/server-auth';
+import {resolveStaffAccess,staffRoleLabels} from '../../../lib/staff-access';
+import {manageableStaffRoles} from '../../../lib/staff-management';
+import {staffApplicationsEnabled,pendingApplications} from '../../../lib/staff-applications';
+import {decideApplication} from './actions';
+export const dynamic='force-dynamic';
+export default async function StaffApplications({searchParams}:{searchParams:Promise<{page?:string;result?:string}>}){
+ if(!hasAuthConfig()||!staffApplicationsEnabled())redirect('/staff');
+ const client=await serverAuth(),access=await resolveStaffAccess(client);if(access.kind!=='allowed'||access.role!=='owner')redirect('/');
+ const p=await searchParams,page=/^\d{1,4}$/.test(p.page??'')?Math.min(Number(p.page),1000):0;
+ const data=await pendingApplications(client,page);
+ return <AdminShell title="طلبات الانضمام" roleLabel={staffRoleLabels.owner} owner active="staff">
+ <Button asChild variant="outline"><Link href="/staff">إدارة الموظفين</Link></Button><Notice>راجع هوية الموظف قبل تحديد الدور. لا يمكن لأي متقدم منح نفسه صلاحيات.</Notice>
+ {p.result==='saved'?<Notice>تم تسجيل القرار.</Notice>:p.result?<Notice error>تعذر حفظ القرار.</Notice>:null}
+ {!data?<Notice error>تعذر تحميل الطلبات.</Notice>:data.rows.length===0?<Card>لا توجد طلبات معلقة.</Card>:data.rows.map(r=><Card key={r.user_id} className="grid gap-3"><h2 className="font-bold">{r.full_name}</h2><p><bdi>{r.email}</bdi></p><p><bdi>{r.phone}</bdi></p><form action={decideApplication} className="grid gap-3"><input type="hidden" name="target" value={r.user_id}/><label>الدور عند القبول<Select name="role" defaultValue="support">{manageableStaffRoles.map(role=><option key={role} value={role}>{staffRoleLabels[role]}</option>)}</Select></label><label>سبب القرار<Input name="note" required minLength={3} maxLength={500}/></label><label><input type="checkbox" required name="confirmed" value="yes"/> راجعت هوية المتقدم والقرار.</label><div className="flex flex-wrap gap-2"><SubmitButton name="decision" value="approve">قبول وتعيين الدور</SubmitButton><SubmitButton name="decision" value="reject" variant="danger">رفض الطلب</SubmitButton></div></form></Card>)}
+ <div className="flex gap-2">{page>0&&<Button asChild variant="outline"><Link href={'/staff/applications?page='+(page-1)}>السابق</Link></Button>}{data?.more&&<Button asChild variant="outline"><Link href={'/staff/applications?page='+(page+1)}>التالي</Link></Button>}</div></AdminShell>;
+}

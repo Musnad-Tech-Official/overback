@@ -1,4 +1,5 @@
 import {AuthMark} from '../components/auth-mark';
+import {staffApplicationsEnabled,applicationState} from '../lib/staff-applications';
 import {Suspense} from 'react';
 import {LaunchReadiness} from '../components/launch-readiness';
 import type {SupabaseClient} from '@supabase/supabase-js';
@@ -32,18 +33,19 @@ export default async function Home({searchParams}:{searchParams:Promise<{status?
     <div className="grid gap-4 lg:grid-cols-2"><Card><CardHeader><CardTitle>إجراءات سريعة</CardTitle><CardDescription>انتقل مباشرة إلى مهامك اليومية.</CardDescription></CardHeader>{links.length?links.map(item=><Link key={item.href} href={item.href} className="admin-quick-link"><span><strong>{item.label}</strong><span className="block text-sm text-[var(--muted)]">{item.description}</span></span><span aria-hidden="true">←</span></Link>):<p>لا توجد إجراءات إضافية متاحة لدورك.</p>}</Card>{orders&&<Suspense fallback={<MetricPlaceholder count={1} label="جارٍ تحميل الطلبات المعلقة"/>}><PendingOrders client={client}/></Suspense>}</div>
    </AdminShell>;
   }
+  if(access.kind==='denied'&&staffApplicationsEnabled()){const state=await applicationState(client);if(state&&state!=='active')redirect('/staff-access');}
   const messages:Record<string,string>={unavailable:'تعذر الاتصال بخدمة المصادقة. تحقق من الاتصال وحاول مجدداً.',invalid:'تعذر تسجيل الدخول. تحقق من بيانات الحساب.',denied:'الحساب غير مخول للوصول إلى لوحة الإدارة.','logout-failed':'تعذر تسجيل الخروج. حاول مجدداً.'};
   const message=access.kind==='denied'?'هذا الحساب غير مخول للوصول إلى لوحة الإدارة.':typeof status==='string'&&Object.hasOwn(messages,status)?messages[status]:null;
   return <main className="login-page"><section className="login-panel" aria-labelledby="login-title">
     <header className="login-heading"><AuthMark/><span className="login-brand-name">أوفر باك</span><h1 id="login-title">تسجيل الدخول</h1><p>أدخل بيانات حسابك للوصول إلى لوحة الإدارة.</p></header>
-    {message&&<p role="alert" className="login-alert">{message}</p>}
+    {status==='staff-confirmed'&&<p role="status">تم تأكيد البريد. سجّل الدخول لاستكمال طلب الانضمام.</p>}{message&&<p role="alert" className="login-alert">{message}</p>}
     {access.kind==='denied'?<form action={logout} className="login-form"><Button type="submit" pendingLabel="جارٍ تسجيل الخروج…">تسجيل الخروج</Button></form>:<>
     <form action={login} className="login-form">
       <div className="login-field"><label htmlFor="login-email">البريد الإلكتروني</label><Input id="login-email" type="email" name="email" required maxLength={254} autoComplete="email" autoCapitalize="none" spellCheck={false} dir="ltr" placeholder="name@example.com"/></div>
       <div className="login-field"><label htmlFor="login-password">كلمة المرور</label><PasswordInput id="login-password" compact name="password" required maxLength={1024} autoComplete="current-password" dir="ltr" placeholder="••••••••"/></div>
       <div className="login-recovery"><Link href="/recover" prefetch={false} className="auth-recover-link">نسيت كلمة المرور؟</Link></div>
       <Button type="submit" className="login-submit" pendingLabel="جارٍ تسجيل الدخول…">تسجيل الدخول</Button>
-    </form>
+    </form>{staffApplicationsEnabled()&&<p className="text-center text-sm"><Link href="/staff-register" className="auth-recover-link">إنشاء حساب موظف</Link></p>}
     </>}
   </section></main>;
 }

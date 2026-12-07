@@ -12,6 +12,7 @@ import {hasAuthConfig,serverAuth} from '../../lib/server-auth';
 import {resolveStaffAccess,staffRoleLabels} from '../../lib/staff-access';
 import {readStaffDirectory,manageableStaffRoles} from '../../lib/staff-management';
 import {saveStaff} from './actions';
+import {staffApplicationsEnabled} from '../../lib/staff-applications';
 export const dynamic='force-dynamic';
 const messages:Record<string,string>={saved:'تم حفظ العضوية وتسجيل التعديل في سجل التدقيق.',unchanged:'لا توجد تغييرات لحفظها.',invalid:'تحقق من البريد والدور والحالة.',denied:'هذه العملية غير مسموحة.', 'invalid-target':'لم يتم العثور على حساب مناسب ومؤكد، أو أن الإجراء غير صالح.',failed:'تعذر حفظ العضوية. حاول مجدداً.',unavailable:'إعداد الاتصال غير مكتمل.'};
 const stateLabel=(active:boolean|null)=>active===null?'—':active?'نشط':'معطّل';
@@ -25,6 +26,7 @@ export default async function StaffPage({searchParams}:{searchParams:Promise<{st
  const names=new Map(directory?.members.map(m=>[m.user_id,m.email??m.user_id])??[]);
  return <AdminShell title="إدارة الموظفين" roleLabel={staffRoleLabels[access.role]} owner active="staff">
  <p>إضافة موظف مسجل ومؤكد أو تعديل دوره وحالته. لا يمكن تعديل عضوية المالك من هذه الصفحة.</p>
+ {staffApplicationsEnabled()&&<Button asChild variant="outline"><Link href="/staff/applications">طلبات الانضمام</Link></Button>}
  {typeof status==='string'&&Object.hasOwn(messages,status)&&<Notice error={!["saved","unchanged"].includes(status)}>{messages[status]}</Notice>}
  {!directory?<Notice error>تعذر تحميل قائمة الموظفين. لا تتوفر عمليات التعديل الآن.</Notice>:<>
  {formMode==='1'&&<RouteDialog title="إضافة أو تعديل عضوية" closeHref="/staff">
