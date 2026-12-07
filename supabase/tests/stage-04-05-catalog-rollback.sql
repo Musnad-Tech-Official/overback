@@ -30,6 +30,7 @@ do $test$ begin
  begin insert into public.catalog_categories(name_ar,active) values('QA illicit',true);raise exception 'customer insert allowed';exception when insufficient_privilege then null;end;
  update public.catalog_prices set price_yer=1 where variant_id='34050000-0000-4000-8000-000000000030';
  if found then raise exception 'customer price update allowed';end if;
+ begin perform public.overback_update_regional_prices('34050000-0000-4000-8000-000000000001','[{"variant_id":"34050000-0000-4000-8000-000000000030","expected":"12500","price":"1"}]');raise exception 'customer bulk update allowed';exception when insufficient_privilege then null;end;
 end $test$;
 reset role;
 
@@ -45,6 +46,11 @@ set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
 do $test$ begin
  if not overback_private.catalog_manager() then raise exception 'confirmed active admin denied';end if;
+ if public.overback_update_regional_prices('34050000-0000-4000-8000-000000000001','[{"variant_id":"34050000-0000-4000-8000-000000000030","expected":"12500","price":"12600"}]')<>1 then raise exception 'bulk price count mismatch';end if;
+ begin perform public.overback_update_regional_prices('34050000-0000-4000-8000-000000000001','[{"variant_id":"34050000-0000-4000-8000-000000000030","expected":"12600","price":"12700"},{"variant_id":"34050000-0000-4000-8000-000000000031","expected":"999","price":"1000"}]');raise exception 'stale batch accepted';exception when serialization_failure then null;end;
+ if (select price_yer from public.catalog_prices where variant_id='34050000-0000-4000-8000-000000000030' and region_id='34050000-0000-4000-8000-000000000001')<>12600 then raise exception 'bulk conflict did not roll back';end if;
+ perform public.overback_update_regional_prices('34050000-0000-4000-8000-000000000001','[{"variant_id":"34050000-0000-4000-8000-000000000030","expected":"12600","price":"12500"}]');
+
  update public.currencies set enabled=true where code='SAR';
  if not found then raise exception 'currency enable denied';end if;
  insert into public.current_exchange_rates(region_id,currency_code,yer_per_unit)

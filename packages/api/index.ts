@@ -14,12 +14,16 @@ export async function loadRates(client:SupabaseClient,regionId:string,signal:Abo
  const {data,error}=await client.from('current_exchange_rates').select('currency_code').eq('region_id',regionId).abortSignal(signal);
  if(error)throw error;return (data??[]).map(r=>currencySchema.parse(r.currency_code));
 }
-type Options={regionId:string;currency:Currency;category:string|null;search:string;sort:'new'|'low'|'high';inStock?:boolean;favorites:string[]|null};
+type Options={regionId:string;currency:Currency;category:string|null;search:string;sort:'new'|'low'|'high';inStock?:boolean;min?:string;max?:string;favorites:string[]|null};
 export async function loadOffers(client:SupabaseClient,o:Options,offset:number,signal:AbortSignal){
  let q=client.from('catalog_offers').select(OFFER_FIELDS).eq('region_id',o.regionId).eq('currency_code',o.currency);
  if(o.favorites!==null)q=q.in('variant_id',o.favorites);
  else {if(o.category)q=q.eq('category_id',o.category);if(o.search)q=q.ilike('search_text','%'+o.search+'%');}
  if(o.inStock)q=q.eq('in_stock',true);
+ const bound=/^\d{1,12}(\.\d{1,2})?$/;
+ if(o.min!==undefined){if(!bound.test(o.min))throw Error('invalid minimum price');q=q.gte('price_sort',o.min);}
+ if(o.max!==undefined){if(!bound.test(o.max))throw Error('invalid maximum price');q=q.lte('price_sort',o.max);}
+ if(o.min&&o.max&&Number(o.min)>Number(o.max))throw Error('invalid price range');
  if(o.sort!=='new')q=q.order('price_sort',{ascending:o.sort==='low'});
  const {data,error}=await q.order('variant_id').range(offset,offset+PAGE_SIZE).abortSignal(signal);
  if(error)throw error;const rows=offerSchema.array().parse(data??[]);
@@ -331,3 +335,6 @@ export async function moderateProductReview(client:SupabaseClient,input:unknown)
 import {ownReviewOptionSchema,productReviewSummarySchema} from '@overback/validation';
 export async function loadMyReviewOptions(client:SupabaseClient,order:string,signal?:AbortSignal){let q=client.rpc('overback_my_review_options',{p_order:idSchema.parse(order)});if(signal)q=q.abortSignal(signal);const {data,error}=await q;if(error)throw error;const rows=ownReviewOptionSchema.array().max(30).parse(data);if(new Set(rows.map(r=>r.product_id)).size!==rows.length)throw Error('duplicate review product');return rows;}
 export async function loadProductReviewSummary(client:SupabaseClient,product:string,signal?:AbortSignal){let q=client.rpc('overback_product_review_summary',{p_product:idSchema.parse(product)});if(signal)q=q.abortSignal(signal);const {data,error}=await q;if(error)throw error;return productReviewSummarySchema.parse(data);}
+
+import {bulkPriceInputSchema} from '@overback/validation';
+export async function updateRegionalPrices(client:SupabaseClient,input:unknown){const p=bulkPriceInputSchema.parse(input);const {data,error}=await client.rpc('overback_update_regional_prices',{p_region:p.region,p_rows:p.rows});if(error)throw error;if(data!==p.rows.length)throw Error('price batch count mismatch');return p.rows.length;}

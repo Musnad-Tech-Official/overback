@@ -199,3 +199,6 @@ export const reviewDecisionSchema=z.strictObject({id:idSchema,decision:z.enum(['
 
 export const ownReviewOptionSchema=z.strictObject({product_id:idSchema,product_name:z.string(),status:reviewStatusSchema.nullable(),rating:z.number().int().min(1).max(5).nullable()}).refine(v=>(v.status===null)===(v.rating===null));
 export const productReviewSummarySchema=z.strictObject({count:z.string().regex(/^\d{1,20}$/),average:z.string().regex(/^[1-5](\.[0-9])?$/).nullable()}).refine(v=>v.count==='0'?v.average===null:v.average!==null&&Number(v.average)<=5);
+
+export const bulkPriceRowSchema=z.strictObject({variant_id:idSchema,expected:wholeYER,price:wholeYER});
+export const bulkPriceInputSchema=z.strictObject({region:idSchema,rows:bulkPriceRowSchema.array().min(1).max(50)}).refine(v=>new Set(v.rows.map(r=>r.variant_id.toLowerCase())).size===v.rows.length);
