@@ -373,3 +373,11 @@ export async function loadInventoryMonitor(client:SupabaseClient,mode:'low'|'exp
  if(stock){const rows=inventoryMonitorStockSchema.array().max(31).parse(data);return {stock:rows.slice(0,30),lots:[],more:rows.length>30};}
  const rows=inventoryMonitorLotSchema.array().max(31).parse(data);return {stock:[],lots:rows.slice(0,30),more:rows.length>30};
 }
+
+import {inventoryReceiptDetailSchema} from '@overback/validation';
+export async function loadInventoryReceiptDetail(client:SupabaseClient,id:string,page:number){
+ if(!Number.isInteger(page)||page<0||page>10000)throw Error('invalid receipt page');
+ const {data,error}=await client.rpc('overback_inventory_receipt_detail',{p_receipt:idSchema.parse(id),p_page:page});if(error)throw error;
+ if(data===null)return null;
+ const receipt=inventoryReceiptDetailSchema.parse(data);return {...receipt,lots:receipt.lots.slice(0,30),more:receipt.lots.length>30};
+}

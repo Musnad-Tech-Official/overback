@@ -229,3 +229,6 @@ const monitorQuantity=z.string().regex(/^(0|[1-9][0-9]{0,9})$/).refine(x=>Number
 export const reorderSettingSchema=z.strictObject({variant:idSchema,threshold:monitorQuantity.nullable(),expected:monitorQuantity.nullable()});
 export const inventoryMonitorStockSchema=z.strictObject({variant_id:idSchema,sku:z.string(),name_ar:z.string(),product_name:z.string(),physical_quantity:monitorQuantity,reorder_quantity:monitorQuantity.nullable()});
 export const inventoryMonitorLotSchema=z.strictObject({lot_id:idSchema,variant_id:idSchema,sku:z.string(),name_ar:z.string(),product_name:z.string(),lot_code:z.string(),expires_on:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),physical_quantity:monitorQuantity});
+
+const receiptExactMoney=z.string().regex(/^\d{1,26}(\.\d{1,6})?$/);
+export const inventoryReceiptDetailSchema=z.strictObject({id:idSchema,supplier_name:z.string(),supplier_reference:z.string(),received_at:z.string(),total_yer:receiptExactMoney,lot_count:z.string().regex(/^\d+$/),lots:z.strictObject({id:idSchema,sku:z.string(),name_ar:z.string(),product_name:z.string(),lot_code:z.string(),expires_on:z.string().nullable(),received_quantity:monitorQuantity,current_quantity:monitorQuantity,unit_cost_yer:receiptExactMoney,received_cost_yer:receiptExactMoney}).array().max(31)});
