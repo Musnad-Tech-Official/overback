@@ -265,9 +265,9 @@ export const couponPreviewCodeSchema=z.string().trim().toUpperCase().regex(/^[A-
 const couponInteger=z.string().regex(/^\d{1,18}(?:\.0{1,12})?$/).transform(v=>v.split('.')[0]!);
 function previewMinor(value:string,factor:number):bigint{
  const [whole,fraction='']=value.split('.');
- const hundred=BigInt(whole!)*100n+BigInt(fraction.padEnd(2,'0')||'0');
- if(factor===1&&hundred%100n!==0n)throw Error('invalid YER minor units');
- return factor===1?hundred/100n:hundred;
+ const hundred=BigInt(whole!)*BigInt(100)+BigInt(fraction.padEnd(2,'0')||'0');
+ if(factor===1&&hundred%BigInt(100)!==BigInt(0))throw Error('invalid YER minor units');
+ return factor===1?hundred/BigInt(100):hundred;
 }
 export const checkoutCouponPreviewSchema=z.strictObject({
  base_quote:quoteSchema,preview:z.strictObject({simulation_only:z.literal(true),campaign_id:idSchema,campaign_kind:z.enum(['percentage','fixed_yer','free_delivery']),campaign_amount:couponInteger,currency:currencySchema,minor_factor:z.union([z.literal(1),z.literal(100)]),
@@ -281,7 +281,7 @@ export const checkoutCouponPreviewSchema=z.strictObject({
   const pd=BigInt(p.products_discount_display_minor),dd=BigInt(p.delivery_discount_display_minor),pdy=BigInt(p.products_discount_yer),ddy=BigInt(p.delivery_discount_yer);
   if(pd>product||dd>delivery||pdy>py||ddy>dy||product+delivery!==previewMinor(q.total_display,f)||py+dy!==previewMinor(q.total_yer,1))return false;
   if(product+delivery-pd-dd!==BigInt(p.net_total_display_minor)||py+dy-pdy-ddy!==BigInt(p.net_total_yer))return false;
-  let sumY=0n,sumD=0n;
+  let sumY=BigInt(0),sumD=BigInt(0);
   for(const l of q.lines){
    const d=p.line_discounts.find(x=>x.variant_id===l.variant_id);
    if(!d)return false;
