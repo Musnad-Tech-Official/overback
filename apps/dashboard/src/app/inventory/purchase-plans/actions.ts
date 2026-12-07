@@ -1,0 +1,25 @@
+
+'use server';
+import {redirect} from 'next/navigation';
+import {serverAuth,hasAuthConfig} from '../../../lib/server-auth';
+import {resolveStaffAccess} from '../../../lib/staff-access';
+import {canManageInventory} from '../../../lib/inventory-admin';
+import {purchasePlanInputSchema,idSchema} from '@overback/validation';
+import {createPurchasePlan} from '@overback/api';
+const path='/inventory/purchase-plans';
+async function authorized(){if(!hasAuthConfig()||process.env.OVERBACK_PURCHASE_PLANS_ENABLED!=='true')redirect('/inventory');const client=await serverAuth(),access=await resolveStaffAccess(client);if(access.kind!=='allowed'||!canManageInventory(access.role))redirect('/');return {client,role:access.role};}
+export async function createPlan(form:FormData){
+ const {client}=await authorized(),s=(k:string)=>String(form.get(k)??'').trim(),v=form.getAll('variant_id'),q=form.getAll('quantity'),c=form.getAll('unit_cost_yer');
+ if(v.length!==q.length||q.length!==c.length)redirect(path+'?result=invalid');
+ const parsed=purchasePlanInputSchema.safeParse({id:s('id'),supplier:s('supplier'),note:s('note'),lines:v.map((id,i)=>({variant_id:String(id),quantity:String(q[i]).trim(),unit_cost_yer:String(c[i]).trim()}))});
+ if(!parsed.success)redirect(path+'?result=invalid');
+ let result='failed';try{await createPurchasePlan(client,parsed.data);result='saved';}catch{}
+ redirect(path+'?result='+result);
+}
+export async function decidePlan(form:FormData){
+ const {client,role}=await authorized();if(role!=='owner'&&role!=='admin')redirect('/');
+ const id=idSchema.safeParse(form.get('id')),decision=String(form.get('decision')),note=String(form.get('note')??'').trim();
+ if(!id.success||!['approved','cancelled'].includes(decision)||note.length<3||note.length>500)redirect(path+'?result=invalid');
+ let result='failed';try{const r=await client.rpc('overback_purchase_plan_decide',{p_id:id.data,p_decision:decision,p_note:note});if(!r.error&&r.data===decision)result='saved';else if(r.error?.code==='40001')result='stale';}catch{}
+ redirect(path+'?result='+result);
+}

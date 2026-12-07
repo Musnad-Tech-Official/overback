@@ -390,3 +390,13 @@ export async function loadInventoryReconciliation(client:SupabaseClient,page:num
  if(new Set(rows.map(r=>r.variant_id)).size!==rows.length||onlyDifferences&&rows.some(r=>r.lot_difference==='0'&&r.movement_difference==='0'))throw Error('invalid reconciliation result');
  return {rows:rows.slice(0,30),more:rows.length>30};
 }
+
+import {purchasePlanInputSchema,purchasePlanRowSchema} from '@overback/validation';
+export async function createPurchasePlan(client:SupabaseClient,input:unknown){
+ const p=purchasePlanInputSchema.parse(input);const {data,error}=await client.rpc('overback_purchase_plan_create',{p_id:p.id,p_supplier:p.supplier,p_note:p.note,p_lines:p.lines});if(error)throw error;
+ if(idSchema.parse(data)!==p.id)throw Error('purchase plan identity mismatch');return p.id;
+}
+export async function loadPurchasePlans(client:SupabaseClient,page:number){
+ if(!Number.isInteger(page)||page<0||page>10000)throw Error('invalid purchase page');
+ const {data,error}=await client.rpc('overback_purchase_plan_page',{p_page:page});if(error)throw error;const rows=purchasePlanRowSchema.array().max(21).parse(data);return {rows:rows.slice(0,20),more:rows.length>20};
+}

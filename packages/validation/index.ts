@@ -236,3 +236,7 @@ export const inventoryReceiptDetailSchema=z.strictObject({id:idSchema,supplier_n
 const reconcileQuantity=z.string().regex(/^(0|[1-9][0-9]{0,29})$/);
 const reconcileSigned=z.string().regex(/^-?(0|[1-9][0-9]{0,29})$/);
 export const inventoryReconciliationRowSchema=z.strictObject({variant_id:idSchema,sku:z.string(),name_ar:z.string(),product_name:z.string(),balance_quantity:reconcileQuantity,lot_quantity:reconcileQuantity,movement_quantity:reconcileSigned,lot_difference:reconcileSigned,movement_difference:reconcileSigned}).refine(r=>BigInt(r.balance_quantity)-BigInt(r.lot_quantity)===BigInt(r.lot_difference)&&BigInt(r.balance_quantity)-BigInt(r.movement_quantity)===BigInt(r.movement_difference));
+
+export const purchasePlanStatusSchema=z.enum(['draft','approved','cancelled']);
+export const purchasePlanInputSchema=z.strictObject({id:idSchema,supplier:idSchema,note:z.string().trim().max(500),lines:z.strictObject({variant_id:idSchema,quantity:z.string().regex(/^[1-9][0-9]{0,6}$/).refine(v=>Number(v)<=1000000),unit_cost_yer:z.string().regex(/^[0-9]{1,12}(\.[0-9]{1,4})?$/).refine(v=>Number(v)>0)}).array().min(1).max(50)}).refine(v=>new Set(v.lines.map(l=>l.variant_id.toLowerCase())).size===v.lines.length);
+export const purchasePlanRowSchema=z.strictObject({id:idSchema,supplier_name:z.string(),status:purchasePlanStatusSchema,note:z.string(),total_yer:receiptExactMoney,created_at:z.string(),lines:z.strictObject({variant_id:idSchema,sku:z.string(),name_ar:z.string(),quantity:monitorQuantity,unit_cost_yer:receiptExactMoney}).array().min(1).max(50)});
