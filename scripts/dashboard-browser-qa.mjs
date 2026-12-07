@@ -18,6 +18,7 @@ let applicationState='none',applicationSubmissions=0,decisionRequests=0,releaseD
 let holdUser=false,releaseUser,userGate,userRequests=0;
 let holdMetrics=false,releaseMetrics,metricsGate,metricRequests=0;
 let holdCatalog=false,releaseCatalog,catalogGate,catalogRequests=0;
+let holdCourier=false,releaseCourier,courierGate,courierRequests=0;
 const qaUser={id:'507eb380-0000-4000-8000-000000000001',aud:'authenticated',role:'authenticated',email:'qa@example.invalid',email_confirmed_at:'2026-01-01T00:00:00Z',created_at:'2026-01-01T00:00:00Z',app_metadata:{provider:'email',providers:['email']},user_metadata:{},is_anonymous:false};
 const b64=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
 const jwtBody=b64({alg:'HS256',typ:'JWT'})+'.'+b64({sub:qaUser.id,aud:'authenticated',role:'authenticated',exp:Math.floor(Date.now()/1000)+3600,iat:Math.floor(Date.now()/1000),session_id:'507eb380-0000-4000-8000-000000000002'});
@@ -37,7 +38,7 @@ const auth=createServer(async(req,res)=>{
   if(url.pathname==='/auth/v1/user'){json(res,200,qaUser);return;}
   if(url.pathname==='/rest/v1/staff_memberships'){userRequests++;if(holdUser)await userGate;json(res,200,membershipRole?[{role:membershipRole,active:true}]:[]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_staff_application'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw||'{}');if(p.p_action==='list'){json(res,200,applicationState==='pending'?[{user_id:'507eb380-0000-4000-8000-000000000099',full_name:'QA applicant',phone:'777123456',email:'applicant@example.invalid',created_at:'2026-12-07T00:00:00Z',status:'pending'}]:[]);return;}if(p.p_action==='approve'||p.p_action==='reject'){decisionRequests++;await new Promise(resolve=>{releaseDecision=resolve});applicationState=p.p_action==='approve'?'approved':'rejected';json(res,200,{state:applicationState});return;}if(p.p_action==='submit'&&!membershipRole&&applicationState==='none'){applicationSubmissions++;applicationState='pending';}json(res,200,{state:membershipRole?'active':applicationState});return;}
-  if(url.pathname==='/rest/v1/rpc/overback_courier_queue'||url.pathname==='/rest/v1/rpc/overback_courier_workspace_queue'){json(res,200,[]);return;}
+  if(url.pathname==='/rest/v1/rpc/overback_courier_queue'||url.pathname==='/rest/v1/rpc/overback_courier_workspace_queue'){courierRequests++;if(holdCourier)await courierGate;json(res,200,[]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_courier_workspace_summary'){json(res,200,{tasks:'0',delivered:'0',custody:[]});return;}
   if(req.method==='GET'&&url.pathname==='/rest/v1/catalog_products'){catalogRequests++;if(holdCatalog)await catalogGate;json(res,200,[]);return;}
   if(req.method==='GET'&&url.pathname==='/rest/v1/catalog_categories'){json(res,200,[]);return;}
@@ -211,7 +212,7 @@ try{
  membershipRole='courier';await page.goto(base,{waitUntil:'domcontentloaded'});
  await page.getByRole('heading',{name:'مهام التوصيل',exact:true}).waitFor();
  assert.equal(new URL(page.url()).pathname,'/courier');assert.equal(await page.locator('link[rel=manifest]').getAttribute('href'),'/dashboard.webmanifest');
- await page.getByRole('heading',{name:'لا توجد مهام توصيل حالياً'}).waitFor();const courierBar=page.getByRole('navigation',{name:'التنقل السريع'});await courierBar.waitFor();assert.equal(await courierBar.getByRole('link',{name:'مهامي',exact:true}).getAttribute('aria-current'),'page');assert.equal(await courierBar.getByRole('link').count(),4);assert.ok(await page.getByText('قيد التوصيل',{exact:true}).isVisible());await courierBar.getByRole('link',{name:'العهدة',exact:true}).click();await page.getByRole('heading',{name:'إجمالي عهدتك غير المسوّاة'}).waitFor();await courierBar.getByRole('link',{name:'مهامي',exact:true}).click();await page.getByRole('heading',{name:'لا توجد مهام توصيل حالياً'}).waitFor();await page.getByText('إعدادات التطبيق وتثبيته',{exact:true}).click();assert.ok(await page.getByRole('button',{name:'تثبيت تطبيق المندوب'}).isVisible());assert.equal(await page.locator('.admin-sidebar').count(),0);
+ await page.getByRole('heading',{name:'لا توجد مهام توصيل حالياً'}).waitFor();const courierBar=page.getByRole('navigation',{name:'التنقل السريع'});await courierBar.waitFor();assert.equal(await courierBar.getByRole('link',{name:'مهامي',exact:true}).getAttribute('aria-current'),'page');assert.equal(await courierBar.getByRole('link').count(),4);assert.ok(await page.getByText('قيد التوصيل',{exact:true}).isVisible());const beforeCourier=courierRequests;holdCourier=true;courierGate=new Promise(resolve=>{releaseCourier=resolve});await courierBar.getByRole('link',{name:'العهدة',exact:true}).click();await until(()=>courierRequests>beforeCourier,'Held courier queue');await page.getByRole('status',{name:'جارٍ تحميل المحتوى'}).waitFor();assert.ok(await courierBar.isVisible());holdCourier=false;releaseCourier();await page.getByRole('heading',{name:'إجمالي عهدتك غير المسوّاة'}).waitFor();await courierBar.getByRole('link',{name:'مهامي',exact:true}).click();await page.getByRole('heading',{name:'لا توجد مهام توصيل حالياً'}).waitFor();await page.getByText('إعدادات التطبيق وتثبيته',{exact:true}).click();assert.ok(await page.getByRole('button',{name:'تثبيت تطبيق المندوب'}).isVisible());assert.equal(await page.locator('.admin-sidebar').count(),0);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Courier mobile overflow');
  await page.setViewportSize({width:1440,height:900});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Courier desktop overflow');
  // A verified but unapproved session can only see its own application.
@@ -243,7 +244,7 @@ try{
  console.log('PASS: actual Next dashboard login pending, error recovery, rate-limit feedback, delayed navigation and authorized shell streaming before metrics.');
 }catch(error){await writeFile(join(output,'failure.txt'),String(error.stack??error));throw error;}
 finally{
- releaseAuth?.();releaseMetrics?.();releaseUser?.();releaseDecision?.();releaseCatalog?.();
+ releaseAuth?.();releaseMetrics?.();releaseUser?.();releaseDecision?.();releaseCatalog?.();releaseCourier?.();
  await browser?.close();
  if(child?.pid){try{process.kill(-child.pid,'SIGTERM')}catch{}}
  auth.closeAllConnections();await new Promise(resolve=>auth.close(resolve));

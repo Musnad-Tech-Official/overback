@@ -51,7 +51,7 @@ jobs:
               run_stage "TypeScript" pnpm typecheck || return $?
               run_stage "Email auth unit tests" node --test scripts/email-auth.test.mjs || return $?
               run_stage "Customer profile unit tests" node --test scripts/customer-profile.test.mjs || return $?
-              run_stage "Staff access unit tests" node --test scripts/staff-access.test.mjs || return $?
+              run_stage "Staff access and backend timing unit tests" node --test scripts/staff-access.test.mjs scripts/backend-timing.test.mjs || return $?
               run_stage "Staff management unit tests" node --test scripts/staff-management.test.mjs || return $?
               run_stage "Shared theme unit tests" node --test scripts/theme.test.mjs || return $?
               run_stage "No retired mock business modules" node --test scripts/no-business-mocks.test.mjs || return $?
