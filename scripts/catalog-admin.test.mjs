@@ -12,3 +12,10 @@ test('product image requires safe HTTPS and mutation allowlist',()=>{const f={se
 test('delivery fee allows explicit zero and rejects invalid decimals',()=>{const f={section:'delivery',region_id:id,name_ar:'منطقة',active:'true',fee_yer:'0'};assert.equal(parseCatalogMutation(form(f)).values.fee_yer,'0');for(const fee of ['-1','1.5','1e3','9999999999999'])assert.equal(parseCatalogMutation(form({...f,fee_yer:fee})),null);});
 
 test('gallery and specifications are bounded, validated and editable',()=>{const f={section:'products',category_id:id,name_ar:'منتج',active:'true',gallery_urls:'https://example.invalid/a.png\nhttps://example.invalid/b.png',specifications:'اللون: أسود\nالمقاس: 10'};assert.equal(parseCatalogMutation(form(f)).values.gallery_urls.length,2);assert.equal(parseCatalogMutation(form(f)).values.specifications.length,2);assert.equal(parseCatalogMutation(form({...f,gallery_urls:'http://example.invalid/a'})),null);assert.equal(parseCatalogMutation(form({...f,specifications:'bad'})),null);});
+
+import {promotionCampaignSchema} from '../packages/validation/index.ts';
+test('promotion drafts reject invalid coupon, discount, dates and limits',()=>{
+ const valid={title:'QA',code:'QA10',kind:'percentage',amount:10,minimum_yer:0,region_id:null,starts_at:'2026-12-07T00:00:00+03:00',ends_at:'2026-12-08T00:00:00+03:00',max_uses:10,max_per_customer:1};
+ assert.equal(promotionCampaignSchema.safeParse(valid).success,true);
+ for(const invalid of [{code:'qa10'},{amount:101},{amount:1.5},{kind:'free_delivery',amount:1},{ends_at:valid.starts_at},{max_per_customer:11},{minimum_yer:-1}])assert.equal(promotionCampaignSchema.safeParse({...valid,...invalid}).success,false);
+});

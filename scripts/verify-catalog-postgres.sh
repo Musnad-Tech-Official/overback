@@ -30,6 +30,8 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/tests/stage-05-product-content-rollback.sql \
  -f supabase/migrations/20261206002752_stage_15_home_banners.sql \
  -f supabase/tests/stage-15-home-banners-rollback.sql \
+ -f supabase/proposals/stage-14a-promotion-drafts.sql \
+ -f supabase/tests/stage-14a-promotion-drafts-rollback.sql \
  -f supabase/tests/catalog-storage-local-bootstrap.sql \
  -f supabase/migrations/20261206004126_stage_15_public_media.sql \
  -f supabase/tests/stage-15-public-media-rollback.sql \

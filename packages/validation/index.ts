@@ -177,3 +177,13 @@ export const posReturnStatusSchema=z.strictObject({sale_id:idSchema,return_id:id
 export const ownPartialOptionSchema=z.strictObject({variant_id:idSchema,quantity:z.number().int().min(1).max(99),product_name:z.string(),variant_name:z.string(),unit_display:posPositiveAmountSchema});
 
 export const posReturnLotSchema=z.strictObject({lot_id:idSchema,variant_id:idSchema,lot_code:z.string(),quantity:z.number().int().min(1).max(99),expired:z.boolean()});
+
+export const promotionCampaignSchema=z.strictObject({
+ title:z.string().trim().min(1).max(100),code:z.string().regex(/^[A-Z0-9][A-Z0-9_-]{2,31}$/).nullable(),
+ kind:z.enum(['percentage','fixed_yer','free_delivery']),amount:z.number().int().min(0).max(999999999999),
+ minimum_yer:z.number().int().min(0).max(999999999999),region_id:idSchema.nullable(),
+ starts_at:z.string().refine(v=>Number.isFinite(Date.parse(v))),ends_at:z.string().refine(v=>Number.isFinite(Date.parse(v))),
+ max_uses:z.number().int().min(1).max(1000000).nullable(),max_per_customer:z.number().int().min(1).max(1000).nullable(),
+}).refine(v=>Date.parse(v.ends_at)>Date.parse(v.starts_at)&&
+ (v.kind==='percentage'?v.amount>=1&&v.amount<=100:v.kind==='fixed_yer'?v.amount>=1:v.amount===0)&&
+ (v.max_uses===null||v.max_per_customer===null||v.max_per_customer<=v.max_uses));

@@ -1,0 +1,50 @@
+import Link from '../../components/ui/pending-link';
+import {redirect} from 'next/navigation';
+import {AdminShell} from '../../components/admin-shell';
+import {Button} from '../../components/ui/button';
+import {Card} from '../../components/ui/card';
+import {Input} from '../../components/ui/input';
+import {Select} from '../../components/ui/select';
+import {Notice} from '../../components/ui/notice';
+import {RouteDialog} from '../../components/route-dialog';
+import {SubmitButton} from '../../components/ui/submit-button';
+import {serverAuth,hasAuthConfig} from '../../lib/server-auth';
+import {resolveStaffAccess,staffRoleLabels} from '../../lib/staff-access';
+import {idSchema} from '@overback/validation';
+import {saveCampaign,archiveCampaign} from './actions';
+export const dynamic='force-dynamic';
+const kinds={percentage:'خصم نسبة مئوية',fixed_yer:'خصم ثابت بالريال اليمني',free_delivery:'توصيل مجاني'} as const;
+const local=(v:string|null|undefined)=>v&&Number.isFinite(Date.parse(v))?new Date(Date.parse(v)+3*3600000).toISOString().slice(0,16):'';
+export default async function PromotionsPage({searchParams}:{searchParams:Promise<{edit?:string;new?:string;page?:string;status?:string}>}){
+ if(!hasAuthConfig()||process.env.OVERBACK_PROMOTIONS_DRAFTS_ENABLED!=='true')redirect('/content');
+ const client=await serverAuth(),access=await resolveStaffAccess(client);
+ if(access.kind!=='allowed'||!['owner','admin'].includes(access.role))redirect('/');
+ const p=await searchParams,n=/^[0-9]{1,4}$/.test(p.page??'')?Number(p.page):0,edit=idSchema.safeParse(p.edit);
+ const [list,regions,editing]=await Promise.all([
+  client.from('promotion_campaigns').select('*').order('created_at',{ascending:false}).order('id').range(n*30,n*30+30),
+  client.from('pricing_regions').select('id,name_ar,active').order('name_ar').limit(1000),
+  edit.success?client.from('promotion_campaigns').select('*').eq('id',edit.data).maybeSingle():Promise.resolve({data:null,error:null})
+ ]);
+ const failed=!!(list.error||regions.error||editing.error),item=editing.data,open=!failed&&(p.new==='1'||(!!item&&!item.archived));
+ return <AdminShell title="العروض والكوبونات" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog inventory orders active="content">
+ <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl font-bold">الحملات التسويقية</h2><p>إدارة مسودات الخصومات والكوبونات حسب المنطقة والفترة.</p></div><div className="flex gap-2"><Button asChild variant="outline"><Link href="/content">المحتوى</Link></Button><Button asChild><Link href="/promotions?new=1">إضافة حملة</Link></Button></div></div>
+ <Notice>الحملات مسودات فقط؛ لا تطبق على الأسعار أو الطلبات حتى اكتمال الربط المالي.</Notice>
+ {p.status==='saved'?<Notice>تم حفظ الحملة.</Notice>:p.status==='failed'||p.status==='invalid'?<Notice error>تعذر الحفظ. تحقق من القيم والرمز والتواريخ.</Notice>:null}
+ {failed?<Notice error>تعذر تحميل الحملات. تحقق من جاهزية قاعدة البيانات.</Notice>:<>
+ {open&&<RouteDialog title={item?'تعديل الحملة':'إضافة حملة'} closeHref={'/promotions?page='+n}>
+ <form action={saveCampaign} className="grid gap-4 sm:grid-cols-2">
+ <input type="hidden" name="id" value={item?.id??''}/>
+ <label>اسم الحملة<Input name="title" required maxLength={100} defaultValue={item?.title??''}/></label>
+ <label>رمز الكوبون (اختياري)<Input name="code" dir="ltr" maxLength={32} defaultValue={item?.code??''}/></label>
+ <label>نوع الخصم<Select name="kind" defaultValue={item?.kind??'percentage'}>{Object.entries(kinds).map(([k,v])=><option key={k} value={k}>{v}</option>)}</Select></label>
+ <label>القيمة (نسبة أو ريال يمني؛ صفر للتوصيل المجاني)<Input name="amount" type="number" min={0} max={999999999999} step={1} required defaultValue={item?.amount??10}/></label>
+ <label>الحد الأدنى للمنتجات بالريال اليمني<Input name="minimum_yer" type="number" min={0} max={999999999999} step={1} required defaultValue={item?.minimum_yer??0}/></label>
+ <label>المنطقة<Select name="region_id" defaultValue={item?.region_id??''}><option value="">كل المناطق</option>{(regions.data??[]).map(r=><option key={r.id} value={r.id}>{r.name_ar}{r.active?'':' (غير نشطة)'}</option>)}</Select></label>
+ <label>البداية — توقيت اليمن<Input name="starts_at" type="datetime-local" required defaultValue={local(item?.starts_at)}/></label>
+ <label>النهاية — توقيت اليمن<Input name="ends_at" type="datetime-local" required defaultValue={local(item?.ends_at)}/></label>
+ <label>الحد الكلي للاستخدام (اختياري)<Input name="max_uses" type="number" min={1} max={1000000} step={1} defaultValue={item?.max_uses??''}/></label>
+ <label>الحد لكل عميل (اختياري)<Input name="max_per_customer" type="number" min={1} max={1000} step={1} defaultValue={item?.max_per_customer??''}/></label>
+ <SubmitButton className="sm:col-span-2">حفظ المسودة</SubmitButton></form></RouteDialog>}
+ <Card className="grid gap-3">{!(list.data??[]).length&&<p>لا توجد حملات بعد.</p>}{(list.data??[]).slice(0,30).map(row=><div key={row.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] pb-3"><div><strong>{row.title}</strong><p>{kinds[row.kind as keyof typeof kinds]??row.kind} — {row.amount} — {row.code??'تلقائي'} — {row.archived?'مؤرشفة':'مسودة'}</p><small>{local(row.starts_at)} — {local(row.ends_at)}</small></div>{!row.archived&&<div className="flex flex-wrap items-center gap-2"><Button asChild variant="outline"><Link href={'/promotions?edit='+row.id}>تعديل</Link></Button><form action={archiveCampaign} className="flex items-center gap-2"><input type="hidden" name="id" value={row.id}/><label><input type="checkbox" name="confirmed" value="yes" required/> تأكيد الأرشفة</label><SubmitButton>أرشفة</SubmitButton></form></div>}</div>)}<div className="flex gap-2">{n>0&&<Button asChild variant="outline"><Link href={'/promotions?page='+(n-1)}>السابق</Link></Button>}{(list.data??[]).length>30&&<Button asChild variant="outline"><Link href={'/promotions?page='+(n+1)}>التالي</Link></Button>}</div></Card></>}
+ </AdminShell>;
+}
