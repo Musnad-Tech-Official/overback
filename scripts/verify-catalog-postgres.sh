@@ -65,8 +65,11 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/tests/stage-14e-discounted-order-pricing-rollback.sql \
  -f supabase/proposals/stage-14f-coupon-hold-contract.sql \
  -f supabase/tests/stage-14f-coupon-hold-contract-rollback.sql \
- -f supabase/proposals/stage-16c-support-tickets.sql \
+ -f supabase/migrations/20261207221852_stage_16c_support_tickets.sql \
  -f supabase/tests/stage-16c-support-tickets-rollback.sql \
+ -f supabase/proposals/stage-17a-notification-inbox.sql \
+ -f supabase/proposals/stage-18a-order-operations-report.sql \
+ -f supabase/tests/stage-17a-18a-operations-rollback.sql \
  -f supabase/tests/catalog-storage-local-bootstrap.sql \
  -f supabase/migrations/20261206004126_stage_15_public_media.sql \
  -f supabase/tests/stage-15-public-media-rollback.sql \
@@ -139,7 +142,7 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/tests/stage-11d2a-clean-cutover-rollback.sql \
  -f supabase/tests/stage-11d2b-owner-cutover-rollback.sql \
  -f supabase/migrations/20261207194057_stage_10d_courier_workspace.sql \
- -f supabase/proposals/stage-16a-verified-product-reviews.sql \
+ -f supabase/migrations/20261207221849_stage_16a_verified_product_reviews.sql \
  -f supabase/tests/stage-11f-online-customer-lifecycle.sql \
  -f supabase/migrations/20261207220704_stage_12a_pos_cash_sale.sql \
  -f supabase/tests/stage-12a-pos-cash-sale-rollback.sql \
@@ -163,9 +166,9 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/migrations/20261207220729_stage_13f_partial_returns.sql \
  -f supabase/migrations/20261207220732_stage_13h_own_partial_returns.sql \
  -f supabase/tests/stage-13f-partial-returns-rollback.sql \
- -f supabase/proposals/stage-13g-pos-returns.sql \
+ -f supabase/migrations/20261207221841_stage_13g_pos_returns.sql \
  -f supabase/tests/stage-13g-pos-returns-rollback.sql \
- -f supabase/proposals/stage-13i-pos-partial-returns.sql \
+ -f supabase/migrations/20261207221845_stage_13i_pos_partial_returns.sql \
  -f supabase/tests/stage-13i-pos-partial-returns-rollback.sql \
  -f supabase/migrations/20261207211213_stage_14a_promotion_drafts.sql \
  -f supabase/migrations/20261207211216_stage_14b_promotion_allocation.sql \
@@ -174,9 +177,9 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/proposals/stage-14f-coupon-hold-contract.sql \
  -f supabase/proposals/stage-14g-coupon-order-conversion.sql \
  -f supabase/tests/stage-14g-coupon-order-conversion-rollback.sql \
- -f supabase/proposals/stage-06i-supplier-returns.sql \
+ -f supabase/migrations/20261207221835_stage_06i_supplier_returns.sql \
  -f supabase/tests/stage-06i-supplier-returns-rollback.sql \
- -f supabase/proposals/stage-11g-supplier-settlements.sql \
+ -f supabase/migrations/20261207221838_stage_11g_supplier_settlements.sql \
  -f supabase/tests/stage-11g-supplier-settlements-rollback.sql \
  -f supabase/migrations/20261207202901_stage_06e_purchase_plans.sql \
  -f supabase/migrations/20261207202904_stage_06f_purchase_plan_receiving.sql \

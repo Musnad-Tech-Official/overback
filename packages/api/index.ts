@@ -473,3 +473,14 @@ export async function loadOrderTransferStates(client:SupabaseClient,ids:string[]
  const {data,error}=await client.from('order_transfers').select('order_id,status').in('order_id',idSchema.array().max(20).parse(ids));if(error)throw error;
  return (data??[]).map(r=>({order_id:idSchema.parse(r.order_id),status:transferStatusSchema.parse(r.status)}));
 }
+
+import {notificationKeySchema,notificationInboxRowSchema,reportDateSchema,orderOperationsReportSchema} from '@overback/validation';
+export async function loadNotificationInbox(client:SupabaseClient,page:number){
+ const {data,error}=await client.rpc('overback_notification_inbox',{p_page:page});if(error)throw error;const rows=notificationInboxRowSchema.array().max(21).parse(data);return {rows:rows.slice(0,20),more:rows.length>20};
+}
+export async function markNotificationRead(client:SupabaseClient,key:string){
+ const {data,error}=await client.rpc('overback_read_notification',{p_key:notificationKeySchema.parse(key)});if(error||data!==true)throw Error('notification acknowledgement failed');return true;
+}
+export async function loadOrderOperationsReport(client:SupabaseClient,from:string,to:string){
+ const {data,error}=await client.rpc('overback_order_operations_report',{p_from:reportDateSchema.parse(from),p_to:reportDateSchema.parse(to)});if(error)throw error;const result=orderOperationsReportSchema.parse(data);if(result.from!==from||result.to!==to)throw Error('report range mismatch');return result;
+}
