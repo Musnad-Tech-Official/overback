@@ -26,11 +26,18 @@ begin
   and u.email_confirmed_at is not null and not u.is_anonymous and (u.banned_until is null or u.banned_until<=now())
  ) then raise exception 'account_deletion_access' using errcode='42501';end if;
  if p_action in ('state','request','cancel') then
-  if p_action<>'state' then lock table public.staff_memberships in share mode;end if;
+  if p_action<>'state' then
+   lock table public.staff_memberships in share mode;
+   perform pg_advisory_xact_lock(hashtextextended('overback_account_deletion:'||actor::text,0));
+  end if;
   if exists(select 1 from public.staff_memberships where user_id=actor) or exists(select 1 from overback_private.staff_applications where user_id=actor and status in ('pending','approved')) then
    return jsonb_build_object('state','staff','id',null,'requested_at',null);
   end if;
   if p_action='request' then
+   if not exists(select 1 from overback_private.account_deletion_requests where user_id=actor and state in ('requested','reviewing')) and
+    (select count(*) from overback_private.account_deletion_requests where user_id=actor and requested_at>now()-interval '24 hours')>=5 then
+    raise exception 'account_deletion_request_limit' using errcode='22023';
+   end if;
    insert into overback_private.account_deletion_requests(user_id) values(actor)
    on conflict(user_id) where state in ('requested','reviewing') do nothing;
   elsif p_action='cancel' then

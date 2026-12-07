@@ -17,12 +17,12 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/tests/catalog-local-bootstrap.sql \
  -f supabase/migrations/20261204204818_stage_03_auth_profiles_staff_rls.sql \
  -f supabase/migrations/20261205123655_stage_03_owner_staff_management_audit.sql \
- -f supabase/proposals/stage-03b-staff-applications.sql \
+ -f supabase/migrations/20261207191708_stage_03b_staff_applications.sql \
  -f supabase/tests/stage-03b-staff-applications-rollback.sql \
  -f supabase/migrations/20261205221249_stage_04_05_catalog_regional_pricing.sql \
- -f supabase/proposals/stage-04b-bulk-pricing.sql \
+ -f supabase/migrations/20261207191710_stage_04b_bulk_pricing.sql \
  -f supabase/tests/stage-04-05-catalog-rollback.sql \
- -f supabase/proposals/stage-05c-variant-attributes.sql \
+ -f supabase/migrations/20261207191713_stage_05c_variant_attributes.sql \
  -f supabase/proposals/stage-05b-catalog-import.sql \
  -f supabase/tests/stage-05b-catalog-import-rollback.sql \
  -f supabase/migrations/20261205224633_stage_06_inventory.sql \
@@ -89,7 +89,7 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/migrations/20261204204818_stage_03_auth_profiles_staff_rls.sql \
  -f supabase/migrations/20261205123655_stage_03_owner_staff_management_audit.sql \
  -f supabase/migrations/20261205221249_stage_04_05_catalog_regional_pricing.sql \
- -f supabase/proposals/stage-04b-bulk-pricing.sql \
+ -f supabase/migrations/20261207191710_stage_04b_bulk_pricing.sql \
  -f supabase/tests/stage-04-05-catalog-rollback.sql \
  -f supabase/migrations/20261205224633_stage_06_inventory.sql \
  -f supabase/tests/stage-06-inventory-rollback.sql \

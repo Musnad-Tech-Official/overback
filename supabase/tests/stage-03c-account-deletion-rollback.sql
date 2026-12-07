@@ -36,6 +36,12 @@ do $test$ declare actor uuid:='330c0000-0000-4000-8000-000000000002';r jsonb;beg
  if r->>'state'<>'reviewing' then raise exception 'review state';end if;
  if public.overback_account_deletion('cancel',actor,(r->>'id')::uuid)->>'state'<>'cancelled' then raise exception 'cancel';end if;
  if public.overback_account_deletion('request',actor)->>'id' is not distinct from r->>'id' then raise exception 'reopen reused ID';end if;
+ for i in 2..5 loop
+  r:=public.overback_account_deletion('state',actor);
+  perform public.overback_account_deletion('cancel',actor,(r->>'id')::uuid);
+  if i<5 then perform public.overback_account_deletion('request',actor);end if;
+ end loop;
+ begin perform public.overback_account_deletion('request',actor);raise exception 'request limit bypass';exception when invalid_parameter_value then null;end;
 end $test$;
 reset role;
 do $test$ begin
