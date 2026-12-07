@@ -34,3 +34,11 @@ export async function receivePlan(form:FormData){
  let result='failed';try{await receivePurchasePlan(client,p.data);result='received';}catch(e){if(e&&typeof e==='object'&&'code' in e&&e.code==='40001')result='stale';}
  redirect(path+'?result='+result);
 }
+
+export async function closePlan(form:FormData){
+ const {client,role}=await authorized();if(role!=='owner'&&role!=='admin')redirect('/');
+ const id=idSchema.safeParse(form.get('plan')),note=String(form.get('note')??'').trim();
+ if(!id.success||note.length<3||note.length>500)redirect(path+'?result=invalid');
+ let result='failed';try{const r=await client.rpc('overback_close_purchase_plan',{p_plan:id.data,p_note:note});if(!r.error&&r.data==='closed')result='closed';else if(r.error?.code==='40001')result='stale';}catch{}
+ redirect(path+'?result='+result);
+}
