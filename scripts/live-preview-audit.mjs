@@ -19,7 +19,7 @@ async function inspect(page,target,viewport,route,suffix=''){
   const controls=[...document.querySelectorAll('button,a[href],input:not([type=hidden]),select,textarea,[role=button]')].filter(visible);
   const small=controls.filter(e=>{const r=e.getBoundingClientRect();return r.width<24||r.height<24}).length;
   const unnamed=controls.filter(e=>!((e.getAttribute('aria-label')||e.getAttribute('aria-labelledby')||e.getAttribute('title')||e.textContent||e.getAttribute('placeholder')||'').trim())&&!(e.labels?.length)).length;
-  return {rtl:root.dir==='rtl'||getComputedStyle(body).direction==='rtl',lang:root.lang,overflow:Math.max(0,root.scrollWidth-innerWidth),controls:controls.length,smallTargets:small,possibleUnnamed:unnamed,brokenImages:[...document.images].filter(i=>i.complete&&i.naturalWidth===0).length,domReadyMs:Math.round(performance.getEntriesByType('navigation')[0]?.domContentLoadedEventEnd??0)};
+  return {rtl:root.dir==='rtl'||getComputedStyle(body).direction==='rtl',lang:root.lang,overflow:Math.max(0,root.scrollWidth-innerWidth),controls:controls.length,smallTargets:small,smallTargetDetails:controls.filter(e=>{const r=e.getBoundingClientRect();return r.width<24||r.height<24}).slice(0,8).map(e=>({tag:e.tagName,role:e.getAttribute('role'),name:(e.getAttribute('aria-label')||e.textContent||'').trim().slice(0,80),width:Math.round(e.getBoundingClientRect().width),height:Math.round(e.getBoundingClientRect().height)})),possibleUnnamed:unnamed,brokenImages:[...document.images].filter(i=>i.complete&&i.naturalWidth===0).length,domReadyMs:Math.round(performance.getEntriesByType('navigation')[0]?.domContentLoadedEventEnd??0)};
  });
  await page.screenshot({path:join(output,key+'.png'),fullPage:true,animations:'disabled',timeout:15000});
  return metrics;
@@ -38,15 +38,24 @@ try{
     const response=await page.goto(target.base+route,{waitUntil:'domcontentloaded',timeout:30000});
     await page.locator('body').waitFor({state:'visible',timeout:15000});
     await page.evaluate(()=>document.fonts.ready).catch(()=>{});
+    // A successful HTTP response alone does not prove hydration. Wait for actual route content.
+    if(target.name==='store'){
+     const expected=route==='/design-gallery'?['معرض المكونات']:route==='/login'?['مرحباً بعودتك']:['كل ما تحتاجه، في مكان واحد','أقسام التسوق'];
+     await page.waitForFunction(labels=>labels.some(label=>document.body.innerText.includes(label)),expected,{timeout:25000});
+    }else{
+     const expected=route==='/'?'لوحة إدارة أوفر باك':'';
+     if(expected)await page.getByRole('heading',{name:expected,exact:true}).waitFor({timeout:20000});
+     else await page.locator('button').first().waitFor({state:'visible',timeout:20000});
+    }
     const skip=page.getByRole('button',{name:'تخطي',exact:true});
     if(target.name==='store'&&route==='/'&&await skip.isVisible()){
      result.onboarding=await inspect(page,target,viewport,route,'-onboarding');
      await skip.click({timeout:10000});
-     await page.getByText('أقسام التسوق',{exact:true}).first().waitFor({state:'visible',timeout:20000}).catch(()=>{});
+     await page.getByText('أقسام التسوق',{exact:true}).first().waitFor({state:'visible',timeout:25000});
      result.guestNavigation=true;
     }
     Object.assign(result,{http:response?.status()??0,...await inspect(page,target,viewport,route)});
-   }catch{result.failed=true;}
+   }catch(error){result.failed=true;result.reason=String(error?.message??error).slice(0,240);await page.screenshot({path:join(output,target.name+'-'+viewport.width+'-'+(route==='/'?'home':route.slice(1))+'-failed.png'),fullPage:true,timeout:10000}).catch(()=>{});}
    result.pageErrors=errors;result.failedRequests=failedRequests;
    page.off('pageerror',onError);page.off('requestfailed',onFailed);
    results.push(result);console.log(JSON.stringify(result));
@@ -55,5 +64,5 @@ try{
  }
 }finally{await browser.close();}
 await writeFile(join(output,'report.json'),JSON.stringify(results,null,2));
-const failed=results.some(r=>r.failed||r.http>=400||r.http===0||r.pageErrors>0||r.overflow>1);
+const failed=results.some(r=>r.failed||r.http>=400||r.http===0||r.pageErrors>0||r.overflow>1||r.controls===0);
 if(failed)process.exitCode=1;

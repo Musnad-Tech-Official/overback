@@ -34,7 +34,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{status?
   return <main className="auth-page"><section><Brand/><ThemeSwitch/><h1>لوحة إدارة أوفر باك</h1>
     {access.kind==='denied' ? <><p role="alert">هذا الحساب غير مخول للوصول إلى لوحة الإدارة.</p><form action={logout}><Button type="submit" pendingLabel="جارٍ تسجيل الخروج…">تسجيل الخروج</Button></form></> :
     <form action={login}><label>البريد الإلكتروني<Input type="email" name="email" required maxLength={254} autoComplete="email" dir="ltr"/></label><label>كلمة المرور<PasswordInput  name="password" required maxLength={1024} autoComplete="current-password" dir="ltr"/></label><Button type="submit" pendingLabel="جارٍ تسجيل الدخول…">تسجيل الدخول</Button></form>}
-    {access.kind==='signed-out' && <p><Link href="/recover" prefetch={false}>نسيت كلمة المرور؟</Link></p>}
+    {access.kind==='signed-out' && <p><Link href="/recover" prefetch={false} className="auth-recover-link">نسيت كلمة المرور؟</Link></p>}
     {status==='unavailable'&&<p role="alert">تعذر الاتصال بخدمة المصادقة. تحقق من الاتصال وحاول مجدداً.</p>}
     {status==='invalid'&&<p role="alert">تعذر تسجيل الدخول. تحقق من بيانات الحساب.</p>}
     {status==='denied'&&<p role="alert">الحساب غير مخول للوصول إلى لوحة الإدارة.</p>}

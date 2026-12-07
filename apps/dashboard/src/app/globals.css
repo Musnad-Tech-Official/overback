@@ -93,3 +93,7 @@ form{display:grid;gap:14px}label{display:grid;gap:6px}input:not([data-slot=input
 .ui-route-loader{position:fixed;inset:0 0 auto;z-index:1000;height:3px;background:var(--brand);transform-origin:right;animation:ob-load 1.5s ease-in-out infinite;pointer-events:none}
 @keyframes ob-load{0%{transform:scaleX(.1);opacity:.8}70%{transform:scaleX(.85)}100%{transform:scaleX(1);opacity:.3}}
 @media(prefers-reduced-motion:reduce){.ui-spinner,.ui-route-loader{animation:none}.ui-route-loader{opacity:.75}}
+
+/* Login/recovery action targets: preserve keyboard focus and a comfortable touch area. */
+.auth-page .auth-recover-link{display:inline-flex;min-height:44px;align-items:center;padding-inline:8px;text-decoration:underline;text-underline-offset:3px}
+.auth-page [aria-label="مظهر لوحة الإدارة"] button{min-height:44px}
