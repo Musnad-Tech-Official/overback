@@ -141,6 +141,8 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/tests/stage-11h-draft-account-setup-rollback.sql \
  -f supabase/tests/stage-11d2a-clean-cutover-rollback.sql \
  -f supabase/tests/stage-11d2b-owner-cutover-rollback.sql \
+ -f supabase/proposals/stage-18b-period-finance-report.sql \
+ -f supabase/tests/stage-18b-period-finance-report-rollback.sql \
  -f supabase/migrations/20261207194057_stage_10d_courier_workspace.sql \
  -f supabase/migrations/20261207221849_stage_16a_verified_product_reviews.sql \
  -f supabase/tests/stage-11f-online-customer-lifecycle.sql \

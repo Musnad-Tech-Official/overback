@@ -484,3 +484,9 @@ export async function markNotificationRead(client:SupabaseClient,key:string){
 export async function loadOrderOperationsReport(client:SupabaseClient,from:string,to:string){
  const {data,error}=await client.rpc('overback_order_operations_report',{p_from:reportDateSchema.parse(from),p_to:reportDateSchema.parse(to)});if(error)throw error;const result=orderOperationsReportSchema.parse(data);if(result.from!==from||result.to!==to)throw Error('report range mismatch');return result;
 }
+
+import {periodFinanceReportSchema} from '@overback/validation';
+export async function loadPeriodFinanceReport(client:SupabaseClient,from:string,to:string){
+ const {data,error}=await client.rpc('overback_period_finance_report',{p_from:reportDateSchema.parse(from),p_to:reportDateSchema.parse(to)});if(error)throw error;
+ const result=periodFinanceReportSchema.parse(data);if(result.from!==from||result.to!==to)throw Error('finance period mismatch');return result;
+}
