@@ -28,6 +28,9 @@ let heldModule='',moduleRequests=0,moduleGate,releaseModule;
 let holdMetrics=false,releaseMetrics,metricsGate,metricRequests=0;
 let holdCatalog=false,releaseCatalog,catalogGate,catalogRequests=0;
 let lifecycleFixture=false,visibilityChanges=0;
+const qaSupplier={id:fixtureId(84),name_ar:'مورد الاختبار',phone:null,notes:null,active:true};
+const qaBanner={id:fixtureId(85),title:'شريحة الاختبار',subtitle:'',image_url:'https://overback-qa.invalid/banner.png',desktop_image_url:null,cta:'',target_kind:'none',product_id:null,category_id:null,region_id:null,sort_order:0,active:true,starts_at:null,ends_at:null};
+let supplierChanges=0,bannerChanges=0;
 const qaCategory={id:fixtureId(79),name_ar:'تصنيف الاختبار',sort_order:0,active:true};
 const qaProduct={id:fixtureId(80),name_ar:'منتج دورة الحياة',category_id:qaCategory.id,active:true,image_url:null,description:''};
 const qaStaff={user_id:fixtureId(83),email:'employee@example.invalid',role:'courier',active:true,created_at:'2026-12-07T00:00:00Z'};
@@ -48,7 +51,7 @@ const auth=createServer(async(req,res)=>{
   res.end(JSON.stringify({code:authStatus===429?'over_request_rate_limit':'invalid_credentials',msg:'Local test rejection'}));
  }else if(req.headers.authorization==='Bearer '+qaToken){
   if(url.pathname==='/rest/v1/rpc/overback_prepare_order'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_order,preparingId);assert.equal(p.p_action,'assign');assert.ok(qaCouriers.some(c=>c.user_id===p.p_courier));assigned=p.p_courier;assignmentRequests++;json(res,200,'preparing');return;}
-  if(url.pathname!=='/rest/v1/rpc/overback_staff_application'&&!(req.method==='PATCH'&&url.pathname==='/rest/v1/catalog_products'))req.resume();
+  if(url.pathname!=='/rest/v1/rpc/overback_staff_application'&&!(req.method==='PATCH'&&['/rest/v1/catalog_products','/rest/v1/inventory_suppliers','/rest/v1/home_banners'].includes(url.pathname)))req.resume();
   if(req.method==='GET'&&url.pathname==='/rest/v1/customer_orders'){const q=url.searchParams;orderQueries.push(Object.fromEntries(q));let rows=qaOrders.slice();for(const [key,field] of [['address_snapshot->>recipient','recipient'],['address_snapshot->>phone','phone']]){const term=q.get(key);if(term)rows=rows.filter(o=>o.address_snapshot[field].includes(term.replace(/^ilike\./,'').replace(/[%*]/g,'')));}const status=q.get('status');if(status)rows=rows.filter(o=>o.status===status.slice(3));const ids=q.getAll('id');for(const id of ids){if(id.startsWith('eq.'))rows=rows.filter(o=>o.id===id.slice(3));if(id.startsWith('gte.'))rows=rows.filter(o=>o.id>=id.slice(4));if(id.startsWith('lte.'))rows=rows.filter(o=>o.id<=id.slice(4));}json(res,200,rows);return;}
   if(url.pathname==='/rest/v1/rpc/overback_list_couriers'){json(res,200,qaCouriers);return;}
   if(url.pathname==='/rest/v1/delivery_assignments'){json(res,200,assigned?[{order_id:preparingId,courier_id:assigned,assigned_at:'2026-12-07T00:00:00Z'}]:[]);return;}
@@ -67,6 +70,8 @@ const auth=createServer(async(req,res)=>{
   if(req.method==='GET'&&url.pathname==='/rest/v1/currencies'){json(res,200,[{code:'YER',name_ar:'ريال يمني'}]);return;}
   if(req.method==='GET'&&url.pathname==='/rest/v1/catalog_products'){catalogRequests++;if(holdCatalog)await catalogGate;json(res,200,lifecycleFixture?[qaProduct]:[]);return;}
   if(lifecycleFixture&&req.method==='PATCH'&&url.pathname==='/rest/v1/catalog_products'){let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);if(url.searchParams.get('id')!=='eq.'+qaProduct.id||url.searchParams.get('active')!=='eq.'+qaProduct.active||Object.keys(body).length!==1||body.active!==!qaProduct.active){json(res,400,{message:'visibility request mismatch'});return;}qaProduct.active=body.active;visibilityChanges++;json(res,200,{id:qaProduct.id});return;}
+  if(lifecycleFixture&&req.method==='GET'&&['/rest/v1/inventory_suppliers','/rest/v1/home_banners'].includes(url.pathname)){const row=url.pathname.endsWith('inventory_suppliers')?qaSupplier:qaBanner;const active=url.searchParams.get('active');const term=url.searchParams.get('name_ar');json(res,200,(!active||active==='eq.'+row.active)&&(!term||('name_ar' in row&&row.name_ar.includes(term.replace(/^ilike\./,'').replace(/[%*]/g,''))))?[row]:[]);return;}
+  if(lifecycleFixture&&req.method==='PATCH'&&['/rest/v1/inventory_suppliers','/rest/v1/home_banners'].includes(url.pathname)){const supplier=url.pathname.endsWith('inventory_suppliers'),row=supplier?qaSupplier:qaBanner;let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);if(url.searchParams.get('id')!=='eq.'+row.id||url.searchParams.get('active')!=='eq.'+row.active||Object.keys(body).length!==1||body.active!==!row.active){json(res,400,{message:'state request mismatch'});return;}row.active=body.active;if(supplier)supplierChanges++;else bannerChanges++;json(res,200,{id:row.id});return;}
   if(lifecycleFixture&&url.pathname==='/rest/v1/rpc/overback_staff_manage'){json(res,200,{members:[{user_id:qaUser.id,email:qaUser.email,role:'owner',active:true,created_at:qaUser.created_at},qaStaff],audit:[]});return;}
   if(req.method==='GET'&&url.pathname==='/rest/v1/catalog_categories'){json(res,200,lifecycleFixture?[qaCategory]:[]);return;}
   if(req.method==='HEAD'&&['/rest/v1/catalog_products','/rest/v1/catalog_categories','/rest/v1/inventory_balances','/rest/v1/inventory_suppliers','/rest/v1/customer_orders'].includes(url.pathname)){
@@ -198,7 +203,7 @@ try{
  await reload;
  await until(()=>metricRequests>previous,'Held metrics requests');
  await page.getByRole('heading',{name:'نظرة عامة',exact:true}).waitFor();
- await page.getByRole('heading',{name:'إجراءات سريعة',exact:true}).waitFor();
+ await page.getByRole('heading',{name:'المهام والإجراءات السريعة',exact:true}).waitFor();
  await page.getByRole('status',{name:'جارٍ تحميل الإحصائيات'}).waitFor();
  assert.equal(await page.locator('.admin-metric-value').count(),0);
  await page.screenshot({path:join(output,'staff-metrics-pending.png')});
@@ -290,6 +295,24 @@ try{
  assert.equal(await staffEdit.locator('select[name=role]').inputValue(),qaStaff.role);
  assert.equal(await staffEdit.locator('select[name=active]').inputValue(),'true');
  assert.ok(await staffEdit.locator('input[name=email]').getAttribute('readonly')!==null);
+ await page.goto(base+'/inventory?tab=suppliers',{waitUntil:'domcontentloaded'});
+ await page.getByRole('navigation',{name:'مسار الصفحة'}).getByText('الموردون',{exact:true}).waitFor();
+ const suppliers=page.locator('.staff-mobile-records');
+ await suppliers.getByRole('link',{name:'إيقاف المورد',exact:true}).click();
+ const stopSupplier=page.getByRole('dialog',{name:'إيقاف المورد'});await stopSupplier.waitFor();
+ await stopSupplier.getByRole('checkbox').check();await stopSupplier.getByRole('button',{name:'تأكيد الإيقاف',exact:true}).click();
+ await suppliers.getByRole('link',{name:'إعادة التفعيل',exact:true}).waitFor();assert.equal(qaSupplier.active,false);assert.equal(supplierChanges,1);
+ await suppliers.getByRole('link',{name:'إعادة التفعيل',exact:true}).click();
+ const restoreSupplier=page.getByRole('dialog',{name:'إعادة تفعيل المورد'});await restoreSupplier.waitFor();await restoreSupplier.getByRole('checkbox').check();await restoreSupplier.getByRole('button',{name:'تأكيد إعادة التفعيل',exact:true}).click();
+ await suppliers.getByRole('link',{name:'إيقاف المورد',exact:true}).waitFor();assert.equal(supplierChanges,2);
+ await page.goto(base+'/content',{waitUntil:'domcontentloaded'});
+ const banners=page.locator('.staff-mobile-records');
+ await banners.getByRole('link',{name:'إيقاف النشر',exact:true}).click();const stopBanner=page.getByRole('dialog',{name:'إيقاف النشر'});await stopBanner.waitFor();
+ await stopBanner.getByRole('checkbox').check();await stopBanner.getByRole('button',{name:'تأكيد',exact:true}).click();
+ await banners.getByRole('link',{name:'إعادة النشر',exact:true}).waitFor();assert.equal(qaBanner.active,false);assert.equal(bannerChanges,1);
+ await banners.getByRole('link',{name:'إعادة النشر',exact:true}).click();const restoreBanner=page.getByRole('dialog',{name:'إعادة النشر'});await restoreBanner.waitFor();await restoreBanner.getByRole('checkbox').check();await restoreBanner.getByRole('button',{name:'تأكيد',exact:true}).click();
+ await banners.getByRole('link',{name:'إيقاف النشر',exact:true}).waitFor();assert.equal(qaBanner.active,true);assert.equal(bannerChanges,2);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Content actions mobile overflow');
  lifecycleFixture=false;
  // Experience batch 1: actual built UI on isolated fixture data, no live writes.
  await page.goto(base+'/orders',{waitUntil:'domcontentloaded'});
