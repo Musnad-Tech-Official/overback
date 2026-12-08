@@ -11,7 +11,7 @@ export default function DeleteAccount(){
  const hydrated=useIntroStore(s=>s.hydrated),completed=useIntroStore(s=>s.completed),complete=useIntroStore(s=>s.complete);
  const [signIn,setSignIn]=useState(false);
  // An explicit sign-in choice skips the shopping tutorial only, never authentication.
- useEffect(()=>{if(signIn&&hydrated&&completed&&ready&&!session){setSignIn(false);router.push({pathname:'/login',params:{next:'delete-account'}})}},[signIn,hydrated,completed,ready,session,router]);
+ useEffect(()=>{if(signIn&&hydrated&&completed&&ready&&!session){setSignIn(false);router.replace({pathname:'/login',params:{next:'delete-account'}})}},[signIn,hydrated,completed,ready,session,router]);
  return <StoreLayout header={<AppBar title="طلب حذف حساب أوفر باك"/>}>
  <Surface>
  <Notice>هذه الصفحة مخصصة لطلب حذف حسابك وبياناتك ومتابعة حالة الطلب. تقديم الطلب لا يعني أن الحذف اكتمل. تراجع الإدارة الالتزامات والبيانات التي يجب الاحتفاظ بها.</Notice>
