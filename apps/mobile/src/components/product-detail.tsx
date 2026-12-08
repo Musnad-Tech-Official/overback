@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState,type ComponentRef} from 'react';
+import {useEffect,useRef,useState,type ComponentRef,type ReactNode} from 'react';
 import {ActivityIndicator,Modal,Pressable,ScrollView,View,useWindowDimensions} from 'react-native';
 import {useQuery} from '@tanstack/react-query';
 import type {SupabaseClient} from '@supabase/supabase-js';
@@ -19,7 +19,7 @@ import {ComparisonPanel,useComparison,useComparisonPolicy} from './product-compa
 import {BottomSheet,ConfirmDialog,useToast} from './overlays';
 import {ProductReviews} from './product-reviews';
 import {ProductImage} from './commerce-primitives';
-export function ProductDetail({initial,client,regionName,favorites,onFavorite,onClose,onCart,standalone=false}:{initial:Offer;client:SupabaseClient|null;regionName:string;favorites:string[];onFavorite:(id:string)=>void;onClose:()=>void;onCart:()=>void;standalone?:boolean}){
+export function ProductDetail({initial,client,regionName,favorites,onFavorite,onClose,onCart,standalone=false,onChooseRegion,requestedUnavailable=false,regionOverlay}:{initial:Offer;client:SupabaseClient|null;regionName:string;favorites:string[];onFavorite:(id:string)=>void;onClose:()=>void;onCart:()=>void;standalone?:boolean;onChooseRegion?:()=>void;requestedUnavailable?:boolean;regionOverlay?:ReactNode}){
  const {colors}=useTheme(),{width}=useWindowDimensions();
  const shopping=useShopping(),cart={lines:shopping.data.cart,hydrated:shopping.canWrite},toast=useToast();
  const comparison=useComparison(),[compareOpen,setCompareOpen]=useState(false),[replaceComparison,setReplaceComparison]=useState(false);
@@ -32,15 +32,17 @@ export function ProductDetail({initial,client,regionName,favorites,onFavorite,on
  const gallery=useRef<ComponentRef<typeof ScrollView>>(null),[galleryWidth,setGalleryWidth]=useState(Math.min(width-24,540));
  const galleryIdentity=images.join('|');
  useEffect(()=>{setImageIndex(0);gallery.current?.scrollTo({x:0,animated:false})},[galleryIdentity,galleryWidth]);
+ const [adding,setAdding]=useState(false),addLock=useRef(false);
+ const [variantAcknowledged,setVariantAcknowledged]=useState(!requestedUnavailable);
  const existing=cart.lines.find(l=>l.variantId===variantId)?.quantity??0;
  const max=Math.max(1,MAX_QUANTITY-existing),quantity=Math.min(qty,max);
- const canAdd=!!selected&&selected.in_stock&&cart.hydrated&&!detail.isError&&!detail.isFetching&&existing+quantity<=MAX_QUANTITY&&(existing>0||cart.lines.length<MAX_LINES);
+ const canAdd=variantAcknowledged&&!adding&&!!selected&&selected.in_stock&&cart.hydrated&&!detail.isError&&!detail.isFetching&&existing+quantity<=MAX_QUANTITY&&(existing>0||cart.lines.length<MAX_LINES);
  const subtotal=selected?cartTotals([{variantId:selected.variant_id,quantity}],[selected],selected.currency_code):null;
  const text=(s:string)=> <AppText style={{color:colors.muted,textAlign:'right',lineHeight:21}}>{s}</AppText>;
- async function add(){if(!canAdd||!selected)return;try{await shopping.addQuantity(selected.variant_id,quantity);toast({message:'أضيفت الكمية إلى السلة',tone:'success'})}catch{toast({message:'لم يتم تأكيد الإضافة. راجع حالة السلة وأعد المحاولة.',tone:'warning'})}}
+ async function add(){if(!canAdd||!selected||addLock.current)return;addLock.current=true;setAdding(true);try{await shopping.addQuantity(selected.variant_id,quantity);toast({message:'أضيفت الكمية إلى السلة',tone:'success'})}catch{toast({message:'لم يتم تأكيد الإضافة. راجع حالة السلة وأعد المحاولة.',tone:'warning'})}finally{addLock.current=false;setAdding(false)}}
  const header=<AppBar title="تفاصيل المنتج" back={{label:'إغلاق تفاصيل المنتج',onPress:onClose}} action={<IconAction icon="cart" label="فتح السلة" onPress={onCart}/>}/>;
  const footer=<View className="gap-2 px-4 py-2" style={{borderTopWidth:1,borderColor:colors.border,backgroundColor:colors.surface}}>
- <View className="flex-row-reverse items-center gap-3"><View className="min-w-24"><AppText style={{color:colors.muted,fontSize:12,textAlign:'right'}}>إجمالي الكمية</AppText><AppText style={{color:colors.link,fontWeight:'700',fontSize:19,textAlign:'right'}}>{subtotal?.complete?formatCatalogPrice(subtotal.display,display.currency_code):'—'}</AppText></View><View className="flex-1 min-w-0"><Button icon="bag" label="إضافة إلى السلة" disabled={!canAdd} onPress={add}/></View></View>
+ <View className="flex-row-reverse items-center gap-3"><View className="min-w-24"><AppText style={{color:colors.muted,fontSize:12,textAlign:'right'}}>إجمالي الكمية</AppText><AppText style={{color:colors.link,fontWeight:'700',fontSize:19,textAlign:'right'}}>{subtotal?.complete?formatCatalogPrice(subtotal.display,display.currency_code):'—'}</AppText></View><View className="flex-1 min-w-0"><Button icon="bag" label="إضافة إلى السلة" busy={adding} disabled={!canAdd} onPress={add}/></View></View>
  </View>;
  const screen=<StoreLayout header={header} footer={footer}>
  <View style={{flexDirection:width>=850?'row-reverse':'column',gap:12}}>
@@ -54,13 +56,14 @@ export function ProductDetail({initial,client,regionName,favorites,onFavorite,on
  {text(display.category_name)}
  <AppText style={{fontSize:20,fontWeight:'700',color:colors.text,textAlign:'right'}}>{display.product_name}</AppText>
  <View className="flex-row-reverse flex-wrap items-center justify-between gap-2"><AppText style={{fontSize:26,fontWeight:'700',color:colors.link,textAlign:'right'}}>{formatCatalogPrice(display.display_price,display.currency_code)}</AppText><StatusBadge label={detail.isFetching?'جارٍ التحقق من التوفر':selected?stockLabel(selected.in_stock):'التوفر غير مؤكد'} tone={selected?.in_stock&&!detail.isFetching?'success':'neutral'}/></View>
- {text('التوصيل إلى '+regionName)}
+ <View className="flex-row-reverse items-center justify-between gap-2"><View className="flex-1">{text('التوصيل إلى '+regionName)}</View>{onChooseRegion&&<Button label="تغيير المنطقة" variant="ghost" disabled={adding} onPress={onChooseRegion}/>}</View>
+ {!variantAcknowledged&&<View className="gap-2"><Notice tone="warning">الخيار الذي فتحته غير متاح هنا. راجع الخيار المعروض وسعره قبل الإضافة.</Notice><Button label="اختيار الخيار المعروض" variant="secondary" disabled={!selected||detail.isFetching} onPress={()=>setVariantAcknowledged(true)}/></View>}
  {detail.isPending?<ActivityIndicator color={colors.link}/>:detail.isError?<><Notice>تعذر تحديث تفاصيل المنتج. لا يمكن إضافة الكميات الآن.</Notice><Button label="إعادة المحاولة" variant="secondary" onPress={()=>void detail.refetch()}/></>:!selected?<Notice>هذا المتغير غير متاح في المنطقة الحالية. اختر خياراً متاحاً.</Notice>:null}
- {variants.length>1&&<><AppText style={{color:colors.text,fontWeight:'700',textAlign:'right'}}>الخيارات المتاحة</AppText><View style={{flexDirection:'row-reverse',flexWrap:'wrap',gap:8}}>{variants.map(v=><Chip key={v.variant_id} label={v.variant_name+(v.in_stock?'':' — غير متوفر')} selected={v.variant_id===variantId} onPress={()=>{setVariantId(v.variant_id);setImageIndex(0);setQty(1)}}/>)}</View></>}
+ {variants.length>1&&<><AppText style={{color:colors.text,fontWeight:'700',textAlign:'right'}}>الخيارات المتاحة</AppText><View style={{flexDirection:'row-reverse',flexWrap:'wrap',gap:8}}>{variants.map(v=><Chip key={v.variant_id} label={v.variant_name+(v.in_stock?'':' — غير متوفر')} selected={v.variant_id===variantId} onPress={()=>{if(adding)return;setVariantId(v.variant_id);setImageIndex(0);setQty(1);setVariantAcknowledged(true)}}/>)}</View></>}
  {attrs&&variantAttributeFields.map(key=>attrs[key]?<View key={key} style={{flexDirection:'row-reverse',justifyContent:'space-between',gap:8}}>{text(variantAttributeLabels[key])}{text(attrs[key]!)}</View>:null)}
- <View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between'}}><AppText style={{color:colors.text,fontWeight:'700'}}>الكمية</AppText><QuantityStepper value={quantity} max={max} onChange={setQty}/></View>
+ <View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between'}}><AppText style={{color:colors.text,fontWeight:'700'}}>الكمية</AppText><QuantityStepper value={quantity} max={max} disabled={adding} onChange={setQty}/></View>
  {compareAllowed&&<View className="gap-1"><Button label={comparison.items.includes(variantId)?'إزالة من المقارنة':comparison.categoryId&&comparison.categoryId!==display.category_id?'بدء مقارنة جديدة':'إضافة إلى المقارنة'} variant="ghost" disabled={!selected||detail.isFetching||comparison.categoryId===display.category_id&&!comparison.items.includes(variantId)&&comparison.items.length>=3} onPress={()=>{if(comparison.categoryId&&comparison.categoryId!==display.category_id&&comparison.items.length)setReplaceComparison(true);else comparison.toggle(variantId,display.category_id)}}/>{comparison.categoryId===display.category_id&&comparison.items.length===1&&<AppText style={{color:colors.muted,textAlign:'right',fontSize:12}}>اختر منتجاً آخر من نفس التصنيف للمقارنة.</AppText>}{comparison.categoryId===display.category_id&&comparison.items.length>=2&&<Button label={'عرض المقارنة ('+comparison.items.length+')'} variant="outline" onPress={()=>setCompareOpen(true)}/>}</View>}
- {existing>=MAX_QUANTITY&&<Notice>بلغت الحد الأعلى لهذا المنتج في السلة.</Notice>}{existing>0&&<Notice tone="info">{existing+' قطعة من هذا الخيار في السلة'}</Notice>}
+ {existing>=MAX_QUANTITY&&<Notice>بلغت الحد الأعلى لهذا المنتج في السلة.</Notice>}{existing>0&&<View className="gap-2"><Notice tone="info">{existing+' قطعة من هذا الخيار في السلة'}</Notice><Button label="عرض السلة" variant="outline" disabled={adding} onPress={onCart}/></View>}
  </View><Accordion title="التوصيل">
  {detail.data?.areas.length? <>{text('مناطق التوصيل المفعلة في '+regionName)}{detail.data.areas.map(a=><View key={a.id} style={{flexDirection:'row-reverse',justifyContent:'space-between',gap:8}}>{text(a.name_ar)}{text(formatCatalogPrice(a.fee_yer,'YER'))}</View>)}{text('تُحدد رسوم الطلب النهائية حسب العنوان والعملة عند إتمام الشراء.')}</>:text(detail.isFetching?'جارٍ التحقق من التوصيل…':'لا توجد مناطق توصيل مؤكدة للعرض حالياً.')}
  </Accordion></View></View>
@@ -70,6 +73,7 @@ export function ProductDetail({initial,client,regionName,favorites,onFavorite,on
  <ConfirmDialog open={replaceComparison&&compareAllowed} title="بدء مقارنة جديدة" message="ستزال اختيارات المقارنة السابقة لأنها من تصنيف مختلف." confirmLabel="بدء مقارنة جديدة" onClose={()=>setReplaceComparison(false)} onConfirm={()=>{if(selected&&compareAllowed)comparison.toggle(variantId,display.category_id,true);setReplaceComparison(false)}}/>
  <BottomSheet open={compareOpen&&compareAllowed} title="مقارنة المنتجات" onClose={()=>setCompareOpen(false)}>{client&&<ComparisonPanel client={client} region={display.region_id} currency={display.currency_code}/>}</BottomSheet>
  <Modal visible={!!preview} animationType="fade" onRequestClose={()=>setPreview(null)}><StoreLayout header={<View style={{padding:12,flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between'}}><AppText style={{color:colors.text,fontWeight:'700'}}>صورة المنتج</AppText><IconAction icon="close" label="إغلاق الصورة" onPress={()=>setPreview(null)}/></View>}><View style={{height:Math.max(240,Math.min(width,700)),backgroundColor:colors.surface,borderRadius:16,overflow:'hidden'}}><ProductImage source={preview?{uri:preview}:undefined} label={display.product_name}/></View></StoreLayout></Modal>
+ {regionOverlay}
  </StoreLayout>;
  return standalone?screen:<Modal visible animationType="slide" presentationStyle="fullScreen" onRequestClose={onClose}>{screen}</Modal>;
 }
