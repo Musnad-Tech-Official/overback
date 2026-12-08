@@ -7,16 +7,17 @@ export LC_ALL=C
 unset PGHOSTADDR PGSERVICE PGSERVICEFILE PGOPTIONS
 # Replay committed migrations in version order (the hosted upgrade path), rather
 # than inserting candidate SQL earlier in the historical migration sequence.
+{ cat supabase/proposals/stage-12e1-manual-orders.sql; printf '\n\n'; cat supabase/proposals/stage-12e4-manual-transfer.sql; printf '\n\n'; cat supabase/proposals/stage-12e6-manual-transfer-options.sql; printf '\n\n'; cat supabase/proposals/stage-14e-discounted-order-pricing.sql; printf '\n\n'; cat supabase/proposals/stage-14f-coupon-hold-contract.sql; printf '\n\n'; cat supabase/proposals/stage-14g-coupon-order-conversion.sql; printf '\n\n'; cat supabase/proposals/stage-14h-live-coupon-contract.sql; printf '\n\n'; cat supabase/proposals/stage-14i-referral-attribution.sql; } | cmp - supabase/migrations/20261208190719_qualified_manual_orders_live_coupons_referrals.sql
 args=(-X -v ON_ERROR_STOP=1 -c begin
  -f supabase/tests/catalog-local-bootstrap.sql
  -f supabase/tests/catalog-storage-local-bootstrap.sql)
 for migration in supabase/migrations/*.sql; do
+ [[ "$migration" == "supabase/migrations/20261208190719_qualified_manual_orders_live_coupons_referrals.sql" ]] && continue
  args+=(-f "$migration")
-
 done
 # Seed only after the full installed schema exists: the catalog fixture uses
 # the later bulk-pricing RPC and inventory tests depend on its staff/price data.
-# Create an accounted online order and POS sale before the proposed upgrade.
+# Create an accounted online order and POS sale before the installed upgrade.
 # No fixture or migration is committed.
 args+=(
  -f supabase/tests/stage-04-05-catalog-rollback.sql
@@ -26,28 +27,21 @@ args+=(
  -f supabase/tests/stage-11d2b-owner-cutover-rollback.sql
  -f supabase/tests/stage-12a-pos-cash-sale-rollback.sql
  -c 'reset role; set constraints all immediate'
- -f supabase/proposals/stage-12e1-manual-orders.sql
+ -f supabase/migrations/20261208190719_qualified_manual_orders_live_coupons_referrals.sql
  -f supabase/tests/stage-12e1-manual-orders-rollback.sql
  -f supabase/tests/stage-12e3-manual-order-lifecycle.sql
  -c 'reset role; set constraints all immediate'
- -f supabase/proposals/stage-12e4-manual-transfer.sql
- -f supabase/proposals/stage-12e6-manual-transfer-options.sql
  -f supabase/tests/stage-12e4-manual-transfer-rollback.sql
  # Establish return policies through the authorized RPC and exercise manual delivery/refund.
  -f supabase/tests/stage-13a-delivered-returns-rollback.sql
  # Same verified second customer as the stage-13b fixture, without its unrelated orders.
  -f supabase/tests/hosted-commerce-upgrade-other-customer.sql
  -c 'reset role; set constraints all immediate'
- -f supabase/proposals/stage-14e-discounted-order-pricing.sql
- -f supabase/proposals/stage-14f-coupon-hold-contract.sql
- -f supabase/proposals/stage-14g-coupon-order-conversion.sql
  -f supabase/tests/stage-14g-coupon-order-conversion-rollback.sql
- -f supabase/proposals/stage-14h-live-coupon-contract.sql
  -f supabase/tests/stage-14h-coupon-transfer-lifecycle-rollback.sql
  # Verify legacy online transfer and return behavior after both upgrades.
  -f supabase/tests/stage-11f-online-transfer-lifecycle.sql
  -c 'reset role; set constraints all immediate'
- -f supabase/proposals/stage-14i-referral-attribution.sql
  -f supabase/tests/stage-14i-referral-attribution-rollback.sql
  -c 'reset role; set constraints all immediate'
  -c rollback)
