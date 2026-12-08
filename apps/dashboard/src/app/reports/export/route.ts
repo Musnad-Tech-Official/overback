@@ -19,7 +19,7 @@ export async function GET(request:Request){
   }else{
    const r=await loadPeriodFinanceReport(client,from,to);
    if(!r.balanced)return new Response('Unbalanced period ledger',{status:409,headers});
-   csv=reportCsv(['من','إلى','العملة','رمز الحساب','اسم الحساب','تصنيف الحساب','مدين','دائن','صافي الحركة'],r.accounts.filter(x=>ledgerMicros(x.debit_yer)!==0n||ledgerMicros(x.credit_yer)!==0n).map(x=>[textCell(from),textCell(to),textCell(r.currency),textCell(x.code),textCell(x.name_ar),textCell(x.class),numberCell(x.debit_yer),numberCell(x.credit_yer),numberCell(x.balance_yer)]));
+   csv=reportCsv(['من','إلى','العملة','رمز الحساب','اسم الحساب','تصنيف الحساب','مدين','دائن','صافي الحركة'],r.accounts.filter(x=>ledgerMicros(x.debit_yer)!==BigInt(0)||ledgerMicros(x.credit_yer)!==BigInt(0)).map(x=>[textCell(from),textCell(to),textCell(r.currency),textCell(x.code),textCell(x.name_ar),textCell(x.class),numberCell(x.debit_yer),numberCell(x.credit_yer),numberCell(x.balance_yer)]));
   }
   return new Response(csv,{headers:{...headers,'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="overback-'+kind+'-'+from+'-'+to+'.csv"'}});
  }catch{return new Response('Report unavailable',{status:503,headers});}
