@@ -338,3 +338,8 @@ export const liveCouponQuoteSchema=z.strictObject({base_quote:quoteSchema,previe
  if(n.address_id!==b.address_id||n.region_id!==b.region_id||n.currency!==b.currency||n.rate_id!==b.rate_id||n.yer_per_unit!==b.yer_per_unit||n.lines.length!==b.lines.length||new Set(n.lines.map(l=>l.variant_id)).size!==n.lines.length||n.lines.some(l=>!b.lines.some(x=>x.variant_id===l.variant_id&&x.quantity===l.quantity))||previewMinor(n.total_display,f)!==BigInt(p.net_total_display_minor)||previewMinor(n.total_yer,1)!==BigInt(p.net_total_yer))throw Error('net mismatch');
  }catch{ctx.addIssue({code:'custom',message:'Invalid net quote'})}
 }).transform(v=>({...v,preview:checkoutCouponPreviewSchema.parse({base_quote:v.base_quote,preview:v.preview}).preview}));
+
+export const referralCodeSchema=z.string().trim().toUpperCase().regex(/^[A-F0-9]{32}$/);
+const referralCountSchema=z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
+export const customerReferralSchema=z.strictObject({code:referralCodeSchema.nullable(),referred:z.boolean(),can_claim:z.boolean(),invited_count:referralCountSchema,delivered_count:referralCountSchema}).refine(v=>v.delivered_count<=v.invited_count&&!(v.referred&&v.can_claim));
+export const referralSummarySchema=z.strictObject({codes:referralCountSchema,claims:referralCountSchema,delivered_customers:referralCountSchema}).refine(v=>v.delivered_customers<=v.claims);
