@@ -27,6 +27,10 @@ let readinessRequests=0,openingFixture=false,financeAccountRequests=0;
 let heldModule='',moduleRequests=0,moduleGate,releaseModule;
 let holdMetrics=false,releaseMetrics,metricsGate,metricRequests=0;
 let holdCatalog=false,releaseCatalog,catalogGate,catalogRequests=0;
+let lifecycleFixture=false,visibilityChanges=0;
+const qaCategory={id:fixtureId(79),name_ar:'تصنيف الاختبار',sort_order:0,active:true};
+const qaProduct={id:fixtureId(80),name_ar:'منتج دورة الحياة',category_id:qaCategory.id,active:true,image_url:null,description:''};
+const qaStaff={user_id:fixtureId(83),email:'employee@example.invalid',role:'courier',active:true,created_at:'2026-12-07T00:00:00Z'};
 let holdCourier=false,releaseCourier,courierGate,courierRequests=0;
 const qaUser={id:'507eb380-0000-4000-8000-000000000001',aud:'authenticated',role:'authenticated',email:'qa@example.invalid',email_confirmed_at:'2026-01-01T00:00:00Z',created_at:'2026-01-01T00:00:00Z',app_metadata:{provider:'email',providers:['email']},user_metadata:{},is_anonymous:false};
 const b64=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -44,7 +48,7 @@ const auth=createServer(async(req,res)=>{
   res.end(JSON.stringify({code:authStatus===429?'over_request_rate_limit':'invalid_credentials',msg:'Local test rejection'}));
  }else if(req.headers.authorization==='Bearer '+qaToken){
   if(url.pathname==='/rest/v1/rpc/overback_prepare_order'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_order,preparingId);assert.equal(p.p_action,'assign');assert.ok(qaCouriers.some(c=>c.user_id===p.p_courier));assigned=p.p_courier;assignmentRequests++;json(res,200,'preparing');return;}
-  if(url.pathname!=='/rest/v1/rpc/overback_staff_application')req.resume();
+  if(url.pathname!=='/rest/v1/rpc/overback_staff_application'&&!(req.method==='PATCH'&&url.pathname==='/rest/v1/catalog_products'))req.resume();
   if(req.method==='GET'&&url.pathname==='/rest/v1/customer_orders'){const q=url.searchParams;orderQueries.push(Object.fromEntries(q));let rows=qaOrders.slice();for(const [key,field] of [['address_snapshot->>recipient','recipient'],['address_snapshot->>phone','phone']]){const term=q.get(key);if(term)rows=rows.filter(o=>o.address_snapshot[field].includes(term.replace(/^ilike\./,'').replace(/[%*]/g,'')));}const status=q.get('status');if(status)rows=rows.filter(o=>o.status===status.slice(3));const ids=q.getAll('id');for(const id of ids){if(id.startsWith('eq.'))rows=rows.filter(o=>o.id===id.slice(3));if(id.startsWith('gte.'))rows=rows.filter(o=>o.id>=id.slice(4));if(id.startsWith('lte.'))rows=rows.filter(o=>o.id<=id.slice(4));}json(res,200,rows);return;}
   if(url.pathname==='/rest/v1/rpc/overback_list_couriers'){json(res,200,qaCouriers);return;}
   if(url.pathname==='/rest/v1/delivery_assignments'){json(res,200,assigned?[{order_id:preparingId,courier_id:assigned,assigned_at:'2026-12-07T00:00:00Z'}]:[]);return;}
@@ -61,8 +65,10 @@ const auth=createServer(async(req,res)=>{
   if(req.method==='GET'&&url.pathname==='/rest/v1/payment_destinations'){json(res,200,url.searchParams.has('id')?[qaPayment]:[qaPayment]);return;}
   if(req.method==='GET'&&url.pathname==='/rest/v1/pricing_regions'){json(res,200,[]);return;}
   if(req.method==='GET'&&url.pathname==='/rest/v1/currencies'){json(res,200,[{code:'YER',name_ar:'ريال يمني'}]);return;}
-  if(req.method==='GET'&&url.pathname==='/rest/v1/catalog_products'){catalogRequests++;if(holdCatalog)await catalogGate;json(res,200,[]);return;}
-  if(req.method==='GET'&&url.pathname==='/rest/v1/catalog_categories'){json(res,200,[]);return;}
+  if(req.method==='GET'&&url.pathname==='/rest/v1/catalog_products'){catalogRequests++;if(holdCatalog)await catalogGate;json(res,200,lifecycleFixture?[qaProduct]:[]);return;}
+  if(lifecycleFixture&&req.method==='PATCH'&&url.pathname==='/rest/v1/catalog_products'){let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);if(url.searchParams.get('id')!=='eq.'+qaProduct.id||url.searchParams.get('active')!=='eq.'+qaProduct.active||Object.keys(body).length!==1||body.active!==!qaProduct.active){json(res,400,{message:'visibility request mismatch'});return;}qaProduct.active=body.active;visibilityChanges++;json(res,200,{id:qaProduct.id});return;}
+  if(lifecycleFixture&&url.pathname==='/rest/v1/rpc/overback_staff_manage'){json(res,200,{members:[{user_id:qaUser.id,email:qaUser.email,role:'owner',active:true,created_at:qaUser.created_at},qaStaff],audit:[]});return;}
+  if(req.method==='GET'&&url.pathname==='/rest/v1/catalog_categories'){json(res,200,lifecycleFixture?[qaCategory]:[]);return;}
   if(req.method==='HEAD'&&['/rest/v1/catalog_products','/rest/v1/catalog_categories','/rest/v1/inventory_balances','/rest/v1/inventory_suppliers','/rest/v1/customer_orders'].includes(url.pathname)){
    metricRequests++;if(holdMetrics)await metricsGate;
    res.writeHead(200,{'Content-Range':'0-0/7','Content-Type':'application/json'});res.end();return;
@@ -259,6 +265,28 @@ try{
  const blockedPayment=page.getByRole('dialog',{name:'تعديل حالة الحساب'});await blockedPayment.waitFor();
  await blockedPayment.getByText('لا يمكن تفعيل وجهة التحويل قبل ربطها بحساب مالي نشط يطابق النوع والعملة.',{exact:true}).waitFor();
  assert.equal(await blockedPayment.getByRole('link',{name:'إدارة الربط والحساب المالي',exact:true}).getAttribute('href'),'/payments/accounts/details');
+ // Core catalog visibility and staff edit use only isolated loopback rows.
+ lifecycleFixture=true;
+ await page.setViewportSize({width:390,height:844});
+ await page.goto(base+'/catalog?section=products',{waitUntil:'domcontentloaded'});
+ const activeProduct=page.locator('.admin-record-list').getByRole('link',{name:'إيقاف عرض '+qaProduct.name_ar,exact:true});
+ await activeProduct.click();const visibilityDialog=page.getByRole('dialog',{name:'إيقاف العرض'});await visibilityDialog.waitFor();
+ await visibilityDialog.getByRole('checkbox').check();await visibilityDialog.getByRole('button',{name:'تأكيد إيقاف العرض',exact:true}).click();
+ await page.locator('.admin-record-list').getByRole('link',{name:'إعادة تفعيل '+qaProduct.name_ar,exact:true}).waitFor();
+ assert.equal(qaProduct.active,false);assert.equal(visibilityChanges,1);
+ await page.locator('.admin-record-list').getByRole('link',{name:'إعادة تفعيل '+qaProduct.name_ar,exact:true}).click();
+ const restoreDialog=page.getByRole('dialog',{name:'إعادة التفعيل'});await restoreDialog.waitFor();await restoreDialog.getByRole('checkbox').check();
+ await restoreDialog.getByRole('button',{name:'تأكيد إعادة التفعيل',exact:true}).click();
+ await activeProduct.waitFor();assert.equal(qaProduct.active,true);assert.equal(visibilityChanges,2);
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Catalog actions mobile overflow');
+ await page.goto(base+'/staff',{waitUntil:'domcontentloaded'});
+ await page.locator('.staff-mobile-records').getByRole('link',{name:'إدارة العضوية',exact:true}).click();
+ const staffEdit=page.getByRole('dialog',{name:'إدارة العضوية'});await staffEdit.waitFor();
+ assert.equal(await staffEdit.locator('input[name=email]').inputValue(),qaStaff.email);
+ assert.equal(await staffEdit.locator('select[name=role]').inputValue(),qaStaff.role);
+ assert.equal(await staffEdit.locator('select[name=active]').inputValue(),'true');
+ assert.ok(await staffEdit.locator('input[name=email]').getAttribute('readonly')!==null);
+ lifecycleFixture=false;
  // Experience batch 1: actual built UI on isolated fixture data, no live writes.
  await page.goto(base+'/orders',{waitUntil:'domcontentloaded'});
  const search=page.locator('input[name=q]');await search.fill('777111222');await page.getByRole('button',{name:'بحث عن طلب'}).click();
