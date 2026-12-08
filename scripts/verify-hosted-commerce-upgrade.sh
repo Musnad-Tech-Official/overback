@@ -11,6 +11,7 @@ unset PGHOSTADDR PGSERVICE PGSERVICEFILE PGOPTIONS
 cmp supabase/proposals/stage-13j-customer-exchanges.sql supabase/migrations/20261208193945_qualified_customer_exchanges.sql
 { cat supabase/proposals/stage-03c-account-deletion-requests.sql; printf '\n\n'; cat supabase/proposals/stage-15b-store-information.sql; } | cmp - supabase/migrations/20261208195420_qualified_privacy_requests_store_information.sql
 cmp supabase/proposals/stage-15c-home-product-sections.sql supabase/migrations/20261208202514_qualified_home_product_sections.sql
+cmp supabase/proposals/catalog-category-comparison.sql supabase/migrations/20261208223811_qualified_catalog_category_comparison.sql
 args=(-X -v ON_ERROR_STOP=1 -c begin
  -f supabase/tests/catalog-local-bootstrap.sql
  -f supabase/tests/catalog-storage-local-bootstrap.sql)
@@ -19,6 +20,7 @@ for migration in supabase/migrations/*.sql; do
  [[ "$migration" == "supabase/migrations/20261208193945_qualified_customer_exchanges.sql" ]] && continue
  [[ "$migration" == "supabase/migrations/20261208195420_qualified_privacy_requests_store_information.sql" ]] && continue
  [[ "$migration" == "supabase/migrations/20261208202514_qualified_home_product_sections.sql" ]] && continue
+ [[ "$migration" == "supabase/migrations/20261208223811_qualified_catalog_category_comparison.sql" ]] && continue
  args+=(-f "$migration")
 done
 # Seed only after the full installed schema exists: the catalog fixture uses
@@ -62,7 +64,7 @@ args+=(
  -f supabase/migrations/20261208202514_qualified_home_product_sections.sql
  -f supabase/tests/stage-15c-home-product-sections-rollback.sql
  -c 'reset role; set constraints all immediate'
- -f supabase/proposals/catalog-category-comparison.sql
+ -f supabase/migrations/20261208223811_qualified_catalog_category_comparison.sql
  -f supabase/tests/catalog-category-comparison-rollback.sql
  -c 'reset role; set constraints all immediate'
  -c rollback)
