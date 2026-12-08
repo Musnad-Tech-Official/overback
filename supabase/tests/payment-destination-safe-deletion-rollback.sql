@@ -5,6 +5,7 @@ do $$begin
  if has_table_privilege('authenticated','public.payment_destinations','DELETE') or has_table_privilege('authenticated','overback_private.payment_destination_deletions','SELECT') or has_function_privilege('anon','public.overback_delete_unused_payment_destination(uuid)','EXECUTE') then raise exception 'payment deletion exposed';end if;
 end$$;
 insert into public.payment_destinations(id,kind,provider,beneficiary,account_number,currency_code,active) values('09de0000-0000-4000-8000-000000000001','bank','QA unused deletion','QA merchant','QA-DEL-001','YER',false);
+insert into public.payment_destinations(id,kind,provider,beneficiary,account_number,currency_code,active,logo_path) values('09de0000-0000-4000-8000-000000000002','bank','QA active deletion','QA merchant','QA-DEL-002','YER',true,'payment-logos/00000000-0000-4000-8000-000000000001.webp');
 -- Existing linked and historical transfer fixtures must never be deleted.
 update public.payment_destinations set active=false where id in (select destination_id from public.order_transfers);
 select set_config('qa.delete_transfer',(select destination_id::text from public.order_transfers limit 1),true);
@@ -19,8 +20,9 @@ update public.staff_memberships set role='accountant',active=true where user_id=
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
 do $$declare d uuid:='09de0000-0000-4000-8000-000000000001';begin
- if public.overback_delete_unused_payment_destination(current_setting('qa.delete_transfer')::uuid)<>'referenced' then raise exception 'transfer history not protected';end if;
- if public.overback_delete_unused_payment_destination(current_setting('qa.delete_link')::uuid)<>'referenced' then raise exception 'finance link not protected';end if;
+ if public.overback_delete_unused_payment_destination('09de0000-0000-4000-8000-000000000002') is distinct from 'active' then raise exception 'active destination deleted';end if;
+ if public.overback_delete_unused_payment_destination(current_setting('qa.delete_transfer')::uuid) is distinct from 'referenced' then raise exception 'transfer history not protected';end if;
+ if public.overback_delete_unused_payment_destination(current_setting('qa.delete_link')::uuid) is distinct from 'referenced' then raise exception 'finance link not protected';end if;
  if public.overback_delete_unused_payment_destination(d)<>'deleted' or public.overback_delete_unused_payment_destination(d)<>'deleted' then raise exception 'unused delete or replay failed';end if;
  if exists(select 1 from public.payment_destinations where id=d) then raise exception 'destination still present';end if;
  if public.overback_delete_unused_payment_destination('09de0000-0000-4000-8000-000000000099')<>'missing' then raise exception 'missing result mismatch';end if;
