@@ -3,6 +3,9 @@
 alter table public.promotion_campaigns add column automatic_apply boolean not null default false;
 alter table public.promotion_campaigns add constraint promotion_automatic_requires_code check(not automatic_apply or code is not null);
 grant insert(automatic_apply),update(automatic_apply) on public.promotion_campaigns to authenticated;
+-- Extend only approvals that matched the exact old row; stale approvals stay stale.
+update overback_private.coupon_live_approvals a set campaign_snapshot=to_jsonb(c)
+from public.promotion_campaigns c where c.id=a.campaign_id and a.campaign_snapshot=to_jsonb(c)-'automatic_apply';
 -- Existing invalidate_campaign_preview observes all changed draft fields and clears
 -- preview approval; the live snapshot also stops matching after any edit.
 create function overback_private.automatic_coupon_quote(p_user uuid,p_address uuid,p_currency text,p_lines jsonb)
