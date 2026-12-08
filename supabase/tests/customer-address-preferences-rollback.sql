@@ -5,7 +5,8 @@ select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-00000000
 do $$declare actor uuid:=auth.uid();reg uuid:='34050000-0000-4000-8000-000000000001';area uuid:='38000000-0000-4000-8000-000000000001';old uuid;replacement uuid;begin
  select id into strict old from public.customer_addresses where active;
  if public.overback_customer_default_address(actor,reg) is not null then raise exception 'unexpected default';end if;
- if public.overback_set_customer_default_address(actor,reg,old)<>old or public.overback_customer_default_address(actor,reg)<>old then raise exception 'default missing';end if;
+ if public.overback_set_customer_default_address(actor,reg,old)<>old then raise exception 'default write failed';end if;
+ if public.overback_customer_default_address(actor,reg)<>old then raise exception 'default missing';end if;
  replacement:=public.overback_replace_customer_address(old,area,'QA revised','777000002','QA revised address');
  if replacement=old or public.overback_customer_default_address(actor,reg)<>replacement then raise exception 'replacement default mismatch';end if;
  if exists(select 1 from public.customer_addresses where id=old and active) or not exists(select 1 from public.customer_addresses where id=replacement and active and recipient='QA revised') then raise exception 'address replacement failed';end if;

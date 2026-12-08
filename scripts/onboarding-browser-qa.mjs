@@ -58,7 +58,7 @@ async function installCommerceFixture(context){
  const orderId=fid(50),holdId=fid(51),destinationId=fid(52);
  const quote={region_id:fixtureRegion,address_id:fixtureAddress,currency:'YER',rate_id:null,yer_per_unit:'1',lines:[{variant_id:fixtureOffers[0].variant_id,quantity:1,unit_yer:'1000',unit_display:'1000'}],products_yer:'1000',delivery_yer:'500',total_yer:'1500',products_display:'1000',delivery_display:'500',total_display:'1500',reserved:false};
  const destination={id:destinationId,kind:'bank',provider:'بنك الاختبار المعزول',beneficiary:'مستفيد الاختبار',account_number:'QA-NOT-PAYABLE',currency_code:'YER',region_id:fixtureRegion,instructions:'اختبار فقط، لا تحول أموالاً.',active:true,logo_path:null};
- const state={orderId,hold:null,order:null,proof:false,status:'awaiting_proof',reference:null,calls:[],violations:[],shopping:{revision:null,cart:[{variantId:fixtureOffers[0].variant_id,quantity:1}],favorites:fixtureOffers.map(o=>o.variant_id)},shoppingWrites:[],forceConflict:false};
+ const state={orderId,hold:null,order:null,proof:false,status:'awaiting_proof',reference:null,calls:[],violations:[],shopping:{revision:null,cart:[{variantId:fixtureOffers[0].variant_id,quantity:1}],favorites:fixtureOffers.map(o=>o.variant_id)},shoppingWrites:[],forceConflict:false,dropShoppingReply:false};
  const user={id:fixtureUser,aud:'authenticated',role:'authenticated',email:'qa@example.invalid',email_confirmed_at:'2026-12-07T00:00:00Z',created_at:'2026-12-07T00:00:00Z',app_metadata:{provider:'email'},user_metadata:{}};
  const jwt=Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url')+'.'+Buffer.from(JSON.stringify({sub:fixtureUser,aud:'authenticated',role:'authenticated',exp:expires_at})).toString('base64url')+'.fixture';
  await context.addInitScript(({user,jwt,expires_at,region,offers})=>{
@@ -93,7 +93,7 @@ async function installCommerceFixture(context){
    if(state.forceConflict){state.forceConflict=false;state.shopping={...state.shopping,revision:fid(90),cart:[{variantId:fixtureOffers[0].variant_id,quantity:4}]};}
    if(p.p_operation===state.shopping.revision)return respond({status:'applied',state:state.shopping});
    if(p.p_expected!==state.shopping.revision)return respond({status:'conflict',state:state.shopping});
-   state.shopping={revision:p.p_operation,cart:p.p_cart,favorites:p.p_favorites};return respond({status:'applied',state:state.shopping});
+   state.shopping={revision:p.p_operation,cart:p.p_cart,favorites:p.p_favorites};if(state.dropShoppingReply){state.dropShoppingReply=false;return route.abort('failed');}return respond({status:'applied',state:state.shopping});
   }
   if(endpoint==='overback_checkout_quote'){
    const p=JSON.parse(body??'{}');
@@ -247,6 +247,16 @@ try{
   await page.getByRole('button',{name:'متابعة إتمام الطلب',exact:true}).waitFor({state:'visible'});
   await visible(page,'4 قطعة في السلة');assert.equal(state.shoppingWrites.length,1);
   assert.deepEqual(state.violations,[]);
+ },true);
+ await run('account-shopping-lost-reply',{width:360,height:800},async(page,state)=>{
+  await page.goto(base+'/cart');await visible(page,'منتج الاختبار 1');
+  state.dropShoppingReply=true;await page.getByRole('button',{name:'زيادة الكمية',exact:true}).click();
+  await visible(page,'هناك تعديل لم يتم تأكيد حفظه. أعد إرسال العملية نفسها قبل إجراء تعديل جديد.');
+  assert.equal(state.shopping.cart[0].quantity,2);assert.equal(state.shoppingWrites.length,1);
+  await button(page,'إعادة مزامنة التعديل');await visible(page,'2 قطعة في السلة');
+  await page.waitForFunction(()=>!Object.keys(localStorage).some(k=>k.startsWith('overback.shopping.pending.v1.')));
+  assert.equal(state.shoppingWrites.length,2);assert.equal(state.shoppingWrites[0].p_operation,state.shoppingWrites[1].p_operation);
+  assert.equal(state.shopping.cart[0].quantity,2);assert.deepEqual(state.violations,[]);
  },true);
  await run('checkout-transfer-receipt-from-cart',{width:360,height:800},async(page,state)=>{
   await page.goto(base+'/cart');await button(page,'متابعة إتمام الطلب');await page.waitForURL('**/checkout');

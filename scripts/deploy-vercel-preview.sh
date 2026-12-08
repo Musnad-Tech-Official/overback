@@ -51,6 +51,29 @@ deploy_one(){
     if [[ "$name" == "overback-web" ]]; then
       env -u EXPO_PUBLIC_CHECKOUT_TEST_ENABLED -u VERCEL_TOKEN node --env-file=.vercel/.env.preview.local -e 'if(process.env.EXPO_PUBLIC_CHECKOUT_TEST_ENABLED!=="true"){console.error("Checkout readiness preview flag missing or disabled");process.exit(1)}console.log("Verified checkout readiness preview flag; server accounting gate unchanged")'
     fi
+    if [[ "$name" == "overback-web" ]]; then
+      env -u VERCEL_TOKEN node --env-file=.vercel/.env.preview.local --input-type=module <<'NODE'
+const url=process.env.EXPO_PUBLIC_SUPABASE_URL,key=process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+if(!url||!key?.startsWith('sb_publishable_'))throw Error('Missing public preview Supabase configuration');
+const uid='00000000-0000-4000-8000-000000000000';
+const contracts=[
+ ['overback_shopping_state',{p_user:uid}],
+ ['overback_save_shopping_state',{p_user:uid,p_expected:null,p_operation:uid,p_cart:[],p_favorites:[]}],
+ ['overback_replace_customer_address',{p_address:uid,p_area:uid,p_recipient:'QA',p_phone:'777000000',p_details:'QA probe'}],
+ ['overback_customer_default_address',{p_user:uid,p_region:uid}],
+ ['overback_set_customer_default_address',{p_user:uid,p_region:uid,p_address:uid}],
+ ['overback_hide_notification',{p_user:uid,p_key:'order:0'}],
+ ['overback_read_all_notifications',{p_user:uid}]
+];
+for(const [fn,body] of contracts){
+ const response=await fetch(new URL('/rest/v1/rpc/'+fn,url),{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
+ const result=await response.json().catch(()=>null);
+ if(![401,403].includes(response.status)||result?.code!=='42501')throw Error('Preview backend contract missing or anonymous access not denied: '+fn);
+}
+console.log('Verified required preview backend contracts reject anonymous callers');
+NODE
+      export EXPO_PUBLIC_OVERBACK_ADDRESS_EDIT_ENABLED=true EXPO_PUBLIC_OVERBACK_ADDRESS_DEFAULT_ENABLED=true EXPO_PUBLIC_OVERBACK_NOTIFICATION_CONTROLS_ENABLED=true
+    fi
     # Preview configuration must be supplied in Vercel, not as secret-bearing build context.
     echo "Building: $name"
     # The approved preview builds expose the isolated, non-data design gallery for QA only.
