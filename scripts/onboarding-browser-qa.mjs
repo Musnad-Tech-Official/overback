@@ -59,7 +59,7 @@ async function installCommerceFixture(context){
  const quote={region_id:fixtureRegion,address_id:fixtureAddress,currency:'YER',rate_id:null,yer_per_unit:'1',lines:[{variant_id:fixtureOffers[0].variant_id,quantity:1,unit_yer:'1000',unit_display:'1000'}],products_yer:'1000',delivery_yer:'500',total_yer:'1500',products_display:'1000',delivery_display:'500',total_display:'1500',reserved:false};
  const destination={id:destinationId,kind:'bank',provider:'بنك الاختبار المعزول',beneficiary:'مستفيد الاختبار',account_number:'QA-NOT-PAYABLE',currency_code:'YER',region_id:fixtureRegion,instructions:'اختبار فقط، لا تحول أموالاً.',active:true,logo_path:null};
  const ticket={id:fid(81),order_id:null,subject:'تذكرة الاختبار',state:'closed',created_at:'2026-12-07T00:00:00Z',updated_at:'2026-12-07T00:00:00Z'};
- const state={supportReads:0,threadReads:0,notificationReads:0,inbox:[{event_key:'support:'+ticket.id,kind:'support',target_id:ticket.id,status:'closed',created_at:'2026-12-07T00:00:00Z',is_read:false}],orderId,hold:null,order:null,proof:false,status:'awaiting_proof',reference:null,calls:[],violations:[],shopping:{revision:null,cart:[{variantId:fixtureOffers[0].variant_id,quantity:1}],favorites:fixtureOffers.map(o=>o.variant_id)},shoppingWrites:[],forceConflict:false,dropShoppingReply:false};
+ const state={placeFailure:null,placeAttempts:0,supportReads:0,threadReads:0,notificationReads:0,inbox:[{event_key:'support:'+ticket.id,kind:'support',target_id:ticket.id,status:'closed',created_at:'2026-12-07T00:00:00Z',is_read:false}],orderId,hold:null,order:null,proof:false,status:'awaiting_proof',reference:null,calls:[],violations:[],shopping:{revision:null,cart:[{variantId:fixtureOffers[0].variant_id,quantity:1}],favorites:fixtureOffers.map(o=>o.variant_id)},shoppingWrites:[],forceConflict:false,dropShoppingReply:false};
  const user={id:fixtureUser,aud:'authenticated',role:'authenticated',email:'qa@example.invalid',email_confirmed_at:'2026-12-07T00:00:00Z',created_at:'2026-12-07T00:00:00Z',app_metadata:{provider:'email'},user_metadata:{}};
  const jwt=Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url')+'.'+Buffer.from(JSON.stringify({sub:fixtureUser,aud:'authenticated',role:'authenticated',exp:expires_at})).toString('base64url')+'.fixture';
  await context.addInitScript(({user,jwt,expires_at,region,offers})=>{
@@ -114,6 +114,8 @@ async function installCommerceFixture(context){
   if(endpoint==='overback_place_transfer_order'||endpoint==='overback_place_cod_order'){
    const p=JSON.parse(body??'{}'),transfer=endpoint==='overback_place_transfer_order';
    if(!state.hold||state.order||p.p_hold!==holdId||(transfer&&p.p_destination!==destinationId))return fail('invalid or duplicate order');
+    state.placeAttempts++;
+    if(state.placeFailure)return respond({message:state.placeFailure,code:'P0001',details:null,hint:null},400);
    state.order={id:orderId,customer_id:fixtureUser,status:'pending_confirmation',payment_method:transfer?'manual_transfer':'cash_on_delivery',currency_code:'YER',quote,address_snapshot:{address_id:fixtureAddress,recipient:'مستلم الاختبار',phone:'777000000',details:'عنوان الاختبار',area_id:fixtureArea,area_name:'حي الاختبار',region_id:fixtureRegion,region_name:'منطقة الاختبار'},created_at:new Date().toISOString(),customer_order_lines:[{variant_id:fixtureOffers[0].variant_id,product_name:fixtureOffers[0].product_name,variant_name:'قياسي',sku:'QA-1',quantity:1}]};
    state.hold=null;state.calls.push(transfer?'place-transfer':'place-cod');return respond(orderId);
   }
@@ -292,6 +294,18 @@ try{
   await button(page,'العودة إلى التذاكر');await page.getByRole('button',{name:'تذكرة الاختبار · مغلقة',exact:true}).waitFor();assert.ok(state.supportReads>=1);
   const before=state.supportReads;await button(page,'فتح تذكرة جديدة');await page.getByLabel('عنوان المشكلة',{exact:true}).waitFor();assert.equal(state.supportReads,before);await noOverflow(page);
   await page.goto(base+'/my-shop?section=notifications');await visible(page,'رد جديد من خدمة العملاء');await button(page,'تحديد كمقروء');await page.getByRole('button',{name:'تحديد كمقروء',exact:true}).waitFor({state:'hidden'});assert.equal(state.notificationReads,1);await noOverflow(page);assert.deepEqual(state.violations,[]);
+ },true);
+ await run('checkout-pending-transfer-recovery',{width:390,height:844},async(page,state)=>{
+   state.placeFailure='pending_transfer_exists';
+   await page.goto(base+'/cart');await button(page,'متابعة إتمام الطلب');await page.waitForURL('**/checkout');
+   await visible(page,'عنوان التوصيل');await page.getByRole('radio',{name:/مستلم الاختبار/}).click();
+   await button(page,'حساب الإجمالي والتوصيل');await button(page,'متابعة إلى الدفع');
+   await page.getByRole('radio',{name:/الدفع عند الاستلام/}).click();await button(page,'إرسال الطلب');
+   await visible(page,'لديك طلب تحويل سابق بانتظار الإيصال أو المراجعة. افتح طلباتي وأكمل إجراءات الطلب السابق قبل الشراء مجدداً.');
+   const submit=page.getByRole('button',{name:'إرسال الطلب',exact:true});
+   assert.ok(await submit.isDisabled()||await submit.getAttribute('aria-disabled')==='true','Failed purchase must not be submitted again without refresh');
+   assert.equal(state.placeAttempts,1);assert.equal(state.order,null);assert.ok(state.hold);
+   await button(page,'مراجعة طلباتي');await page.waitForURL(/\/my-shop\?section=orders/);assert.deepEqual(state.violations,[]);
  },true);
  await run('checkout-cod-from-cart',{width:390,height:844},async(page,state)=>{
   await page.goto(base+'/cart');await button(page,'متابعة إتمام الطلب');await page.waitForURL('**/checkout');
