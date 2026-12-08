@@ -9,12 +9,14 @@ unset PGHOSTADDR PGSERVICE PGSERVICEFILE PGOPTIONS
 # than inserting candidate SQL earlier in the historical migration sequence.
 { cat supabase/proposals/stage-12e1-manual-orders.sql; printf '\n\n'; cat supabase/proposals/stage-12e4-manual-transfer.sql; printf '\n\n'; cat supabase/proposals/stage-12e6-manual-transfer-options.sql; printf '\n\n'; cat supabase/proposals/stage-14e-discounted-order-pricing.sql; printf '\n\n'; cat supabase/proposals/stage-14f-coupon-hold-contract.sql; printf '\n\n'; cat supabase/proposals/stage-14g-coupon-order-conversion.sql; printf '\n\n'; cat supabase/proposals/stage-14h-live-coupon-contract.sql; printf '\n\n'; cat supabase/proposals/stage-14i-referral-attribution.sql; } | cmp - supabase/migrations/20261208190719_qualified_manual_orders_live_coupons_referrals.sql
 cmp supabase/proposals/stage-13j-customer-exchanges.sql supabase/migrations/20261208193945_qualified_customer_exchanges.sql
+{ cat supabase/proposals/stage-03c-account-deletion-requests.sql; printf '\n\n'; cat supabase/proposals/stage-15b-store-information.sql; } | cmp - supabase/migrations/20261208195420_qualified_privacy_requests_store_information.sql
 args=(-X -v ON_ERROR_STOP=1 -c begin
  -f supabase/tests/catalog-local-bootstrap.sql
  -f supabase/tests/catalog-storage-local-bootstrap.sql)
 for migration in supabase/migrations/*.sql; do
  [[ "$migration" == "supabase/migrations/20261208190719_qualified_manual_orders_live_coupons_referrals.sql" ]] && continue
  [[ "$migration" == "supabase/migrations/20261208193945_qualified_customer_exchanges.sql" ]] && continue
+ [[ "$migration" == "supabase/migrations/20261208195420_qualified_privacy_requests_store_information.sql" ]] && continue
  args+=(-f "$migration")
 done
 # Seed only after the full installed schema exists: the catalog fixture uses
@@ -49,10 +51,9 @@ args+=(
  -f supabase/migrations/20261208193945_qualified_customer_exchanges.sql
  -f supabase/tests/stage-13j-exchange-lifecycle-rollback.sql
  -c 'reset role; set constraints all immediate'
- -f supabase/proposals/stage-03c-account-deletion-requests.sql
+ -f supabase/migrations/20261208195420_qualified_privacy_requests_store_information.sql
  -f supabase/tests/stage-03c-account-deletion-rollback.sql
  -c 'reset role; set constraints all immediate'
- -f supabase/proposals/stage-15b-store-information.sql
  -f supabase/tests/stage-15b-store-information-rollback.sql
  -c 'reset role; set constraints all immediate'
  -f supabase/proposals/stage-15c-home-product-sections.sql
