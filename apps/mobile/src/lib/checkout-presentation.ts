@@ -1,5 +1,5 @@
 /** Allowlisted navigation only, never a payment or automatic checkout instruction. */
-export function authDestination(value:unknown):'/cart'|'/my-shop'{return value==='cart'?'/cart':'/my-shop';}
+export function authDestination(value:unknown):'/cart'|'/my-shop'|'/delete-account'{return value==='cart'?'/cart':value==='delete-account'?'/delete-account':'/my-shop';}
 export function checkoutPhase(hasHold:boolean,hasQuote:boolean):1|2|3{return hasHold?3:hasQuote?2:1;}
 
 /** A preview may quote real prices without permitting a real purchase. */
