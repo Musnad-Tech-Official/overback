@@ -185,16 +185,16 @@ try{
  }
  await run('catalog-search-and-history',{width:360,height:800},async page=>{
   await page.goto(base+'/');await visible(page,'أقسام التسوق');
-  const search=page.getByLabel('البحث',{exact:true});await search.fill('منتج الاختبار');
+  const search=page.getByTestId('search-home').getByLabel('البحث',{exact:true});await search.fill('منتج الاختبار');
   await visible(page,'اقتراحات البحث');await visible(page,'البحث عن منتج الاختبار');await noOverflow(page);
   await page.getByRole('button',{name:'البحث عن منتج الاختبار',exact:true}).click();
   await page.waitForURL(/\/browse\?/);await visible(page,'نتائج البحث');
   assert.equal(new URL(page.url()).searchParams.get('q'),'منتج الاختبار');
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('overback.catalog.v1')??'null')?.state?.searchHistory?.[0]==='منتج الاختبار');
-  await page.getByLabel('البحث',{exact:true}).fill('');
-  await visible(page,'عمليات البحث الأخيرة');await noOverflow(page);
+  await page.getByTestId('search-categories').getByLabel('البحث',{exact:true}).fill('');
+  await page.getByTestId('search-categories').getByText('عمليات البحث الأخيرة',{exact:true}).waitFor({state:'visible'});await noOverflow(page);
   await page.screenshot({path:join(artifacts,'search-history-360.png')});
-  await page.getByRole('button',{name:'مسح',exact:true}).click();
+  await page.getByTestId('search-categories').getByRole('button',{name:'مسح',exact:true}).click();
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('overback.catalog.v1')??'null')?.state?.searchHistory?.length===0);
  },true);
  await run('home-redesign-populated',{width:360,height:800},async(page)=>{
