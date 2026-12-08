@@ -14,6 +14,7 @@ import {useAuthStore} from '../state/app-state';
 import {useTheme} from '../theme/theme-provider';
 import {AppText} from '../theme/typography';
 import {ShoppingHeader,HomeDiscovery} from './home-discovery';
+import {ManagedHomeSections} from './managed-home-sections';
 import {Icon} from './icons';
 import {StoreLayout,SectionHeading,Surface,ProductGrid,AppBar} from './store-layout';
 import {ProductCard,EmptyState,type StoreTab} from './storefront';
@@ -124,7 +125,7 @@ export function CatalogStore({tab='home'}:{tab?:StoreTab}){
  </>}
  </>:<>
  {tab==='favorites'&&favorites.length>0&&<View className="flex-row-reverse items-center justify-between gap-2"><AppText style={{color:colors.text,fontWeight:'700'}}>{favorites.length+' خيار محفوظ'}</AppText><Button label="مسح المفضلة" variant="ghost" icon="trash" disabled={!shopping.canWrite} onPress={()=>setClearFavoritesOpen(true)}/></View>}
- {tab==='home'?<HomeDiscovery categories={categories} offers={offers} banners={banners.data??[]} bannersLoading={banners.isPending&&banners.fetchStatus==='fetching'} metaLoading={metaLoading} metaError={metaError} onRetry={refresh} onSelect={chooseCategory} onAll={()=>chooseCategory(null)} onAllCategories={()=>changeTab('categories')} onBanner={openBanner} products={productResults} regionControl={regionControl} currencyControl={currencyControl}/>:<>
+ {tab==='home'?<HomeDiscovery categories={categories} offers={offers} banners={banners.data??[]} bannersLoading={banners.isPending&&banners.fetchStatus==='fetching'} metaLoading={metaLoading} metaError={metaError} onRetry={refresh} onSelect={chooseCategory} onAll={()=>chooseCategory(null)} onAllCategories={()=>changeTab('categories')} onBanner={openBanner} products={<>{process.env.EXPO_PUBLIC_OVERBACK_HOME_SECTIONS_ENABLED==='true'&&client&&region&&currencyAvailable&&<ManagedHomeSections client={client} region={region.id} currency={currency} render={renderProduct} onBrowse={s=>router.push(browseHref({category:s.category_id,query:'',sort:'new',inStock:s.in_stock_only,allProducts:false}))}/>} {productResults}</>} regionControl={regionControl} currencyControl={currencyControl}/>:<>
  
  {metaLoading?<View style={{gap:12}}><View style={{flexDirection:'row-reverse',gap:12,overflow:'hidden'}}>{Array.from({length:5},(_,i)=><View key={i} style={{alignItems:'center',gap:8}}><Skeleton style={{width:64,height:64,borderRadius:20}}/><Skeleton style={{width:48,height:12}}/></View>)}</View></View>:metaError?<EmptyState title="تعذر تحميل الكتالوج" description="تحقق من الاتصال وأعد المحاولة." action={{label:'إعادة المحاولة',onPress:refresh}}/>:<>
  {categoryIndex&&<>{categories.length?<CategoryTiles categories={categories} offers={offers} onSelect={chooseCategory}/>:<EmptyState title="لا توجد أقسام متاحة" description="ستظهر الأقسام عند توفرها."/>}<Button label="عرض جميع المنتجات" variant="outline" onPress={()=>chooseCategory(null)}/></>}
