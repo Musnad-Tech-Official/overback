@@ -66,3 +66,6 @@ test('recent searches are normalized, unique and bounded',()=>{assert.deepEqual(
 
 import {comparisonSpecs} from '../apps/mobile/src/lib/comparison-specs.ts';
 test('comparison aligns labeled specifications without inventing missing values',()=>{assert.deepEqual(comparisonSpecs([['اللون: أسود','المقاس: 10:20'],['المقاس: 12','الخامة: معدن']]),[{label:'اللون',values:['أسود','—']},{label:'المقاس',values:['10:20','12']},{label:'الخامة',values:['—','معدن']}]);assert.deepEqual(comparisonSpecs([['غير منظم'],[]]),[]);});
+
+import {emptyComparison,toggleComparison,removeComparison,comparisonAllowed} from '../apps/mobile/src/lib/comparison-policy.ts';
+test('comparison is opt-in and never mixes categories without explicit replacement',()=>{assert.equal(comparisonAllowed(undefined,'a'),false);assert.equal(comparisonAllowed(['a'],'b'),false);assert.equal(comparisonAllowed(['a'],'a'),true);let s=toggleComparison(emptyComparison(),'1','a');s=toggleComparison(s,'2','a');s=toggleComparison(s,'3','a');assert.deepEqual(toggleComparison(s,'4','a'),s);assert.deepEqual(toggleComparison(s,'5','b'),s);assert.deepEqual(toggleComparison(s,'5','b',true),{categoryId:'b',items:['5']});assert.deepEqual(removeComparison({categoryId:'b',items:['5']},'5'),emptyComparison())});

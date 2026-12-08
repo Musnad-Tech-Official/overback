@@ -21,7 +21,7 @@ import {SearchDiscovery} from './search-discovery';
 import {representativeOffers} from '../lib/discovery';
 import {Chip,ThemePicker,Skeleton} from './design-primitives';
 import {Button,Notice,Field} from './ui';
-import {ComparisonPanel,useComparison} from './product-comparison';
+import {ComparisonPanel,useComparison,useComparisonPolicy} from './product-comparison';
 import {BottomSheet,useToast} from './overlays';
 import {theme} from '@overback/theme';
 import {CustomerAddresses} from './customer-addresses';
@@ -55,9 +55,10 @@ export function CatalogStore({tab='home'}:{tab?:StoreTab}){
  const filterCount=Number(inStock)+Number(!!(min||max))+attributeCount;
  const openFilters=()=>{setDraftMin(min??'');setDraftMax(max??'');setDraftStock(inStock);setAttributeDraft({color:color??'',size:size??'',capacity:capacity??'',material:material??''});setAttributeOpen(true)};
  const [clearFavoritesOpen,setClearFavoritesOpen]=useState(false);
- const [compareOpen,setCompareOpen]=useState(false),comparison=useComparison(s=>s.items);
+ const [compareOpen,setCompareOpen]=useState(false),comparison=useComparison(s=>s.items),comparisonCategory=useComparison(s=>s.categoryId);
  const [picker,setPicker]=useState<'region'|'currency'|'appearance'|null>(null);
  const client=useMemo(()=>{try{return createPublicClient()}catch{return null}},[]),queryClient=useQueryClient();
+ const compareAllowed=useComparisonPolicy(client,tab==='categories'&&category===comparisonCategory?comparisonCategory:null);
  const meta=useQuery({queryKey:catalogKeys.meta,queryFn:({signal})=>{if(!client)throw Error('configuration');return loadCatalogMeta(client,signal)}});
  const regions=meta.data?.regions??[],categories=meta.data?.categories??[],currencies=meta.data?.currencies??[],metaLoading=meta.isPending,metaError=meta.isError;
  const region=regions.find(r=>r.id===regionId);
@@ -129,8 +130,8 @@ export function CatalogStore({tab='home'}:{tab?:StoreTab}){
  </>}
 
  <BottomSheet open={clearFavoritesOpen} title="مسح المفضلة" onClose={()=>setClearFavoritesOpen(false)}><Notice>سيتم إزالة جميع المنتجات المحفوظة على هذا الجهاز، بما فيها المنتجات غير المتاحة حالياً. لن تتأثر طلباتك أو سلتك.</Notice><Button label="إزالة جميع المفضلة" variant="danger" onPress={()=>{preferences.clearFavorites();setClearFavoritesOpen(false);toast({message:'تم مسح المفضلة',tone:'success'})}}/><Button label="إلغاء" variant="outline" onPress={()=>setClearFavoritesOpen(false)}/></BottomSheet>
- {browse&&comparison.length>0&&<Button label={'مقارنة المنتجات ('+comparison.length+')'} variant="secondary" onPress={()=>setCompareOpen(true)}/>}
- <BottomSheet open={compareOpen} title="مقارنة المنتجات" onClose={()=>setCompareOpen(false)}>{client&&region?<ComparisonPanel client={client} region={region.id} currency={currency}/>:<Notice>اختر منطقة التسوق أولاً.</Notice>}</BottomSheet>
+ {compareAllowed&&comparison.length>0&&<Button label={(comparison.length===1?'اختيارات المقارنة (':'مقارنة المنتجات (')+comparison.length+')'} variant="secondary" onPress={()=>setCompareOpen(true)}/>}
+ <BottomSheet open={compareOpen&&compareAllowed} title="مقارنة المنتجات" onClose={()=>setCompareOpen(false)}>{client&&region?<ComparisonPanel client={client} region={region.id} currency={currency}/>:<Notice>اختر منطقة التسوق أولاً.</Notice>}</BottomSheet>
  <BottomSheet open={attributeOpen} title="تصفية المنتجات" onClose={()=>setAttributeOpen(false)}>
  <ChoiceCard title="المنتجات المتوفرة فقط" selected={draftStock} onPress={()=>setDraftStock(v=>!v)}/>
  <AppText style={{color:colors.text,fontWeight:'700',textAlign:'right'}}>نطاق السعر (ر.ي)</AppText>

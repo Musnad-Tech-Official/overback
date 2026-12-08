@@ -37,7 +37,8 @@ export function parseCatalogMutation(form:FormData):Mutation|null{
  if(section==='categories'){
   const sort=get('sort_order');if(!text(name,100)||!validActive||!/^\d{1,6}$/.test(sort)||Number(sort)>100000)return null;
   const image=get('image_url');if(image&&!catalogImageUrlSchema.safeParse(image).success)return null;
-  return {table,key:idKey,values:{name_ar:name,sort_order:Number(sort),active,...(form.has('image_url')?{image_url:image||null}:{})}};
+  const compare=get('comparison_enabled');if(form.has('comparison_enabled')&&(process.env.OVERBACK_COMPARISON_ENABLED!=='true'||!['true','false'].includes(compare)))return null;
+  return {table,key:idKey,values:{name_ar:name,sort_order:Number(sort),active,...(form.has('image_url')?{image_url:image||null}:{}),...(form.has('comparison_enabled')?{comparison_enabled:compare==='true'}:{})}};
  }
  if(section==='products'){
   const category_id=get('category_id'),description=get('description'),image=get('image_url');

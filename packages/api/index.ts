@@ -5,6 +5,10 @@ import {courierWorkspaceSummarySchema,accountingReadinessSchema,accountingEnable
 export const PAGE_SIZE=24;
 export const OFFER_FIELDS='variant_id,product_id,category_id,category_name,product_name,variant_name,description,image_url,region_id,currency_code,price_yer,display_price,rate_id,in_stock';
 export const catalogKeys={meta:['catalog','meta'] as const,rates:(region:string|null)=>['catalog','rates',region] as const,offers:(options:unknown)=>['catalog','offers',options] as const,cart:(region:string|null,currency:Currency,ids:string[])=>['catalog','cart',region,currency,ids] as const};
+export async function loadComparisonCategories(client:SupabaseClient,signal:AbortSignal){
+ const {data,error}=await client.from('catalog_categories').select('id').eq('active',true).eq('comparison_enabled',true).abortSignal(signal);
+ if(error)throw error;return (data??[]).map(row=>idSchema.parse(row.id));
+}
 export async function loadCatalogMeta(client:SupabaseClient,signal:AbortSignal){
  const [r,c,u]=await Promise.all([client.from('pricing_regions').select('id,name_ar').eq('active',true).order('name_ar').abortSignal(signal),client.from('catalog_categories').select('id,name_ar,sort_order,image_url').eq('active',true).order('sort_order').order('id').abortSignal(signal),client.from('currencies').select('code,name_ar').eq('enabled',true).order('code').abortSignal(signal)]);
  if(r.error||c.error||u.error)throw Error('catalog metadata');
