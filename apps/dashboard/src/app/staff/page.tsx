@@ -12,14 +12,14 @@ import {Notice} from '../../components/ui/notice';
 import {redirect} from 'next/navigation';
 import {hasAuthConfig,serverAuth} from '../../lib/server-auth';
 import {resolveStaffAccess,staffRoleLabels} from '../../lib/staff-access';
-import {readStaffDirectory,manageableStaffRoles} from '../../lib/staff-management';
+import {readStaffDirectory,manageableStaffRoles,isManagedRole,type StaffMember} from '../../lib/staff-management';
 import {saveStaff} from './actions';
 import {staffApplicationsEnabled} from '../../lib/staff-applications';
 export const dynamic='force-dynamic';
 const messages:Record<string,string>={saved:'تم حفظ العضوية وتسجيل التعديل في سجل التدقيق.',unchanged:'لا توجد تغييرات لحفظها.',invalid:'تحقق من البريد والدور والحالة.',denied:'هذه العملية غير مسموحة.', 'invalid-target':'لم يتم العثور على حساب مناسب ومؤكد، أو أن الإجراء غير صالح.',failed:'تعذر حفظ العضوية. حاول مجدداً.',unavailable:'إعداد الاتصال غير مكتمل.'};
 const stateLabel=(active:boolean|null)=>active===null?'—':active?'نشط':'معطّل';
 const dateLabel=(v:string)=>new Intl.DateTimeFormat('ar-YE',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Aden'}).format(new Date(v));
-export default async function StaffPage({searchParams}:{searchParams:Promise<{status?:string|string[];new?:string}>}){
+export default async function StaffPage({searchParams}:{searchParams:Promise<{status?:string|string[];new?:string;edit?:string}>}){
  if(!hasAuthConfig())redirect('/');
  const client=await serverAuth();
  const access=await resolveStaffAccess(client);
@@ -27,7 +27,10 @@ export default async function StaffPage({searchParams}:{searchParams:Promise<{st
  return <AdminShell title="إدارة الموظفين" roleLabel={staffRoleLabels[access.role]} owner active="staff"><Suspense key={JSON.stringify(await searchParams)} fallback={<ModuleLoading/>}><ModuleBody client={client} searchParams={searchParams}/></Suspense></AdminShell>;
 }
 async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeof serverAuth>>;searchParams:Parameters<typeof StaffPage>[0]['searchParams']}){
- const directory=await readStaffDirectory(client),{status,new:formMode}=await searchParams;
+ const directory=await readStaffDirectory(client),{status,new:formMode,edit}=await searchParams;
+ const editable=(m:StaffMember)=>!!m.email&&isManagedRole(m.role);
+ const selected=typeof edit==='string'?directory?.members.find(m=>m.user_id===edit&&editable(m)):undefined;
+ const editAction=(m:StaffMember)=>editable(m)?<Button asChild variant="outline"><Link href={'/staff?edit='+encodeURIComponent(m.user_id)}>إدارة العضوية</Link></Button>:null;
  const names=new Map(directory?.members.map(m=>[m.user_id,m.email??m.user_id])??[]);
 
  return <>
@@ -35,16 +38,17 @@ async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeo
  {staffApplicationsEnabled()&&<Button asChild variant="outline"><Link href="/staff/applications">طلبات الانضمام</Link></Button>}
  {typeof status==='string'&&Object.hasOwn(messages,status)&&<Notice error={!["saved","unchanged"].includes(status)}>{messages[status]}</Notice>}
  {!directory?<Notice error>تعذر تحميل قائمة الموظفين. لا تتوفر عمليات التعديل الآن.</Notice>:<>
- {formMode==='1'&&<RouteDialog title="إضافة أو تعديل عضوية" closeHref="/staff">
+ {edit&&!selected&&<Notice error>لا يمكن تعديل هذه العضوية من هنا.</Notice>}
+ {(formMode==='1'||selected)&&<RouteDialog title={selected?'إدارة العضوية':'إضافة أو تعديل عضوية'} closeHref="/staff">
  <form action={saveStaff} className="staff-form">
- <label className="staff-email">البريد الإلكتروني للحساب<Input name="email" type="email" required maxLength={254} autoComplete="off" dir="ltr"/></label>
- <label>الدور<Select name="role" required defaultValue="support">{manageableStaffRoles.map(role=><option key={role} value={role}>{staffRoleLabels[role]}</option>)}</Select></label>
- <label>الحالة<Select name="active" required defaultValue="true"><option value="true">نشط</option><option value="false">معطّل</option></Select></label>
+ <label className="staff-email">البريد الإلكتروني للحساب<Input name="email" type="email" required maxLength={254} autoComplete="off" dir="ltr" defaultValue={selected?.email??''} readOnly={!!selected}/></label>
+ <label>الدور<Select name="role" required defaultValue={selected?.role??'support'}>{manageableStaffRoles.map(role=><option key={role} value={role}>{staffRoleLabels[role]}</option>)}</Select></label>
+ <label>الحالة<Select name="active" required defaultValue={String(selected?.active??true)}><option value="true">نشط</option><option value="false">معطّل</option></Select></label>
  <SubmitButton>حفظ العضوية</SubmitButton>
  </form></RouteDialog>}<Card className="staff-block"><div className="flex flex-wrap justify-between gap-3"><h2>الموظفون ({directory.members.length})</h2><Button asChild><Link href="/staff?new=1">+ إضافة أو تعديل عضوية</Link></Button></div>
- <div className="staff-mobile-records" aria-label="قائمة الموظفين">{directory.members.length===0?<p>لا يوجد موظفون.</p>:directory.members.map(m=><article className="staff-mobile-record" key={m.user_id}><div className="flex flex-wrap items-center justify-between gap-2"><strong>{staffRoleLabels[m.role]}</strong><span className={m.active?"staff-state staff-state-active":"staff-state staff-state-disabled"}>{stateLabel(m.active)}</span></div><bdi>{m.email??m.user_id}</bdi></article>)}</div>
- <div className="staff-table-wrap staff-wide-table" tabIndex={0} role="region" aria-label="جدول الموظفين"><table className="staff-table"><thead><tr><th>البريد</th><th>الدور</th><th>الحالة</th></tr></thead><tbody>
- {directory.members.map(m=><tr key={m.user_id}><td dir="ltr">{m.email??m.user_id}</td><td>{staffRoleLabels[m.role]}</td><td><span className={m.active?"staff-state staff-state-active":"staff-state staff-state-disabled"}>{stateLabel(m.active)}</span></td></tr>)}
+ <div className="staff-mobile-records" aria-label="قائمة الموظفين">{directory.members.length===0?<p>لا يوجد موظفون.</p>:directory.members.map(m=><article className="staff-mobile-record" key={m.user_id}><div className="flex flex-wrap items-center justify-between gap-2"><strong>{staffRoleLabels[m.role]}</strong><span className={m.active?"staff-state staff-state-active":"staff-state staff-state-disabled"}>{stateLabel(m.active)}</span></div><bdi>{m.email??m.user_id}</bdi>{editAction(m)}</article>)}</div>
+ <div className="staff-table-wrap staff-wide-table" tabIndex={0} role="region" aria-label="جدول الموظفين"><table className="staff-table"><thead><tr><th>البريد</th><th>الدور</th><th>الحالة</th><th>الإجراء</th></tr></thead><tbody>
+ {directory.members.map(m=><tr key={m.user_id}><td dir="ltr">{m.email??m.user_id}</td><td>{staffRoleLabels[m.role]}</td><td><span className={m.active?"staff-state staff-state-active":"staff-state staff-state-disabled"}>{stateLabel(m.active)}</span></td><td>{editAction(m)}</td></tr>)}
  </tbody></table></div></Card>
  <Card className="staff-block"><h2>سجل التدقيق (آخر 50 تعديلاً)</h2>
  {directory.audit.length===0?<p>لا توجد تعديلات مسجلة بعد.</p>:<><div className="staff-mobile-records" aria-label="سجل التدقيق">{directory.audit.map(a=><article key={a.id} className="staff-mobile-record"><strong>{dateLabel(a.created_at)}</strong><dl><dt>الموظف</dt><dd><bdi>{names.get(a.target_id)??a.target_id}</bdi></dd><dt>المنفذ</dt><dd><bdi>{names.get(a.actor_id)??a.actor_id}</bdi></dd><dt>السابق</dt><dd>{a.previous_role?staffRoleLabels[a.previous_role]:'جديد'} / {stateLabel(a.previous_active)}</dd><dt>الجديد</dt><dd>{staffRoleLabels[a.new_role]} / {stateLabel(a.new_active)}</dd></dl></article>)}</div><div className="staff-table-wrap staff-wide-table" tabIndex={0} role="region" aria-label="جدول سجل التدقيق"><table className="staff-table"><thead><tr><th>الموظف</th><th>المنفذ</th><th>السابق</th><th>الجديد</th><th>الوقت</th></tr></thead><tbody>
