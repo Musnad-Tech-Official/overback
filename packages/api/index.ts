@@ -596,3 +596,15 @@ export async function manageStorePages(client:SupabaseClient,actor:string,input:
  const {data,error}=await client.rpc('overback_manage_store_information',{p_actor:idSchema.parse(actor),p_action:input.action,p_slug:input.slug?storePageSlugSchema.parse(input.slug):null,p_draft:input.draft?idSchema.parse(input.draft):null,p_public:input.published?idSchema.parse(input.published):null,p_title:input.action==='save'?storePageTitleSchema.parse(input.title):null,p_body:input.action==='save'?storePageBodySchema.parse(input.body):null});
  if(error)throw error;return draftStorePageSchema.array().max(5).parse(data);
 }
+
+import {homeProductSectionInputSchema,homeProductSectionSchema} from '@overback/validation';
+export type HomeProductSection=ReturnType<typeof homeProductSectionSchema.parse>;
+export async function loadHomeProductSections(client:SupabaseClient,regionId:string,signal:AbortSignal){
+ const {data,error}=await client.from('home_product_sections').select('*').or('region_id.is.null,region_id.eq.'+idSchema.parse(regionId)).order('slot').limit(8).abortSignal(signal);
+ if(error)throw error;return homeProductSectionSchema.array().max(8).parse(data).filter(x=>x.active&&(!x.region_id||x.region_id===regionId));
+}
+export async function manageHomeProductSections(client:SupabaseClient,actor:string,action:'list'|'save'|'remove',slot:number|null=null,revision:string|null=null,input?:unknown){
+ if(action!=='list'&&(!Number.isInteger(slot)||slot!<1||slot!>8))throw Error('invalid section slot');
+ const {data,error}=await client.rpc('overback_manage_home_product_sections',{p_actor:idSchema.parse(actor),p_action:action,p_slot:slot,p_expected:revision?idSchema.parse(revision):null,p_data:action==='save'?homeProductSectionInputSchema.parse(input):null});
+ if(error)throw error;return homeProductSectionSchema.array().max(8).parse(data);
+}
