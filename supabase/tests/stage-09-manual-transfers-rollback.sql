@@ -21,7 +21,7 @@ end$$;
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000010","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000011"}',true);
-do $$declare a uuid;q jsonb;r jsonb;h uuid;o uuid;d uuid;lines jsonb:='[{"variant_id":"34050000-0000-4000-8000-000000000030","quantity":2}]';begin
+do $$declare a uuid;q jsonb;r jsonb;h uuid;o uuid;d uuid;path text;op uuid:=gen_random_uuid();lines jsonb:='[{"variant_id":"34050000-0000-4000-8000-000000000030","quantity":2}]';begin
  if (select count(*) from public.payment_destinations)<>1 then raise exception 'destination visibility';end if;
  begin insert into storage.objects(bucket_id,name) values('catalog-media','payment-logos/00000000-0000-4000-8000-000000000002.webp');raise exception 'customer logo upload allowed';exception when insufficient_privilege then null;end;
  update public.payment_destinations set logo_path=null;if found then raise exception 'customer logo change';end if;
@@ -42,7 +42,18 @@ do $$declare a uuid;q jsonb;r jsonb;h uuid;o uuid;d uuid;lines jsonb:='[{"varian
  begin insert into storage.objects(bucket_id,name) values('payment-receipts','other/receipt');raise exception 'arbitrary upload';exception when insufficient_privilege then null;end;
  insert into storage.objects(bucket_id,name) values('payment-receipts',o::text||'/receipt');
  if not public.overback_receipt_present(o) then raise exception 'existing receipt not recovered';end if;
- if public.overback_submit_transfer(o,'QA-ref')<>'submitted' then raise exception 'submit failed';end if;
+ if public.overback_receipt_draft(auth.uid(),o)->>'path'<>o::text||'/receipt' then raise exception 'original draft missing';end if;
+ begin insert into storage.objects(bucket_id,name) values('payment-receipts',o::text||'/receipt-v1');raise exception 'unreserved replacement upload';exception when insufficient_privilege then null;end;
+ path:=public.overback_reserve_receipt_replacement(auth.uid(),o,o::text||'/receipt',op);
+ if path<>o::text||'/receipt-v1' or public.overback_reserve_receipt_replacement(auth.uid(),o,o::text||'/receipt',op)<>path then raise exception 'replacement allocation replay failed';end if;
+ insert into storage.objects(bucket_id,name) values('payment-receipts',path);
+ if public.overback_receipt_draft(auth.uid(),o)->>'path'<>path then raise exception 'replacement not current';end if;
+ begin perform public.overback_submit_transfer(o,'QA-ref');raise exception 'legacy stale submission accepted';exception when invalid_parameter_value then null;end;
+ begin perform public.overback_reserve_receipt_replacement(auth.uid(),o,o::text||'/receipt',gen_random_uuid());raise exception 'stale replacement accepted';exception when invalid_parameter_value then null;end;
+ if public.overback_submit_transfer_receipt(auth.uid(),o,'QA-ref',path)<>'submitted' then raise exception 'versioned submit failed';end if;
+ if public.overback_submit_transfer_receipt(auth.uid(),o,'QA-ref',path)<>'submitted' then raise exception 'versioned replay failed';end if;
+ if (select receipt_path from public.order_transfers where order_id=o)<>path then raise exception 'wrong submitted image';end if;
+ begin perform public.overback_reserve_receipt_replacement(auth.uid(),o,path,gen_random_uuid());raise exception 'submitted replacement allowed';exception when invalid_parameter_value then null;end;
  update qa_transfers set order_id=o,hold_id=h;
 end$$;
 reset role;
@@ -51,6 +62,9 @@ select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-00000000
 do $$declare o uuid;begin
  select order_id into strict o from qa_transfers;
  if exists(select 1 from public.order_transfers) or exists(select 1 from storage.objects where bucket_id='payment-receipts') then raise exception 'transfer privacy leak';end if;
+ begin perform public.overback_receipt_draft(auth.uid(),o);raise exception 'cross-user draft';exception when insufficient_privilege then null;end;
+ begin perform public.overback_reserve_receipt_replacement(auth.uid(),o,o::text||'/receipt-v1',gen_random_uuid());raise exception 'cross-user replacement';exception when insufficient_privilege then null;end;
+ begin perform public.overback_submit_transfer_receipt(auth.uid(),o,'QA-other',o::text||'/receipt-v1');raise exception 'cross-user versioned submit';exception when insufficient_privilege then null;end;
  begin perform public.overback_receipt_present(o);raise exception 'cross-user receipt presence';exception when insufficient_privilege then null;end;
  begin perform public.overback_submit_transfer(o,'QA-other');raise exception 'cross-user submission';exception when insufficient_privilege then null;end;
 end$$;
@@ -60,7 +74,7 @@ select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-00000000
 do $$declare o uuid;amount text;begin
  select order_id into strict o from qa_transfers;
  select expected_amount::text into strict amount from public.order_transfers where order_id=o;
- if not exists(select 1 from storage.objects where bucket_id='payment-receipts' and name=o::text||'/receipt') then raise exception 'reviewer cannot access receipt';end if;
+ if not exists(select 1 from storage.objects where bucket_id='payment-receipts' and name=o::text||'/receipt-v1') then raise exception 'reviewer cannot access selected receipt';end if;
  begin perform public.overback_review_transfer(o,'verify','QA-REF','1','QA checked');raise exception 'wrong amount accepted';exception when invalid_parameter_value then null;end;
  if public.overback_review_transfer(o,'verify','QA-REF',amount,'QA checked actual funds')<>'verified' then raise exception 'review failed';end if;
  begin perform public.overback_review_transfer(o,'reject',null,null,'QA rejected');raise exception 'verified transfer rejected';exception when invalid_parameter_value then null;end;

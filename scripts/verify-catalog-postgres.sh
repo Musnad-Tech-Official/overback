@@ -83,6 +83,7 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/tests/stage-15-public-media-rollback.sql \
  -f supabase/migrations/20261206110551_stage_09_manual_transfers.sql \
  -f supabase/migrations/20261207205107_stage_09a_payment_logos.sql \
+ -f supabase/proposals/customer-receipt-replacements.sql \
  -f supabase/tests/stage-09-manual-transfers-rollback.sql \
  -f supabase/migrations/20261206113927_stage_10a_order_preparation.sql \
  -f supabase/tests/stage-10a-order-preparation-rollback.sql \
@@ -137,6 +138,7 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/migrations/20261206004126_stage_15_public_media.sql \
  -f supabase/migrations/20261206110551_stage_09_manual_transfers.sql \
  -f supabase/migrations/20261207205107_stage_09a_payment_logos.sql \
+ -f supabase/proposals/customer-receipt-replacements.sql \
  -f supabase/migrations/20261206113927_stage_10a_order_preparation.sql \
  -f supabase/migrations/20261206113932_stage_10b_stock_dispatch.sql \
  -f supabase/migrations/20261206113936_stage_10c_courier_delivery.sql \
