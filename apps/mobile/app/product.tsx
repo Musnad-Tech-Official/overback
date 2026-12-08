@@ -7,7 +7,7 @@ import {hydrateCatalog,useCatalogState} from '../src/state/catalog-state';
 import {hydrateCart} from '../src/state/cart-state';
 import {shopId} from '../src/lib/shop-routes';
 import {ProductDetail} from '../src/components/product-detail';
-import {StoreLayout,SectionHeading} from '../src/components/store-layout';
+import {StoreLayout,AppBar} from '../src/components/store-layout';
 import {EmptyState} from '../src/components/storefront';
 import {Skeleton} from '../src/components/design-primitives';
 import {Button} from '../src/components/ui';
@@ -22,7 +22,7 @@ export default function ProductRoute(){
  const back=()=>router.canGoBack()?router.back():router.replace('/');
  const initial=detail.data?.variants.find(v=>v.variant_id===variant)??detail.data?.variants.find(v=>v.in_stock)??detail.data?.variants[0];
  if(id&&region&&initial&&!detail.isError)return <ProductDetail key={id+':'+regionId+':'+currency+':'+(variant??'')} standalone initial={initial} client={client} regionName={region.name_ar} favorites={favorites} onFavorite={toggleFavorite} onClose={back} onCart={()=>router.navigate('/cart')}/>;
- return <StoreLayout header={<SectionHeading title="تفاصيل المنتج" action={{label:'رجوع',onPress:back}}/>}>
+ return <StoreLayout header={<AppBar title="تفاصيل المنتج" back={{label:'رجوع',onPress:back}}/>}>
  {!id?<EmptyState title="رابط المنتج غير صالح" description="اختر منتجاً من المتجر." action={{label:'فتح المتجر',onPress:()=>router.replace('/')}}/>:
  !hydrated||!!client&&meta.isPending||!!region&&detail.isPending?<><Skeleton style={{height:230}}/><Skeleton style={{height:28}}/><Skeleton style={{height:52}}/></>:
  !client||meta.isError||detail.isError?<><EmptyState title="تعذر تحميل المنتج" description="تحقق من الاتصال وأعد المحاولة."/><Button label="إعادة المحاولة" onPress={()=>{void meta.refetch();if(region)void detail.refetch()}}/></>:

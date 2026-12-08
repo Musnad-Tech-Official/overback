@@ -12,7 +12,7 @@ import {MAX_LINES,MAX_QUANTITY,cartTotals} from '../lib/cart';
 import {formatCatalogPrice,stockLabel} from '../lib/catalog';
 import {Chip,QuantityStepper,StatusBadge} from './design-primitives';
 import {Icon} from './icons';
-import {StoreLayout,Surface,IconAction} from './store-layout';
+import {StoreLayout,Surface,IconAction,AppBar} from './store-layout';
 import {Button,Notice} from './ui';
 import {Accordion} from './accordion';
 import {ComparisonPanel,useComparison} from './product-comparison';
@@ -37,7 +37,7 @@ export function ProductDetail({initial,client,regionName,favorites,onFavorite,on
  const subtotal=selected?cartTotals([{variantId:selected.variant_id,quantity}],[selected],selected.currency_code):null;
  const text=(s:string)=> <AppText style={{color:colors.muted,textAlign:'right',lineHeight:21}}>{s}</AppText>;
  function add(openCart=false){if(!canAdd||!selected)return;cart.setQuantity(selected.variant_id,existing+quantity);setAdded(true);if(openCart)onCart();}
- const header=<View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',padding:8,gap:8,backgroundColor:colors.surface}}><IconAction icon="arrow-right" label="إغلاق تفاصيل المنتج" onPress={onClose}/><AppText style={{color:colors.text,fontWeight:'700',fontSize:16,flex:1,textAlign:'right'}} numberOfLines={1}>{display.product_name}</AppText><IconAction icon="cart" label="فتح السلة" onPress={onCart}/></View>;
+ const header=<AppBar title="تفاصيل المنتج" back={{label:'إغلاق تفاصيل المنتج',onPress:onClose}} action={<IconAction icon="cart" label="فتح السلة" onPress={onCart}/>}/>;
  const footer=<View style={{paddingHorizontal:14,paddingVertical:10,borderTopWidth:1,borderColor:colors.border,gap:8,backgroundColor:colors.surface}}>
  <View style={{flexDirection:'row-reverse',alignItems:'center',gap:12}}><View style={{minWidth:104}}><AppText style={{color:colors.muted,fontSize:12,textAlign:'right'}}>الإجمالي</AppText><AppText style={{color:colors.text,fontWeight:'700',fontSize:19,textAlign:'right'}}>{subtotal?.complete?formatCatalogPrice(subtotal.display,display.currency_code):'—'}</AppText></View><View style={{flex:1}}><Button label={added?'عرض السلة':'إضافة إلى السلة'} disabled={!added&&!canAdd} onPress={()=>added?onCart():add()}/></View></View>
  </View>;

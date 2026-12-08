@@ -6,7 +6,7 @@ import {useTheme} from '../theme/theme-provider';
 import {AppText} from '../theme/typography';
 import {Brand,BrandMark} from './brand';
 import {Icon,type IconName} from './icons';
-import {MotionPressable} from './motion';
+import {IconButton} from './ui';
 export function StoreLayout({children,footer,header,scrollRef,onScrollPosition,tabbed=false}:{children:ReactNode;footer?:ReactNode;header?:ReactNode;scrollRef?:Ref<ComponentRef<typeof ScrollView>>;onScrollPosition?:(y:number)=>void;tabbed?:boolean}){
  const {colors}=useTheme();
  return <SafeAreaView edges={tabbed?['top','left','right']:['top','bottom','left','right']} style={{flex:1,backgroundColor:colors.background}}>
@@ -15,8 +15,14 @@ export function StoreLayout({children,footer,header,scrollRef,onScrollPosition,t
  {footer&&<View style={{backgroundColor:colors.surface}}><View style={{width:'100%',maxWidth:1160,alignSelf:'center'}}>{footer}</View></View>}
  </SafeAreaView>;
 }
-export function IconAction({icon,label,onPress}:{icon:IconName;label:string;onPress:()=>void}){
- const {colors}=useTheme();return <MotionPressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.action}><Icon name={icon} color={colors.text} size={22}/></MotionPressable>;
+export function IconAction(props:{icon:IconName;label:string;onPress:()=>void}){return <IconButton {...props}/>;}
+export function AppBar({title,subtitle,back,action}:{title:string;subtitle?:string;back?:{label:string;onPress:()=>void};action?:ReactNode}){
+ const {colors}=useTheme();
+ return <View className="flex-row-reverse items-center gap-2 px-3 py-1" style={{minHeight:52,backgroundColor:colors.surface,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:colors.border}}>
+ {back&&<IconButton icon="arrow-right" label={back.label} onPress={back.onPress}/>}
+ <View className="flex-1 min-w-0"><AppText accessibilityRole="header" numberOfLines={1} style={{fontSize:19,lineHeight:27,fontWeight:'700',color:colors.text,textAlign:'right'}}>{title}</AppText>{!!subtitle&&<AppText numberOfLines={1} style={{fontSize:12,lineHeight:18,color:colors.muted,textAlign:'right'}}>{subtitle}</AppText>}</View>
+ {action}
+ </View>;
 }
 export function StoreHeader({onAccount,extra}:{onAccount:()=>void;extra?:ReactNode}){
  const {width}=useWindowDimensions();
