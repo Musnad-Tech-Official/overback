@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd "$(git rev-parse --show-toplevel)"
+# Only the disposable CI database, never a hosted connection.
+export PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGDATABASE=overback_qa PGPASSWORD=overback_local_qa
+export LC_ALL=C
+unset PGHOSTADDR PGSERVICE PGSERVICEFILE PGOPTIONS
+# Replay committed migrations in version order (the hosted upgrade path), rather
+# than inserting candidate SQL earlier in the historical migration sequence.
+args=(-X -v ON_ERROR_STOP=1 -c begin
+ -f supabase/tests/catalog-local-bootstrap.sql
+ -f supabase/tests/catalog-storage-local-bootstrap.sql)
+for migration in supabase/migrations/*.sql; do
+ args+=(-f "$migration")
+ case "${migration##*/}" in
+  20261205221249_stage_04_05_catalog_regional_pricing.sql)
+   args+=(-f supabase/tests/stage-04-05-catalog-rollback.sql);;
+  20261205224633_stage_06_inventory.sql)
+   args+=(-f supabase/tests/stage-06-inventory-rollback.sql);;
+  20261205230312_stage_08_delivery_quote.sql)
+   args+=(-f supabase/tests/stage-08-delivery-quote-rollback.sql);;
+ esac
+done
+# Create a realistic existing accounted online order and POS sale before the
+# proposed upgrade. No fixture or migration is committed.
+args+=(
+ -f supabase/tests/stage-11d2a-clean-cutover-rollback.sql
+ -f supabase/tests/stage-11d2b-owner-cutover-rollback.sql
+ -f supabase/tests/stage-12a-pos-cash-sale-rollback.sql
+ -c 'reset role; set constraints all immediate'
+ -f supabase/proposals/stage-12e1-manual-orders.sql
+ -f supabase/proposals/stage-12e4-manual-transfer.sql
+ -f supabase/proposals/stage-12e6-manual-transfer-options.sql
+ -f supabase/tests/stage-12e1-manual-orders-rollback.sql
+ -f supabase/tests/stage-12e3-manual-order-lifecycle.sql
+ -f supabase/tests/stage-12e4-manual-transfer-rollback.sql
+ -c 'reset role; set constraints all immediate'
+ -f supabase/proposals/stage-14e-discounted-order-pricing.sql
+ -f supabase/proposals/stage-14f-coupon-hold-contract.sql
+ -f supabase/proposals/stage-14g-coupon-order-conversion.sql
+ -f supabase/tests/stage-14g-coupon-order-conversion-rollback.sql
+ -f supabase/proposals/stage-14h-live-coupon-contract.sql
+ -f supabase/tests/stage-14h-coupon-transfer-lifecycle-rollback.sql
+ # Verify legacy online transfer and return behavior after both upgrades.
+ -f supabase/tests/stage-11f-online-transfer-lifecycle.sql
+ -c 'reset role; set constraints all immediate'
+ -c rollback)
+psql "${args[@]}"
+echo 'Hosted-order migration replay and manual/coupon/legacy transfer regressions passed; rolled back.'
