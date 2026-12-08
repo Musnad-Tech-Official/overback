@@ -1,7 +1,7 @@
 import type {ReactNode} from 'react';
 import Svg,{Path,Rect,Circle} from 'react-native-svg';
 import {useTheme} from '../theme/theme-provider';
-export type IconName='home'|'categories'|'heart'|'cart'|'account'|'search'|'bell'|'pin'|'package'|'chevron'|'close'|'eye'|'eye-off'|'check'|'alert'|'menu'|'truck'|'tag'|'settings'|'plus';
+export type IconName='home'|'categories'|'heart'|'cart'|'account'|'search'|'bell'|'pin'|'package'|'chevron'|'close'|'eye'|'eye-off'|'check'|'alert'|'menu'|'truck'|'tag'|'settings'|'plus'|'support'|'filter'|'arrow-right';
 export function Icon({name,size=24,color,filled=false}:{name:IconName;size?:number;color?:string;filled?:boolean}){
  const {colors}=useTheme();
  const p={stroke:color??colors.text,strokeWidth:1.8,strokeLinecap:'round' as const,strokeLinejoin:'round' as const,fill:'none' as const};
@@ -22,6 +22,9 @@ export function Icon({name,size=24,color,filled=false}:{name:IconName;size?:numb
  menu:<Path {...p} d="M4 6h16M4 12h16M4 18h16"/>,
  truck:<><Path {...p} d="M2 5h13v13H2Zm13 5h4l3 4v4h-7"/><Circle {...p} cx="6" cy="19" r="2"/><Circle {...p} cx="18" cy="19" r="2"/></>,
  tag:<><Path {...p} d="M3 3h8l10 10-8 8L3 11Z"/><Circle {...p} cx="7.5" cy="7.5" r="1.5"/></>,
+ support:<Path {...p} d="M3 12a9 9 0 0 1 18 0v5a3 3 0 0 1-3 3h-2M3 12v4a2 2 0 0 0 2 2h2v-7H5a2 2 0 0 0-2 2m18-1v4a2 2 0 0 1-2 2h-2v-7h2a2 2 0 0 1 2 2"/>,
+ filter:<Path {...p} d="M4 6h16M7 12h10M10 18h4"/>,
+ 'arrow-right':<Path {...p} d="M4 12h16m-6-6 6 6-6 6"/>,
  plus:<Path {...p} d="M12 5v14M5 12h14"/>,
  settings:<><Path {...p} d="m10 3-1 3-3 1-3 3v4l3 3 3 1 1 3h4l1-3 3-1 3-3v-4l-3-3-3-1-1-3Z"/><Circle {...p} cx="12" cy="12" r="3"/></>
  };

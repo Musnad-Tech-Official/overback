@@ -6,9 +6,9 @@ export function Chip({label,selected=false,onPress,disabled=false}:{label:string
  const {colors}=useTheme();
  return <Pressable accessibilityRole="button" accessibilityState={{selected,disabled}} disabled={disabled} onPress={onPress} style={({pressed})=>[styles.chip,{backgroundColor:selected?theme.brand.primary:colors.surface,borderColor:selected?theme.brand.primary:colors.border,opacity:disabled?.5:pressed?.8:1}]}><AppText style={{color:selected?theme.brand.onPrimary:colors.text,fontWeight:'700',fontSize:14}}>{label}</AppText></Pressable>;
 }
-export function ThemePicker(){
+export function ThemePicker({showTitle=true,onSelect}:{showTitle?:boolean;onSelect?:()=>void}={}){
  const {colors,preference,setPreference}=useTheme();
- return <View style={{gap:8}}><AppText style={{color:colors.text,textAlign:'right',fontWeight:'700'}}>مظهر التطبيق</AppText><View style={{flexDirection:'row-reverse',gap:8,flexWrap:'wrap'}}>{([['system','النظام'],['light','فاتح'],['dark','داكن']] as const).map(([value,label])=><Chip key={value} label={label} selected={preference===value} onPress={()=>setPreference(value)}/>)}</View></View>;
+ return <View style={{gap:8}}>{showTitle&&<AppText style={{color:colors.text,textAlign:'right',fontWeight:'700'}}>مظهر التطبيق</AppText>}<View style={{flexDirection:'row-reverse',gap:8,flexWrap:'wrap'}}>{([['system','النظام'],['light','فاتح'],['dark','داكن']] as const).map(([value,label])=><Chip key={value} label={label} selected={preference===value} onPress={()=>{setPreference(value);onSelect?.()}}/>)}</View></View>;
 }
 export function QuantityStepper({value,min=1,max,onChange}:{value:number;min?:number;max:number;onChange:(next:number)=>void}){
  const {colors}=useTheme();
@@ -22,4 +22,4 @@ export function StatusBadge({label,tone='neutral'}:{label:string;tone?:'neutral'
 export function Skeleton({style}:{style?:ViewStyle}){
  const {colors}=useTheme();return <View accessible={false} style={[{height:16,borderRadius:8,backgroundColor:colors.border},style]}/>;
 }
-const styles=StyleSheet.create({chip:{borderWidth:1,borderRadius:999,minHeight:44,paddingHorizontal:16,paddingVertical:9,alignItems:'center',justifyContent:'center'},step:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'},stepper:{flexDirection:'row',alignItems:'center',alignSelf:'flex-start',borderWidth:1,borderRadius:12},badge:{alignSelf:'flex-start',borderRadius:999,paddingHorizontal:10,paddingVertical:5}});
+const styles=StyleSheet.create({chip:{borderWidth:1,borderRadius:999,minHeight:44,paddingHorizontal:12,paddingVertical:6,alignItems:'center',justifyContent:'center'},step:{minWidth:44,minHeight:44,alignItems:'center',justifyContent:'center'},stepper:{flexDirection:'row',alignItems:'center',alignSelf:'flex-start',borderWidth:1,borderRadius:12},badge:{alignSelf:'flex-start',borderRadius:999,paddingHorizontal:10,paddingVertical:5}});
