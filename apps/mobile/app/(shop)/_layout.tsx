@@ -11,14 +11,14 @@ const tabNames:Record<string,StoreTab>={index:'home',browse:'categories',favorit
 export default function ShopTabs(){
  const {colors}=useTheme(),router=useRouter(),hydrated=useIntroStore(s=>s.hydrated);
  const count=useCartState(s=>s.lines.reduce((n,l)=>n+l.quantity,0));
- return <Tabs backBehavior="history" screenOptions={{headerShown:false}} tabBar={({state,navigation})=>{
+ return <Tabs backBehavior="history" screenOptions={{headerShown:false}} tabBar={({state,emitter,navigateToTab})=>{
   if(!hydrated)return null;
   const active=tabNames[state.routes[state.index]?.name??'index']??'home';
   return <SafeAreaView edges={['bottom','left','right']} style={{backgroundColor:colors.surface}}><View style={{width:'100%',maxWidth:1160,alignSelf:'center'}}><BottomNavigation active={active} cartCount={count} onChange={next=>{
     const route=state.routes.find(r=>r.name===routeNames[next]);if(!route)return;
-    const event=navigation.emit({type:'tabPress',target:route.key,canPreventDefault:true});
+    const event=emitter.emit({type:'tabPress',target:route.key,canPreventDefault:true});
     if(event.defaultPrevented)return;
-    if(next!==active)navigation.navigate(route.name);
+    if(next!==active)navigateToTab(route.key);
     else if(next==='categories')router.replace('/browse');
     else if(next==='account')router.replace('/my-shop');
   }}/></View></SafeAreaView>;
