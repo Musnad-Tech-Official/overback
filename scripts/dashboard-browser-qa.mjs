@@ -24,6 +24,7 @@ const qaPayment={id:'507eb380-0000-4000-8000-000000000077',kind:'wallet',provide
 let applicationState='none',applicationSubmissions=0,decisionRequests=0,releaseDecision;
 let holdUser=false,releaseUser,userGate,userRequests=0;
 let readinessRequests=0;
+let heldModule='',moduleRequests=0,moduleGate,releaseModule;
 let holdMetrics=false,releaseMetrics,metricsGate,metricRequests=0;
 let holdCatalog=false,releaseCatalog,catalogGate,catalogRequests=0;
 let holdCourier=false,releaseCourier,courierGate,courierRequests=0;
@@ -48,6 +49,7 @@ const auth=createServer(async(req,res)=>{
   if(url.pathname==='/rest/v1/rpc/overback_list_couriers'){json(res,200,qaCouriers);return;}
   if(url.pathname==='/rest/v1/delivery_assignments'){json(res,200,assigned?[{order_id:preparingId,courier_id:assigned,assigned_at:'2026-12-07T00:00:00Z'}]:[]);return;}
   if(['/rest/v1/rpc/overback_opening_preview','/rest/v1/rpc/overback_accounting_readiness'].includes(url.pathname)){readinessRequests++;json(res,400,{message:'Intentional QA unavailable'});return;}
+  if(['/rest/v1/rpc/overback_support_ticket_page','/rest/v1/rpc/overback_review_moderation_page','/rest/v1/rpc/overback_review_moderation_page_v2'].includes(url.pathname)){moduleRequests++;if(url.pathname===heldModule)await moduleGate;json(res,200,[]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_customer_return_queue'){json(res,200,[]);return;}
   if(url.pathname==='/auth/v1/user'){json(res,200,qaUser);return;}
   if(url.pathname==='/rest/v1/staff_memberships'){userRequests++;if(holdUser)await userGate;json(res,200,membershipRole?[{role:membershipRole,active:true}]:[]);return;}
@@ -73,7 +75,7 @@ await listen(auth);
 const reservation=createServer();await listen(reservation);const port=reservation.address().port;
 await new Promise(resolve=>reservation.close(resolve));
 const base='http://127.0.0.1:'+port;
-const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'true',OVERBACK_DISPATCH_TEST_ENABLED:'false',OVERBACK_PAYMENT_LOGOS_ENABLED:'true',OVERBACK_RETURNS_ENABLED:'true',OVERBACK_PARTIAL_RETURNS_ENABLED:'true',NEXT_TELEMETRY_DISABLED:'1'};
+const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'true',OVERBACK_DISPATCH_TEST_ENABLED:'false',OVERBACK_PAYMENT_LOGOS_ENABLED:'true',OVERBACK_RETURNS_ENABLED:'true',OVERBACK_PARTIAL_RETURNS_ENABLED:'true',OVERBACK_SUPPORT_ENABLED:'true',OVERBACK_REVIEWS_ENABLED:'true',OVERBACK_REVIEW_CONTROLS_ENABLED:'true',NEXT_TELEMETRY_DISABLED:'1'};
 function start(args){return spawn('pnpm',['--filter','@overback/dashboard','exec','next',...args],{env,stdio:['ignore','pipe','pipe'],detached:true});}
 function capture(proc){for(const stream of [proc.stdout,proc.stderr])stream.on('data',chunk=>{logs=(logs+String(chunk)).slice(-200000)});}
 async function until(fn,label,timeout=30000){const end=Date.now()+timeout;while(Date.now()<end){if(await fn())return;await sleep(100)}throw Error(label+' timed out');}
@@ -219,6 +221,15 @@ try{
  assert.ok(await page.getByRole('navigation',{name:'التنقل السريع'}).isVisible());
  console.log('Catalog shell visible before data in '+(Date.now()-navStart)+' ms (local isolated QA)');
  holdCatalog=false;releaseCatalog();await page.getByRole('status',{name:'جارٍ تحميل المحتوى'}).waitFor({state:'hidden'});
+ // Keep navigation visible during slow private support and review queries.
+ for(const [path,rpc,title,empty] of [['/support','overback_support_ticket_page','خدمة العملاء','لا توجد تذاكر في هذه الحالة.'],['/reviews','overback_review_moderation_page_v2','تقييمات المنتجات','لا توجد تقييمات في هذه الحالة.']]){
+  const before=moduleRequests;heldModule='/rest/v1/rpc/'+rpc;moduleGate=new Promise(resolve=>{releaseModule=resolve});
+  await page.goto(base+path,{waitUntil:'commit'});await until(()=>moduleRequests>before,'Held '+rpc);
+  await page.getByRole('heading',{name:title,exact:true}).waitFor();await page.getByRole('status',{name:'جارٍ تحميل المحتوى'}).waitFor();
+  assert.ok(await page.getByRole('navigation',{name:'التنقل السريع'}).isVisible());
+  heldModule='';releaseModule();await page.getByText(empty,{exact:true}).waitFor();await page.getByRole('status',{name:'جارٍ تحميل المحتوى'}).waitFor({state:'hidden'});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Module overflow '+path);
+ }
  // Payment logo visibility and saved-path restoration on a real production Next build, isolated mock data only.
  await page.goto(base+'/payments?new=1',{waitUntil:'domcontentloaded'});
  const addPayment=page.getByRole('dialog',{name:'إضافة حساب تحويل'});await addPayment.waitFor();
