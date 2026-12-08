@@ -85,7 +85,8 @@ begin
  if t.status='submitted' and t.customer_reference=ref and t.receipt_path=p_path then return 'submitted';end if;
  if o.status<>'pending_confirmation' or t.status<>'awaiting_proof' then raise exception 'invalid_transfer_state' using errcode='22023';end if;
  latest:=overback_private.latest_uploaded_receipt(p_order);
- if latest is null or latest is distinct from p_path then raise exception 'receipt_changed_or_missing' using errcode='22023';end if;
+ if latest is null then raise exception 'receipt_missing' using errcode='22023';end if;
+ if latest is distinct from p_path then raise exception 'receipt_changed_or_missing' using errcode='22023';end if;
  update public.order_transfers set status='submitted',receipt_path=latest,customer_reference=ref,submitted_at=clock_timestamp() where order_id=o.id;
  return 'submitted';
 end $fn$;
