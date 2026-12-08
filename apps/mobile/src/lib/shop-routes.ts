@@ -1,5 +1,5 @@
 import {normalizeCatalogSearch} from '@overback/utils';
-export type AccountPage='menu'|'profile'|'orders'|'addresses'|'appearance'|'support'|'notifications';
+export type AccountPage='menu'|'profile'|'orders'|'addresses'|'appearance'|'support'|'notifications'|'information';
 export type BrowseSort='new'|'low'|'high';
 export type ShopTab='home'|'categories'|'favorites'|'cart'|'account';
 export const shopPaths={home:'/',categories:'/browse',favorites:'/favorites',cart:'/cart',account:'/my-shop'} as const;
@@ -12,7 +12,7 @@ export function browseParams(p:Record<string,unknown>){
  const attrs=process.env.EXPO_PUBLIC_OVERBACK_VARIANT_ATTRIBUTES_ENABLED==='true'?{color:attributeBound(p.color),size:attributeBound(p.size),capacity:attributeBound(p.capacity),material:attributeBound(p.material)}:{};
  return {category,query,sort,inStock,...attrs,allProducts:p.all==='1'||!!query||inStock||!!(valid&&(min||max))||Object.values(attrs).some(Boolean),...(valid&&min?{min}:{}),...(valid&&max?{max}:{})};
 }
-export function accountParam(v:unknown):AccountPage{return v==='profile'||v==='orders'||v==='addresses'||v==='appearance'||(v==='support'&&process.env.EXPO_PUBLIC_OVERBACK_SUPPORT_ENABLED==='true')||(v==='notifications'&&process.env.EXPO_PUBLIC_OVERBACK_NOTIFICATIONS_ENABLED==='true')?v:'menu';}
+export function accountParam(v:unknown):AccountPage{return v==='profile'||v==='orders'||v==='addresses'||v==='appearance'||(v==='information'&&process.env.EXPO_PUBLIC_OVERBACK_STORE_INFORMATION_ENABLED==='true')||(v==='support'&&process.env.EXPO_PUBLIC_OVERBACK_SUPPORT_ENABLED==='true')||(v==='notifications'&&process.env.EXPO_PUBLIC_OVERBACK_NOTIFICATIONS_ENABLED==='true')?v:'menu';}
 export function browseHref(p:ReturnType<typeof browseParams>){
  return {pathname:'/browse' as const,params:{...(p.category?{category:p.category}:{}),...(p.query?{q:p.query}:{}),...(p.sort!=='new'?{sort:p.sort}:{}),...(p.inStock?{stock:'1'}:{}),...(p.min?{min:p.min}:{}),...(p.max?{max:p.max}:{}),...(p.color?{color:p.color}:{}),...(p.size?{size:p.size}:{}),...(p.capacity?{capacity:p.capacity}:{}),...(p.material?{material:p.material}:{}),...(p.allProducts?{all:'1'}:{})}};
 }
