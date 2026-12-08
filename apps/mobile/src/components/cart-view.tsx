@@ -59,7 +59,7 @@ export function CartView({client,regionId,currency,regionName,chooseRegion,conti
  <View className="flex-1 min-w-0 gap-1"><AppText numberOfLines={2} style={{fontSize:15,fontWeight:'700',color:colors.text,textAlign:'right'}}>{offer?.product_name??(current&&!current.error?'منتج غير متاح في المنطقة':'منتج محفوظ في السلة')}</AppText>{offer&&<><AppText style={{fontSize:12,color:colors.muted,textAlign:'right'}}>{offer.variant_name}</AppText><AppText style={{fontSize:14,color:colors.muted,textAlign:'right'}}>{formatCatalogPrice(offer.display_price,currency)}</AppText></>}</View>
  <Pressable accessibilityRole="button" accessibilityLabel="إزالة المنتج" disabled={!shopping.canWrite} onPress={()=>void remove(line)} style={{width:44,height:44,alignItems:'center',justifyContent:'center'}}><Icon name="trash" size={20} color={colors.danger}/></Pressable>
  </View>
- <View className="flex-row-reverse items-center justify-between gap-2"><QuantityStepper value={line.quantity} max={MAX_QUANTITY} onChange={q=>{if(shopping.canWrite)setQuantity(line.variantId,q)}}/><AppText style={{fontWeight:'700',fontSize:17,color:colors.link,textAlign:'left'}}>{subtotal!==null?formatCatalogPrice(subtotal,currency):'—'}</AppText></View>
+ <View className="flex-row-reverse items-center justify-between gap-2"><QuantityStepper value={line.quantity} max={MAX_QUANTITY} disabled={!shopping.canWrite} onChange={q=>{if(shopping.canWrite)setQuantity(line.variantId,q)}}/><AppText style={{fontWeight:'700',fontSize:17,color:colors.link,textAlign:'left'}}>{subtotal!==null?formatCatalogPrice(subtotal,currency):'—'}</AppText></View>
  {current&&!current.error&&subtotal===null&&<Notice tone="warning">غير متاح للشراء حالياً</Notice>}
  </View>)}
  </View>

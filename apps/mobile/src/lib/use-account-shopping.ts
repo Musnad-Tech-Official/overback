@@ -10,7 +10,7 @@ const operationId=()=>globalThis.crypto?.randomUUID?.()??'xxxxxxxx-xxxx-4xxx-yxx
 // Mount exactly once, above all account shopping consumers. Not a Zustand cache.
 // A pending write is durable before sending. Never retry a different operation ID
 // after a lost response. No automatic overwrite on conflict.
-export function useAccountShopping(userId:string){
+export function useAccountShopping(userId:string,onApplied:(pending:ShoppingOutbox)=>Promise<void>){
  const qc=useQueryClient(),key=shoppingKeys.own(userId),outboxKey=['shopping-outbox',userId] as const,lock=useRef(false);
  const own=()=>{if(!userId||useAuthStore.getState().session?.user.id!==userId)throw Error('session changed')};
  const server=useQuery({queryKey:key,enabled:!!userId,queryFn:async({signal})=>{own();const state=await loadShoppingState(getAuthClient(),userId,signal);own();return state},staleTime:0,gcTime:0});
@@ -21,13 +21,13 @@ export function useAccountShopping(userId:string){
  async function send(pending:ShoppingOutbox){
   own();const result=await mutation.mutateAsync(pending);own();
   await qc.cancelQueries({queryKey:key,exact:true});own();qc.setQueryData(key,result.state);
-  if(result.status==='applied'){await clearShoppingOutbox(userId,pending.write.operation);own();qc.setQueryData(outboxKey,null)}
+  if(result.status==='applied'){await onApplied(pending);own();await clearShoppingOutbox(userId,pending.write.operation);own();qc.setQueryData(outboxKey,null)}
   return result;
  }
- async function commit(next:ShoppingData,expected:ShoppingState['revision']){
+ async function commit(next:ShoppingData,expected:ShoppingState['revision'],guestImport?:ShoppingOutbox['guestImport']){
   if(lock.current)throw Error('shopping busy');lock.current=true;
   try{own();const base=qc.getQueryData<ShoppingState>(key);if(!base||base.revision!==expected||!outbox.isSuccess||qc.getQueryData(outboxKey)!==null)throw Error('shopping not ready');
-   const pending=shoppingOutboxSchema.parse({userId,base,write:{expected,operation:operationId(),...next}});
+   const pending=shoppingOutboxSchema.parse({userId,base,write:{expected,operation:operationId(),...next},...(guestImport?{guestImport}:{})});
    await persistShoppingOutbox(userId,pending);own();qc.setQueryData(outboxKey,pending);
    return await send(pending);
   }finally{lock.current=false}
@@ -41,7 +41,7 @@ export function useAccountShopping(userId:string){
   try{own();const pending=await readShoppingOutbox(userId);if(!pending)return;
    // Re-read authoritative data before discarding; an earlier reply may have been lost.
    const state=await loadShoppingState(getAuthClient(),userId,new AbortController().signal);own();
-   await clearShoppingOutbox(userId,pending.write.operation);own();await qc.cancelQueries({queryKey:key,exact:true});own();qc.setQueryData(key,state);qc.setQueryData(outboxKey,null);mutation.reset();
+   if(state.revision===pending.write.operation)await onApplied(pending);own();await clearShoppingOutbox(userId,pending.write.operation);own();await qc.cancelQueries({queryKey:key,exact:true});own();qc.setQueryData(key,state);qc.setQueryData(outboxKey,null);mutation.reset();
   }finally{lock.current=false}
  }
  const pending=outbox.data??null;
