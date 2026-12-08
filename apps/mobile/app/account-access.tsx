@@ -45,7 +45,7 @@ export default function AccountAccess(){
  }
  const descriptions:Record<Mode,string>={signup:'ابدأ تجربتك في أوفر باك باستخدام بريدك الإلكتروني.',confirm:'أدخل الرمز المرسل إلى بريدك لتأكيد الحساب.',recover:'أدخل بريد حسابك لإرسال رمز الاسترداد.',reset:'أدخل رمز الاسترداد وكلمة المرور الجديدة.'};
  const action=(label:string,onPress:()=>void)=><AuthAction label={label} disabled={busy} onPress={onPress}/>;
- return <AuthLayout title={titles[mode]} description={descriptions[mode]} footer={<AuthAction label="العودة إلى تسجيل الدخول" disabled={busy} onPress={()=>router.replace({pathname:'/login',params:params.next==='cart'?{next:'cart'}:{}})}/>}>
+ return <AuthLayout title={titles[mode]} description={descriptions[mode]} footer={<AuthAction label="العودة إلى تسجيل الدخول" disabled={busy} onPress={()=>router.replace({pathname:'/login',params:params.next==='cart'?{next:'cart'}:params.next==='delete-account'?{next:'delete-account'}:{}})}/>}>
  {!enabled?<Notice>إنشاء الحسابات والاسترداد غير متاحين حالياً حتى تفعيل خدمة البريد.</Notice>:<>
  <Field label="البريد الإلكتروني" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoCorrect={false} autoComplete="email" editable={!busy} maxLength={254}/>
  {(mode==='confirm'||mode==='reset')&&<Field label="رمز التحقق" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" editable={!busy} maxLength={8}/>}
