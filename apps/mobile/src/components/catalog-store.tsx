@@ -111,9 +111,9 @@ export function CatalogStore({tab='home'}:{tab?:StoreTab}){
  </>}
  </>:<>
  {tab==='home'?<HomeDiscovery categories={categories} offers={offers} banners={banners.data??[]} bannersLoading={banners.isPending&&banners.fetchStatus==='fetching'} metaLoading={metaLoading} metaError={metaError} onRetry={refresh} onSelect={chooseCategory} onAll={()=>chooseCategory(null)} onAllCategories={()=>changeTab('categories')} onBanner={openBanner} products={productResults} regionControl={regionControl} currencyControl={currencyControl}/>:<>
- {tab==='categories'&&categoryIndex&&label('اختر القسم الذي تريد استكشافه.')}
+ 
  {metaLoading?<View style={{gap:12}}><View style={{flexDirection:'row-reverse',gap:12,overflow:'hidden'}}>{Array.from({length:5},(_,i)=><View key={i} style={{alignItems:'center',gap:8}}><Skeleton style={{width:64,height:64,borderRadius:20}}/><Skeleton style={{width:48,height:12}}/></View>)}</View></View>:metaError?<EmptyState title="تعذر تحميل الكتالوج" description="تحقق من الاتصال وأعد المحاولة." action={{label:'إعادة المحاولة',onPress:refresh}}/>:<>
- {categoryIndex&&<><CategoryTiles categories={categories} offers={offers} onSelect={chooseCategory}/><Button label="عرض جميع المنتجات" variant="secondary" onPress={()=>chooseCategory(null)}/></>}
+ {categoryIndex&&<>{categories.length?<CategoryTiles categories={categories} offers={offers} onSelect={chooseCategory}/>:<EmptyState title="لا توجد أقسام متاحة" description="ستظهر الأقسام عند توفرها."/>}<Button label="عرض جميع المنتجات" variant="outline" onPress={()=>chooseCategory(null)}/></>}
  {regionControl}
  {!categoryIndex&&region&&<>{currencyControl??<>
  {tab==='categories'&&<View className="flex-row-reverse justify-between items-center">{label(visibleOffers.length+' منتج معروض')}<Chip label={currencyLabels[currency]+' ▾'} onPress={()=>setPicker('currency')}/></View>}
