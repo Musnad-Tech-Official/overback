@@ -328,3 +328,5 @@ export const ownReviewChangeSchema=z.discriminatedUnion('action',[reviewChangeBa
 
 export function isOrderReceiptPath(orderId:string,path:unknown):path is string{return typeof path==='string'&&(path===orderId+'/receipt'||[1,2,3].some(n=>path===orderId+'/receipt-v'+n));}
 export const receiptDraftSchema=z.strictObject({path:z.string().nullable(),remaining:z.number().int().min(0).max(3),status:transferStatusSchema});
+
+export const accountPhoneSchema=z.string().trim().regex(/^\+[1-9][0-9]{7,14}$/);

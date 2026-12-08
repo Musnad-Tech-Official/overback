@@ -1,0 +1,48 @@
+import {useRef,useState} from 'react';
+import {View} from 'react-native';
+import type {SupabaseClient} from '@supabase/supabase-js';
+import {checkOwnContactChange,confirmOwnContactChange,requestOwnContactChange,validEmail,validAccountPhone,validCode,type ContactKind,type ContactChangeResult} from '@overback/api';
+import {useAuthStore} from '../state/app-state';
+import {Button,Field,Notice} from './ui';
+import {SectionHeading} from './store-layout';
+import {AppText} from '../theme/typography';
+import {useTheme} from '../theme/theme-provider';
+const emailEnabled=process.env.EXPO_PUBLIC_OVERBACK_EMAIL_CHANGE_ENABLED==='true';
+const phoneEnabled=process.env.EXPO_PUBLIC_OVERBACK_PHONE_AUTH_ENABLED==='true';
+const messages:Record<ContactChangeResult,string>={invalid:'تحقق من البيانات ورمز التحقق.', 'identity-changed':'تغيرت الجلسة. أعد تسجيل الدخول.',requested:'تم طلب التغيير. أدخل رمز التحقق المرسل إليك.', 'awaiting-confirmation':'لم يُعتمد التغيير بعد. قد يلزم تأكيد البريد القديم والجديد.',confirmed:'تم التحقق من بيانات الاتصال الجديدة على الخادم.',unavailable:'تعذر تأكيد العملية. تحقق من الاتصال وصلاحية الرمز وإعداد خدمة التحقق.'};
+export function AccountContacts({client,userId}:{client:SupabaseClient;userId:string}){
+ const {colors}=useTheme(),user=useAuthStore(s=>s.session?.user.id===userId?s.session.user:null);
+ const [kind,setKind]=useState<ContactKind|null>(null),[target,setTarget]=useState(''),[address,setAddress]=useState<'old'|'new'>('new'),[code,setCode]=useState(''),[requested,setRequested]=useState(false),[busy,setBusy]=useState(false),[result,setResult]=useState<ContactChangeResult|null>(null);
+ const lock=useRef(false),last=useRef(0),original=useRef(''),own=()=>useAuthStore.getState().session?.user.id===userId;
+ const reset=()=>{setKind(null);setTarget('');setCode('');setRequested(false);setAddress('new');setResult(null)};
+ const start=(next:ContactKind)=>{if(lock.current)return;reset();original.current=next==='email'?user?.email??'':user?.phone??'';setKind(next)};
+ const run=async(action:'request'|'confirm'|'check')=>{
+  if(!kind||lock.current||!own())return;
+  if(action==='request'&&Date.now()-last.current<60000)return;
+  lock.current=true;setBusy(true);setResult(null);
+  try{
+   let value:ContactChangeResult;
+   if(action==='request'){last.current=Date.now();value=await requestOwnContactChange(client,userId,kind,target,own);}
+   else if(action==='confirm')value=await confirmOwnContactChange(client,userId,kind,target,kind==='email'&&address==='old'?original.current:target,code,own);
+   else value=await checkOwnContactChange(client,userId,kind,target,own);
+   if(!own())return;
+   if(value==='confirmed'){reset();setResult(value);return}
+   if(value==='requested'||value==='awaiting-confirmation')setRequested(true);
+   setResult(value);
+  }finally{setCode('');setBusy(false);lock.current=false}
+ };
+ const valid=kind==='email'?validEmail(target):validAccountPhone(target);
+ return <View className="gap-3"><SectionHeading title="بيانات الاتصال"/>
+ {!!user?.email&&<AppText style={{color:colors.text,textAlign:'right'}}>{user.email+' — '+(user.email_confirmed_at?'مؤكد':'غير مؤكد')}</AppText>}
+ {!!user?.phone&&<AppText style={{color:colors.text,textAlign:'right'}}>{user.phone+' — '+(user.phone_confirmed_at?'مؤكد':'غير مؤكد')}</AppText>}
+ {emailEnabled?<Button label="تغيير البريد الإلكتروني" variant="outline" disabled={busy||!!kind} onPress={()=>start('email')}/>:<Notice>تغيير البريد الإلكتروني غير متاح حتى تأهيل خدمة التحقق.</Notice>}
+ {phoneEnabled?<Button label={user?.phone?'تغيير رقم الهاتف':'إضافة رقم الهاتف'} variant="outline" disabled={busy||!!kind} onPress={()=>start('phone')}/>:<Notice>التحقق من رقم الهاتف غير مفعّل حالياً.</Notice>}
+ {kind&&<><Field label={kind==='email'?'البريد الجديد':'الهاتف بصيغة دولية، مثال +967…'} value={target} onChangeText={setTarget} autoCapitalize="none" autoCorrect={false} keyboardType={kind==='email'?'email-address':'phone-pad'} maxLength={kind==='email'?254:16} editable={!busy&&!requested}/>
+ {!requested?<Button label="طلب رمز التحقق" busy={busy} disabled={!valid} onPress={()=>void run('request')}/>:<>
+ {kind==='email'&&!!original.current&&<><Notice>قد تحتاج تأكيد البريد القديم والجديد. اختر البريد الذي استقبل الرمز.</Notice><View className="flex-row-reverse flex-wrap gap-2"><Button label="البريد الجديد" size="compact" variant={address==='new'?'primary':'outline'} disabled={busy} onPress={()=>setAddress('new')}/><Button label="البريد القديم" size="compact" variant={address==='old'?'primary':'outline'} disabled={busy} onPress={()=>setAddress('old')}/></View></>}
+ <Field label="رمز التحقق" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" maxLength={8} editable={!busy}/>
+ <Button label="تأكيد الرمز" busy={busy} disabled={!validCode(code)} onPress={()=>void run('confirm')}/><Button label="تحقق من حالة التغيير" variant="secondary" disabled={busy} onPress={()=>void run('check')}/></>}
+ <Button label="إغلاق" variant="ghost" disabled={busy} onPress={reset}/><Notice>إغلاق الواجهة لا يلغي طلب التغيير الذي أرسله خادم التحقق. يمكنك مراجعة الحالة لاحقاً.</Notice></>}
+ {!!result&&<Notice tone={result==='confirmed'?'success':'warning'}>{messages[result]}</Notice>}
+ </View>
+}

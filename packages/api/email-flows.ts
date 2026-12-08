@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import {emailSchema,passwordSchema,otpSchema} from '@overback/validation';
+import {emailSchema,passwordSchema,otpSchema,accountPhoneSchema} from '@overback/validation';
 export const validEmail=(v:string)=>emailSchema.safeParse(v).success;
 export const validPassword=(v:string)=>passwordSchema.safeParse(v).success;
 export const validCode=(v:string)=>otpSchema.safeParse(v).success;
@@ -91,4 +91,49 @@ export function accountSecurityMessage(result:AccountSecurityResult){
   case 'revoke-failed':return 'تعذر تأكيد إنهاء الجلسات الأخرى. أعد المحاولة.';
   default:return 'تعذر تأكيد تغيير كلمة المرور. تحقق من الاتصال وحالة الحساب قبل إعادة المحاولة.';
  }
+}
+
+export type ContactKind='email'|'phone';
+export type ContactChangeResult='invalid'|'identity-changed'|'requested'|'awaiting-confirmation'|'confirmed'|'unavailable';
+export const validAccountPhone=(v:string)=>accountPhoneSchema.safeParse(v).success;
+function normalizeContact(kind:ContactKind,value:string){return kind==='email'?value.trim().toLowerCase():value.trim()}
+function contactMatches(kind:ContactKind,user:{email?:string;phone?:string;email_confirmed_at?:string;phone_confirmed_at?:string},target:string){
+ return kind==='email'?!!user.email_confirmed_at&&user.email?.toLowerCase()===target:!!user.phone_confirmed_at&&user.phone?.replace(/^\+?/,'+')===target;
+}
+export async function requestOwnContactChange(c:SupabaseClient,expectedId:string,kind:ContactKind,target:string,stillOwn:()=>boolean=()=>true):Promise<ContactChangeResult>{
+ const value=normalizeContact(kind,target);
+ if(!(kind==='email'?validEmail(value):validAccountPhone(value)))return 'invalid';
+ try{
+  if(!await ownVerifiedAccount(c,expectedId,stillOwn))return 'identity-changed';
+  const {data,error}=await c.auth.updateUser(kind==='email'?{email:value}:{phone:value});
+  if(error)return 'unavailable';
+  if(data.user?.id!==expectedId||!stillOwn())return 'identity-changed';
+  // Even if an update response contains a changed identity, only report it
+  // after an independent server read verifies the actual confirmed contact.
+  return await checkOwnContactChange(c,expectedId,kind,value,stillOwn)==='confirmed'?'confirmed':'requested';
+ }catch{return 'unavailable'}
+}
+export async function checkOwnContactChange(c:SupabaseClient,expectedId:string,kind:ContactKind,target:string,stillOwn:()=>boolean=()=>true):Promise<ContactChangeResult>{
+ try{
+  if(!stillOwn())return 'identity-changed';
+  const {data,error}=await c.auth.getUser();
+  if(error||!data.user)return 'unavailable';
+  if(data.user.id!==expectedId||data.user.is_anonymous||!stillOwn())return 'identity-changed';
+  return contactMatches(kind,data.user,normalizeContact(kind,target))?'confirmed':'awaiting-confirmation';
+ }catch{return 'unavailable'}
+}
+export async function confirmOwnContactChange(c:SupabaseClient,expectedId:string,kind:ContactKind,target:string,verificationAddress:string,code:string,stillOwn:()=>boolean=()=>true):Promise<ContactChangeResult>{
+ const value=normalizeContact(kind,target),address=normalizeContact(kind,verificationAddress);
+ if(!validCode(code)||!(kind==='email'?validEmail(value)&&validEmail(address):validAccountPhone(value)&&address===value))return 'invalid';
+ try{
+  if(!await ownVerifiedAccount(c,expectedId,stillOwn))return 'identity-changed';
+  const {data:before,error:beforeError}=await c.auth.getUser();
+  if(beforeError||before.user?.id!==expectedId||!stillOwn())return 'identity-changed';
+  if(kind==='email'&&address!==value&&address!==before.user.email?.toLowerCase())return 'invalid';
+  const {data,error}=await c.auth.verifyOtp(kind==='email'?{email:address,token:code.trim(),type:'email_change'}:{phone:value,token:code.trim(),type:'phone_change'});
+  if(error)return 'unavailable';
+  if(data.user&&data.user.id!==expectedId)return 'identity-changed';
+  if(!stillOwn())return 'identity-changed';
+  return checkOwnContactChange(c,expectedId,kind,value,stillOwn);
+ }catch{return 'unavailable'}
 }

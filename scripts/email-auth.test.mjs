@@ -138,3 +138,24 @@ test('other sessions revocation preserves current and rejects foreign identity',
  const b=securityMock();assert.equal(await revokeOtherAccountSessions(b.client,'other'),'identity-changed');
  assert.deepEqual(b.calls.map(c=>c[0]),['getUser']);
 });
+
+import {requestOwnContactChange,checkOwnContactChange,confirmOwnContactChange,validAccountPhone} from '../packages/api/email-flows.ts';
+test('phone format is strict international E.164',()=>{assert.equal(validAccountPhone('+967777000000'),true);assert.equal(validAccountPhone('777000000'),false);assert.equal(validAccountPhone('+0123456789'),false);});
+test('request contact does not report confirmed until verified server read',async()=>{
+ const a=securityMock();assert.equal(await requestOwnContactChange(a.client,accountId,'email','new@example.invalid'),'requested');assert.deepEqual(a.calls.map(c=>c[0]),['getUser','updateUser','getUser']);assert.deepEqual(a.calls[1][1],{email:'new@example.invalid'});
+});
+test('contact request rejects changed account before write',async()=>{const a=securityMock();assert.equal(await requestOwnContactChange(a.client,'wrong','email','new@example.invalid'),'identity-changed');assert.deepEqual(a.calls.map(c=>c[0]),['getUser']);});
+test('email change may need both codes and cannot confirm unrelated address',async()=>{
+ const a=securityMock({verifyOtp:async()=>({data:{user:null,session:null},error:null})});
+ assert.equal(await confirmOwnContactChange(a.client,accountId,'email','new@example.invalid','other@example.invalid',code),'invalid');
+ assert.equal(a.calls.some(c=>c[0]==='verifyOtp'),false);
+ assert.equal(await confirmOwnContactChange(a.client,accountId,'email','new@example.invalid',email,code),'awaiting-confirmation');
+ assert.equal(a.calls.find(c=>c[0]==='verifyOtp')[1].type,'email_change');
+});
+test('phone verification uses phone_change and exact verified account',async()=>{
+ let verified=false;
+ const a=securityMock({getUser:async()=>({data:{user:{id:accountId,email,email_confirmed_at:'yes',phone:verified?'967777000000':undefined,phone_confirmed_at:verified?'yes':undefined}},error:null}),verifyOtp:async()=>{verified=true;return {data:{user:{id:accountId}},error:null}}});
+ assert.equal(await confirmOwnContactChange(a.client,accountId,'phone','+967777000000','+967777000000',code),'confirmed');
+ assert.equal(a.calls.find(c=>c[0]==='verifyOtp')[1].type,'phone_change');
+ assert.equal(await checkOwnContactChange(a.client,accountId,'phone','+967777000000'),'confirmed');
+});
