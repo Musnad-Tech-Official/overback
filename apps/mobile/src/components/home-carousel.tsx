@@ -13,14 +13,28 @@ export function HomeCarousel({slides,onOpen,busy=false}:{slides:HomeBanner[];onO
  const {colors}=useTheme(),{width:windowWidth}=useWindowDimensions(),reduced=useReducedMotion();
  const [width,setWidth]=useState(Math.max(1,Math.min(1160,windowWidth-32))),[index,setIndex]=useState(0);
  const scroll=useRef<ComponentRef<typeof ScrollView>>(null),identity=slides.map(s=>s.id).join(':');
- useEffect(()=>{setIndex(0);scroll.current?.scrollTo({x:0,animated:false})},[identity,width]);
- const go=(i:number)=>{const next=Math.max(0,Math.min(slides.length-1,i));setIndex(next);scroll.current?.scrollTo({x:next*width,animated:!reduced})};
- const onScroll=(e:NativeSyntheticEvent<NativeScrollEvent>)=>{setIndex(Math.max(0,Math.min(slides.length-1,Math.round(e.nativeEvent.contentOffset.x/Math.max(width,1)))))};
+ // Button navigation owns the selected page until its scroll reaches the target.
+ // Intermediate animation frames must not re-enable a boundary arrow.
+ const requested=useRef<number|null>(null);
+ useEffect(()=>{requested.current=null;setIndex(0);scroll.current?.scrollTo({x:0,animated:false})},[identity,width]);
+ const go=(i:number)=>{
+  const next=Math.max(0,Math.min(slides.length-1,i));
+  requested.current=next;setIndex(next);
+  scroll.current?.scrollTo({x:next*width,animated:!reduced});
+ };
+ const onScroll=(e:NativeSyntheticEvent<NativeScrollEvent>)=>{
+  const x=e.nativeEvent.contentOffset.x,w=Math.max(width,1);
+  if(requested.current!==null){
+   if(Math.abs(x-requested.current*w)>2)return;
+   requested.current=null;
+  }
+  setIndex(Math.max(0,Math.min(slides.length-1,Math.round(x/w))));
+ };
  if(!slides.length)return null;
  const wide=width>=700;
  return <View className="gap-1" testID="campaign-carousel" onLayout={e=>{const w=Math.floor(e.nativeEvent.layout.width);if(w>0)setWidth(w)}}>
  <View className="overflow-hidden rounded-2xl" style={{backgroundColor:theme.brand.ink}}>
- <ScrollView ref={scroll} horizontal pagingEnabled snapToInterval={width} decelerationRate="fast" showsHorizontalScrollIndicator={false} onScroll={onScroll} scrollEventThrottle={32} style={{direction:'ltr'}} contentContainerStyle={{direction:'ltr'}} accessibilityLabel="شرائح عروض المتجر">
+ <ScrollView ref={scroll} horizontal pagingEnabled snapToInterval={width} decelerationRate="fast" showsHorizontalScrollIndicator={false} onScroll={onScroll} onScrollBeginDrag={()=>{requested.current=null}} onMomentumScrollEnd={onScroll} scrollEventThrottle={32} style={{direction:'ltr'}} contentContainerStyle={{direction:'ltr'}} accessibilityLabel="شرائح عروض المتجر">
  {slides.map((slide,i)=><View key={slide.id} accessibilityElementsHidden={i!==index} importantForAccessibility={i===index?'auto':'no-hide-descendants'} className="flex-row-reverse items-center gap-3 overflow-hidden" style={{width,minHeight:wide?220:160,padding:wide?28:14,backgroundColor:theme.brand.ink}}>
  <View className="flex-1 min-w-0 items-end gap-2">
  <AppText numberOfLines={2} style={{fontSize:wide?30:21,lineHeight:wide?38:27,fontWeight:'700',color:theme.brand.onPrimary,textAlign:'right'}}>{slide.title}</AppText>
