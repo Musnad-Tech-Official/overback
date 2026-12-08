@@ -7,7 +7,7 @@ import {variantAttributeFields,variantAttributeLabels} from '@overback/validatio
 import type {Offer} from '@overback/types';
 import {useTheme} from '../theme/theme-provider';
 import {AppText} from '../theme/typography';
-import {useCartState} from '../state/cart-state';
+import {useShopping} from './shopping-provider';
 import {MAX_LINES,MAX_QUANTITY,cartTotals} from '../lib/cart';
 import {formatCatalogPrice,stockLabel} from '../lib/catalog';
 import {Chip,QuantityStepper,StatusBadge} from './design-primitives';
@@ -21,7 +21,7 @@ import {ProductReviews} from './product-reviews';
 import {ProductImage} from './commerce-primitives';
 export function ProductDetail({initial,client,regionName,favorites,onFavorite,onClose,onCart,standalone=false}:{initial:Offer;client:SupabaseClient|null;regionName:string;favorites:string[];onFavorite:(id:string)=>void;onClose:()=>void;onCart:()=>void;standalone?:boolean}){
  const {colors}=useTheme(),{width}=useWindowDimensions();
- const cart=useCartState(),toast=useToast();
+ const shopping=useShopping(),cart={lines:shopping.data.cart,hydrated:shopping.canWrite},toast=useToast();
  const comparison=useComparison(),[compareOpen,setCompareOpen]=useState(false),[replaceComparison,setReplaceComparison]=useState(false);
  const compareAllowed=useComparisonPolicy(client,initial.category_id);
  const [variantId,setVariantId]=useState(initial.variant_id),[imageIndex,setImageIndex]=useState(0),[qty,setQty]=useState(1),[preview,setPreview]=useState<string|null>(null);
@@ -37,7 +37,7 @@ export function ProductDetail({initial,client,regionName,favorites,onFavorite,on
  const canAdd=!!selected&&selected.in_stock&&cart.hydrated&&!detail.isError&&!detail.isFetching&&existing+quantity<=MAX_QUANTITY&&(existing>0||cart.lines.length<MAX_LINES);
  const subtotal=selected?cartTotals([{variantId:selected.variant_id,quantity}],[selected],selected.currency_code):null;
  const text=(s:string)=> <AppText style={{color:colors.muted,textAlign:'right',lineHeight:21}}>{s}</AppText>;
- function add(){if(!canAdd||!selected)return;const latest=useCartState.getState();const before=latest.lines.find(l=>l.variantId===selected.variant_id)?.quantity??0;if(before+quantity>MAX_QUANTITY||(!before&&latest.lines.length>=MAX_LINES))return;latest.setQuantity(selected.variant_id,before+quantity);toast({message:'أضيفت الكمية إلى السلة',tone:'success'});}
+ async function add(){if(!canAdd||!selected)return;try{await shopping.addQuantity(selected.variant_id,quantity);toast({message:'أضيفت الكمية إلى السلة',tone:'success'})}catch{toast({message:'لم يتم تأكيد الإضافة. راجع حالة السلة وأعد المحاولة.',tone:'warning'})}}
  const header=<AppBar title="تفاصيل المنتج" back={{label:'إغلاق تفاصيل المنتج',onPress:onClose}} action={<IconAction icon="cart" label="فتح السلة" onPress={onCart}/>}/>;
  const footer=<View className="gap-2 px-4 py-2" style={{borderTopWidth:1,borderColor:colors.border,backgroundColor:colors.surface}}>
  <View className="flex-row-reverse items-center gap-3"><View className="min-w-24"><AppText style={{color:colors.muted,fontSize:12,textAlign:'right'}}>إجمالي الكمية</AppText><AppText style={{color:colors.link,fontWeight:'700',fontSize:19,textAlign:'right'}}>{subtotal?.complete?formatCatalogPrice(subtotal.display,display.currency_code):'—'}</AppText></View><View className="flex-1 min-w-0"><Button icon="bag" label="إضافة إلى السلة" disabled={!canAdd} onPress={add}/></View></View>
@@ -47,7 +47,7 @@ export function ProductDetail({initial,client,regionName,favorites,onFavorite,on
  <View style={{flex:1,minWidth:0,gap:8}}>
  <View onLayout={e=>{const w=Math.floor(e.nativeEvent.layout.width);if(w>0)setGalleryWidth(w)}} style={{height:Math.min(Math.max(180,galleryWidth*.72),400),borderRadius:16,backgroundColor:colors.surface,overflow:'hidden'}}>
  {images.length?<ScrollView ref={gallery} horizontal pagingEnabled snapToInterval={galleryWidth} showsHorizontalScrollIndicator={false} style={{direction:'ltr'}} contentContainerStyle={{direction:'ltr'}} scrollEventThrottle={32} onScroll={e=>setImageIndex(Math.max(0,Math.min(images.length-1,Math.round(e.nativeEvent.contentOffset.x/Math.max(1,galleryWidth)))))}>{images.map((url,i)=><View key={url} style={{width:galleryWidth,height:'100%',padding:10}}><Pressable accessibilityRole="button" accessibilityLabel={'عرض الصورة '+(i+1)+' بحجم أكبر'} onPress={()=>setPreview(url)} style={{flex:1}}><ProductImage label={display.product_name+'، صورة '+(i+1)} source={{uri:url}}/></Pressable></View>)}</ScrollView>:<View style={{flex:1,alignItems:'center',justifyContent:'center'}}><Icon name="package" size={70} color={colors.muted}/></View>}
- <View style={{position:'absolute',left:10,top:10}}><Pressable accessibilityRole="button" accessibilityLabel={favorites.includes(variantId)?'إزالة من المفضلة':'حفظ في المفضلة'} onPress={()=>onFavorite(variantId)} style={{width:44,height:44,borderRadius:22,backgroundColor:colors.background,alignItems:'center',justifyContent:'center'}}><Icon name="heart" filled={favorites.includes(variantId)} color={favorites.includes(variantId)?colors.danger:colors.text}/></Pressable></View>
+ <View style={{position:'absolute',left:10,top:10}}><Pressable accessibilityRole="button" accessibilityLabel={favorites.includes(variantId)?'إزالة من المفضلة':'حفظ في المفضلة'} disabled={!shopping.canWrite} onPress={()=>onFavorite(variantId)} style={{width:44,height:44,borderRadius:22,backgroundColor:colors.background,alignItems:'center',justifyContent:'center'}}><Icon name="heart" filled={favorites.includes(variantId)} color={favorites.includes(variantId)?colors.danger:colors.text}/></Pressable></View>
  {images.length>1&&<View style={{position:'absolute',bottom:9,left:0,right:0,flexDirection:'row',justifyContent:'center',gap:6}}>{images.map((url,i)=><Pressable key={url} accessibilityRole="button" accessibilityLabel={'صورة '+(i+1)} accessibilityState={{selected:i===imageIndex}} onPress={()=>{setImageIndex(i);gallery.current?.scrollTo({x:i*galleryWidth,animated:true})}} style={{height:44,minWidth:30,alignItems:'center',justifyContent:'center'}}><View style={{width:i===imageIndex?18:7,height:7,borderRadius:4,backgroundColor:i===imageIndex?colors.link:colors.border}}/></Pressable>)}</View>}
  </View></View>
  <View className="flex-1 min-w-0 gap-4"><View className="gap-3 rounded-2xl p-4" style={{backgroundColor:colors.surface}}>

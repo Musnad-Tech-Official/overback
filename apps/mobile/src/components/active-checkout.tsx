@@ -9,17 +9,17 @@ import {useAuthStore} from '../state/app-state';
 import {nativeTransferTestEnabled} from '../lib/checkout-config';
 import {useCheckoutReadiness} from '../lib/use-checkout-readiness';
 import {formatCatalogPrice} from '../lib/catalog';
-import {useCartState,hydrateCart} from '../state/cart-state';
+import {useShopping} from './shopping-provider';
 import {Surface,SectionHeading} from './store-layout';
 import {Button,Notice} from './ui';
 import {CheckoutSteps,ChoiceCard,AmountRow} from './commerce-primitives';
-import {ConfirmDialog} from './overlays';
+import {ConfirmDialog,useToast} from './overlays';
 import {useTheme} from '../theme/theme-provider';
 import {AppText} from '../theme/typography';
 import {Icon} from './icons';
 export function ActiveCheckout({userId,quoteContent}:{userId:string;quoteContent:ReactNode}){
  const router=useRouter(),qc=useQueryClient(),[completed,setCompleted]=useState<string|null>(null),[confirm,setConfirm]=useState<string|null>(null),[cancelHold,setCancelHold]=useState<string|null>(null),[destinationId,setDestinationId]=useState<string|null>(null);
- const readiness=useCheckoutReadiness(userId);
+ const readiness=useCheckoutReadiness(userId),shopping=useShopping(),toast=useToast();
  const {colors}=useTheme(),lock=useRef(false);
  const run=(fn:()=>void)=>{if(lock.current)return;lock.current=true;fn()};
  const q=useQuery({queryKey:orderKeys.hold(userId),queryFn:({signal})=>loadActiveCheckout(getAuthClient(),signal),staleTime:0,gcTime:0});
@@ -29,11 +29,12 @@ export function ActiveCheckout({userId,quoteContent}:{userId:string;quoteContent
  const release=useMutation({mutationFn:(id:string)=>{if(useAuthStore.getState().session?.user.id!==userId)throw Error('session changed');return releaseCheckout(getAuthClient(),id)},onSuccess:async()=>{setConfirm(null);setCancelHold(null);await refresh()},onSettled:()=>{lock.current=false},gcTime:0});
  const place=useMutation({mutationFn:async({h,destination}:{h:NonNullable<typeof q.data>;destination:string|null})=>{if(!readiness.enabled||useAuthStore.getState().session?.user.id!==userId||(destination&&!transferEnabled))throw Error('checkout unavailable');return {id:destination?await placeTransferOrder(getAuthClient(),h.hold_id,destination):await placeCodOrder(getAuthClient(),h.hold_id),lines:h.quote.lines}},onSuccess:async({id,lines})=>{
   setCompleted(id);setConfirm(null);setDestinationId(null);
-  await hydrateCart();
   if(useAuthStore.getState().session?.user.id===userId){
-   for(const line of lines){const state=useCartState.getState();const existing=state.lines.find(l=>l.variantId===line.variant_id);if(existing&&existing.quantity===line.quantity)state.setQuantity(line.variant_id,0);}
+   router.replace({pathname:'/checkout-result',params:{order:id}});
+   // The order has already been created; cleanup failure must not be treated
+   // as a failed purchase or prompt a second order submission.
+   try{await shopping.removePurchased(lines)}catch{if(useAuthStore.getState().session?.user.id===userId)toast({message:'تم إنشاء الطلب. تعذر تأكيد تحديث السلة؛ راجعها قبل الشراء مرة أخرى.',tone:'warning'})}
   }
-  if(useAuthStore.getState().session?.user.id===userId)router.replace({pathname:'/checkout-result',params:{order:id}});
   await refresh();
  },onSettled:()=>{lock.current=false},gcTime:0});
  const h=q.data,busy=release.isPending||place.isPending,chosen=destinations.data?.find(d=>d.id===destinationId);

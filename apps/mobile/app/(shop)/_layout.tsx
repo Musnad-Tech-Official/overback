@@ -2,7 +2,7 @@ import {Tabs} from 'expo-router/js-tabs';
 import {View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {BottomNavigation,type StoreTab} from '../../src/components/storefront';
-import {useCartState} from '../../src/state/cart-state';
+import {useShopping} from '../../src/components/shopping-provider';
 import {useIntroStore} from '../../src/state/app-state';
 import {useTheme} from '../../src/theme/theme-provider';
 import {useRouter} from 'expo-router';
@@ -10,7 +10,7 @@ const routeNames={home:'index',categories:'browse',favorites:'favorites',cart:'c
 const tabNames:Record<string,StoreTab>={index:'home',browse:'categories',favorites:'favorites',cart:'cart','my-shop':'account'};
 export default function ShopTabs(){
  const {colors}=useTheme(),router=useRouter(),hydrated=useIntroStore(s=>s.hydrated);
- const count=useCartState(s=>s.lines.reduce((n,l)=>n+l.quantity,0));
+ const count=useShopping().data.cart.reduce((n,l)=>n+l.quantity,0);
  return <Tabs backBehavior="history" screenOptions={{headerShown:false}} tabBar={({state,emitter,navigateToTab})=>{
   if(!hydrated)return null;
   const active=tabNames[state.routes[state.index]?.name??'index']??'home';
