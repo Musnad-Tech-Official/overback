@@ -15,7 +15,7 @@ await mkdir(output,{recursive:true});
 let authRequests=0,releaseAuth,authStatus=400,logs='',child,browser;
 let membershipRole='owner';
 let reportFixture=false,reportReads=0,reportUnbalanced=false;
-let inventoryExportFixture=false,inventoryExportReads=0;
+let inventoryExportFixture=false,inventoryExportReads=0,stockMovementFixture=false,stockMovementReads=0;
 let inventoryLookupFixture=false,inventoryLookupEmpty=false,receiptSearchFixture=false;const inventoryLookupReads=[],receiptSearchReads=[];
 const fixtureId=n=>'507eb380-0000-4000-8000-'+String(n).padStart(12,'0');
 const deliveredId='a107eb38-0000-4000-8000-000000000001',preparingId='b107eb38-0000-4000-8000-000000000002',variantId=fixtureId(30),addressId=fixtureId(31),regionId=fixtureId(32);
@@ -125,6 +125,13 @@ const auth=createServer(async(req,res)=>{
    if(q.get('barcode')){assert.equal(q.get('barcode'),'eq.00123');json(res,200,[{id:variantId,name_ar:'متغير قديم',sku:'QA-HISTORIC',barcode:'00123',catalog_products:{name_ar:'منتج خارج أول ألف'}}]);return;}
    assert.equal(q.get('catalog_products.name_ar'),'ilike.%منتج%');
    json(res,200,Array.from({length:offset===0?31:1},(_,i)=>({id:fixtureId(200+offset+i),name_ar:'متغير '+(offset+i),sku:'QA-'+(offset+i),barcode:null,catalog_products:{name_ar:'منتج'}})));return;
+  }
+  if(stockMovementFixture&&req.method==='GET'&&url.pathname==='/rest/v1/inventory_movements'){
+   stockMovementReads++;const q=url.searchParams;
+   assert.equal(q.get('kind'),'eq.damage');assert.deepEqual(q.getAll('created_at'),['gte.2026-12-07T21:00:00.000Z','lt.2026-12-08T21:00:00.000Z']);
+   assert.match(q.get('select'),/value_delta_yer::text/);assert.equal(q.get('order'),'created_at.desc,id.desc');
+   assert.equal(q.get('limit'),'51');
+   json(res,200,[{id:'9007199254740993',kind:'damage',quantity_delta:'-2',value_delta_yer:'-9007199254740993.000001',reason:'=QA()',created_at:'2026-12-08T12:00:00Z',catalog_variants:{sku:'QA-HISTORIC',name_ar:'متغير تجريبي',catalog_products:{name_ar:'منتج حركة'}},inventory_lots:{lot_code:'QA-LOT'}}]);return;
   }
   if(inventoryLookupFixture&&req.method==='GET'&&['/rest/v1/inventory_balances','/rest/v1/purchase_receipts','/rest/v1/catalog_variants','/rest/v1/inventory_suppliers'].includes(url.pathname)){
    const q=url.searchParams;inventoryLookupReads.push({path:url.pathname,id:q.get('id'),limit:q.get('limit'),order:q.get('order')});
@@ -501,6 +508,18 @@ try{
  assert.equal((await page.request.get(exportBase+'kind=reconciliation&mode=differences&page=0')).status(),403);
  assert.equal(inventoryExportReads,inventoryReadsBefore);
  membershipRole='owner';inventoryExportFixture=false;
+ stockMovementFixture=true;
+ const movementReport=base+'/inventory/movement-report',movementQuery='from=2026-12-08&to=2026-12-08&kind=damage&page=0';
+ await page.goto(movementReport+'?'+movementQuery,{waitUntil:'domcontentloaded'});
+ await page.getByText('منتج حركة / متغير تجريبي',{exact:true}).waitFor();
+ await page.getByRole('link',{name:'تصدير حركات الصفحة CSV',exact:true}).waitFor();
+ const movementCsv=await page.request.get(movementReport+'/export?'+movementQuery);
+ assert.equal(movementCsv.status(),200);assert.match(movementCsv.headers()['cache-control'],/no-store/);
+ const movementText=await movementCsv.text();assert.ok(movementText.includes('-9007199254740993.000001'));assert.ok(movementText.includes('"\'=QA()"'));
+ const movementBefore=stockMovementReads;
+ assert.equal((await page.request.get(movementReport+'/export?'+movementQuery.replace('kind=damage','kind=unknown'))).status(),400);
+ membershipRole='sales';assert.equal((await page.request.get(movementReport+'/export?'+movementQuery)).status(),403);
+ assert.equal(stockMovementReads,movementBefore);membershipRole='owner';stockMovementFixture=false;
  inventoryLookupFixture=true;
  await page.setViewportSize({width:390,height:844});
  await page.goto(base+'/inventory?tab=balances',{waitUntil:'domcontentloaded'});
