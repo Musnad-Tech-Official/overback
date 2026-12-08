@@ -529,3 +529,16 @@ export async function loadReviewModerationV2(client:SupabaseClient,status:unknow
 export async function moderateProductReviewV2(client:SupabaseClient,input:unknown){const p=reviewDecisionV2Schema.parse(input);const {data,error}=await client.rpc('overback_moderate_product_review_v2',{p_review:p.id,p_revision:p.revision,p_decision:p.decision,p_note:p.note});if(error||data!==p.decision)throw Error('review changed or decision failed');return p.decision;}
 export async function loadArchivedSupport(client:SupabaseClient,userId:string,page:number){const {data,error}=await client.rpc('overback_own_archived_support_page',{p_user:idSchema.parse(userId),p_page:page});if(error)throw error;const rows=supportTicketSchema.array().max(21).parse(data);return {rows:rows.slice(0,20),more:rows.length>20};}
 export async function archiveOwnSupport(client:SupabaseClient,userId:string,ticket:string,archive:boolean){const {data,error}=await client.rpc('overback_archive_own_support_ticket',{p_user:idSchema.parse(userId),p_ticket:idSchema.parse(ticket),p_archive:archive});if(error||data!==archive)throw Error('archive not confirmed');return archive;}
+
+import {isOrderReceiptPath,receiptDraftSchema} from '@overback/validation';
+export async function loadReceiptDraft(client:SupabaseClient,userId:string,orderId:string,signal?:AbortSignal){
+ const order=idSchema.parse(orderId);let q=client.rpc('overback_receipt_draft',{p_user:idSchema.parse(userId),p_order:order});if(signal)q=q.abortSignal(signal);const {data,error}=await q;if(error)throw error;const draft=receiptDraftSchema.parse(data);if(draft.path!==null&&!isOrderReceiptPath(order,draft.path))throw Error('receipt identity mismatch');return draft;
+}
+export async function reserveReceiptReplacement(client:SupabaseClient,userId:string,orderId:string,expected:string,operation:string){
+ const order=idSchema.parse(orderId);if(!isOrderReceiptPath(order,expected))throw Error('invalid receipt');
+ const {data,error}=await client.rpc('overback_reserve_receipt_replacement',{p_user:idSchema.parse(userId),p_order:order,p_expected:expected,p_operation:idSchema.parse(operation)});if(error)throw error;if(!isOrderReceiptPath(order,data)||data===order+'/receipt'||data===expected)throw Error('replacement identity mismatch');return data;
+}
+export async function submitTransferReceipt(client:SupabaseClient,userId:string,orderId:string,reference:string,path:string){
+ const order=idSchema.parse(orderId),ref=reference.trim();if(!ref||ref.length>120||!isOrderReceiptPath(order,path))throw Error('invalid receipt submission');
+ const {data,error}=await client.rpc('overback_submit_transfer_receipt',{p_user:idSchema.parse(userId),p_order:order,p_reference:ref,p_path:path});if(error||data!=='submitted')throw Error('receipt submission not confirmed');return data;
+}

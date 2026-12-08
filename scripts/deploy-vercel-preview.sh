@@ -69,7 +69,10 @@ const contracts=[
  ['overback_review_moderation_page_v2',{p_status:'pending',p_page:0}],
  ['overback_moderate_product_review_v2',{p_review:uid,p_revision:uid,p_decision:'approved',p_note:'QA probe'}],
  ['overback_own_archived_support_page',{p_user:uid,p_page:0}],
- ['overback_archive_own_support_ticket',{p_user:uid,p_ticket:uid,p_archive:true}]
+ ['overback_archive_own_support_ticket',{p_user:uid,p_ticket:uid,p_archive:true}],
+ ['overback_receipt_draft',{p_user:uid,p_order:uid}],
+ ['overback_reserve_receipt_replacement',{p_user:uid,p_order:uid,p_expected:uid+'/receipt',p_operation:uid}],
+ ['overback_submit_transfer_receipt',{p_user:uid,p_order:uid,p_reference:'QA',p_path:uid+'/receipt'}]
 ];
 for(const [fn,body] of contracts){
  const response=await fetch(new URL('/rest/v1/rpc/'+fn,url),{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
@@ -78,7 +81,7 @@ for(const [fn,body] of contracts){
 }
 console.log('Verified required preview backend contracts reject anonymous callers');
 NODE
-      export EXPO_PUBLIC_OVERBACK_ADDRESS_EDIT_ENABLED=true EXPO_PUBLIC_OVERBACK_ADDRESS_DEFAULT_ENABLED=true EXPO_PUBLIC_OVERBACK_NOTIFICATION_CONTROLS_ENABLED=true EXPO_PUBLIC_OVERBACK_REVIEW_CONTROLS_ENABLED=true EXPO_PUBLIC_OVERBACK_SUPPORT_ARCHIVE_ENABLED=true
+      export EXPO_PUBLIC_OVERBACK_ADDRESS_EDIT_ENABLED=true EXPO_PUBLIC_OVERBACK_ADDRESS_DEFAULT_ENABLED=true EXPO_PUBLIC_OVERBACK_NOTIFICATION_CONTROLS_ENABLED=true EXPO_PUBLIC_OVERBACK_REVIEW_CONTROLS_ENABLED=true EXPO_PUBLIC_OVERBACK_SUPPORT_ARCHIVE_ENABLED=true EXPO_PUBLIC_OVERBACK_RECEIPT_REPLACEMENTS_ENABLED=true
     fi
     if [[ "$name" == "overback-dashboard" ]]; then export OVERBACK_REVIEW_CONTROLS_ENABLED=true; fi
     # Preview configuration must be supplied in Vercel, not as secret-bearing build context.

@@ -325,3 +325,6 @@ export const moderationReviewV2Schema=moderationReviewSchema.extend({revision:id
 export const reviewDecisionV2Schema=reviewDecisionSchema.extend({revision:idSchema});
 const reviewChangeBase=z.object({userId:idSchema,reviewId:idSchema,expected:idSchema,operation:idSchema});
 export const ownReviewChangeSchema=z.discriminatedUnion('action',[reviewChangeBase.extend({action:z.literal('edit'),rating:z.number().int().min(1).max(5),body:z.string().trim().min(3).max(1000)}).strict(),reviewChangeBase.extend({action:z.literal('withdraw')}).strict()]).refine(v=>v.expected!==v.operation);
+
+export function isOrderReceiptPath(orderId:string,path:unknown):path is string{return typeof path==='string'&&(path===orderId+'/receipt'||[1,2,3].some(n=>path===orderId+'/receipt-v'+n));}
+export const receiptDraftSchema=z.strictObject({path:z.string().nullable(),remaining:z.number().int().min(0).max(3),status:transferStatusSchema});

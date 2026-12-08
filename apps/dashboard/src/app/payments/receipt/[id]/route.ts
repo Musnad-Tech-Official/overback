@@ -1,6 +1,6 @@
 import {serverAuth,hasAuthConfig} from '../../../../lib/server-auth';
 import {resolveStaffAccess} from '../../../../lib/staff-access';
-import {idSchema} from '@overback/validation';
+import {idSchema,isOrderReceiptPath} from '@overback/validation';
 export const dynamic='force-dynamic';
 export async function GET(_request:Request,{params}:{params:Promise<{id:string}>}){
  const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
@@ -8,8 +8,8 @@ export async function GET(_request:Request,{params}:{params:Promise<{id:string}>
  const client=await serverAuth(),access=await resolveStaffAccess(client),id=idSchema.safeParse((await params).id);
  if(!id.success||access.kind!=='allowed'||!['owner','admin','accountant'].includes(access.role))return new Response(null,{status:404,headers});
  const {data:t,error}=await client.from('order_transfers').select('receipt_path').eq('order_id',id.data).maybeSingle();
- if(error||t?.receipt_path!==id.data+'/receipt')return new Response(null,{status:404,headers});
- const {data,error:failure}=await client.storage.from('payment-receipts').download(t.receipt_path);
+ if(error||!isOrderReceiptPath(id.data,t?.receipt_path))return new Response(null,{status:404,headers});
+ const {data,error:failure}=await client.storage.from('payment-receipts').download(t!.receipt_path!);
  if(failure||!data||data.size>2097152)return new Response(null,{status:404,headers});
  const mime=['image/jpeg','image/png','image/webp'].includes(data.type)?data.type:'application/octet-stream';
  return new Response(await data.arrayBuffer(),{headers:{...headers,'Content-Type':mime,'Content-Disposition':mime==='application/octet-stream'?'attachment':'inline'}});
