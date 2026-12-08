@@ -308,12 +308,17 @@ try{
   await button(page,'رفع هذه الصورة');await visible(page,'تم رفع الصورة. أدخل مرجع التحويل وأرسل الإيصال للمراجعة.');
   await page.getByLabel('مرجع التحويل (مطلوب)',{exact:true}).fill('QA-123');
   await button(page,'إرسال الإيصال للمراجعة');await visible(page,'بانتظار مراجعة التحويل');
-  await visible(page,'تم إرسال الإيصال بنجاح. سيُراجع فريق المدفوعات التحويل قبل تأكيد الطلب.');
+  await visible(page,'تم إرسال الإيصال بنجاح. سيُراجع فريق المدفوعات التحويل قبل تأكيد الطلب. لا ترسل حوالة أخرى لهذا الطلب.');
   assert.deepEqual(state.calls,['quote','reserve','place-transfer','upload','submit']);assert.deepEqual(state.violations,[]);assert.deepEqual(state.shopping.cart,[]);assert.equal(state.shoppingWrites.length,1);
   assert.equal(await page.getByRole('button',{name:'إرسال الإيصال للمراجعة',exact:true}).count(),0);
   await noOverflow(page);await page.screenshot({path:join(artifacts,'checkout-transfer-submitted-360.png')});
   // Reload the same order and verify the persisted server response, not an optimistic success label.
   await page.reload();await visible(page,'بانتظار مراجعة التحويل');assert.deepEqual(state.calls,['quote','reserve','place-transfer','upload','submit']);
+  await page.goto(base+'/my-shop?section=orders');await visible(page,'متابعة حالة التحويل والإيصال');
+  await page.getByRole('button',{name:'عرض تفاصيل طلب '+state.orderId.slice(0,8),exact:true}).click();
+  await visible(page,'متابعة الدفع');await visible(page,'بانتظار مراجعة التحويل');
+  const payment=await page.getByText('متابعة الدفع',{exact:true}).boundingBox();const status=await page.getByText('حالة الطلب',{exact:true}).boundingBox();assert.ok(payment&&status&&payment.y<status.y,'Pending transfer action precedes delivery timeline');
+  await noOverflow(page);assert.deepEqual(state.calls,['quote','reserve','place-transfer','upload','submit']);
  },true);
  await run('account-support-inbox-queries',{width:320,height:800},async(page,state)=>{
   await page.goto(base+'/my-shop?section=support&target='+fid(81));await visible(page,'رد الاختبار');assert.equal(state.supportReads,0,'Direct thread does not fetch list');assert.ok(state.threadReads>=1);await noOverflow(page);
