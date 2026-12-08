@@ -24,7 +24,7 @@ const qaOrders=[qaOrder(deliveredId,'delivered','عميل المرتجع','77711
 const qaCouriers=Array.from({length:6},(_,i)=>({user_id:fixtureId(40+i),label:'مندوب الاختبار '+(i+1)}));
 let assigned=null,assignmentRequests=0;const orderQueries=[];
 const qaPayment={id:'507eb380-0000-4000-8000-000000000077',kind:'wallet',provider:'QA wallet',beneficiary:'QA owner',account_number:'QA-WALLET',currency_code:'YER',region_id:null,instructions:'QA only',active:false,logo_path:'payment-logos/507eb380-0000-4000-8000-000000000078.png'};
-let destinationDeleted=false,deleteCalls=0,deleteBlocked=true;
+let destinationDeleted=false,deleteCalls=0,deleteBlocked=true,qaPaymentAccountState=null;
 const qaCampaign={id:fixtureId(86),title:'QA archived campaign',code:'QARESTORE',kind:'percentage',amount:10,minimum_yer:0,region_id:null,starts_at:'2026-12-07T00:00:00Z',ends_at:'2026-12-31T00:00:00Z',max_uses:5,max_per_customer:1,archived:true,preview_enabled:false,preview_approved_by:null,preview_approved_at:null,created_at:'2026-12-07T00:00:00Z'};let restoreCalls=0,referralSummaryCalls=0,couponLive=false,couponLiveWrites=0;
 const qaExchange={return_id:fixtureId(91),order_id:deliveredId,desired:'QA replacement',created_at:'2026-12-07T00:00:00Z',replacement_order_id:null,status:'awaiting_replacement'};let exchangeLinkCalls=0;
 const qaDeletion={id:fixtureId(96),user_id:fixtureId(97),state:'requested',requested_at:'2026-12-07T00:00:00Z',email:'privacy-qa@example.invalid',has_orders:true,has_holds:true,staff_account:false};let deletionReviews=0;
@@ -111,6 +111,7 @@ const auth=createServer(async(req,res)=>{
   if(url.pathname==='/rest/v1/rpc/overback_coupon_live_ids'){json(res,200,couponLive?[qaCampaign.id]:[]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_set_coupon_live'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(membershipRole,'owner');assert.equal(p.p_campaign,qaCampaign.id);assert.deepEqual(p.p_expected,qaCampaign);assert.equal(qaCampaign.preview_enabled,true);assert.equal(p.p_enabled,!couponLive);couponLiveWrites++;couponLive=p.p_enabled;json(res,200,couponLive);return;}
   if(url.pathname==='/rest/v1/rpc/overback_restore_promotion_draft'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_campaign,qaCampaign.id);assert.deepEqual(p.p_expected,qaCampaign);restoreCalls++;qaCampaign.archived=false;json(res,200,'restored');return;}
+  if(url.pathname==='/rest/v1/rpc/overback_finance_destination_links'){json(res,200,destinationDeleted?[]:[{id:qaPayment.id,kind:qaPayment.kind,provider:qaPayment.provider,account_suffix:'LLET',currency_code:qaPayment.currency_code,region_name:null,active:qaPayment.active,subaccount_id:qaPaymentAccountState?fixtureId(500):null,account_label:qaPaymentAccountState?'حساب تجريبي':null,account_state:qaPaymentAccountState}]);return;}
   if(req.method==='GET'&&url.pathname==='/rest/v1/payment_destinations'){json(res,200,destinationDeleted?[]:[qaPayment]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_delete_unused_payment_destination'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_destination,qaPayment.id);deleteCalls++;if(deleteBlocked){json(res,200,'referenced');return;}destinationDeleted=true;json(res,200,'deleted');return;}
   if(req.method==='GET'&&url.pathname==='/rest/v1/pricing_regions'){json(res,200,manualFixture?[{id:regionId,name_ar:'منطقة الطلب اليدوي',active:true}]:[]);return;}
@@ -327,11 +328,21 @@ try{
  await page.screenshot({path:join(output,'payment-logo-add.png')});
  await page.goto(base+'/payments?edit='+qaPayment.id,{waitUntil:'domcontentloaded'});
  const editPayment=page.getByRole('dialog',{name:'تعديل حالة الحساب'});await editPayment.waitFor();
+ await editPayment.getByText('غير مرتبطة بحساب مالي',{exact:true}).waitFor();
+ assert.equal(await editPayment.getByRole('link',{name:'إدارة الربط والحساب المالي',exact:true}).getAttribute('href'),'/payments/accounts/details?dest=0&link='+qaPayment.id);
  await editPayment.getByRole('button',{name:'رفع الشعار',exact:true}).waitFor();
  assert.equal(await editPayment.locator('input[name=logo_path]').inputValue(),qaPayment.logo_path,'Stored logo path restored');
  await editPayment.getByRole('button',{name:'إزالة الصورة 1'}).click();
  assert.equal(await editPayment.locator('input[name=logo_path]').inputValue(),'','Logo remove clears path');
  await page.screenshot({path:join(output,'payment-logo-edit.png')});
+ qaPaymentAccountState='active';
+ await page.goto(base+'/payments?edit='+qaPayment.id,{waitUntil:'domcontentloaded'});
+ await editPayment.getByText('الحساب المالي نشط',{exact:true}).waitFor();
+ qaPaymentAccountState='closed';
+ await page.goto(base+'/payments?edit='+qaPayment.id+'&result=account-closed',{waitUntil:'domcontentloaded'});
+ await editPayment.getByText('الحساب المالي مغلق',{exact:true}).waitFor();
+ await editPayment.getByText('الحساب المالي المرتبط مغلق. أنشئ وجهة جديدة مرتبطة بحساب صالح.',{exact:true}).waitFor();
+ qaPaymentAccountState=null;
  await page.goto(base+'/payments?edit='+qaPayment.id+'&result=requires-account',{waitUntil:'domcontentloaded'});
  const blockedPayment=page.getByRole('dialog',{name:'تعديل حالة الحساب'});await blockedPayment.waitFor();
  await blockedPayment.getByText('لا يمكن تفعيل وجهة التحويل قبل ربطها بحساب مالي نشط يطابق النوع والعملة.',{exact:true}).waitFor();
