@@ -18,7 +18,7 @@ export default function ProductRoute(){
  useEffect(()=>{void hydrateCatalog();void hydrateCart()},[]);
  const meta=useQuery({queryKey:catalogKeys.meta,enabled:!!client,queryFn:({signal})=>loadCatalogMeta(client!,signal)});
  const region=meta.data?.regions.find(r=>r.id===regionId);
- const detail=useQuery({queryKey:productDetailKeys.detail(id??'',regionId??'',currency),enabled:!!id&&!!region&&hydrated&&!!client,queryFn:({signal})=>loadProductDetail(client!,id!,regionId!,currency,signal)});
+ const detail=useQuery({queryKey:productDetailKeys.detail(id??'',regionId??'',currency),enabled:!!id&&!!region&&hydrated&&!!client,queryFn:({signal})=>loadProductDetail(client!,id!,regionId!,currency,signal,process.env.EXPO_PUBLIC_OVERBACK_VARIANT_ATTRIBUTES_ENABLED==='true')});
  const back=()=>router.canGoBack()?router.back():router.replace('/');
  const initial=detail.data?.variants.find(v=>v.variant_id===variant)??detail.data?.variants.find(v=>v.in_stock)??detail.data?.variants[0];
  if(id&&region&&initial&&!detail.isError)return <ProductDetail key={id+':'+regionId+':'+currency+':'+(variant??'')} standalone initial={initial} client={client} regionName={region.name_ar} favorites={favorites} onFavorite={toggleFavorite} onClose={back} onCart={()=>router.navigate('/cart')}/>;

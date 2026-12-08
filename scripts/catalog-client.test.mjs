@@ -63,3 +63,6 @@ test('coupon preview normalizes integer-valued PostgreSQL decimals and verifies 
 import {representativeOffers,recentSearches} from '../apps/mobile/src/lib/discovery.ts';
 test('discovery picks a sellable loaded variant without moving product or inventing stock',()=>{const a={product_id:'a',variant_id:'a1',in_stock:false},b={product_id:'b',variant_id:'b1',in_stock:false},c={product_id:'a',variant_id:'a2',in_stock:true};assert.deepEqual(representativeOffers([a,b,c]),[c,b]);assert.deepEqual(representativeOffers([a,b]),[a,b]);});
 test('recent searches are normalized, unique and bounded',()=>{assert.deepEqual(recentSearches(['هاتف','  هاتف  ','%_',null,'حاسوب'],'  هاتف '),['هاتف','حاسوب']);assert.equal(recentSearches(Array.from({length:20},(_,i)=>'q'+i)).length,8);});
+
+import {comparisonSpecs} from '../apps/mobile/src/lib/comparison-specs.ts';
+test('comparison aligns labeled specifications without inventing missing values',()=>{assert.deepEqual(comparisonSpecs([['اللون: أسود','المقاس: 10:20'],['المقاس: 12','الخامة: معدن']]),[{label:'اللون',values:['أسود','—']},{label:'المقاس',values:['10:20','12']},{label:'الخامة',values:['—','معدن']}]);assert.deepEqual(comparisonSpecs([['غير منظم'],[]]),[]);});
