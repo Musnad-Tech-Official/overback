@@ -105,6 +105,8 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/proposals/stage-11b9-account-lifecycle.sql \
  -f supabase/tests/stage-11b6-opening-posting-rollback.sql \
  -f supabase/tests/stage-11b9-account-lifecycle-rollback.sql \
+ -f supabase/proposals/payment-destination-safe-deletion.sql \
+ -f supabase/tests/payment-destination-safe-deletion-rollback.sql \
  -f supabase/proposals/stage-11c1-inventory-accounting.sql \
  -f supabase/tests/stage-11c1-inventory-accounting-rollback.sql \
  -f supabase/proposals/stage-11c2-transfer-accounting.sql \
