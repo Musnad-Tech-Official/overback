@@ -6,7 +6,7 @@ import {ConfirmDialog,useToast} from './overlays';
 export function ShoppingStatusPanel({allowGuestImport=false}:{allowGuestImport?:boolean}){
  const shopping=useShopping(),toast=useToast(),[confirm,setConfirm]=useState<'discard'|'import'|'guest'|'legacy'|null>(null);
  const [busy,setBusy]=useState(false);
- const act=async(fn:()=>Promise<unknown>)=>{if(busy)return;setBusy(true);try{await fn();setConfirm(null)}catch{toast({message:'تعذر تأكيد العملية. لا تزال بيانات الحساب محفوظة على الخادم؛ تحقق من حالة المزامنة.',tone:'warning'})}finally{setBusy(false)}};
+ const act=async(fn:()=>Promise<unknown>)=>{if(busy)return;setBusy(true);try{await fn();setConfirm(null)}catch{toast({message:'تعذر تأكيد العملية. تحقق من الاتصال وحالة المزامنة قبل المحاولة مرة أخرى.',tone:'warning'})}finally{setBusy(false)}};
  const pending=shopping.status==='pending'||shopping.status==='conflict';
  const hasGuest=allowGuestImport&&shopping.account&&shopping.guestReady&&(shopping.guest.cart.length>0||shopping.guest.favorites.length>0);
  const hasLegacy=allowGuestImport&&!shopping.account&&shopping.legacyAvailable;
