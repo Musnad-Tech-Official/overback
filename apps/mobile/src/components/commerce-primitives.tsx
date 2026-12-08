@@ -3,6 +3,7 @@ import {useEffect,useState,type ReactNode} from 'react';
 import {AppText} from '../theme/typography';
 import {useTheme} from '../theme/theme-provider';
 import {Icon} from './icons';
+import {MotionPressable,SelectionIndicator} from './motion';
 export function CheckoutSteps({phase}:{phase:1|2|3}){
  const {colors}=useTheme();
  return <View accessibilityLabel={'الخطوة '+phase+' من 3'} style={{flexDirection:'row-reverse',justifyContent:'space-between',gap:8,paddingVertical:12}}>
@@ -11,8 +12,8 @@ export function CheckoutSteps({phase}:{phase:1|2|3}){
 }
 export function ChoiceCard({title,description,selected=false,disabled=false,onPress,leading}:{title:string;description?:string;selected?:boolean;disabled?:boolean;onPress:()=>void;leading?:ReactNode}){
  const {colors}=useTheme();
- return <Pressable accessibilityRole="radio" accessibilityLabel={title+(description?'، '+description:'')} accessibilityState={{checked:selected,disabled}} disabled={disabled} onPress={onPress} style={({pressed})=>({flexDirection:'row-reverse',alignItems:'center',gap:10,minHeight:52,padding:10,borderRadius:10,borderWidth:1,borderColor:selected?colors.link:colors.border,backgroundColor:colors.surface,opacity:disabled?.55:pressed?.8:1})}>
- {leading}<View style={{flex:1,minWidth:0,gap:4}}><AppText style={{fontWeight:'700',fontSize:14,color:colors.text,textAlign:'right'}}>{title}</AppText>{description&&<AppText style={{fontSize:13,color:colors.muted,textAlign:'right',lineHeight:18}}>{description}</AppText>}</View><View style={{width:22,height:22,borderRadius:11,borderWidth:1.5,borderColor:selected?colors.link:colors.border,alignItems:'center',justifyContent:'center'}}>{selected&&<Icon name="check" size={16} color={colors.link}/>}</View></Pressable>;
+ return <MotionPressable accessibilityRole="radio" accessibilityLabel={title+(description?'، '+description:'')} accessibilityState={{checked:selected,disabled}} disabled={disabled} onPress={onPress} style={{flexDirection:'row-reverse',alignItems:'center',gap:10,minHeight:52,padding:10,borderRadius:10,borderWidth:1,borderColor:selected?colors.link:colors.border,backgroundColor:colors.surface,opacity:disabled?.55:1}}>
+ {leading}<View style={{flex:1,minWidth:0,gap:4}}><AppText style={{fontWeight:'700',fontSize:14,color:colors.text,textAlign:'right'}}>{title}</AppText>{description&&<AppText style={{fontSize:13,color:colors.muted,textAlign:'right',lineHeight:18}}>{description}</AppText>}</View><View style={{width:22,height:22,borderRadius:11,borderWidth:1.5,borderColor:selected?colors.link:colors.border,alignItems:'center',justifyContent:'center'}}><SelectionIndicator selected={selected} color={colors.link+'18'}/>{selected&&<Icon name="check" size={16} color={colors.link}/>}</View></MotionPressable>;
 }
 export function AmountRow({label,value,total=false}:{label:string;value:string;total?:boolean}){
  const {colors}=useTheme();
