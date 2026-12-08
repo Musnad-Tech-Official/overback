@@ -26,6 +26,7 @@ const qaCampaign={id:fixtureId(86),title:'QA archived campaign',code:'QARESTORE'
 const qaExchange={return_id:fixtureId(91),order_id:deliveredId,desired:'QA replacement',created_at:'2026-12-07T00:00:00Z',replacement_order_id:null,status:'awaiting_replacement'};let exchangeLinkCalls=0;
 const qaDeletion={id:fixtureId(96),user_id:fixtureId(97),state:'requested',requested_at:'2026-12-07T00:00:00Z',email:'privacy-qa@example.invalid',has_orders:true,has_holds:true,staff_account:false};let deletionReviews=0;
 let qaInformation=null,informationWrites=0;
+let qaShelf=null,shelfWrites=0,shelfFixture=false;
 let applicationState='none',applicationSubmissions=0,decisionRequests=0,releaseDecision;
 let holdUser=false,releaseUser,userGate,userRequests=0;
 let readinessRequests=0,openingFixture=false,financeAccountRequests=0;
@@ -56,7 +57,8 @@ const auth=createServer(async(req,res)=>{
   res.end(JSON.stringify({code:authStatus===429?'over_request_rate_limit':'invalid_credentials',msg:'Local test rejection'}));
  }else if(req.headers.authorization==='Bearer '+qaToken){
   if(url.pathname==='/rest/v1/rpc/overback_prepare_order'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_order,preparingId);assert.equal(p.p_action,'assign');assert.ok(qaCouriers.some(c=>c.user_id===p.p_courier));assigned=p.p_courier;assignmentRequests++;json(res,200,'preparing');return;}
-  if(url.pathname!=='/rest/v1/rpc/overback_staff_application'&&url.pathname!=='/rest/v1/rpc/overback_delete_unused_payment_destination'&&url.pathname!=='/rest/v1/rpc/overback_restore_promotion_draft'&&url.pathname!=='/rest/v1/rpc/overback_link_exchange'&&url.pathname!=='/rest/v1/rpc/overback_exchange_rows'&&url.pathname!=='/rest/v1/rpc/overback_account_deletion'&&url.pathname!=='/rest/v1/rpc/overback_manage_store_information'&&!(req.method==='PATCH'&&['/rest/v1/catalog_products','/rest/v1/inventory_suppliers','/rest/v1/home_banners'].includes(url.pathname)))req.resume();
+  if(url.pathname!=='/rest/v1/rpc/overback_staff_application'&&url.pathname!=='/rest/v1/rpc/overback_delete_unused_payment_destination'&&url.pathname!=='/rest/v1/rpc/overback_restore_promotion_draft'&&url.pathname!=='/rest/v1/rpc/overback_link_exchange'&&url.pathname!=='/rest/v1/rpc/overback_exchange_rows'&&url.pathname!=='/rest/v1/rpc/overback_account_deletion'&&url.pathname!=='/rest/v1/rpc/overback_manage_store_information'&&url.pathname!=='/rest/v1/rpc/overback_manage_home_product_sections'&&!(req.method==='PATCH'&&['/rest/v1/catalog_products','/rest/v1/inventory_suppliers','/rest/v1/home_banners'].includes(url.pathname)))req.resume();
+  if(url.pathname==='/rest/v1/rpc/overback_manage_home_product_sections'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_actor,qaUser.id);assert.equal(membershipRole,'owner');if(p.p_action!=='list'){assert.equal(p.p_slot,1);assert.equal(p.p_expected,qaShelf?.revision??null);shelfWrites++;if(p.p_action==='save'){assert.equal(p.p_data.category_id,qaCategory.id);qaShelf={...p.p_data,id:fixtureId(101),slot:1,revision:fixtureId(102+shelfWrites)};}else{assert.equal(p.p_action,'remove');assert.equal(qaShelf.active,false);qaShelf=null;}}json(res,200,qaShelf?[qaShelf]:[]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_manage_store_information'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_actor,qaUser.id);assert.equal(membershipRole,'owner');if(p.p_action!=='list'){assert.equal(p.p_slug,'privacy');assert.equal(p.p_draft,qaInformation?.draft_revision??null);assert.equal(p.p_public,qaInformation?.published_revision??null);informationWrites++;if(p.p_action==='save'){qaInformation={slug:'privacy',draft_revision:fixtureId(95),title:p.p_title,body:p.p_body,updated_at:'2026-12-08T00:00:00Z',published_revision:null,published_at:null};}else if(p.p_action==='publish'){qaInformation.published_revision=qaInformation.draft_revision;qaInformation.published_at='2026-12-08T00:00:00Z';}else if(p.p_action==='unpublish'){qaInformation.published_revision=null;qaInformation.published_at=null;}}json(res,200,qaInformation?[qaInformation]:[]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_account_deletion'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_expected_actor,qaUser.id);assert.equal(membershipRole,'owner');if(p.p_action==='list'){json(res,200,[qaDeletion]);return;}assert.equal(p.p_action,'review');assert.equal(p.p_request,qaDeletion.id);deletionReviews++;qaDeletion.state='reviewing';json(res,200,{state:'reviewing'});return;}
   if(url.pathname==='/rest/v1/rpc/overback_exchange_rows'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_actor,qaUser.id);assert.equal(p.p_staff,true);json(res,200,[qaExchange]);return;}
@@ -86,7 +88,7 @@ const auth=createServer(async(req,res)=>{
   if(lifecycleFixture&&req.method==='GET'&&['/rest/v1/inventory_suppliers','/rest/v1/home_banners'].includes(url.pathname)){const row=url.pathname.endsWith('inventory_suppliers')?qaSupplier:qaBanner;const active=url.searchParams.get('active');const term=url.searchParams.get('name_ar');json(res,200,(!active||active==='eq.'+row.active)&&(!term||('name_ar' in row&&row.name_ar.includes(term.replace(/^ilike\./,'').replace(/[%*]/g,''))))?[row]:[]);return;}
   if(lifecycleFixture&&req.method==='PATCH'&&['/rest/v1/inventory_suppliers','/rest/v1/home_banners'].includes(url.pathname)){const supplier=url.pathname.endsWith('inventory_suppliers'),row=supplier?qaSupplier:qaBanner;let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);if(url.searchParams.get('id')!=='eq.'+row.id||url.searchParams.get('active')!=='eq.'+row.active||Object.keys(body).length!==1||body.active!==!row.active){json(res,400,{message:'state request mismatch'});return;}row.active=body.active;if(supplier)supplierChanges++;else bannerChanges++;json(res,200,{id:row.id});return;}
   if(lifecycleFixture&&url.pathname==='/rest/v1/rpc/overback_staff_manage'){json(res,200,{members:[{user_id:qaUser.id,email:qaUser.email,role:'owner',active:true,created_at:qaUser.created_at},qaStaff],audit:[]});return;}
-  if(req.method==='GET'&&url.pathname==='/rest/v1/catalog_categories'){json(res,200,lifecycleFixture?[qaCategory]:[]);return;}
+  if(req.method==='GET'&&url.pathname==='/rest/v1/catalog_categories'){json(res,200,lifecycleFixture||shelfFixture?[qaCategory]:[]);return;}
   if(req.method==='HEAD'&&['/rest/v1/catalog_products','/rest/v1/catalog_categories','/rest/v1/inventory_balances','/rest/v1/inventory_suppliers','/rest/v1/customer_orders'].includes(url.pathname)){
    metricRequests++;if(holdMetrics)await metricsGate;
    res.writeHead(200,{'Content-Range':'0-0/7','Content-Type':'application/json'});res.end();return;
@@ -101,7 +103,7 @@ await listen(auth);
 const reservation=createServer();await listen(reservation);const port=reservation.address().port;
 await new Promise(resolve=>reservation.close(resolve));
 const base='http://127.0.0.1:'+port;
-const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'true',OVERBACK_DISPATCH_TEST_ENABLED:'false',OVERBACK_PAYMENT_LOGOS_ENABLED:'true',OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED:'true',OVERBACK_SPECIALIST_ROLES_ENABLED:'true',OVERBACK_PROMOTIONS_DRAFTS_ENABLED:'true',OVERBACK_PROMOTION_RESTORE_ENABLED:'true',OVERBACK_REFERRALS_ENABLED:'true',OVERBACK_RETURNS_ENABLED:'true',OVERBACK_EXCHANGES_ENABLED:'true',OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED:'true',OVERBACK_STORE_INFORMATION_ENABLED:'true',OVERBACK_PARTIAL_RETURNS_ENABLED:'true',OVERBACK_SUPPORT_ENABLED:'true',OVERBACK_REVIEWS_ENABLED:'true',OVERBACK_REVIEW_CONTROLS_ENABLED:'true',OVERBACK_FINANCE_SETUP_ENABLED:'true',OVERBACK_FINANCE_POSTING_ENABLED:'false',OVERBACK_ACCOUNTING_ACTIVATION_ENABLED:'false',NEXT_TELEMETRY_DISABLED:'1'};
+const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'true',OVERBACK_DISPATCH_TEST_ENABLED:'false',OVERBACK_PAYMENT_LOGOS_ENABLED:'true',OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED:'true',OVERBACK_SPECIALIST_ROLES_ENABLED:'true',OVERBACK_PROMOTIONS_DRAFTS_ENABLED:'true',OVERBACK_PROMOTION_RESTORE_ENABLED:'true',OVERBACK_REFERRALS_ENABLED:'true',OVERBACK_RETURNS_ENABLED:'true',OVERBACK_EXCHANGES_ENABLED:'true',OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED:'true',OVERBACK_STORE_INFORMATION_ENABLED:'true',OVERBACK_HOME_SECTIONS_ENABLED:'true',OVERBACK_PARTIAL_RETURNS_ENABLED:'true',OVERBACK_SUPPORT_ENABLED:'true',OVERBACK_REVIEWS_ENABLED:'true',OVERBACK_REVIEW_CONTROLS_ENABLED:'true',OVERBACK_FINANCE_SETUP_ENABLED:'true',OVERBACK_FINANCE_POSTING_ENABLED:'false',OVERBACK_ACCOUNTING_ACTIVATION_ENABLED:'false',NEXT_TELEMETRY_DISABLED:'1'};
 function start(args){return spawn('pnpm',['--filter','@overback/dashboard','exec','next',...args],{env,stdio:['ignore','pipe','pipe'],detached:true});}
 function capture(proc){for(const stream of [proc.stdout,proc.stderr])stream.on('data',chunk=>{logs=(logs+String(chunk)).slice(-200000)});}
 async function until(fn,label,timeout=30000){const end=Date.now()+timeout;while(Date.now()<end){if(await fn())return;await sleep(100)}throw Error(label+' timed out');}
@@ -339,6 +341,26 @@ try{
  await page.getByRole('checkbox',{name:/أؤكد مراجعة محتوى الصفحة/}).check();
  await page.getByRole('button',{name:'إيقاف النشر',exact:true}).click();
  await page.getByText('غير منشورة',{exact:true}).waitFor();assert.equal(informationWrites,3);assert.equal(qaInformation.body,'QA draft body');
+ shelfFixture=true;
+ await page.goto(base+'/content/sections?slot=1',{waitUntil:'domcontentloaded'});
+ await page.getByLabel('عنوان القسم',{exact:true}).fill('QA managed shelf');
+ await page.getByLabel('التصنيف',{exact:true}).selectOption(qaCategory.id);
+ await page.getByRole('checkbox',{name:/أؤكد إعدادات القسم/}).check();
+ await page.getByRole('button',{name:'حفظ القسم',exact:true}).click();
+ await page.getByText('تم حفظ القسم.',{exact:true}).waitFor();assert.equal(shelfWrites,1);assert.equal(qaShelf.active,false);
+ await page.getByLabel('حالة النشر',{exact:true}).selectOption('true');
+ await page.getByRole('checkbox',{name:/أؤكد إعدادات القسم/}).check();
+ await page.getByRole('button',{name:'حفظ القسم',exact:true}).click();
+ await page.waitForFunction(()=>!document.querySelector('button[name="action"][value="remove"]')&&!Array.from(document.querySelectorAll('button')).some(b=>b.textContent==='حذف القسم'));
+ assert.equal(shelfWrites,2);assert.equal(qaShelf.active,true);
+ await page.getByLabel('حالة النشر',{exact:true}).selectOption('false');
+ await page.getByRole('checkbox',{name:/أؤكد إعدادات القسم/}).check();
+ await page.getByRole('button',{name:'حفظ القسم',exact:true}).click();
+ await page.getByRole('button',{name:'حذف القسم',exact:true}).waitFor();assert.equal(shelfWrites,3);
+ await page.getByRole('checkbox',{name:/أؤكد حذف إعداد القسم/}).check();
+ await page.getByRole('button',{name:'حذف القسم',exact:true}).click();
+ await page.getByRole('link',{name:'1 · فارغ',exact:true}).waitFor();assert.equal(shelfWrites,4);assert.equal(qaShelf,null);
+ shelfFixture=false;
  // Core catalog visibility and staff edit use only isolated loopback rows.
  lifecycleFixture=true;
  await page.setViewportSize({width:390,height:844});
