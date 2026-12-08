@@ -91,7 +91,25 @@ console.log('Verified required preview backend contracts reject anonymous caller
 NODE
       export EXPO_PUBLIC_OVERBACK_ADDRESS_EDIT_ENABLED=true EXPO_PUBLIC_OVERBACK_ADDRESS_DEFAULT_ENABLED=true EXPO_PUBLIC_OVERBACK_NOTIFICATION_CONTROLS_ENABLED=true EXPO_PUBLIC_OVERBACK_REVIEW_CONTROLS_ENABLED=true EXPO_PUBLIC_OVERBACK_SUPPORT_ARCHIVE_ENABLED=true EXPO_PUBLIC_OVERBACK_RECEIPT_REPLACEMENTS_ENABLED=true
     fi
-    if [[ "$name" == "overback-dashboard" ]]; then export OVERBACK_REVIEW_CONTROLS_ENABLED=true; fi
+    if [[ "$name" == "overback-dashboard" ]]; then
+      mark "Verify qualified dashboard backend contracts"
+      env -u VERCEL_TOKEN node --env-file=.vercel/.env.preview.local --input-type=module <<'NODE'
+const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+if(!url||!key?.startsWith('sb_publishable_'))throw Error('Missing dashboard preview Supabase configuration');
+const uid='00000000-0000-4000-8000-000000000000';
+for(const [fn,body] of [
+ ['overback_delete_unused_payment_destination',{p_destination:uid}],
+ ['overback_restore_promotion_draft',{p_campaign:uid,p_expected:{}}],
+ ['overback_support_ticket_page',{p_staff:true,p_state:null,p_page:0}]
+]){
+ const response=await fetch(new URL('/rest/v1/rpc/'+fn,url),{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
+ const result=await response.json().catch(()=>null);
+ if(![401,403].includes(response.status)||result?.code!=='42501')throw Error('Dashboard backend contract missing or anonymous access not denied: '+fn);
+}
+console.log('Verified dashboard RPC existence and anonymous denial');
+NODE
+      export OVERBACK_REVIEW_CONTROLS_ENABLED=true OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED=true OVERBACK_SPECIALIST_ROLES_ENABLED=true OVERBACK_PROMOTION_RESTORE_ENABLED=true
+    fi
     # Preview configuration must be supplied in Vercel, not as secret-bearing build context.
     mark "Build $name"
     echo "Building: $name"
