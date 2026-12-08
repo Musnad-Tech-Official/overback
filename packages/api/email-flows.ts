@@ -47,3 +47,48 @@ export function recoveryFailureMessage(status:string):string {
     default:return 'تعذر تغيير كلمة المرور. اطلب رمزاً جديداً وحاول مرة أخرى.';
   }
 }
+
+export type AccountSecurityResult='invalid'|'identity-changed'|'current-password-invalid'|'same-password'|'weak-password'|'reauthentication-required'|'update-failed'|'changed'|'changed-revoke-failed'|'revoked'|'revoke-failed';
+async function ownVerifiedAccount(c:SupabaseClient,expectedId:string,stillOwn:()=>boolean){
+ if(!expectedId||!stillOwn())return false;
+ const {data,error}=await c.auth.getUser();
+ return !error&&data.user?.id===expectedId&&!data.user.is_anonymous&&Boolean(data.user.email_confirmed_at||data.user.phone_confirmed_at)&&stillOwn();
+}
+// Supabase JS >=2.102 supports current_password verified by Auth server.
+// Do not use a second client with an unverified session or retain credentials in a mutation cache.
+export async function changeSignedInPassword(c:SupabaseClient,expectedId:string,current:string,next:string,repeat:string,stillOwn:()=>boolean=()=>true):Promise<AccountSecurityResult>{
+ if(!current||current.length>1024||!validPassword(next)||next!==repeat)return 'invalid';
+ if(current===next)return 'same-password';
+ try{
+  if(!await ownVerifiedAccount(c,expectedId,stillOwn))return 'identity-changed';
+  const {data,error}=await c.auth.updateUser({password:next,current_password:current});
+  if(error){
+   if(error.code==='same_password')return 'same-password';
+   if(error.code==='weak_password')return 'weak-password';
+   if(error.code==='reauthentication_needed'||error.code==='reauthentication_not_valid')return 'reauthentication-required';
+   if(error.code==='invalid_credentials'||error.code==='current_password_invalid'||error.code==='current_password_required')return 'current-password-invalid';
+   return 'update-failed';
+  }
+  // Never revoke another account if the active identity changes while the request is in flight.
+  if(data.user?.id!==expectedId||!stillOwn())return 'changed-revoke-failed';
+  try{if(!await ownVerifiedAccount(c,expectedId,stillOwn))return 'changed-revoke-failed';const {error:revoke}=await c.auth.signOut({scope:'others'});return revoke?'changed-revoke-failed':'changed';}catch{return 'changed-revoke-failed'}
+ }catch{return 'update-failed'}
+}
+export async function revokeOtherAccountSessions(c:SupabaseClient,expectedId:string,stillOwn:()=>boolean=()=>true):Promise<AccountSecurityResult>{
+ try{if(!await ownVerifiedAccount(c,expectedId,stillOwn))return 'identity-changed';const {error}=await c.auth.signOut({scope:'others'});return error?'revoke-failed':'revoked';}catch{return 'revoke-failed'}
+}
+export function accountSecurityMessage(result:AccountSecurityResult){
+ switch(result){
+  case 'changed':return 'تم تغيير كلمة المرور وإنهاء الجلسات الأخرى.';
+  case 'changed-revoke-failed':return 'تم طلب تغيير كلمة المرور بنجاح، لكن لم نتأكد من إنهاء الجلسات الأخرى. يمكنك محاولة إنهائها مجدداً.';
+  case 'revoked':return 'تم إنهاء جلسات الأجهزة الأخرى. قد تبقى رموز الوصول الصادرة صالحة حتى انتهاء مدتها.';
+  case 'identity-changed':return 'تغيرت جلسة الحساب أو انتهت. أعد تسجيل الدخول.';
+  case 'invalid':return 'تحقق من كلمة المرور الحالية ومطابقة الجديدة وشروطها (12 حرفاً على الأقل و72 بايت كحد أقصى).';
+  case 'same-password':return 'اختر كلمة مرور مختلفة عن الحالية.';
+  case 'weak-password':return 'كلمة المرور الجديدة لا تستوفي شروط الأمان.';
+  case 'current-password-invalid':return 'تعذر التحقق من كلمة المرور الحالية.';
+  case 'reauthentication-required':return 'يتطلب الحساب تحققاً إضافياً. استخدم استرداد كلمة المرور للتحقق من البريد.';
+  case 'revoke-failed':return 'تعذر تأكيد إنهاء الجلسات الأخرى. أعد المحاولة.';
+  default:return 'تعذر تأكيد تغيير كلمة المرور. تحقق من الاتصال وحالة الحساب قبل إعادة المحاولة.';
+ }
+}

@@ -9,6 +9,7 @@ import type {SupabaseClient} from '@supabase/supabase-js';
 import {useTheme} from '../theme/theme-provider';
 import {readOwnProfile,saveOwnProfile,normalizeDisplayName} from '../lib/customer-profile';
 import {AccountDeletion} from './account-deletion';
+import {AccountSecurity} from './account-security';
 
 export function CustomerProfile({client,userId}:{client:SupabaseClient;userId:string}){
  const {colors}=useTheme(),qc=useQueryClient(),email=useAuthStore(s=>s.session?.user.id===userId?s.session.user.email:undefined);
@@ -25,6 +26,7 @@ export function CustomerProfile({client,userId}:{client:SupabaseClient;userId:st
  {draft!==null&&<Button label="إلغاء التغييرات" variant="outline" disabled={save.isPending} onPress={()=>{setDraft(null);save.reset()}}/>}
  {save.isError&&<Notice tone="danger">تعذر حفظ الاسم. تحقق من الاتصال وأعد المحاولة.</Notice>}{save.isSuccess&&<Notice tone="success">تم حفظ اسمك.</Notice>}
  </>}
+ <AccountSecurity key={userId} client={client} userId={userId}/>
  {process.env.EXPO_PUBLIC_OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED==='true'&&<AccountDeletion client={client} userId={userId}/>}
  </>;
 }

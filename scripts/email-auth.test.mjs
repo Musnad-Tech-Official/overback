@@ -96,3 +96,45 @@ for(const [name,flow] of [['mobile',mobile],['dashboard',dashboard]]){
 }
 
 test('app and dashboard use identical shared auth implementation',()=>{assert.equal(mobile.registerEmail,dashboard.registerEmail);assert.equal(mobile.validPassword,dashboard.validPassword);assert.equal(mobile.validPassword('x'.repeat(12)+'\ud800'),false);});
+
+import {changeSignedInPassword,revokeOtherAccountSessions} from '../packages/api/email-flows.ts';
+const accountId='00000000-0000-4000-8000-000000000001',newPassword='TestOnlyNew!123456';
+function securityMock(overrides={}){
+ const u={id:accountId,email,email_confirmed_at:'2026-12-04T00:00:00Z',is_anonymous:false};
+ return mock({getUser:async()=>({data:{user:u},error:null}),updateUser:async()=>({data:{user:u},error:null}),...overrides});
+}
+test('account password uses Auth current_password, confirms identity, revokes only others',async()=>{
+ const {client,calls}=securityMock();
+ assert.equal(await changeSignedInPassword(client,accountId,password,newPassword,newPassword),'changed');
+ assert.deepEqual(calls.map(c=>c[0]),['getUser','updateUser','getUser','signOut']);
+ assert.deepEqual(calls[1][1],{password:newPassword,current_password:password});
+ assert.equal(calls.at(-1)[1].scope,'others');
+});
+test('invalid password change and foreign account make no writes',async()=>{
+ const a=securityMock();
+ assert.equal(await changeSignedInPassword(a.client,accountId,password,'weak','weak'),'invalid');
+ assert.equal(a.calls.length,0);
+ assert.equal(await changeSignedInPassword(a.client,'other',password,newPassword,newPassword),'identity-changed');
+ assert.deepEqual(a.calls.map(c=>c[0]),['getUser']);
+});
+test('current password failure never revokes sessions',async()=>{
+ const a=securityMock({updateUser:async()=>({error:{code:'invalid_credentials'}})});
+ assert.equal(await changeSignedInPassword(a.client,accountId,password,newPassword,newPassword),'current-password-invalid');
+ assert.deepEqual(a.calls.map(c=>c[0]),['getUser','updateUser']);
+});
+test('password changed but revoke failure is not a failed password change',async()=>{
+ const a=securityMock({signOut:async()=>({error:{message:'unavailable'}})});
+ assert.equal(await changeSignedInPassword(a.client,accountId,password,newPassword,newPassword),'changed-revoke-failed');
+});
+test('account switch during password request never revokes replacement identity',async()=>{
+ let own=true;const a=securityMock({updateUser:async()=>{own=false;return {data:{user:{id:accountId}},error:null}}});
+ assert.equal(await changeSignedInPassword(a.client,accountId,password,newPassword,newPassword,()=>own),'changed-revoke-failed');
+ assert.deepEqual(a.calls.map(c=>c[0]),['getUser','updateUser']);
+});
+test('other sessions revocation preserves current and rejects foreign identity',async()=>{
+ const a=securityMock();
+ assert.equal(await revokeOtherAccountSessions(a.client,accountId),'revoked');
+ assert.equal(a.calls.at(-1)[1].scope,'others');
+ const b=securityMock();assert.equal(await revokeOtherAccountSessions(b.client,'other'),'identity-changed');
+ assert.deepEqual(b.calls.map(c=>c[0]),['getUser']);
+});
