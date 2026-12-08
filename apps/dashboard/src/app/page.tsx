@@ -15,8 +15,8 @@ import { login, logout } from './actions';
 import { resolveStaffAccess, staffRoleLabels } from '../lib/staff-access';
 export const dynamic = 'force-dynamic';
 
-export default async function Home({searchParams}:{searchParams:Promise<{status?:string|string[]}>}) {
-  const {status} = await searchParams;
+export default async function Home({searchParams}:{searchParams:Promise<{status?:string|string[];readiness?:string|string[]}>}) {
+  const {status,readiness} = await searchParams;
   if (!hasAuthConfig()) return <main className="login-page"><section className="login-panel"><AuthMark/><h1>تسجيل الدخول</h1><p className="login-alert" role="alert">إعداد الاتصال غير مكتمل.</p></section></main>;
   const client = await serverAuth();
   const access = await resolveStaffAccess(client);
@@ -30,7 +30,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{status?
     <div className="admin-overview-intro"><div><span className="admin-overview-kicker">أوفر باك / إدارة المتجر</span><h2 className="text-2xl font-bold">ملخص المتجر</h2><p className="text-sm">تابع العمليات الحالية وانتقل إلى المهام المهمة.</p></div>{catalog&&<Button asChild><Link href="/catalog?section=products&new=1">+ إضافة منتج</Link></Button>}</div>
     {!!metrics.length&&<Suspense fallback={<MetricPlaceholder count={metrics.length} label="جارٍ تحميل الإحصائيات"/>}><OverviewMetrics client={client} metrics={metrics}/></Suspense>}
     <div className="grid gap-4 lg:grid-cols-2"><Card><CardHeader><CardTitle>إجراءات سريعة</CardTitle><CardDescription>انتقل مباشرة إلى مهامك اليومية.</CardDescription></CardHeader>{links.length?links.map(item=><Link key={item.href} href={item.href} className="admin-quick-link"><span><strong>{item.label}</strong><span className="block text-sm text-[var(--muted)]">{item.description}</span></span><span aria-hidden="true">←</span></Link>):<p>لا توجد إجراءات إضافية متاحة لدورك.</p>}</Card>{orders&&<Suspense fallback={<MetricPlaceholder count={1} label="جارٍ تحميل الطلبات المعلقة"/>}><PendingOrders client={client}/></Suspense>}</div>
-    {(['owner','admin','accountant'].includes(access.role))&&<details className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4"><summary className="min-h-11 cursor-pointer font-bold">جاهزية التشغيل والإعدادات</summary><Suspense fallback={<Card><p role="status">جارٍ التحقق من جاهزية التشغيل…</p></Card>}><LaunchReadiness client={client}/></Suspense></details>}
+    {(['owner','admin','accountant'].includes(access.role))&&<Card className="grid gap-3" id="launch-readiness"><div className="flex flex-wrap items-center justify-between gap-3"><div><CardTitle>جاهزية التشغيل والإعدادات</CardTitle><CardDescription>راجع متطلبات بدء المحاسبة عند الحاجة، دون تأخير تحميل ملخص المتجر.</CardDescription></div><Button asChild variant="outline"><Link href={readiness==='1'?'/#launch-readiness':'/?readiness=1#launch-readiness'} scroll={false} aria-expanded={readiness==='1'}>{readiness==='1'?'إخفاء تفاصيل الجاهزية':'عرض تفاصيل الجاهزية'}</Link></Button></div>{readiness==='1'&&<Suspense fallback={<div role="status" className="flex items-center gap-2 text-sm"><span className="ui-spinner" aria-hidden="true"/>جارٍ التحقق من جاهزية التشغيل…</div>}><LaunchReadiness client={client}/></Suspense>}</Card>}
    </AdminShell>;
   }
   if(access.kind==='denied'&&staffApplicationsEnabled()){const state=await applicationState(client);if(state&&state!=='active')redirect('/staff-access');}
