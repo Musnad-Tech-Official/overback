@@ -315,3 +315,5 @@ export const shoppingFavoritesSchema=z.array(shoppingIdSchema).max(100).refine(r
 export const shoppingStateSchema=z.strictObject({revision:shoppingIdSchema.nullable(),cart:shoppingCartSchema,favorites:shoppingFavoritesSchema});
 export const shoppingWriteSchema=z.strictObject({expected:shoppingIdSchema.nullable(),operation:shoppingIdSchema,cart:shoppingCartSchema,favorites:shoppingFavoritesSchema}).refine(v=>v.expected!==v.operation);
 export const shoppingWriteResultSchema=z.strictObject({status:z.enum(['applied','conflict']),state:shoppingStateSchema});
+
+export const shoppingOutboxSchema=z.strictObject({userId:shoppingIdSchema,base:shoppingStateSchema,write:shoppingWriteSchema}).refine(v=>v.base.revision===v.write.expected);

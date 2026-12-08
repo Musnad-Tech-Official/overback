@@ -505,12 +505,12 @@ export async function loadPeriodFinanceReport(client:SupabaseClient,from:string,
 
 import {shoppingStateSchema,shoppingWriteSchema,shoppingWriteResultSchema} from '@overback/validation';
 export const shoppingKeys={own:(userId:string)=>['shopping-state',userId] as const};
-export async function loadShoppingState(client:SupabaseClient,signal:AbortSignal){
- const {data,error}=await client.rpc('overback_shopping_state').abortSignal(signal);
+export async function loadShoppingState(client:SupabaseClient,userId:string,signal:AbortSignal){
+ const {data,error}=await client.rpc('overback_shopping_state',{p_user:idSchema.parse(userId)}).abortSignal(signal);
  if(error)throw error;return shoppingStateSchema.parse(data);
 }
-export async function saveShoppingState(client:SupabaseClient,input:unknown){
+export async function saveShoppingState(client:SupabaseClient,userId:string,input:unknown){
  const p=shoppingWriteSchema.parse(input);
- const {data,error}=await client.rpc('overback_save_shopping_state',{p_expected:p.expected,p_operation:p.operation,p_cart:p.cart,p_favorites:p.favorites});
+ const {data,error}=await client.rpc('overback_save_shopping_state',{p_user:idSchema.parse(userId),p_expected:p.expected,p_operation:p.operation,p_cart:p.cart,p_favorites:p.favorites});
  if(error)throw error;return shoppingWriteResultSchema.parse(data);
 }
