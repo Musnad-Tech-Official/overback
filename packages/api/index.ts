@@ -517,3 +517,7 @@ export async function saveShoppingState(client:SupabaseClient,userId:string,inpu
 
 export async function hideOwnNotification(client:SupabaseClient,userId:string,key:string){const {data,error}=await client.rpc('overback_hide_notification',{p_user:idSchema.parse(userId),p_key:notificationKeySchema.parse(key)});if(error||data!==true)throw Error('notification hide failed');return true;}
 export async function readAllOwnNotifications(client:SupabaseClient,userId:string){const {data,error}=await client.rpc('overback_read_all_notifications',{p_user:idSchema.parse(userId)});if(error||data!==true)throw Error('notification bulk read failed');return true;}
+
+export const addressPreferenceKeys={own:(userId:string,regionId:string)=>['address-default',userId,regionId] as const};
+export async function loadDefaultAddress(client:SupabaseClient,userId:string,regionId:string,signal:AbortSignal){const {data,error}=await client.rpc('overback_customer_default_address',{p_user:idSchema.parse(userId),p_region:idSchema.parse(regionId)}).abortSignal(signal);if(error)throw error;return data===null?null:idSchema.parse(data);}
+export async function setDefaultAddress(client:SupabaseClient,userId:string,regionId:string,id:string){const {data,error}=await client.rpc('overback_set_customer_default_address',{p_user:idSchema.parse(userId),p_region:idSchema.parse(regionId),p_address:idSchema.parse(id)});if(error||data!==id)throw Error('default address not confirmed');return id;}

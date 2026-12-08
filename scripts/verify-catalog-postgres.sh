@@ -49,6 +49,8 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/tests/customer-shopping-state-rollback.sql \
  -f supabase/migrations/20261205232558_stage_08b_reservations.sql \
  -f supabase/tests/stage-08b-reservations-rollback.sql \
+ -f supabase/proposals/customer-address-replacement.sql \
+ -f supabase/tests/customer-address-preferences-rollback.sql \
  -f supabase/migrations/20261205232602_stage_08c_cod_orders.sql \
  -f supabase/tests/stage-08c-cod-orders-rollback.sql \
  -f supabase/migrations/20261205234543_stage_05_product_content.sql \

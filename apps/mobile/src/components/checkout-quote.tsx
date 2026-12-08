@@ -2,7 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {checkoutTestEnabled} from '../lib/checkout-config';
 import {useCheckoutReadiness} from '../lib/use-checkout-readiness';
 import {useQuery,useMutation,useQueryClient} from '@tanstack/react-query';
-import {checkoutKeys,loadAddresses,saveAddress,requestCheckoutQuote,requestCheckoutCouponPreview,reserveCheckout,loadActiveCheckout,orderKeys} from '@overback/api';
+import {checkoutKeys,loadAddresses,saveAddress,addressPreferenceKeys,loadDefaultAddress,requestCheckoutQuote,requestCheckoutCouponPreview,reserveCheckout,loadActiveCheckout,orderKeys} from '@overback/api';
 import {addressInputSchema,couponPreviewCodeSchema} from '@overback/validation';
 import {View} from 'react-native';
 import {Icon} from './icons';
@@ -31,8 +31,10 @@ export function CheckoutQuote({regionId,currency,lines}:{regionId:string;currenc
  const areas=addressesQuery.data?.areas??[],addresses=addressesQuery.data?.addresses??[];
  const [coupon,setCoupon]=useState(''),[couponOpen,setCouponOpen]=useState(false);
  const eligibleAddresses=addresses.filter(a=>areas.some(x=>x.id===a.area_id));
- const soleAddress=eligibleAddresses.length===1?eligibleAddresses[0]?.id:undefined;
- useEffect(()=>{if(soleAddress&&!addressId&&!adding&&!addressesQuery.isFetching)setAddressId(soleAddress)},[soleAddress,addressId,adding,addressesQuery.isFetching]);
+ const preferred=useQuery({queryKey:addressPreferenceKeys.own(user??'',regionId),enabled:!!user&&process.env.EXPO_PUBLIC_OVERBACK_ADDRESS_DEFAULT_ENABLED==='true',queryFn:({signal})=>{assertUser();return loadDefaultAddress(getAuthClient(),user!,regionId,signal)},gcTime:0,staleTime:0});
+ const defaultAddress=eligibleAddresses.find(a=>a.id===preferred.data)?.id;
+ const soleAddress=defaultAddress??(eligibleAddresses.length===1?eligibleAddresses[0]?.id:undefined);
+ useEffect(()=>{if(!adding&&!addressesQuery.isFetching&&(!addressId||!eligibleAddresses.some(a=>a.id===addressId))){if(soleAddress)setAddressId(soleAddress);else if(addressId)setAddressId('')}},[soleAddress,addressId,adding,addressesQuery.isFetching]);
 
  const code=couponPreviewEnabled?coupon.trim().toUpperCase():'';
  const validCode=!code||couponPreviewCodeSchema.safeParse(code).success;
