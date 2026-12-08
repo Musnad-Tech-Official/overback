@@ -37,8 +37,8 @@ export function TransferDetails({userId,orderId}:{userId:string;orderId:string})
  {!present&&proof.isSuccess&&deadline<=Date.now()&&<Notice>انتهت مهلة رفع الإيصال. تواصل مع الإدارة إذا كنت قد حولت المبلغ.</Notice>}
  {present&&<Notice>تم رفع الصورة. أدخل مرجع التحويل وأرسل الإيصال للمراجعة.</Notice>}
  <Field label="مرجع التحويل (مطلوب)" value={reference} onChangeText={setReference} maxLength={120} editable={!submit.isPending&&!uploading}/>
- <Button label="إرسال الإيصال للمراجعة" disabled={!reference.trim()||uploading||!present} busy={submit.isPending} onPress={()=>{if(submitting.current||submit.isPending||!present||!reference.trim())return;submitting.current=true;submit.mutate()}}/>
+ <Button label="إرسال الإيصال للمراجعة" icon="check" disabled={!reference.trim()||uploading||!present} busy={submit.isPending} onPress={()=>{if(submitting.current||submit.isPending||!present||!reference.trim())return;submitting.current=true;submit.mutate()}}/>
  {submit.isError&&<Notice>تعذر تقديم الإيصال. تحقق من رفع الصورة ومرجع التحويل. إذا رُفعت الصورة سابقاً فلا يلزم رفعها مجدداً.</Notice>}</>:<Notice>إرسال الإيصال غير مفعّل على هذه النسخة.</Notice>}
  </>}{t.status==='submitted'&&<Notice>تم إرسال الإيصال بنجاح. سيُراجع فريق المدفوعات التحويل قبل تأكيد الطلب.</Notice>}{t.customer_reference&&<Notice>{'مرجع التحويل: '+t.customer_reference}</Notice>}{t.review_note&&<Notice>{t.review_note}</Notice>}
- <Button label="تحديث حالة التحويل" variant="secondary" disabled={submit.isPending||uploading} onPress={()=>{void q.refetch();if(allowed&&t.status==='awaiting_proof')void proof.refetch()}}/></Surface>;
+ <Button label="تحديث حالة التحويل" variant="ghost" disabled={submit.isPending||uploading} onPress={()=>{void q.refetch();if(allowed&&t.status==='awaiting_proof')void proof.refetch()}}/></Surface>;
 }

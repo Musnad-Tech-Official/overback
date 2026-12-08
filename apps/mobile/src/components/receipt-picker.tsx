@@ -29,7 +29,7 @@ export function ReceiptPicker({disabled,onBusy,onFile}:{disabled:boolean;onBusy:
   catch{setError('تعذر رفع الصورة. حاول مجدداً أو تحقق من الإيصال السابق.')}
   finally{inFlight.current=false;setBusy(false);onBusy(false)}
  };
- return <><Button label={selected?'اختيار لقطة شاشة أخرى':'اختيار لقطة شاشة الإيصال'} variant="secondary" disabled={disabled||busy} onPress={()=>void choose()}/>
- {selected&&<><Notice>تأكد من وضوح المبلغ والمرجع وتاريخ التحويل. لم تُرفع الصورة بعد.</Notice><Image key={selected.uri} source={{uri:selected.uri}} accessibilityLabel="معاينة لقطة شاشة الإيصال" resizeMode="contain" style={{width:'100%',height:320,borderRadius:12}} onLoad={()=>setReady(true)} onError={()=>{setReady(false);setSelected(null);setError('تعذر قراءة الصورة.')}}/><Button label="رفع هذه الصورة" disabled={disabled||!ready} busy={busy} onPress={()=>void upload()}/><Button label="إزالة الصورة المختارة" variant="secondary" disabled={disabled||busy} onPress={()=>{setSelected(null);setReady(false);setError('')}}/></>}
+ return <><Button label={selected?'اختيار لقطة شاشة أخرى':'اختيار لقطة شاشة الإيصال'} icon="upload" variant="secondary" disabled={disabled||busy} onPress={()=>void choose()}/>
+ {selected&&<><Notice>تأكد من وضوح المبلغ والمرجع وتاريخ التحويل. لم تُرفع الصورة بعد.</Notice><Image key={selected.uri} source={{uri:selected.uri}} accessibilityLabel="معاينة لقطة شاشة الإيصال" resizeMode="contain" style={{width:'100%',height:320,borderRadius:12}} onLoad={()=>setReady(true)} onError={()=>{setReady(false);setSelected(null);setError('تعذر قراءة الصورة.')}}/><Button label="رفع هذه الصورة" icon="upload" disabled={disabled||!ready} busy={busy} onPress={()=>void upload()}/><Button label="إزالة الصورة المختارة" icon="trash" variant="ghost" disabled={disabled||busy} onPress={()=>{setSelected(null);setReady(false);setError('')}}/></>}
  {!!error&&<Notice>{error}</Notice>}</>
 }

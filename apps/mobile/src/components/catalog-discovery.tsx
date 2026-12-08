@@ -2,6 +2,7 @@ import {Image,Pressable,ScrollView,View,useWindowDimensions} from 'react-native'
 import {AppText} from '../theme/typography';
 import {useTheme} from '../theme/theme-provider';
 import {Icon} from './icons';
+import {MotionPressable} from './motion';
 import {theme} from '@overback/theme';
 type Category={id:string;name_ar:string;image_url?:string|null};
 type Tile={category_id:string;image_url?:string|null};
@@ -21,5 +22,5 @@ export function RegionChooser({regions,onSelect}:{regions:Category[];onSelect:(i
 }
 export function AccountLink({title,subtitle,icon,onPress}:{title:string;subtitle?:string;icon:Parameters<typeof Icon>[0]['name'];onPress:()=>void}){
  const {colors}=useTheme();
- return <Pressable accessibilityRole="button" onPress={onPress} style={({pressed})=>({flexDirection:'row-reverse',alignItems:'center',gap:8,minHeight:48,opacity:pressed?.7:1,paddingVertical:4})}><View style={{width:36,height:36,borderRadius:10,backgroundColor:colors.background,alignItems:'center',justifyContent:'center'}}><Icon name={icon} color={colors.link} size={20}/></View><View style={{flex:1}}><AppText style={{color:colors.text,textAlign:'right',fontWeight:'700',fontSize:14}}>{title}</AppText>{!!subtitle&&<AppText style={{color:colors.muted,textAlign:'right',fontSize:12}}>{subtitle}</AppText>}</View><Icon name="chevron" size={18} color={colors.muted}/></Pressable>;
+ return <MotionPressable accessibilityRole="button" accessibilityLabel={title+(subtitle?'، '+subtitle:'')} onPress={onPress} style={{flexDirection:'row-reverse',alignItems:'center',gap:12,minHeight:52,paddingHorizontal:4,paddingVertical:6,borderBottomWidth:1,borderColor:colors.border}}><Icon name={icon} color={colors.text} size={21}/><View style={{flex:1,minWidth:0}}><AppText style={{color:colors.text,textAlign:'right',fontSize:14}}>{title}</AppText>{!!subtitle&&<AppText style={{color:colors.muted,textAlign:'right',fontSize:12}}>{subtitle}</AppText>}</View><Icon name="chevron" size={18} color={colors.muted}/></MotionPressable>;
 }

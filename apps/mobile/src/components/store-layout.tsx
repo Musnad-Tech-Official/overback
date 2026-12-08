@@ -6,6 +6,7 @@ import {useTheme} from '../theme/theme-provider';
 import {AppText} from '../theme/typography';
 import {Brand,BrandMark} from './brand';
 import {Icon,type IconName} from './icons';
+import {MotionPressable} from './motion';
 export function StoreLayout({children,footer,header,scrollRef,onScrollPosition}:{children:ReactNode;footer?:ReactNode;header?:ReactNode;scrollRef?:Ref<ComponentRef<typeof ScrollView>>;onScrollPosition?:(y:number)=>void}){
  const {colors}=useTheme();
  return <SafeAreaView style={{flex:1,backgroundColor:colors.background}}>
@@ -15,7 +16,7 @@ export function StoreLayout({children,footer,header,scrollRef,onScrollPosition}:
  </SafeAreaView>;
 }
 export function IconAction({icon,label,onPress}:{icon:IconName;label:string;onPress:()=>void}){
- const {colors}=useTheme();return <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={({pressed})=>[styles.action,{borderColor:colors.border,backgroundColor:colors.surface,opacity:pressed?.7:1}]}><Icon name={icon} color={colors.text}/></Pressable>;
+ const {colors}=useTheme();return <MotionPressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.action}><Icon name={icon} color={colors.text} size={22}/></MotionPressable>;
 }
 export function StoreHeader({onAccount,extra}:{onAccount:()=>void;extra?:ReactNode}){
  const {width}=useWindowDimensions();
@@ -34,7 +35,7 @@ export function Surface({children}:{children:ReactNode}){
 export function ProductGrid({children}:{children:ReactNode[]}){
  const {width}=useWindowDimensions();
  const [measured,setMeasured]=useState<number|null>(null);
- const grid=productGridLayout(measured??Math.max(0,width-24));
+ const grid=productGridLayout(measured??Math.max(0,width-32));
  return <View onLayout={event=>setMeasured(event.nativeEvent.layout.width)} style={{width:'100%',flexDirection:'row-reverse',flexWrap:'wrap',gap:grid.gap}}>{Children.toArray(children).map((child,i)=><View key={isValidElement(child)?child.key??i:i} style={{width:grid.itemWidth,maxWidth:'100%',minWidth:0}}>{child}</View>)}</View>;
 }
-const styles=StyleSheet.create({scroll:{flexGrow:1,paddingHorizontal:12,paddingTop:10,paddingBottom:16},content:{width:'100%',maxWidth:1160,alignSelf:'center',gap:12},header:{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',gap:8,paddingVertical:12},action:{width:44,height:44,borderRadius:12,alignItems:'center',justifyContent:'center'},hero:{backgroundColor:theme.brand.primary,borderRadius:24,overflow:'hidden',justifyContent:'center'}});
+const styles=StyleSheet.create({scroll:{flexGrow:1,paddingHorizontal:16,paddingTop:12,paddingBottom:20},content:{width:'100%',maxWidth:1160,alignSelf:'center',gap:16},header:{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',gap:8,paddingVertical:12},action:{width:44,height:44,borderRadius:12,alignItems:'center',justifyContent:'center'},hero:{backgroundColor:theme.brand.primary,borderRadius:24,overflow:'hidden',justifyContent:'center'}});
