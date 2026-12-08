@@ -558,3 +558,13 @@ export async function placeLiveCouponOrder(client:SupabaseClient,userId:string,h
  const {data,error}=await client.rpc('overback_place_live_coupon_order',{p_user:idSchema.parse(userId),p_hold:idSchema.parse(holdId),p_destination:destination===null?null:idSchema.parse(destination),p_expected_net:quoteSchema.parse(expected)});
  if(error)throw error;return idSchema.parse(data);
 }
+
+import {customerReferralSchema,referralCodeSchema,referralSummarySchema} from '@overback/validation';
+export async function ownReferral(client:SupabaseClient,userId:string,action:'state'|'create'|'claim',code?:string,signal?:AbortSignal){
+ let q=client.rpc('overback_customer_referral',{p_actor:idSchema.parse(userId),p_action:action,p_code:action==='claim'?referralCodeSchema.parse(code):null});
+ if(signal)q=q.abortSignal(signal);
+ const {data,error}=await q;if(error)throw error;return customerReferralSchema.parse(data);
+}
+export async function loadReferralSummary(client:SupabaseClient){
+ const {data,error}=await client.rpc('overback_referral_summary');if(error)throw error;return referralSummarySchema.parse(data);
+}
