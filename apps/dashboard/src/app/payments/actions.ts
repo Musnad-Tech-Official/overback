@@ -8,6 +8,7 @@ async function authorized(){if(!hasAuthConfig())redirect('/');const client=await
 export async function saveDestination(form:FormData){
  const client=await authorized(),id=String(form.get('id')??''),active=form.get('active');
  if(active!=='true'&&active!=='false')redirect('/payments?result=invalid');
+ if(!id&&active!=='false')redirect('/payments?new=1&result=requires-account');
  const instructions=String(form.get('instructions')??'').trim();if(instructions.length>500)redirect('/payments?result=invalid');
  const logoEnabled=process.env.OVERBACK_PAYMENT_LOGOS_ENABLED==='true';
  const logo=String(form.get('logo_path')??'').trim();
