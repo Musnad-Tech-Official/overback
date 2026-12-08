@@ -149,6 +149,34 @@ do $$declare result jsonb;begin
  begin perform public.overback_review_moderation_page('pending',0);raise exception 'anonymous moderation access';exception when insufficient_privilege then null;end;
 end$$;
 reset role;
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000010","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000011"}',true);
+do $review_test$ declare a uuid:=auth.uid();r uuid:=current_setting('qa.review_id')::uuid;p uuid:=current_setting('qa.review_product')::uuid;o uuid:=current_setting('qa.online_good')::uuid;v uuid;op uuid:=gen_random_uuid();begin
+ select (x->>'revision')::uuid into strict v from jsonb_array_elements(public.overback_my_review_options_v2(a,o)) x where x->>'review_id'=r::text;
+ perform set_config('qa.review_old_revision',v::text,true);
+ if public.overback_change_own_review(a,r,v,op,'edit',5,'QA revised review')<>op then raise exception 'edit failed';end if;
+ if public.overback_change_own_review(a,r,v,op,'edit',5,'QA revised review')<>op then raise exception 'edit replay failed';end if;
+ if public.overback_product_review_summary(p)->>'count'<>'0' then raise exception 'unmoderated edited review public';end if;
+ begin perform public.overback_change_own_review(a,r,v,gen_random_uuid(),'withdraw',null,null);raise exception 'stale write accepted';exception when invalid_parameter_value then null;end;
+ perform set_config('qa.review_new_revision',op::text,true);
+end $review_test$;
+select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
+do $review_test$ declare r uuid:=current_setting('qa.review_id')::uuid;begin
+ begin perform public.overback_moderate_product_review(r,'approved','QA legacy stale');raise exception 'legacy approval accepted';exception when invalid_parameter_value then null;end;
+ begin perform public.overback_moderate_product_review_v2(r,current_setting('qa.review_old_revision')::uuid,'approved','QA stale');raise exception 'stale approval accepted';exception when invalid_parameter_value then null;end;
+ if public.overback_moderate_product_review_v2(r,current_setting('qa.review_new_revision')::uuid,'approved','QA new version')<>'approved' then raise exception 'new approval failed';end if;
+end $review_test$;
+select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000010","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000011"}',true);
+do $review_test$ declare op uuid:=gen_random_uuid();r uuid:=current_setting('qa.review_id')::uuid;begin
+ perform public.overback_change_own_review(auth.uid(),r,current_setting('qa.review_new_revision')::uuid,op,'withdraw',null,null);
+ if public.overback_product_review_summary(current_setting('qa.review_product')::uuid)->>'count'<>'0' then raise exception 'withdrawal still public';end if;
+ if not exists(select 1 from jsonb_array_elements(public.overback_my_review_options_v2(auth.uid(),current_setting('qa.online_good')::uuid)) x where x->>'review_id'=r::text and x->>'withdrawn'='true') then raise exception 'withdrawal missing';end if;
+end $review_test$;
+select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000020","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000021"}',true);
+do $review_test$ begin
+ begin perform public.overback_change_own_review(auth.uid(),current_setting('qa.review_id')::uuid,gen_random_uuid(),gen_random_uuid(),'withdraw',null,null);raise exception 'foreign review changed';exception when insufficient_privilege then null;end;
+end $review_test$;
+reset role;
 rollback to savepoint qa_online_lifecycle;
 release savepoint qa_online_lifecycle;
 \echo 'Online customer lifecycle verified in isolated savepoint'
