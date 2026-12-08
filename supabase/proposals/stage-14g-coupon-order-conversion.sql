@@ -140,7 +140,7 @@ begin
  update overback_private.checkout_holds set converted_at=clock_timestamp() where id=h.id;
  if p_destination is not null then
   insert into public.order_transfers(order_id,destination_id,destination_snapshot,currency_code,expected_amount,proof_due_at)
-  values(order_key,destination.id,jsonb_build_object('kind',destination.kind,'provider',destination.provider,'beneficiary',destination.beneficiary,'account_number',destination.account_number,'instructions',destination.instructions,'currency_code',destination.currency_code),h.quote->>'currency',(net_quote->>'total_display')::numeric,clock_timestamp()+interval '24 hours');
+  values(order_key,destination.id,jsonb_build_object('kind',destination.kind,'provider',destination.provider,'beneficiary',destination.beneficiary,'account_number',destination.account_number,'instructions',destination.instructions,'currency_code',destination.currency_code,'logo_path',destination.logo_path),h.quote->>'currency',(net_quote->>'total_display')::numeric,clock_timestamp()+interval '24 hours');
  end if;
  insert into overback_private.order_events(order_id,actor_id,previous_status,new_status,reason) values(order_key,actor,null,'pending_confirmation',case when p_destination is null then 'customer_coupon_cod_order' else 'customer_coupon_transfer_order' end);
  return order_key;

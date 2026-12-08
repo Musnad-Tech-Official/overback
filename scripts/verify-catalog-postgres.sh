@@ -191,6 +191,8 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/proposals/stage-14f-coupon-hold-contract.sql \
  -f supabase/proposals/stage-14g-coupon-order-conversion.sql \
  -f supabase/tests/stage-14g-coupon-order-conversion-rollback.sql \
+ -f supabase/proposals/stage-14h-live-coupon-contract.sql \
+ -f supabase/tests/stage-14h-coupon-transfer-lifecycle-rollback.sql \
  -f supabase/migrations/20261207221835_stage_06i_supplier_returns.sql \
  -f supabase/tests/stage-06i-supplier-returns-rollback.sql \
  -f supabase/migrations/20261207221838_stage_11g_supplier_settlements.sql \
