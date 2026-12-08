@@ -66,6 +66,14 @@ try{
   await page.goto(base+'/browse?q=phone');await visible(page,'نتائج البحث');assert.equal(await page.getByLabel('البحث',{exact:true}).inputValue(),'phone');await noOverflow(page);
   await page.goto(base+'/product?id=invalid');await visible(page,'رابط المنتج غير صالح');
   await page.goto(base+'/my-shop');await visible(page,'حسابي وطلباتي');await noOverflow(page);
+  // Screenshot-driven mobile UX: choose appearance without leaving account, with a compact RTL sheet.
+  const appearance=page.getByRole('button',{name:/مظهر التطبيق/});await appearance.click();
+  await page.getByRole('button',{name:'داكن',exact:true}).waitFor();await noOverflow(page);
+  await page.screenshot({path:join(artifacts,'account-appearance-sheet.png')});
+  await button(page,'داكن');await page.getByRole('button',{name:/مظهر التطبيق/}).waitFor();assert.equal(new URL(page.url()).pathname,'/my-shop');
+  await noOverflow(page);await page.screenshot({path:join(artifacts,'account-dark.png')});
+  await page.getByRole('button',{name:/مظهر التطبيق/}).click();await button(page,'فاتح');await noOverflow(page);
+  await page.getByRole('button',{name:/مظهر التطبيق/}).click();await button(page,'النظام');await noOverflow(page);
   await page.goto(base+'/login?next=cart');await visible(page,'مرحباً بعودتك');await button(page,'متابعة التسوق كضيف');await page.waitForURL('**/cart');await visible(page,'سلتك فارغة');
   await page.goto(base+'/onboarding-preview');await visible(page,titles[0]);await button(page,'إغلاق المعاينة');
   await visible(page,'معرض المكونات');assert.equal(await completed(page),true);
