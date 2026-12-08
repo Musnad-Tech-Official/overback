@@ -45,6 +45,7 @@ args+=(
  -c 'reset role; set constraints all immediate'
  -f supabase/tests/stage-14g-coupon-order-conversion-rollback.sql
  -f supabase/tests/stage-14h-coupon-transfer-lifecycle-rollback.sql
+ -f supabase/tests/stage-14h-free-delivery-lifecycle-rollback.sql
  # Verify legacy online transfer and return behavior after both upgrades.
  -f supabase/tests/stage-11f-online-transfer-lifecycle.sql
  -c 'reset role; set constraints all immediate'
