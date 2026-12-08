@@ -33,6 +33,8 @@ args+=(
  -f supabase/proposals/stage-12e4-manual-transfer.sql
  -f supabase/proposals/stage-12e6-manual-transfer-options.sql
  -f supabase/tests/stage-12e4-manual-transfer-rollback.sql
+ # Establish return policies through the authorized RPC and exercise manual delivery/refund.
+ -f supabase/tests/stage-13a-delivered-returns-rollback.sql
  # Same verified second customer as the stage-13b fixture, without its unrelated orders.
  -f supabase/tests/hosted-commerce-upgrade-other-customer.sql
  -c 'reset role; set constraints all immediate'
@@ -44,6 +46,9 @@ args+=(
  -f supabase/tests/stage-14h-coupon-transfer-lifecycle-rollback.sql
  # Verify legacy online transfer and return behavior after both upgrades.
  -f supabase/tests/stage-11f-online-transfer-lifecycle.sql
+ -c 'reset role; set constraints all immediate'
+ -f supabase/proposals/stage-14i-referral-attribution.sql
+ -f supabase/tests/stage-14i-referral-attribution-rollback.sql
  -c 'reset role; set constraints all immediate'
  -c rollback)
 psql "${args[@]}"
