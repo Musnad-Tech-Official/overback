@@ -139,9 +139,14 @@ try{
   const search=page.getByLabel('البحث',{exact:true});await search.waitFor();assert.ok((await search.boundingBox()).height>=44,'Search touch height');await noOverflow(page);
   await page.goto(base+'/');await visible(page,'أقسام التسوق');assert.equal(await completed(page),true);
   await page.getByRole('tab',{name:'السلة',exact:true}).click();await page.waitForURL('**/cart');await visible(page,'سلتك فارغة');await noOverflow(page);
-  await page.getByRole('tab',{name:'المفضلة',exact:true}).click();await page.waitForURL('**/favorites');await noOverflow(page);
+  await page.getByRole('tab',{name:'المفضلة',exact:true}).click();await page.waitForURL('**/favorites');await noOverflow(page);assert.equal(await page.getByRole('tablist').count(),1,'single persistent tab bar');
   await page.goto(base+'/browse?q=phone');await visible(page,'نتائج البحث');assert.equal(await page.getByLabel('البحث',{exact:true}).inputValue(),'phone');await noOverflow(page);
-  await page.goto(base+'/product?id=invalid');await visible(page,'رابط المنتج غير صالح');
+  await page.getByRole('tab',{name:'الأقسام',exact:true}).click();await page.waitForURL('**/browse');
+  await page.getByLabel('البحث',{exact:true}).fill('بحث تجريبي');
+  await page.getByRole('tab',{name:'المفضلة',exact:true}).click();await page.waitForURL('**/favorites');
+  await page.getByRole('tab',{name:'الأقسام',exact:true}).click();await page.waitForURL('**/browse');
+  assert.equal(await page.getByLabel('البحث',{exact:true}).inputValue(),'بحث تجريبي','tab retains local search input');
+  await page.goto(base+'/product?id=invalid');await visible(page,'رابط المنتج غير صالح');assert.equal(await page.getByRole('tablist').count(),0,'standalone product has no shop tabs');
   await page.goto(base+'/my-shop');await visible(page,'حسابي وطلباتي');await noOverflow(page);
   // Screenshot-driven mobile UX: choose appearance without leaving account, with a compact RTL sheet.
   const appearance=page.getByRole('button',{name:/مظهر التطبيق/});await appearance.click();
@@ -172,7 +177,7 @@ try{
    await page.goto(base+'/favorites');const grid=page.getByTestId('product-grid');
    await sameRow(grid.getByRole('button',{name:/^منتج الاختبار 1/}).first(),grid.getByRole('button',{name:/^منتج الاختبار 2/}).first(),'favorites '+width);await noOverflow(page);
    await page.screenshot({path:join(artifacts,'favorites-'+width+'.png')});
-   await page.goto(base+'/checkout');await visible(page,'عنوان التوصيل');await page.getByRole('radio',{name:/مستلم الاختبار/}).waitFor();await noOverflow(page);
+   await page.goto(base+'/checkout');await visible(page,'عنوان التوصيل');await page.getByRole('radio',{name:/مستلم الاختبار/}).waitFor();assert.equal(await page.getByRole('tablist').count(),0,'checkout has no shop tabs');await noOverflow(page);
    await page.screenshot({path:join(artifacts,'checkout-'+width+'.png')});
   },true);
  }

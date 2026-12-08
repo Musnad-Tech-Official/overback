@@ -22,9 +22,8 @@ function AppNavigator(){
  const policy=routePolicy(hydrated,completed,ready,!!session);
  useEffect(()=>{if(Platform.OS==='web'||!hydrated)return;const frame=requestAnimationFrame(()=>{void SplashScreen.hideAsync().catch(()=>{});});return ()=>cancelAnimationFrame(frame);},[hydrated]);
  return <View style={{flex:1}}><StatusBar style={mode==='dark'?'light':'dark'}/><Stack screenOptions={{headerShown:false,contentStyle:{backgroundColor:colors.background}}}>
- <Stack.Screen name="index"/>
  <Stack.Protected guard={policy.shop} redirectTo="/onboarding">
- <Stack.Screen name="browse"/><Stack.Screen name="favorites"/><Stack.Screen name="cart"/><Stack.Screen name="my-shop"/><Stack.Screen name="product"/>
+ <Stack.Screen name="(shop)"/><Stack.Screen name="product"/>
  <Stack.Protected guard={policy.guest} redirectTo="/account"><Stack.Screen name="login"/><Stack.Screen name="account-access"/></Stack.Protected>
  <Stack.Protected guard={policy.account} redirectTo="/login"><Stack.Screen name="account"/><Stack.Screen name="checkout"/><Stack.Screen name="checkout-result"/></Stack.Protected>
  </Stack.Protected>

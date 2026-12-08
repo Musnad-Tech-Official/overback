@@ -7,9 +7,9 @@ import {AppText} from '../theme/typography';
 import {Brand,BrandMark} from './brand';
 import {Icon,type IconName} from './icons';
 import {MotionPressable} from './motion';
-export function StoreLayout({children,footer,header,scrollRef,onScrollPosition}:{children:ReactNode;footer?:ReactNode;header?:ReactNode;scrollRef?:Ref<ComponentRef<typeof ScrollView>>;onScrollPosition?:(y:number)=>void}){
+export function StoreLayout({children,footer,header,scrollRef,onScrollPosition,tabbed=false}:{children:ReactNode;footer?:ReactNode;header?:ReactNode;scrollRef?:Ref<ComponentRef<typeof ScrollView>>;onScrollPosition?:(y:number)=>void;tabbed?:boolean}){
  const {colors}=useTheme();
- return <SafeAreaView style={{flex:1,backgroundColor:colors.background}}>
+ return <SafeAreaView edges={tabbed?['top','left','right']:['top','bottom','left','right']} style={{flex:1,backgroundColor:colors.background}}>
  {header&&<View style={{width:'100%',maxWidth:1160,alignSelf:'center'}}>{header}</View>}
  <ScrollView ref={scrollRef} onScroll={onScrollPosition?e=>onScrollPosition(e.nativeEvent.contentOffset.y):undefined} scrollEventThrottle={32} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}><View style={styles.content}>{children}</View></ScrollView>
  {footer&&<View style={{backgroundColor:colors.surface}}><View style={{width:'100%',maxWidth:1160,alignSelf:'center'}}>{footer}</View></View>}

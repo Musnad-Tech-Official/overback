@@ -7,7 +7,7 @@ import {shopId,browseParams,browseHref,priceBound,attributeBound,accountParam,sh
 import {createPublicClient} from '../lib/supabase';
 import {currencyLabels,stockLabel,formatCatalogPrice,normalizeCatalogSearch,type Offer} from '../lib/catalog';
 import {hydrateCatalog,useCatalogState,type Currency} from '../state/catalog-state';
-import {hydrateCart,useCartState} from '../state/cart-state';
+import {hydrateCart} from '../state/cart-state';
 import {CartView} from './cart-view';
 import {useAuthStore} from '../state/app-state';
 import {useTheme} from '../theme/theme-provider';
@@ -15,7 +15,7 @@ import {AppText} from '../theme/typography';
 import {BrandMark} from './brand';
 import {Icon} from './icons';
 import {StoreLayout,SectionHeading,Surface,ProductGrid,HeroBanner} from './store-layout';
-import {BottomNavigation,SearchField,ProductCard,EmptyState,type StoreTab} from './storefront';
+import {SearchField,ProductCard,EmptyState,type StoreTab} from './storefront';
 import {ChoiceCard} from './commerce-primitives';
 import {Chip,ThemePicker,Skeleton} from './design-primitives';
 import {Button,Notice,Field} from './ui';
@@ -34,7 +34,6 @@ export function CatalogStore({tab='home'}:{tab?:StoreTab}){
  const router=useRouter(),{colors,preference}=useTheme(),session=useAuthStore(s=>s.session);
  const toast=useToast();
  const preferences=useCatalogState();
- const cart=useCartState();
  const {regionId,currency,favorites,hydrated,setRegion,setCurrency,toggleFavorite}=preferences;
  const params=useLocalSearchParams();
  const browseRoute=browseParams(tab==='categories'?params:{}),{category,query,sort,inStock,allProducts,min,max,color,size,capacity,material}=browseRoute;
@@ -45,7 +44,7 @@ export function CatalogStore({tab='home'}:{tab?:StoreTab}){
  useEffect(()=>setSearch(query),[query]);
  const target=shopId(params.target)??undefined;
  const setAccountPage=(section:AccountPage,targetId?:string)=>router.push({pathname:'/my-shop',params:section==='menu'?{}:{section,...(targetId?{target:targetId}:{})}});
- const updateBrowse=(changes:Partial<typeof browseRoute>)=>router.push(browseHref({...browseRoute,...changes}));
+ const updateBrowse=(changes:Partial<typeof browseRoute>)=>router.replace(browseHref({...browseRoute,...changes}));
  const setSort=(sort:BrowseSort)=>updateBrowse({sort});
  const [sortOpen,setSortOpen]=useState(false),[draftSort,setDraftSort]=useState<'new'|'low'|'high'>('new');
  const attributesEnabled=process.env.EXPO_PUBLIC_OVERBACK_VARIANT_ATTRIBUTES_ENABLED==='true';
@@ -92,7 +91,7 @@ export function CatalogStore({tab='home'}:{tab?:StoreTab}){
  const productResults=<>{!!visibleOffers.length&&<ProductGrid testID="product-grid">{visibleOffers.map(renderProduct)}</ProductGrid>}{loading&&(!visibleOffers.length?<ProductGrid>{Array.from({length:4},(_,i)=><View key={i} style={{backgroundColor:colors.surface,borderRadius:14,padding:8,gap:8}}><Skeleton style={{aspectRatio:1.12,height:undefined,width:'100%'}}/><Skeleton style={{width:'86%'}}/><Skeleton style={{width:'58%'}}/></View>)}</ProductGrid>:<ActivityIndicator color={colors.link}/>)}
  {error?<EmptyState title="تعذر تحميل المنتجات" description="تحقق من الاتصال وأعد المحاولة." action={{label:'إعادة المحاولة',onPress:refresh}}/>:!loading&&!visibleOffers.length?<EmptyState title={tab==='favorites'?'مفضلتك فارغة':'لا توجد منتجات مطابقة'} description={tab==='favorites'?'اضغط على القلب لحفظ ما يعجبك.':'جرّب البحث عن منتج آخر أو تغيير التصنيف.'} icon={tab==='favorites'?'heart':'package'} action={tab==='favorites'?{label:'تصفح المنتجات',onPress:()=>changeTab('home')}:undefined}/>:null}
  {tab!=='home'&&more&&!loading&&<Button label="عرض المزيد" variant="secondary" onPress={()=>void products.fetchNextPage()}/>}</>;
- return <StoreLayout scrollRef={scrollRef} key={tab+':'+(tab==='categories'?(category??'')+':'+query+':'+allProducts+':'+inStock +':'+sort+':'+(min??'')+':'+(max??'')+':'+JSON.stringify([color,size,capacity,material]):tab==='account'?accountPage:'')} header={header} footer={<BottomNavigation active={tab} onChange={changeTab} cartCount={cart.lines.reduce((n,l)=>n+l.quantity,0)}/>}>
+ return <StoreLayout scrollRef={scrollRef} key={tab+':'+(tab==='categories'?(category??'')+':'+query+':'+allProducts+':'+inStock +':'+sort+':'+(min??'')+':'+(max??'')+':'+JSON.stringify([color,size,capacity,material]):tab==='account'?accountPage:'')} header={header} tabbed>
  {tab==='cart'?<CartView client={client} regionId={region?.id??null} regionName={region?.name_ar} currency={currency} chooseRegion={()=>setPicker('region')} continueShopping={()=>changeTab('home')} signedIn={!!session} signIn={()=>router.push({pathname:'/login',params:{next:'cart'}})} onOpenProduct={openProduct}/>:tab==='account'?<>
  {accountPage==='menu'?<><View style={{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:12,padding:12,gap:8}}><View style={{flexDirection:'row-reverse',alignItems:'center',gap:12}}><View style={{width:44,height:44,borderRadius:12,backgroundColor:theme.brand.accent,alignItems:'center',justifyContent:'center'}}><Icon name="account" size={28} color={theme.brand.ink}/></View><View style={{flex:1,gap:4}}><AppText style={{color:colors.text,fontSize:20,fontWeight:'700',textAlign:'right'}}>{session?'أهلاً بعودتك':'أهلاً بك في أوفر باك'}</AppText><AppText numberOfLines={1} style={{color:colors.muted,fontSize:13,textAlign:'right'}}>{session?'حسابك الشخصي':'سجّل الدخول لإدارة طلباتك وعناوينك.'}</AppText></View></View>{!session&&<Button label="تسجيل الدخول" onPress={()=>router.push('/login')}/>}</View>
  <Surface><SectionHeading title="حسابي وطلباتي"/><AccountLink title="الملف الشخصي" icon="account" onPress={()=>session?setAccountPage('profile'):router.push('/login')}/><AccountLink title="طلباتي" icon="package" onPress={()=>session?setAccountPage('orders'):router.push('/login')}/><AccountLink title="عناوين التوصيل" icon="pin" onPress={()=>session?setAccountPage('addresses'):router.push('/login')}/><AccountLink title="المفضلة" subtitle={favorites.length?favorites.length+' منتج محفوظ':undefined} icon="heart" onPress={()=>changeTab('favorites')}/></Surface>
