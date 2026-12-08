@@ -69,7 +69,7 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/tests/stage-14c-promotion-capacity-trials-rollback.sql \
  -f supabase/migrations/20261207213716_stage_14d_coupon_preview.sql \
  -f supabase/tests/stage-14d-coupon-preview-rollback.sql \
- -f supabase/proposals/promotion-draft-restoration.sql \
+ -f supabase/migrations/20261208184310_qualified_promotion_draft_restoration.sql \
  -f supabase/tests/promotion-draft-restoration-rollback.sql \
  -f supabase/proposals/stage-14e-discounted-order-pricing.sql \
  -f supabase/tests/stage-14e-discounted-order-pricing-rollback.sql \
@@ -91,7 +91,7 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/migrations/20261207205107_stage_09a_payment_logos.sql \
  -f supabase/proposals/customer-receipt-replacements.sql \
  -f supabase/tests/stage-09-manual-transfers-rollback.sql \
- -f supabase/proposals/specialist-staff-roles.sql \
+ -f supabase/migrations/20261208184233_qualified_specialist_staff_roles.sql \
  -f supabase/tests/specialist-staff-roles-rollback.sql \
  -f supabase/migrations/20261206113927_stage_10a_order_preparation.sql \
  -f supabase/tests/stage-10a-order-preparation-rollback.sql \
@@ -109,7 +109,7 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/proposals/stage-11b9-account-lifecycle.sql \
  -f supabase/tests/stage-11b6-opening-posting-rollback.sql \
  -f supabase/tests/stage-11b9-account-lifecycle-rollback.sql \
- -f supabase/proposals/payment-destination-safe-deletion.sql \
+ -f supabase/migrations/20261208184229_qualified_payment_destination_safe_deletion.sql \
  -f supabase/tests/payment-destination-safe-deletion-rollback.sql \
  -f supabase/proposals/stage-11c1-inventory-accounting.sql \
  -f supabase/tests/stage-11c1-inventory-accounting-rollback.sql \
