@@ -16,6 +16,7 @@ let authRequests=0,releaseAuth,authStatus=400,logs='',child,browser;
 let membershipRole='owner';
 let reportFixture=false,reportReads=0,reportUnbalanced=false;
 let inventoryExportFixture=false,inventoryExportReads=0;
+let inventoryLookupFixture=false,inventoryLookupEmpty=false;const inventoryLookupReads=[];
 const fixtureId=n=>'507eb380-0000-4000-8000-'+String(n).padStart(12,'0');
 const deliveredId='a107eb38-0000-4000-8000-000000000001',preparingId='b107eb38-0000-4000-8000-000000000002',variantId=fixtureId(30),addressId=fixtureId(31),regionId=fixtureId(32);
 const qaOrder=(id,status,recipient,phone)=>({id,customer_id:fixtureId(33),status,payment_method:'cash_on_delivery',currency_code:'YER',created_at:'2026-12-07T00:00:00Z',address_snapshot:{address_id:addressId,region_id:regionId,area_id:fixtureId(34),recipient,phone,details:'عنوان الاختبار',area_name:'منطقة الاختبار',region_name:'مدينة الاختبار'},quote:{region_id:regionId,address_id:addressId,currency:'YER',rate_id:null,yer_per_unit:'1',lines:[{variant_id:variantId,quantity:2,unit_yer:'1000',unit_display:'1000'}],products_yer:'2000',delivery_yer:'500',total_yer:'2500',products_display:'2000',delivery_display:'500',total_display:'2500',reserved:false},customer_order_lines:[{variant_id:variantId,product_name:'منتج الاختبار',variant_name:'قياسي',sku:'QA-1',quantity:2}]});
@@ -116,6 +117,13 @@ const auth=createServer(async(req,res)=>{
   if(req.method==='GET'&&url.pathname==='/rest/v1/currencies'){json(res,200,[{code:'YER',name_ar:'ريال يمني'}]);return;}
   if(req.method==='GET'&&url.pathname==='/rest/v1/catalog_products'){catalogRequests++;if(holdCatalog)await catalogGate;json(res,200,lifecycleFixture?[qaProduct]:[]);return;}
   if(lifecycleFixture&&req.method==='PATCH'&&url.pathname==='/rest/v1/catalog_products'){let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);if(url.searchParams.get('id')!=='eq.'+qaProduct.id||url.searchParams.get('active')!=='eq.'+qaProduct.active||Object.keys(body).length!==1||body.active!==!qaProduct.active){json(res,400,{message:'visibility request mismatch'});return;}qaProduct.active=body.active;visibilityChanges++;json(res,200,{id:qaProduct.id});return;}
+  if(inventoryLookupFixture&&req.method==='GET'&&['/rest/v1/inventory_balances','/rest/v1/purchase_receipts','/rest/v1/catalog_variants','/rest/v1/inventory_suppliers'].includes(url.pathname)){
+   const q=url.searchParams;inventoryLookupReads.push({path:url.pathname,id:q.get('id'),limit:q.get('limit'),order:q.get('order')});
+   if(url.pathname.endsWith('inventory_balances')){json(res,200,inventoryLookupEmpty?[]:[{variant_id:variantId,quantity:7,stock_value_yer:'1234',updated_at:'2026-12-08T00:00:00Z'}]);return;}
+   if(url.pathname.endsWith('purchase_receipts')){json(res,200,[{id:fixtureId(130),supplier_id:qaSupplier.id,supplier_reference:'QA-RECEIPT',total_yer:'1234',received_at:'2026-12-08T00:00:00Z'}]);return;}
+   if(url.pathname.endsWith('catalog_variants')){assert.equal(q.get('id'),'in.('+variantId+')');assert.equal(q.get('limit'),null);json(res,200,[{id:variantId,name_ar:'متغير قديم',sku:'QA-HISTORIC',product_id:qaProduct.id,catalog_products:{name_ar:'منتج خارج أول ألف'}}]);return;}
+   assert.equal(q.get('id'),'in.('+qaSupplier.id+')');assert.equal(q.get('limit'),null);json(res,200,[{...qaSupplier,active:false}]);return;
+  }
   if(lifecycleFixture&&req.method==='GET'&&['/rest/v1/inventory_suppliers','/rest/v1/home_banners'].includes(url.pathname)){const row=url.pathname.endsWith('inventory_suppliers')?qaSupplier:qaBanner;const active=url.searchParams.get('active');const term=url.searchParams.get('name_ar');json(res,200,(!active||active==='eq.'+row.active)&&(!term||('name_ar' in row&&row.name_ar.includes(term.replace(/^ilike\./,'').replace(/[%*]/g,''))))?[row]:[]);return;}
   if(lifecycleFixture&&req.method==='PATCH'&&['/rest/v1/inventory_suppliers','/rest/v1/home_banners'].includes(url.pathname)){const supplier=url.pathname.endsWith('inventory_suppliers'),row=supplier?qaSupplier:qaBanner;let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);if(url.searchParams.get('id')!=='eq.'+row.id||url.searchParams.get('active')!=='eq.'+row.active||Object.keys(body).length!==1||body.active!==!row.active){json(res,400,{message:'state request mismatch'});return;}row.active=body.active;if(supplier)supplierChanges++;else bannerChanges++;json(res,200,{id:row.id});return;}
   if(lifecycleFixture&&url.pathname==='/rest/v1/rpc/overback_staff_manage'){json(res,200,{members:[{user_id:qaUser.id,email:qaUser.email,role:'owner',active:true,created_at:qaUser.created_at},qaStaff],audit:[]});return;}
@@ -474,6 +482,20 @@ try{
  assert.equal((await page.request.get(exportBase+'kind=reconciliation&mode=differences&page=0')).status(),403);
  assert.equal(inventoryExportReads,inventoryReadsBefore);
  membershipRole='owner';inventoryExportFixture=false;
+ inventoryLookupFixture=true;
+ await page.setViewportSize({width:390,height:844});
+ await page.goto(base+'/inventory?tab=balances',{waitUntil:'domcontentloaded'});
+ await page.locator('.staff-mobile-records').getByText('منتج خارج أول ألف / متغير قديم · QA-HISTORIC',{exact:true}).waitFor();
+ assert.ok(inventoryLookupReads.some(r=>r.path.endsWith('catalog_variants')&&r.id==='in.('+variantId+')'));
+ await page.goto(base+'/inventory?tab=receipts',{waitUntil:'domcontentloaded'});
+ await page.locator('.staff-mobile-records').getByText(qaSupplier.name_ar,{exact:true}).waitFor();
+ assert.ok(inventoryLookupReads.some(r=>r.path.endsWith('purchase_receipts')&&r.order==='received_at.desc,id.asc'));
+ assert.ok(inventoryLookupReads.some(r=>r.path.endsWith('inventory_suppliers')&&r.id==='in.('+qaSupplier.id+')'));
+ inventoryLookupEmpty=true;const lookupsBefore=inventoryLookupReads.filter(r=>r.path.endsWith('catalog_variants')).length;
+ await page.goto(base+'/inventory?tab=balances&page=1',{waitUntil:'domcontentloaded'});
+ await page.getByText('لا توجد سجلات محفوظة حتى الآن.',{exact:true}).waitFor();
+ assert.equal(inventoryLookupReads.filter(r=>r.path.endsWith('catalog_variants')).length,lookupsBefore);
+ inventoryLookupFixture=false;
  // Core catalog visibility and staff edit use only isolated loopback rows.
  lifecycleFixture=true;
  await page.setViewportSize({width:390,height:844});
