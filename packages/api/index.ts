@@ -586,3 +586,13 @@ export async function linkExchange(client:SupabaseClient,returnId:string,replace
  const {data,error}=await client.rpc('overback_link_exchange',{p_return:idSchema.parse(returnId),p_replacement:idSchema.parse(replacement)});
  if(error||data!==true)throw Error('exchange linkage not confirmed');
 }
+
+import {storePageSlugSchema,storePageTitleSchema,storePageBodySchema,publishedStorePageSchema,draftStorePageSchema} from '@overback/validation';
+export async function loadPublishedStorePages(client:SupabaseClient,signal:AbortSignal){
+ const {data,error}=await client.from('store_information_pages').select('slug,revision_id,title,body,published_at').order('slug').limit(5).abortSignal(signal);
+ if(error)throw error;return publishedStorePageSchema.array().max(5).parse(data);
+}
+export async function manageStorePages(client:SupabaseClient,actor:string,input:{action:'list'|'save'|'publish'|'unpublish';slug?:string;draft?:string|null;published?:string|null;title?:string;body?:string}){
+ const {data,error}=await client.rpc('overback_manage_store_information',{p_actor:idSchema.parse(actor),p_action:input.action,p_slug:input.slug?storePageSlugSchema.parse(input.slug):null,p_draft:input.draft?idSchema.parse(input.draft):null,p_public:input.published?idSchema.parse(input.published):null,p_title:input.action==='save'?storePageTitleSchema.parse(input.title):null,p_body:input.action==='save'?storePageBodySchema.parse(input.body):null});
+ if(error)throw error;return draftStorePageSchema.array().max(5).parse(data);
+}
