@@ -502,3 +502,15 @@ export async function loadPeriodFinanceReport(client:SupabaseClient,from:string,
  const {data,error}=await client.rpc('overback_period_finance_report',{p_from:reportDateSchema.parse(from),p_to:reportDateSchema.parse(to)});if(error)throw error;
  const result=periodFinanceReportSchema.parse(data);if(result.from!==from||result.to!==to)throw Error('finance period mismatch');return result;
 }
+
+import {shoppingStateSchema,shoppingWriteSchema,shoppingWriteResultSchema} from '@overback/validation';
+export const shoppingKeys={own:(userId:string)=>['shopping-state',userId] as const};
+export async function loadShoppingState(client:SupabaseClient,signal:AbortSignal){
+ const {data,error}=await client.rpc('overback_shopping_state').abortSignal(signal);
+ if(error)throw error;return shoppingStateSchema.parse(data);
+}
+export async function saveShoppingState(client:SupabaseClient,input:unknown){
+ const p=shoppingWriteSchema.parse(input);
+ const {data,error}=await client.rpc('overback_save_shopping_state',{p_expected:p.expected,p_operation:p.operation,p_cart:p.cart,p_favorites:p.favorites});
+ if(error)throw error;return shoppingWriteResultSchema.parse(data);
+}

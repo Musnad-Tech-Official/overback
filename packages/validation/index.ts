@@ -308,3 +308,10 @@ export const reportDateSchema=z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const orderOperationsReportSchema=z.strictObject({from:reportDateSchema,to:reportDateSchema,rows:z.strictObject({currency_code:currencySchema,status:codOrderStatusSchema,payment_method:z.enum(['cash_on_delivery','manual_transfer']),order_count:z.string().regex(/^\d+$/),gross_order_value:z.string().regex(/^\d+(?:\.\d{1,2})?$/)}).array().max(54)});
 
 export const periodFinanceReportSchema=z.strictObject({from:reportDateSchema,to:reportDateSchema,currency:z.literal('YER'),journal_count:z.string().regex(/^\d{1,20}$/),balanced:z.boolean(),accounts:ledgerAccountSchema.array().min(1).max(10000)}).refine(v=>new Set(v.accounts.map(a=>a.code)).size===v.accounts.length&&v.balanced===(v.accounts.reduce((s,a)=>s+ledgerMicros(a.balance_yer),BigInt(0))===BigInt(0)));
+
+const shoppingIdSchema=idSchema.transform(v=>v.toLowerCase());
+export const shoppingCartSchema=z.array(z.strictObject({variantId:shoppingIdSchema,quantity:z.number().int().min(1).max(99)})).max(30).refine(rows=>new Set(rows.map(r=>r.variantId)).size===rows.length);
+export const shoppingFavoritesSchema=z.array(shoppingIdSchema).max(100).refine(rows=>new Set(rows).size===rows.length);
+export const shoppingStateSchema=z.strictObject({revision:shoppingIdSchema.nullable(),cart:shoppingCartSchema,favorites:shoppingFavoritesSchema});
+export const shoppingWriteSchema=z.strictObject({expected:shoppingIdSchema.nullable(),operation:shoppingIdSchema,cart:shoppingCartSchema,favorites:shoppingFavoritesSchema}).refine(v=>v.expected!==v.operation);
+export const shoppingWriteResultSchema=z.strictObject({status:z.enum(['applied','conflict']),state:shoppingStateSchema});
