@@ -1,4 +1,5 @@
 import {QueryProvider} from '../src/components/query-provider';
+import {ShoppingProvider} from '../src/components/shopping-provider';
 import {ToastProvider} from '../src/components/overlays';
 import '../global.css';
 import {useFonts,Tajawal_400Regular,Tajawal_700Bold} from '@expo-google-fonts/tajawal';
@@ -45,5 +46,5 @@ export default function RootLayout() {
     } catch {receive(null);}
   }, []);
   if(!loaded&&!error)return <View style={{flex:1,alignItems:'center',justifyContent:'center',backgroundColor:theme.brand.primary}}><BrandMark size={120} inverse/></View>;
-  return <TypographyProvider loaded={loaded}><ThemeProvider><QueryProvider><ToastProvider><AppNavigator/></ToastProvider></QueryProvider></ThemeProvider></TypographyProvider>;
+  return <TypographyProvider loaded={loaded}><ThemeProvider><QueryProvider><ToastProvider><ShoppingProvider><AppNavigator/></ShoppingProvider></ToastProvider></QueryProvider></ThemeProvider></TypographyProvider>;
 }

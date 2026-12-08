@@ -14,5 +14,5 @@ export default function Checkout(){
  useEffect(()=>{void hydrateCatalog()},[]);
  const header=<AppBar title="إتمام الطلب" back={{label:'العودة للسلة',onPress:()=>router.replace('/cart')}}/>;
  if(!user||!catalogReady)return <StoreLayout header={header}><Notice>جارٍ تحميل بيانات الشراء…</Notice></StoreLayout>;
- return <StoreLayout header={header}><ActiveCheckout key={user} userId={user} quoteContent={!shopping.canWrite?<ShoppingStatusPanel allowGuestImport/>:regionId&&lines.length?<CheckoutQuote key={user+':'+regionId+':'+currency} regionId={regionId} currency={currency} lines={lines}/>:<><Notice>لا توجد منتجات جاهزة للشراء.</Notice><Button label="العودة للسلة" onPress={()=>router.replace('/cart')}/></>}/></StoreLayout>;
+ return <StoreLayout header={header}><ActiveCheckout key={user} userId={user} quoteContent={<><ShoppingStatusPanel allowGuestImport/>{!shopping.canWrite?null:regionId&&lines.length?<CheckoutQuote key={user+':'+regionId+':'+currency} regionId={regionId} currency={currency} lines={lines}/>:<><Notice>لا توجد منتجات جاهزة للشراء.</Notice><Button label="العودة للسلة" onPress={()=>router.replace('/cart')}/></>}</>}/></StoreLayout>;
 }
