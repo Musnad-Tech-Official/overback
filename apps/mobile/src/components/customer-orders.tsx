@@ -1,6 +1,7 @@
 import {ledgerMicros,ledgerDisplay} from '@overback/validation';
 import {useState,useRef} from 'react';
-import {View} from 'react-native';
+import {Pressable,View} from 'react-native';
+import {Icon} from './icons';
 import {StatusBadge,Skeleton} from './design-primitives';
 import {AmountRow} from './commerce-primitives';
 import {useAuthStore} from '../state/app-state';
@@ -15,7 +16,7 @@ import {Surface,SectionHeading} from './store-layout';
 import {Button,Notice,Field} from './ui';
 import {AppText} from '../theme/typography';
 import {useTheme} from '../theme/theme-provider';
-export function CustomerOrders({userId,orderId}:{userId:string;orderId?:string}){
+export function CustomerOrders({userId,orderId,onOpenOrder,onBack}:{userId:string;orderId?:string;onOpenOrder?:(id:string)=>void;onBack?:()=>void}){
  const [page,setPage]=useState(0),[cancelId,setCancelId]=useState<string|null>(null),qc=useQueryClient(),{colors}=useTheme();
  const orders=useQuery({queryKey:[...orderKeys.own(userId),page,orderId??null],queryFn:({signal})=>loadOrders(getAuthClient(),{userId,page:orderId?0:page,orderId},signal),gcTime:0,staleTime:0});
  const cancel=useMutation({mutationFn:(id:string)=>changeOrder(getAuthClient(),id,'cancel'),onSuccess:async()=>{setCancelId(null);await Promise.all([qc.invalidateQueries({queryKey:orderKeys.own(userId)}),qc.invalidateQueries({queryKey:['catalog']})]);},gcTime:0});
@@ -32,8 +33,8 @@ export function CustomerOrders({userId,orderId}:{userId:string;orderId?:string})
  const submitReturn=useMutation({mutationFn:async(input:{id:string;reason:string;lines?:{variant_id:string;quantity:number}[]})=>{if(!enabled||useAuthStore.getState().session?.user.id!==userId)throw Error('return unavailable');return input.lines?(partialEnabled?requestMyPartialReturn(getAuthClient(),input.id,input.reason,input.lines):Promise.reject(Error('partial unavailable'))):requestMyReturn(getAuthClient(),input.id,input.reason)},onSuccess:async()=>{setReturnOrder(null);setReason('');setQuantities({});setUncertain(false);await qc.invalidateQueries({queryKey:['own-returns',userId]})},onError:async()=>{setUncertain(true);await returns.refetch()},onSettled:()=>{returnLock.current=false},gcTime:0});
  const returnLabels={requested:'بانتظار المراجعة',approved:'بانتظار استلام المنتجات',rejected:'مرفوض',received:'بانتظار استرداد المبلغ',refunded:'تم استرداد المبلغ'};
  const label=(s:string)=><AppText style={{color:colors.text,textAlign:'right'}}>{s}</AppText>;
- return <Surface><SectionHeading title="طلباتي"/>
- {orders.isPending?<><Skeleton style={{height:92}}/><Skeleton style={{height:92}}/></>:orders.isError?<><Notice>تعذر تحميل الطلبات.</Notice><Button label="إعادة المحاولة" variant="secondary" onPress={()=>void orders.refetch()}/></>:!orders.data?.rows.length?<Notice>لا توجد طلبات في هذه الصفحة.</Notice>:orders.data.rows.map(o=><Surface key={o.id}>
+ return <Surface>{orderId&&onBack?<Button label="عرض جميع طلباتي" variant="ghost" onPress={onBack}/>:<View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between'}}><AppText style={{color:colors.muted,fontSize:13}}>سجل الطلبات</AppText><Button label="تحديث الطلبات" variant="ghost" disabled={submitReturn.isPending} onPress={()=>{void orders.refetch();if(enabled&&delivered.length)void returns.refetch();if(failedEnabled&&failedIds.length)void failedRefunds.refetch()}}/></View>}
+ {orders.isPending?<><Skeleton style={{height:92}}/><Skeleton style={{height:92}}/></>:orders.isError?<><Notice>تعذر تحميل الطلبات.</Notice><Button label="إعادة المحاولة" variant="secondary" onPress={()=>void orders.refetch()}/></>:!orders.data?.rows.length?<Notice>لا توجد طلبات في هذه الصفحة.</Notice>:orders.data.rows.map(o=>!orderId&&onOpenOrder?<Pressable key={o.id} accessibilityRole="button" accessibilityLabel={'عرض تفاصيل طلب '+o.id.slice(0,8)} onPress={()=>onOpenOrder(o.id)} style={{borderBottomWidth:1,borderColor:colors.border,paddingVertical:10,gap:6,minHeight:48}}><View style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center',gap:8}}><AppText style={{fontSize:14,color:colors.text,fontWeight:'700'}}>طلب {o.id.slice(0,8)}</AppText><StatusBadge label={orderStatusLabels[o.status]} tone={o.status==='delivered'?'success':o.status==='cancelled'||o.status==='delivery_failed'?'danger':'info'}/></View><AppText style={{color:colors.muted,textAlign:'right',fontSize:13}} numberOfLines={1}>{o.customer_order_lines.map(l=>l.product_name+' × '+l.quantity).join('، ')}</AppText><View style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}><AppText style={{color:colors.text,fontSize:14,fontWeight:'700'}}>{formatCatalogPrice(o.quote.total_display,o.currency_code)}</AppText><AppText style={{color:colors.muted,fontSize:12}}>{new Date(o.created_at).toLocaleDateString('ar-YE')}</AppText><Icon name="chevron" color={colors.link} size={18}/></View></Pressable>:<Surface key={o.id}>
  <View style={{flexDirection:'row-reverse',flexWrap:'wrap',alignItems:'center',justifyContent:'space-between',gap:8}}><AppText style={{color:colors.text,fontWeight:'700',fontSize:16}}>طلب {o.id.slice(0,8)}</AppText><StatusBadge label={orderStatusLabels[o.status]} tone={o.status==='delivered'?'success':o.status==='cancelled'||o.status==='delivery_failed'?'danger':'info'}/></View><AmountRow label={o.payment_method==='cash_on_delivery'?'الدفع عند الاستلام':'تحويل يدوي'} value={formatCatalogPrice(o.quote.total_display,o.currency_code)} total/>
  {label(new Date(o.created_at).toLocaleDateString('ar-YE'))}
  {o.customer_order_lines.map(l=><AppText key={l.variant_id} style={{color:colors.muted,textAlign:'right'}}>{l.product_name+' · '+l.variant_name+' × '+l.quantity}</AppText>)}
@@ -55,8 +56,8 @@ export function CustomerOrders({userId,orderId}:{userId:string;orderId?:string})
  {o.payment_method==='cash_on_delivery'&&o.status==='pending_confirmation'&&(cancelId===o.id?<><Notice>هل تريد إلغاء هذا الطلب؟</Notice><Button label="تأكيد الإلغاء" variant="danger" busy={cancel.isPending} onPress={()=>cancel.mutate(o.id)}/><Button label="رجوع" variant="secondary" disabled={cancel.isPending} onPress={()=>setCancelId(null)}/></>:<Button label="إلغاء الطلب" variant="secondary" disabled={cancel.isPending} onPress={()=>setCancelId(o.id)}/>)}
  </Surface>)}
  {cancel.isError&&<Notice>تعذر إلغاء الطلب. حدّث الحالة وحاول مرة أخرى.</Notice>}
- <Button label="تحديث الطلبات" variant="secondary" disabled={submitReturn.isPending} onPress={()=>{void orders.refetch();if(enabled&&delivered.length)void returns.refetch();if(failedEnabled&&failedIds.length)void failedRefunds.refetch()}}/>
- {page>0&&<Button label="السابق" variant="secondary" disabled={submitReturn.isPending||!!returnOrder} onPress={()=>setPage(p=>p-1)}/>}
- {orders.data?.more&&<Button label="التالي" variant="secondary" disabled={submitReturn.isPending||!!returnOrder} onPress={()=>setPage(p=>p+1)}/>}
+ {orderId&&<Button label="تحديث حالة الطلب" variant="ghost" disabled={submitReturn.isPending} onPress={()=>{void orders.refetch();if(enabled&&delivered.length)void returns.refetch();if(failedEnabled&&failedIds.length)void failedRefunds.refetch()}}/>}
+ {!orderId&&page>0&&<Button label="السابق" variant="secondary" disabled={submitReturn.isPending||!!returnOrder} onPress={()=>setPage(p=>p-1)}/>}
+ {!orderId&&orders.data?.more&&<Button label="التالي" variant="secondary" disabled={submitReturn.isPending||!!returnOrder} onPress={()=>setPage(p=>p+1)}/>}
  </Surface>;
 }
