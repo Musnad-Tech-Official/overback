@@ -1,6 +1,5 @@
-import type {z} from 'zod';
 import type {shoppingStateSchema} from '@overback/validation';
-export type ShoppingState=z.infer<typeof shoppingStateSchema>;
+export type ShoppingState=ReturnType<typeof shoppingStateSchema.parse>;
 export type ShoppingData=Pick<ShoppingState,'cart'|'favorites'>;
 // Migration of guest state is an idempotent union (max quantity, not addition).
 // Preserve account rows first; return overflow explicitly rather than silently discard.

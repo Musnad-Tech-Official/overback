@@ -1,7 +1,6 @@
 import {shoppingOutboxSchema,idSchema} from '@overback/validation';
-import type {z} from 'zod';
 import {sessionStorage} from './session-storage';
-export type ShoppingOutbox=z.infer<typeof shoppingOutboxSchema>;
+export type ShoppingOutbox=ReturnType<typeof shoppingOutboxSchema.parse>;
 export const shoppingOutboxKey=(id:string)=>'overback.shopping.pending.v1.'+idSchema.parse(id).toLowerCase();
 export async function readShoppingOutbox(userId:string):Promise<ShoppingOutbox|null>{
  const raw=await sessionStorage.getItem(shoppingOutboxKey(userId));if(raw===null)return null;

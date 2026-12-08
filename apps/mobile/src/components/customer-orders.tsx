@@ -19,12 +19,11 @@ import {formatCatalogPrice} from '../lib/catalog';
 import {Surface} from './store-layout';
 import {OrderTimeline} from './order-timeline';
 import {codOrderStatusSchema} from '@overback/validation';
-import type {z} from 'zod';
 import {Button,Notice,Field} from './ui';
 import {AppText} from '../theme/typography';
 import {useTheme} from '../theme/theme-provider';
 export function CustomerOrders({userId,orderId,onOpenOrder,onBack,onSupport,onCart}:{userId:string;orderId?:string;onOpenOrder?:(id:string)=>void;onBack?:()=>void;onSupport?:(id:string)=>void;onCart?:()=>void}){
- const [page,setPage]=useState(0),[filter,setFilter]=useState<z.infer<typeof codOrderStatusSchema>|undefined>(undefined),[cancelId,setCancelId]=useState<string|null>(null),qc=useQueryClient(),{colors}=useTheme();
+ const [page,setPage]=useState(0),[filter,setFilter]=useState<ReturnType<typeof codOrderStatusSchema.parse>|undefined>(undefined),[cancelId,setCancelId]=useState<string|null>(null),qc=useQueryClient(),{colors}=useTheme();
  const orders=useQuery({queryKey:[...orderKeys.own(userId),page,orderId??null,filter??null],queryFn:({signal})=>loadOrders(getAuthClient(),{userId,page:orderId?0:page,orderId,status:orderId?undefined:filter},signal),gcTime:0,staleTime:0});
  const cancel=useMutation({mutationFn:(id:string)=>{if(useAuthStore.getState().session?.user.id!==userId)throw Error('session changed');return changeOrder(getAuthClient(),id,'cancel')},onSuccess:async()=>{setCancelId(null);await Promise.all([qc.invalidateQueries({queryKey:orderKeys.own(userId)}),qc.invalidateQueries({queryKey:['catalog']})]);},gcTime:0});
  const [repeat,setRepeat]=useState<CartLine[]|null>(null),repeatLock=useRef(false),[repeatMessage,setRepeatMessage]=useState('');
