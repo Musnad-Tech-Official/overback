@@ -549,6 +549,13 @@ export async function requestLiveCouponQuote(client:SupabaseClient,userId:string
  const {data,error}=await client.rpc('overback_live_coupon_quote',{p_user:idSchema.parse(userId),p_address:idSchema.parse(addressId),p_currency:currencySchema.parse(currency),p_lines:checkoutLinesSchema.parse(lines).map(l=>({variant_id:l.variantId,quantity:l.quantity})),p_code:couponPreviewCodeSchema.parse(code)});
  if(error)throw error;const q=liveCouponQuoteSchema.parse(data);if(q.base_quote.address_id!==addressId||q.base_quote.region_id!==regionId||q.base_quote.currency!==currency)throw Error('quote identity mismatch');return q;
 }
+export async function requestAutomaticCouponQuote(client:SupabaseClient,userId:string,addressId:string,regionId:string,currency:Currency,lines:CartLine[]){
+ const {data,error}=await client.rpc('overback_automatic_coupon_quote',{p_user:idSchema.parse(userId),p_address:idSchema.parse(addressId),p_currency:currencySchema.parse(currency),p_lines:checkoutLinesSchema.parse(lines).map(l=>({variant_id:l.variantId,quantity:l.quantity}))});
+ if(error)throw error;if(data===null)return null;
+ const code=couponPreviewCodeSchema.parse(data.code),q=liveCouponQuoteSchema.parse(data.quote);
+ if(q.base_quote.address_id!==addressId||q.base_quote.region_id!==regionId||q.base_quote.currency!==currency)throw Error('automatic quote identity mismatch');
+ return {code,quote:q};
+}
 export async function reserveLiveCoupon(client:SupabaseClient,userId:string,requestId:string,addressId:string,currency:Currency,lines:CartLine[],code:string,expected:unknown){
  const q=liveCouponQuoteSchema.parse(expected);if(q.base_quote.address_id!==addressId||q.base_quote.currency!==currency)throw Error('quote identity mismatch');
  const {data,error}=await client.rpc('overback_reserve_live_coupon',{p_user:idSchema.parse(userId),p_request:idSchema.parse(requestId),p_address:idSchema.parse(addressId),p_currency:currencySchema.parse(currency),p_lines:checkoutLinesSchema.parse(lines).map(l=>({variant_id:l.variantId,quantity:l.quantity})),p_base:q.base_quote,p_code:couponPreviewCodeSchema.parse(code),p_preview:q.preview});
