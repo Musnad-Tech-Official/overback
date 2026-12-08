@@ -38,11 +38,12 @@ async function completed(page){return page.evaluate(k=>JSON.parse(localStorage.g
 async function noOverflow(page){assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Horizontal overflow');}
 async function run(name,viewport,fn,fixture=false){
  const context=await browser.newContext({viewport,locale:'ar-YE',isMobile:true,hasTouch:true,reducedMotion:viewport.width===320?'reduce':'no-preference'});
- // The fixture is an offline, guest-only QA flow. Do not contact Supabase or other external services.
- if(fixture)await installCommerceFixture(context);else await context.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
+ // Guest and commerce fixtures never contact a live service.
+ const state=fixture?await installCommerceFixture(context):null;
+ if(!fixture)await context.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
  const page=await context.newPage();const errors=[];
  page.on('pageerror',error=>errors.push(error.message));
- try{await fn(page);assert.deepEqual(errors,[],'Uncaught browser errors');console.log('PASS '+name);}
+ try{await fn(page,state);assert.deepEqual(errors,[],'Uncaught browser errors');console.log('PASS '+name);}
  catch(error){await page.screenshot({path:join(artifacts,name+'-failure.png'),fullPage:true}).catch(()=>{});throw error;}
  finally{await context.close();}
 }
@@ -53,6 +54,10 @@ const fixtureCategories=[1,2,3].map((n,i)=>({id:fid(10+n),name_ar:'قسم الا
 const fixtureOffers=[1,2,3,4].map(n=>({variant_id:fid(20+n),product_id:fid(30+n),category_id:fixtureCategories[(n-1)%3].id,category_name:fixtureCategories[(n-1)%3].name_ar,product_name:'منتج الاختبار '+n,variant_name:'قياسي',description:'',image_url:null,region_id:fixtureRegion,currency_code:'YER',price_yer:'1000',display_price:'1000',rate_id:null,in_stock:true}));
 async function installCommerceFixture(context){
  const expires_at=Math.floor(Date.now()/1000)+3600;
+ const orderId=fid(50),holdId=fid(51),destinationId=fid(52);
+ const quote={region_id:fixtureRegion,address_id:fixtureAddress,currency:'YER',rate_id:null,yer_per_unit:'1',lines:[{variant_id:fixtureOffers[0].variant_id,quantity:1,unit_yer:'1000',unit_display:'1000'}],products_yer:'1000',delivery_yer:'500',total_yer:'1500',products_display:'1000',delivery_display:'500',total_display:'1500',reserved:false};
+ const destination={id:destinationId,kind:'bank',provider:'بنك الاختبار المعزول',beneficiary:'مستفيد الاختبار',account_number:'QA-NOT-PAYABLE',currency_code:'YER',region_id:fixtureRegion,instructions:'اختبار فقط، لا تحول أموالاً.',active:true,logo_path:null};
+ const state={orderId,hold:null,order:null,proof:false,status:'awaiting_proof',reference:null,calls:[],violations:[]};
  const user={id:fixtureUser,aud:'authenticated',role:'authenticated',email:'qa@example.invalid',email_confirmed_at:'2026-12-07T00:00:00Z',created_at:'2026-12-07T00:00:00Z',app_metadata:{provider:'email'},user_metadata:{}};
  const jwt=Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url')+'.'+Buffer.from(JSON.stringify({sub:fixtureUser,aud:'authenticated',role:'authenticated',exp:expires_at})).toString('base64url')+'.fixture';
  await context.addInitScript(({user,jwt,expires_at,region,offers})=>{
@@ -67,9 +72,48 @@ async function installCommerceFixture(context){
   const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,OPTIONS','content-type':'application/json'};
   if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
   const endpoint=url.pathname.split('/').at(-1);
-  const responses={user,pricing_regions:[{id:fixtureRegion,name_ar:'منطقة الاختبار'}],catalog_categories:fixtureCategories,currencies:[{code:'YER',name_ar:'ريال يمني'}],current_exchange_rates:[],catalog_offers:fixtureOffers,catalog_offers_with_attributes:fixtureOffers,delivery_areas:[{id:fixtureArea,name_ar:'حي الاختبار',region_id:fixtureRegion}],customer_addresses:[{id:fixtureAddress,area_id:fixtureArea,recipient:'مستلم الاختبار',details:'عنوان الاختبار'}],overback_active_checkout:null,overback_customer_checkout_ready:true};
+  const method=route.request().method();
+  const body=route.request().postData();
+  const respond=(data,status=200)=>route.fulfill({status,headers,body:JSON.stringify(data)});
+  const fail=message=>{state.violations.push(message);return respond({message,code:'QA_INVALID_REQUEST'},400)};
+  if(url.pathname.startsWith('/storage/v1/object/payment-receipts/')){
+   if(method!=='POST'||!state.order||state.order.payment_method!=='manual_transfer'||state.proof||url.pathname!=='/storage/v1/object/payment-receipts/'+orderId+'/receipt')return fail('invalid receipt upload');
+   const bytes=route.request().postDataBuffer();
+   if(!bytes||bytes.length<8||!bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))return fail('expected PNG receipt bytes');
+   state.proof=true;state.calls.push('upload');return respond({Key:'payment-receipts/'+orderId+'/receipt'});
+  }
+  if(endpoint==='overback_checkout_quote'){
+   const p=JSON.parse(body??'{}');
+   if(p.p_address!==fixtureAddress||p.p_currency!=='YER'||JSON.stringify(p.p_lines)!==JSON.stringify([{variant_id:fixtureOffers[0].variant_id,quantity:1}]))return fail('quote identity');
+   state.calls.push('quote');return respond(quote);
+  }
+  if(endpoint==='overback_reserve_checkout'){
+   const p=JSON.parse(body??'{}');
+   if(state.hold||state.order||p.p_address!==fixtureAddress||p.p_currency!=='YER'||p.p_expected_quote?.total_yer!=='1500'||p.p_lines?.[0]?.variant_id!==fixtureOffers[0].variant_id)return fail('invalid reservation');
+   state.hold={hold_id:holdId,expires_at:new Date(Date.now()+600000).toISOString(),quote,active:true};
+   state.calls.push('reserve');return respond(state.hold);
+  }
+  if(endpoint==='overback_place_transfer_order'||endpoint==='overback_place_cod_order'){
+   const p=JSON.parse(body??'{}'),transfer=endpoint==='overback_place_transfer_order';
+   if(!state.hold||state.order||p.p_hold!==holdId||(transfer&&p.p_destination!==destinationId))return fail('invalid or duplicate order');
+   state.order={id:orderId,customer_id:fixtureUser,status:'pending_confirmation',payment_method:transfer?'manual_transfer':'cash_on_delivery',currency_code:'YER',quote,address_snapshot:{address_id:fixtureAddress,recipient:'مستلم الاختبار',phone:'777000000',details:'عنوان الاختبار',area_id:fixtureArea,area_name:'حي الاختبار',region_id:fixtureRegion,region_name:'منطقة الاختبار'},created_at:new Date().toISOString(),customer_order_lines:[{variant_id:fixtureOffers[0].variant_id,product_name:fixtureOffers[0].product_name,variant_name:'قياسي',sku:'QA-1',quantity:1}]};
+   state.hold=null;state.calls.push(transfer?'place-transfer':'place-cod');return respond(orderId);
+  }
+  if(endpoint==='overback_submit_transfer'){
+   const p=JSON.parse(body??'{}');
+   if(!state.proof||state.status!=='awaiting_proof'||p.p_order!==orderId||p.p_reference!=='QA-123')return fail('invalid or duplicate proof submission');
+   state.reference=p.p_reference;state.status='submitted';state.calls.push('submit');return respond(state.status);
+  }
+  if(endpoint==='customer_orders')return respond(state.order&&url.searchParams.get('customer_id')==='eq.'+fixtureUser&&(!url.searchParams.has('id')||url.searchParams.get('id')==='eq.'+orderId)?[state.order]:[]);
+  if(endpoint==='order_transfers'){
+   const {kind,provider,beneficiary,account_number,instructions,currency_code,logo_path}=destination;
+   const transfer={order_id:orderId,destination_id:destinationId,destination_snapshot:{kind,provider,beneficiary,account_number,instructions,currency_code,logo_path},currency_code:'YER',expected_amount:'1500',status:state.status,proof_due_at:new Date(Date.now()+3600000).toISOString(),receipt_path:state.proof?orderId+'/receipt':null,customer_reference:state.reference,verified_reference:null,verified_amount:null,review_note:null};
+   return respond(state.order?.payment_method==='manual_transfer'&&url.searchParams.get('order_id')==='eq.'+orderId?[transfer]:[]);
+  }
+  const responses={user,pricing_regions:[{id:fixtureRegion,name_ar:'منطقة الاختبار'}],catalog_categories:fixtureCategories,currencies:[{code:'YER',name_ar:'ريال يمني'}],current_exchange_rates:[],catalog_offers:fixtureOffers,catalog_offers_with_attributes:fixtureOffers,delivery_areas:[{id:fixtureArea,name_ar:'حي الاختبار',region_id:fixtureRegion}],customer_addresses:[{id:fixtureAddress,area_id:fixtureArea,recipient:'مستلم الاختبار',details:'عنوان الاختبار'}],overback_active_checkout:state.hold,overback_customer_checkout_ready:true,payment_destinations:[destination],overback_receipt_present:state.proof};
   return route.fulfill({status:200,headers,body:JSON.stringify(Object.hasOwn(responses,endpoint)?responses[endpoint]:[])});
  });
+ return state;
 }
 async function sameRow(a,b,label){
  await a.waitFor();await b.waitFor();
@@ -132,4 +176,37 @@ try{
    await page.screenshot({path:join(artifacts,'checkout-'+width+'.png')});
   },true);
  }
+ await run('checkout-transfer-receipt-from-cart',{width:360,height:800},async(page,state)=>{
+  await page.goto(base+'/cart');await button(page,'متابعة إتمام الطلب');await page.waitForURL('**/checkout');
+  await visible(page,'عنوان التوصيل');await page.getByRole('radio',{name:/مستلم الاختبار/}).click();
+  await button(page,'حساب الإجمالي والتوصيل');await visible(page,'مراجعة المبلغ');await noOverflow(page);
+  await page.screenshot({path:join(artifacts,'checkout-price-review-360.png')});
+  await button(page,'متابعة إلى الدفع');await visible(page,'اختر طريقة الدفع');
+  await page.getByRole('radio',{name:/بنك الاختبار المعزول/}).click();await noOverflow(page);
+  await page.screenshot({path:join(artifacts,'checkout-transfer-confirm-360.png')});
+  await button(page,'إرسال الطلب');await page.waitForURL(/\/checkout-result\?order=/);assert.equal(new URL(page.url()).searchParams.get('order'),state.orderId);
+  await visible(page,'بانتظار الإيصال');await page.getByRole('button',{name:'اختيار لقطة شاشة الإيصال',exact:true}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'إرسال الإيصال للمراجعة',exact:true}).isEnabled(),false);
+  await noOverflow(page);await page.screenshot({path:join(artifacts,'checkout-transfer-receipt-360.png')});
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lfsAAAAASUVORK5CYII=','base64');
+  await page.locator('input[type=file]').setInputFiles({name:'qa-receipt.png',mimeType:'image/png',buffer:png});
+  await button(page,'رفع هذه الصورة');await visible(page,'تم رفع الصورة. أدخل مرجع التحويل وأرسل الإيصال للمراجعة.');
+  await page.getByLabel('مرجع التحويل (مطلوب)',{exact:true}).fill('QA-123');
+  await button(page,'إرسال الإيصال للمراجعة');await visible(page,'بانتظار مراجعة التحويل');
+  await visible(page,'تم إرسال الإيصال بنجاح. سيُراجع فريق المدفوعات التحويل قبل تأكيد الطلب.');
+  assert.deepEqual(state.calls,['quote','reserve','place-transfer','upload','submit']);assert.deepEqual(state.violations,[]);
+  assert.equal(await page.getByRole('button',{name:'إرسال الإيصال للمراجعة',exact:true}).count(),0);
+  await noOverflow(page);await page.screenshot({path:join(artifacts,'checkout-transfer-submitted-360.png')});
+  // Reload the same order and verify the persisted server response, not an optimistic success label.
+  await page.reload();await visible(page,'بانتظار مراجعة التحويل');assert.deepEqual(state.calls,['quote','reserve','place-transfer','upload','submit']);
+ },true);
+ await run('checkout-cod-from-cart',{width:390,height:844},async(page,state)=>{
+  await page.goto(base+'/cart');await button(page,'متابعة إتمام الطلب');await page.waitForURL('**/checkout');
+  await visible(page,'عنوان التوصيل');await page.getByRole('radio',{name:/مستلم الاختبار/}).click();
+  await button(page,'حساب الإجمالي والتوصيل');await button(page,'متابعة إلى الدفع');
+  await page.getByRole('radio',{name:/الدفع عند الاستلام/}).click();await button(page,'إرسال الطلب');
+  await page.waitForURL(/\/checkout-result\?order=/);await visible(page,'تم تسجيل طلبك. تابع حالته من تفاصيل الطلب.');
+  assert.deepEqual(state.calls,['quote','reserve','place-cod']);assert.deepEqual(state.violations,[]);await noOverflow(page);
+  await page.screenshot({path:join(artifacts,'checkout-cod-result-390.png')});
+ },true);
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
