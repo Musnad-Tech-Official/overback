@@ -59,3 +59,7 @@ test('coupon preview normalizes integer-valued PostgreSQL decimals and verifies 
  for(const patch of [{net_total_display_minor:'18401'},{net_total_display_minor:'18400.01'},{simulation_only:false},{line_discounts:[{variant_id:id,discount_yer:'2501',discount_display_minor:'2000'}]}])assert.equal(checkoutCouponPreviewSchema.safeParse({base_quote:q,preview:{...p,...patch}}).success,false);
  assert.equal(quoteSchema.safeParse({base_quote:q,preview:p}).success,false);
 });
+
+import {representativeOffers,recentSearches} from '../apps/mobile/src/lib/discovery.ts';
+test('discovery picks a sellable loaded variant without moving product or inventing stock',()=>{const a={product_id:'a',variant_id:'a1',in_stock:false},b={product_id:'b',variant_id:'b1',in_stock:false},c={product_id:'a',variant_id:'a2',in_stock:true};assert.deepEqual(representativeOffers([a,b,c]),[c,b]);assert.deepEqual(representativeOffers([a,b]),[a,b]);});
+test('recent searches are normalized, unique and bounded',()=>{assert.deepEqual(recentSearches(['هاتف','  هاتف  ','%_',null,'حاسوب'],'  هاتف '),['هاتف','حاسوب']);assert.equal(recentSearches(Array.from({length:20},(_,i)=>'q'+i)).length,8);});

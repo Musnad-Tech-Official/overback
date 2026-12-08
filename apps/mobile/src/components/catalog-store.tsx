@@ -15,8 +15,10 @@ import {AppText} from '../theme/typography';
 import {BrandMark} from './brand';
 import {Icon} from './icons';
 import {StoreLayout,SectionHeading,Surface,ProductGrid,HeroBanner,AppBar} from './store-layout';
-import {SearchField,ProductCard,EmptyState,type StoreTab} from './storefront';
+import {ProductCard,EmptyState,type StoreTab} from './storefront';
 import {ChoiceCard} from './commerce-primitives';
+import {SearchDiscovery} from './search-discovery';
+import {representativeOffers} from '../lib/discovery';
 import {Chip,ThemePicker,Skeleton} from './design-primitives';
 import {Button,Notice,Field} from './ui';
 import {ComparisonPanel,useComparison} from './product-comparison';
@@ -74,7 +76,7 @@ export function CatalogStore({tab='home'}:{tab?:StoreTab}){
  const refresh=()=>{void queryClient.invalidateQueries({queryKey:['catalog']})};
  function changeTab(next:StoreTab){scrollRef.current?.scrollTo({y:0,animated:false});setPicker(null);setSortOpen(false);if(next===tab){if(next==='categories'&&(category||query||allProducts||inStock||sort!=='new'))router.push('/browse');else if(next==='account'&&accountPage!=='menu')router.push('/my-shop');return;}router.navigate(shopPaths[next]);}
  function chooseCategory(id:string|null){router.push(browseHref({category:id,query:'',sort:'new',inStock:false,allProducts:id===null}));}
- function submitSearch(){router.push(browseHref({category:null,query:normalizeCatalogSearch(search),sort:'new',inStock:false,allProducts:true}));}
+ function submitSearch(value:string){const q=normalizeCatalogSearch(value);if(q)preferences.rememberSearch(q);setSearch(q);const href=browseHref({category:null,query:q,sort:'new',inStock:false,allProducts:true});if(tab==='categories')router.replace(href);else router.navigate(href);}
  function openProduct(o:Offer){router.push({pathname:'/product',params:{id:o.product_id,variant:o.variant_id}});}
  const label=(value:string)=> <AppText style={{color:colors.muted,textAlign:'right',fontSize:14,lineHeight:22}}>{value}</AppText>;
  const setSelectedRegion=(id:string)=>{setRegion(id);setPicker(null)};
@@ -85,10 +87,10 @@ export function CatalogStore({tab='home'}:{tab?:StoreTab}){
  const accountBack=tab==='account'&&accountPage!=='menu'?{label:target&&accountPage==='orders'?'العودة إلى الطلبات':'العودة إلى حسابي',onPress:()=>setAccountPage(target&&accountPage==='orders'?'orders':'menu')}:undefined;
  const header=<View style={{backgroundColor:colors.surface}}>
  {tab==='home'?<View className="flex-row-reverse items-center justify-between gap-2 px-4 py-1" style={{minHeight:52}}><View className="flex-row-reverse items-center gap-1"><BrandMark size={34} inverse={colors.text===theme.dark.text}/><AppText style={{color:colors.text,fontSize:21,fontWeight:'700'}}>overback</AppText></View>{regionAction}</View>:<AppBar title={heading} back={accountBack??(tab==='categories'&&!categoryIndex?{label:'كل الأقسام',onPress:()=>router.replace('/browse')}:undefined)} action={!accountBack?regionAction:undefined}/>}
- {(tab==='home'||tab==='categories')&&<View className="px-4 pb-2"><SearchField value={search} onChange={setSearch} onSubmit={submitSearch} placeholder="ما الذي تبحث عنه؟"/></View>}
+ {(tab==='home'||tab==='categories')&&<View className="px-4 pb-2"><SearchDiscovery value={search} onChange={setSearch} onSubmit={submitSearch} client={client} region={region?.id??null} currency={currency} onOpen={o=>{if(search.trim())preferences.rememberSearch(search);openProduct(o)}}/></View>}
  </View>;
  // Product discovery is one card per product, not one card per variant. Favorites retain the exact variant saved.
- const seenProducts=new Set<string>();const uniqueOffers=tab==='favorites'?offers:offers.filter(o=>{if(seenProducts.has(o.product_id))return false;seenProducts.add(o.product_id);return true});
+ const uniqueOffers=tab==='favorites'?offers:representativeOffers(offers);
  const visibleOffers=tab==='home'?uniqueOffers.slice(0,4):uniqueOffers;
  const renderProduct=(o:Offer)=><ProductCard key={tab==='favorites'?o.variant_id:o.product_id} name={o.product_name+(tab==='favorites'&&o.variant_name?' · '+o.variant_name:'')} priceLabel={formatCatalogPrice(o.display_price,currency)} image={o.image_url?{uri:o.image_url}:undefined} favorite={favorites.includes(o.variant_id)} onFavorite={()=>{const saved=favorites.includes(o.variant_id);toggleFavorite(o.variant_id);toast({message:saved?'أزيل من المفضلة':'تم الحفظ في المفضلة',tone:'success'})}} available={o.in_stock===true} onAdd={()=>openProduct(o)} chooseOptions offerLabel={o.in_stock===true?undefined:stockLabel(o.in_stock)} onOpen={()=>openProduct(o)}/>;
  const regionControl=!region?(regions.length?<RegionChooser regions={regions} onSelect={setSelectedRegion}/>:<EmptyState title="المناطق قيد التجهيز" description="ستظهر المنتجات عند تفعيل منطقة التسعير." icon="pin"/>):null;
@@ -114,7 +116,7 @@ export function CatalogStore({tab='home'}:{tab?:StoreTab}){
  {(tab==='home'||categoryIndex)&&<><CategoryTiles categories={categories} offers={offers} compact={tab==='home'} onSelect={chooseCategory}/>{categoryIndex&&<Button label="عرض جميع المنتجات" variant="secondary" onPress={()=>chooseCategory(null)}/>}</>}
  {regionControl}
  {!categoryIndex&&region&&<>{currencyControl??<>
- {tab==='home'?<SectionHeading title="مختارات من المتجر" action={{label:'عرض الكل',onPress:()=>chooseCategory(null)}}/>:tab==='categories'?<View style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}>{label(visibleOffers.length+' منتج معروض')}<Chip label={currencyLabels[currency]+' ▾'} onPress={()=>setPicker('currency')}/></View>:null}
+ {tab==='home'?<SectionHeading title="تصفح المنتجات" action={{label:'عرض الكل',onPress:()=>chooseCategory(null)}}/>:tab==='categories'?<View style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center'}}>{label(visibleOffers.length+' منتج معروض')}<Chip label={currencyLabels[currency]+' ▾'} onPress={()=>setPicker('currency')}/></View>:null}
  {tab==='categories'&&<View style={{flexDirection:'row-reverse',alignItems:'center',gap:8}}><View style={{flex:1}}><Button label={'الفلاتر'+(filterCount?' ('+filterCount+')':'')} icon="filter" variant="secondary" onPress={openFilters}/></View><View style={{flex:1}}><Button label={{new:'الترتيب',low:'الأقل سعراً',high:'الأعلى سعراً'}[sort]} icon="chevron-down" variant="secondary" onPress={()=>{setDraftSort(sort);setSortOpen(true)}}/></View></View>}
  {tab==='categories'&&filterCount>0&&<ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{flexDirection:'row-reverse',gap:6}}>{inStock&&<Chip label="متوفر ×" selected onPress={()=>updateBrowse({inStock:false})}/>} {!!(min||max)&&<Chip label="السعر ×" selected onPress={()=>updateBrowse({min:undefined,max:undefined})}/>} {([['color',color],['size',size],['capacity',capacity],['material',material]] as const).map(([key,value])=>value?<Chip key={key} label={value+' ×'} selected onPress={()=>updateBrowse({[key]:undefined})}/>:null)}</ScrollView>}
  {productResults}{tab==='home'&&visibleOffers.length>0&&<><Button label="عرض جميع المنتجات" variant="secondary" onPress={()=>chooseCategory(null)}/>{categories.filter(c=>uniqueOffers.slice(4).filter(o=>o.category_id===c.id).length>=2).slice(0,2).map(c=><View key={c.id} style={{gap:10}}><SectionHeading title={'من قسم '+c.name_ar} action={{label:'عرض القسم',onPress:()=>chooseCategory(c.id)}}/><ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{flexDirection:'row-reverse',gap:10}}>{uniqueOffers.slice(4).filter(o=>o.category_id===c.id).slice(0,6).map(o=><View key={o.product_id} style={{width:150}}>{renderProduct(o)}</View>)}</ScrollView></View>)}</>}
