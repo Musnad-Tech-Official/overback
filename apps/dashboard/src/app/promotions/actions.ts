@@ -17,7 +17,10 @@ export async function saveCampaign(form:FormData){
  const parsed=promotionCampaignSchema.safeParse({title:s('title'),code:s('code').toUpperCase()||null,kind:s('kind'),amount:n('amount'),minimum_yer:n('minimum_yer'),region_id:s('region_id')||null,starts_at:date('starts_at'),ends_at:date('ends_at'),max_uses:n('max_uses',true),max_per_customer:n('max_per_customer',true)});
  const id=s('id');
  if(!parsed.success||(id&&!idSchema.safeParse(id).success))redirect('/promotions?status=invalid');
- const result=id?await client.from('promotion_campaigns').update(parsed.data).eq('id',id).eq('archived',false).select('id').maybeSingle():await client.from('promotion_campaigns').insert(parsed.data).select('id').single();
+ const automatic=s('automatic_apply');
+ if(form.has('automatic_apply')&&(process.env.OVERBACK_AUTOMATIC_COUPONS_ENABLED!=='true'||!['true','false'].includes(automatic)||(automatic==='true'&&!parsed.data.code)))redirect('/promotions?status=invalid');
+ const values={...parsed.data,...(form.has('automatic_apply')?{automatic_apply:automatic==='true'}:{})};
+ const result=id?await client.from('promotion_campaigns').update(values).eq('id',id).eq('archived',false).select('id').maybeSingle():await client.from('promotion_campaigns').insert(values).select('id').single();
  redirect('/promotions?status='+(!result.error&&result.data?'saved':'failed'));
 }
 export async function archiveCampaign(form:FormData){
