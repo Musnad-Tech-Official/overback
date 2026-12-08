@@ -11,7 +11,7 @@ export const currencyOptionSchema=z.object({code:currencySchema,name_ar:z.string
 export const offerSchema=z.object({variant_id:idSchema,product_id:idSchema,category_id:idSchema,category_name:z.string(),product_name:z.string(),variant_name:z.string(),description:z.string(),image_url:z.string().nullable(),region_id:idSchema,currency_code:currencySchema,price_yer:decimal,display_price:decimal,rate_id:idSchema.nullable(),in_stock:z.boolean()});
 export const addressInputSchema=z.object({area_id:idSchema,recipient:z.string().trim().min(1).max(100),phone:z.string().trim().regex(/^\+?[0-9]{7,15}$/),details:z.string().trim().min(5).max(500)});
 export const quoteSchema=z.strictObject({region_id:idSchema,address_id:idSchema,currency:currencySchema,rate_id:idSchema.nullable(),yer_per_unit:exchangeRateSchema,lines:z.array(z.strictObject({variant_id:idSchema,quantity:z.number().int().min(1).max(99),unit_yer:decimal,unit_display:decimal})).min(1).max(30),products_yer:decimal,delivery_yer:decimal,total_yer:decimal,products_display:decimal,delivery_display:decimal,total_display:decimal,reserved:z.literal(false)});
-export const checkoutHoldSchema=z.object({hold_id:idSchema,expires_at:z.string().refine(v=>Number.isFinite(Date.parse(v))),quote:quoteSchema,active:z.boolean()});
+export const checkoutHoldSchema=z.object({hold_id:idSchema,expires_at:z.string().refine(v=>Number.isFinite(Date.parse(v))),quote:quoteSchema,active:z.boolean(),coupon:z.strictObject({code:z.string().regex(/^[A-Z0-9][A-Z0-9_-]{2,31}$/),base_quote:quoteSchema}).nullable().optional()});
 export const cartLineSchema=z.object({variantId:idSchema,quantity:z.number().int().min(1).max(99)});
 
 export const deliveryAreaSchema=z.object({id:idSchema,name_ar:z.string(),region_id:idSchema});
@@ -330,3 +330,11 @@ export function isOrderReceiptPath(orderId:string,path:unknown):path is string{r
 export const receiptDraftSchema=z.strictObject({path:z.string().nullable(),remaining:z.number().int().min(0).max(3),status:transferStatusSchema});
 
 export const accountPhoneSchema=z.string().trim().regex(/^\+[1-9][0-9]{7,14}$/);
+
+export const liveCouponQuoteSchema=z.strictObject({base_quote:quoteSchema,preview:z.unknown(),net_quote:quoteSchema}).superRefine((v,ctx)=>{
+ const parsed=checkoutCouponPreviewSchema.safeParse({base_quote:v.base_quote,preview:v.preview});const b=v.base_quote,n=v.net_quote;
+ if(!parsed.success){ctx.addIssue({code:'custom',message:'Invalid coupon preview'});return}
+ try{const p=parsed.data.preview,f=p.minor_factor;
+ if(n.address_id!==b.address_id||n.region_id!==b.region_id||n.currency!==b.currency||n.rate_id!==b.rate_id||n.yer_per_unit!==b.yer_per_unit||n.lines.length!==b.lines.length||new Set(n.lines.map(l=>l.variant_id)).size!==n.lines.length||n.lines.some(l=>!b.lines.some(x=>x.variant_id===l.variant_id&&x.quantity===l.quantity))||previewMinor(n.total_display,f)!==BigInt(p.net_total_display_minor)||previewMinor(n.total_yer,1)!==BigInt(p.net_total_yer))throw Error('net mismatch');
+ }catch{ctx.addIssue({code:'custom',message:'Invalid net quote'})}
+}).transform(v=>({...v,preview:checkoutCouponPreviewSchema.parse({base_quote:v.base_quote,preview:v.preview}).preview}));

@@ -37,3 +37,13 @@ export async function changeCouponPreview(form:FormData){
  const {data,error}=await client.rpc('overback_set_coupon_preview',{p_campaign:id.data,p_enabled:enabled==='true',p_expected:expected});
  redirect('/promotions?status='+(!error&&data===(enabled==='true')?'saved':'failed'));
 }
+
+export async function changeLiveCoupon(form:FormData){
+ const client=await authorized();
+ if(process.env.OVERBACK_LIVE_COUPONS_ENABLED!=='true')redirect('/promotions');
+ const id=idSchema.safeParse(form.get('id')),enabled=form.get('enabled'),raw=String(form.get('expected')??'');
+ if(!id.success||(enabled!=='true'&&enabled!=='false')||form.get('confirmed')!=='yes'||raw.length>10000)redirect('/promotions?status=invalid');
+ let expected:unknown;try{expected=JSON.parse(raw)}catch{redirect('/promotions?status=invalid')}
+ const {data,error}=await client.rpc('overback_set_coupon_live',{p_campaign:id.data,p_enabled:enabled==='true',p_expected:expected});
+ redirect('/promotions?status='+(!error&&data===(enabled==='true')?'saved':'failed'));
+}

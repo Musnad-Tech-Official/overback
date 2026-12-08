@@ -78,8 +78,9 @@ export async function loadCheckoutReadiness(client:SupabaseClient,signal:AbortSi
  if(typeof data!=='boolean')throw Error('checkout readiness response invalid');
  return data;
 }
-export async function loadActiveCheckout(client:SupabaseClient,signal:AbortSignal){
- const {data,error}=await client.rpc('overback_active_checkout').abortSignal(signal);
+export async function loadActiveCheckout(client:SupabaseClient,signal:AbortSignal,couponUserId?:string){
+ const q=couponUserId?client.rpc('overback_active_checkout_v2',{p_user:idSchema.parse(couponUserId)}):client.rpc('overback_active_checkout');
+ const {data,error}=await q.abortSignal(signal);
  if(error)throw error;return data===null?null:checkoutHoldSchema.parse(data);
 }
 export async function releaseCheckout(client:SupabaseClient,holdId:string){
@@ -541,4 +542,19 @@ export async function reserveReceiptReplacement(client:SupabaseClient,userId:str
 export async function submitTransferReceipt(client:SupabaseClient,userId:string,orderId:string,reference:string,path:string){
  const order=idSchema.parse(orderId),ref=reference.trim();if(!ref||ref.length>120||!isOrderReceiptPath(order,path))throw Error('invalid receipt submission');
  const {data,error}=await client.rpc('overback_submit_transfer_receipt',{p_user:idSchema.parse(userId),p_order:order,p_reference:ref,p_path:path});if(error||data!=='submitted')throw Error('receipt submission not confirmed');return data;
+}
+
+import {liveCouponQuoteSchema} from '@overback/validation';
+export async function requestLiveCouponQuote(client:SupabaseClient,userId:string,addressId:string,regionId:string,currency:Currency,lines:CartLine[],code:string){
+ const {data,error}=await client.rpc('overback_live_coupon_quote',{p_user:idSchema.parse(userId),p_address:idSchema.parse(addressId),p_currency:currencySchema.parse(currency),p_lines:checkoutLinesSchema.parse(lines).map(l=>({variant_id:l.variantId,quantity:l.quantity})),p_code:couponPreviewCodeSchema.parse(code)});
+ if(error)throw error;const q=liveCouponQuoteSchema.parse(data);if(q.base_quote.address_id!==addressId||q.base_quote.region_id!==regionId||q.base_quote.currency!==currency)throw Error('quote identity mismatch');return q;
+}
+export async function reserveLiveCoupon(client:SupabaseClient,userId:string,requestId:string,addressId:string,currency:Currency,lines:CartLine[],code:string,expected:unknown){
+ const q=liveCouponQuoteSchema.parse(expected);if(q.base_quote.address_id!==addressId||q.base_quote.currency!==currency)throw Error('quote identity mismatch');
+ const {data,error}=await client.rpc('overback_reserve_live_coupon',{p_user:idSchema.parse(userId),p_request:idSchema.parse(requestId),p_address:idSchema.parse(addressId),p_currency:currencySchema.parse(currency),p_lines:checkoutLinesSchema.parse(lines).map(l=>({variant_id:l.variantId,quantity:l.quantity})),p_base:q.base_quote,p_code:couponPreviewCodeSchema.parse(code),p_preview:q.preview});
+ if(error)throw error;const h=checkoutHoldSchema.parse(data);if(h.coupon?.code!==code||h.quote.total_display!==q.net_quote.total_display||h.quote.total_yer!==q.net_quote.total_yer)throw Error('net reservation mismatch');return h;
+}
+export async function placeLiveCouponOrder(client:SupabaseClient,userId:string,holdId:string,destination:string|null,expected:unknown){
+ const {data,error}=await client.rpc('overback_place_live_coupon_order',{p_user:idSchema.parse(userId),p_hold:idSchema.parse(holdId),p_destination:destination===null?null:idSchema.parse(destination),p_expected_net:quoteSchema.parse(expected)});
+ if(error)throw error;return idSchema.parse(data);
 }
