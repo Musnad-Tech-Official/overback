@@ -1,4 +1,4 @@
-import {useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {checkoutTestEnabled} from '../lib/checkout-config';
 import {useCheckoutReadiness} from '../lib/use-checkout-readiness';
 import {useQuery,useMutation,useQueryClient} from '@tanstack/react-query';
@@ -28,7 +28,11 @@ export function CheckoutQuote({regionId,currency,lines}:{regionId:string;currenc
  const [recipient,setRecipient]=useState(''),[phone,setPhone]=useState(''),[details,setDetails]=useState(''),[adding,setAdding]=useState(false);
  const addressesQuery=useQuery({queryKey:checkoutKeys.addresses(user,regionId),enabled:!!user,staleTime:0,gcTime:0,queryFn:({signal})=>loadAddresses(getAuthClient(),user!,regionId,signal)});
  const areas=addressesQuery.data?.areas??[],addresses=addressesQuery.data?.addresses??[];
- const [coupon,setCoupon]=useState('');
+ const [coupon,setCoupon]=useState(''),[couponOpen,setCouponOpen]=useState(false);
+ const eligibleAddresses=addresses.filter(a=>areas.some(x=>x.id===a.area_id));
+ const soleAddress=eligibleAddresses.length===1?eligibleAddresses[0]?.id:undefined;
+ useEffect(()=>{if(soleAddress&&!addressId&&!adding&&!addressesQuery.isFetching)setAddressId(soleAddress)},[soleAddress,addressId,adding,addressesQuery.isFetching]);
+
  const code=couponPreviewEnabled?coupon.trim().toUpperCase():'';
  const validCode=!code||couponPreviewCodeSchema.safeParse(code).success;
  const key=JSON.stringify([user,regionId,currency,addressId,lines,code]);
@@ -46,20 +50,20 @@ export function CheckoutQuote({regionId,currency,lines}:{regionId:string;currenc
  const availability=checkoutAvailability(readiness.enabled&&!code,!!current);
  const run=(fn:()=>void)=>{if(lock.current)return;lock.current=true;fn()};
  if(hold.data)return null; // ActiveCheckout owns the payment step; never present a second checkout form.
- return <Surface>{readiness.enabled&&<CheckoutSteps phase={checkoutPhase(false,!!current)}/>}<SectionHeading title={readiness.enabled?"العنوان والتوصيل":"حساب السعر والتوصيل"}/>
+ return <Surface>{readiness.enabled&&<CheckoutSteps phase={checkoutPhase(false,!!current)}/>}<SectionHeading title={current?'مراجعة الطلب':readiness.enabled?'عنوان التوصيل':'حساب السعر والتوصيل'}/>
  {!!error&&<Notice>{error}</Notice>}
  {addressesQuery.isPending?<><Skeleton style={{height:66}}/><Skeleton style={{height:66}}/></>:addressesQuery.isError?<Button label="تحديث مناطق التوصيل" variant="secondary" disabled={busy} onPress={()=>void addressesQuery.refetch()}/>:<>
  {!areas.length?<Notice>لا توجد مناطق توصيل مفعّلة لهذه المنطقة حالياً.</Notice>:<>
- <AppText style={{color:colors.text,fontWeight:'700',textAlign:'right'}}>اختر عنوان التوصيل</AppText><View accessibilityRole="radiogroup" style={{gap:8}}>{addresses.filter(a=>areas.some(x=>x.id===a.area_id)).map(a=><ChoiceCard key={a.id} title={a.recipient} description={(areas.find(x=>x.id===a.area_id)?.name_ar??'')+' — '+a.details} disabled={busy} selected={addressId===a.id} onPress={()=>{setAddressId(a.id);setAdding(false);quoteMutation.reset()}}/>)}</View>
- <Button label={adding?'إلغاء إضافة عنوان':'إضافة عنوان'} variant="secondary" disabled={busy} onPress={()=>setAdding(v=>!v)}/>
+ <View accessibilityRole="radiogroup" style={{gap:8}}>{eligibleAddresses.map(a=><ChoiceCard key={a.id} title={a.recipient} description={(areas.find(x=>x.id===a.area_id)?.name_ar??'')+' — '+a.details} disabled={busy} selected={addressId===a.id} onPress={()=>{setAddressId(a.id);setAdding(false);quoteMutation.reset()}}/>)}</View>
+ <Button label={adding?'إلغاء إضافة عنوان':'إضافة عنوان'} variant="ghost" disabled={busy} onPress={()=>setAdding(v=>!v)}/>
  {adding&&<View style={{gap:8}}>{areas.map(a=><Button key={a.id} label={a.name_ar} disabled={busy} variant={areaId===a.id?'primary':'secondary'} onPress={()=>setAreaId(a.id)}/>)}
  <Field label="اسم المستلم" value={recipient} maxLength={100} editable={!busy} onChangeText={setRecipient}/>
  <Field label="رقم الهاتف" value={phone} keyboardType="phone-pad" maxLength={16} editable={!busy} onChangeText={setPhone}/>
  <Field label="تفاصيل العنوان" value={details} maxLength={500} editable={!busy} multiline onChangeText={setDetails}/>
  <Button label="حفظ العنوان" busy={busy} disabled={!input.success||!areas.some(a=>a.id===areaId)} onPress={()=>run(()=>{quoteMutation.reset();saveMutation.mutate()})}/></View>}
- {couponPreviewEnabled&&<View style={{gap:8}}><Field label="رمز كوبون تجريبي (اختياري)" value={coupon} autoCapitalize="characters" autoCorrect={false} maxLength={32} editable={!busy} onChangeText={v=>{setCoupon(v);quoteMutation.reset()}}/><Notice>المعاينة لا تمنح خصماً فعلياً ولا تحجز استخداماً للكوبون. أزل الرمز قبل متابعة شراء بالسعر العادي.</Notice>{!!coupon&&<Button label="إزالة الكوبون التجريبي" variant="secondary" disabled={busy} onPress={()=>{setCoupon('');quoteMutation.reset()}}/>}</View>}
- <Button label={quoteMutation.isPending?"جارٍ حساب الإجمالي…":current?"تحديث الإجمالي":"حساب الإجمالي والتوصيل"} busy={busy} disabled={!validAddress||!validCode||addressesQuery.isFetching||adding} onPress={()=>run(()=>{saveMutation.reset();quoteMutation.mutate()})}/>
- {current&&<View style={{borderWidth:1,borderColor:colors.border,borderRadius:14,padding:14,gap:10}}><SectionHeading title="مراجعة المبلغ"/><AmountRow label="المنتجات" value={formatCatalogPrice(current.products_display,currency)}/><AmountRow label="التوصيل" value={formatCatalogPrice(current.delivery_display,currency)}/><AmountRow label="الإجمالي" value={formatCatalogPrice(current.total_display,currency)} total/>{preview&&<><AmountRow label="خصم المنتجات التجريبي" value={formatCatalogPrice(minorAmount(preview.products_discount_display_minor,preview.minor_factor),currency)}/><AmountRow label="خصم التوصيل التجريبي" value={formatCatalogPrice(minorAmount(preview.delivery_discount_display_minor,preview.minor_factor),currency)}/><AmountRow label="الإجمالي الافتراضي بعد الخصم" value={formatCatalogPrice(minorAmount(preview.net_total_display_minor,preview.minor_factor),currency)} total/></>}<AppText style={{color:colors.muted,fontSize:13,textAlign:'right'}}>هذا عرض سعر فقط، لا يحجز المخزون.</AppText></View>}
+ {couponPreviewEnabled&&!couponOpen&&!coupon&&<Button label="لدي رمز كوبون تجريبي" variant="ghost" disabled={busy} onPress={()=>setCouponOpen(true)}/>} {couponPreviewEnabled&&(couponOpen||!!coupon)&&<View style={{gap:8}}><Field label="رمز كوبون تجريبي (اختياري)" value={coupon} autoCapitalize="characters" autoCorrect={false} maxLength={32} editable={!busy} onChangeText={v=>{setCoupon(v);quoteMutation.reset()}}/><AppText style={{color:colors.muted,fontSize:12,textAlign:'right'}}>للمعاينة فقط. لا يُطبق الخصم على الطلب الفعلي.</AppText>{!!coupon&&<Button label="إزالة الكوبون التجريبي" variant="secondary" disabled={busy} onPress={()=>{setCoupon('');setCouponOpen(false);quoteMutation.reset()}}/>}</View>}
+ <Button label={quoteMutation.isPending?"جارٍ حساب الإجمالي…":current?"تحديث الإجمالي":"حساب الإجمالي والتوصيل"} variant={current?'ghost':'primary'} busy={busy} disabled={!validAddress||!validCode||addressesQuery.isFetching||adding} onPress={()=>run(()=>{saveMutation.reset();quoteMutation.mutate()})}/>
+ {current&&<View style={{borderWidth:1,borderColor:colors.border,borderRadius:10,padding:10,gap:8}}><SectionHeading title="مراجعة المبلغ"/><AmountRow label="المنتجات" value={formatCatalogPrice(current.products_display,currency)}/><AmountRow label="التوصيل" value={formatCatalogPrice(current.delivery_display,currency)}/><AmountRow label="الإجمالي" value={formatCatalogPrice(current.total_display,currency)} total/>{preview&&<><AmountRow label="خصم المنتجات التجريبي" value={formatCatalogPrice(minorAmount(preview.products_discount_display_minor,preview.minor_factor),currency)}/><AmountRow label="خصم التوصيل التجريبي" value={formatCatalogPrice(minorAmount(preview.delivery_discount_display_minor,preview.minor_factor),currency)}/><AmountRow label="الإجمالي الافتراضي بعد الخصم" value={formatCatalogPrice(minorAmount(preview.net_total_display_minor,preview.minor_factor),currency)} total/></>}<AppText style={{color:colors.muted,fontSize:13,textAlign:'right'}}>هذا عرض سعر فقط، لا يحجز المخزون.</AppText></View>}
  </>}
  </>}
  {!code&&availability.showReserve&&<Button label="متابعة إلى الدفع" busy={busy} disabled={hold.isFetching||hold.isError||hold.data!==null||adding} onPress={()=>run(()=>reservation.mutate())}/>}

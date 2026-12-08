@@ -12,7 +12,7 @@ import {useQuery,useMutation,useQueryClient} from '@tanstack/react-query';
 import {loadOrders,changeOrder,orderKeys,orderStatusLabels} from '@overback/api';
 import {getAuthClient} from '../lib/auth-client';
 import {formatCatalogPrice} from '../lib/catalog';
-import {Surface,SectionHeading} from './store-layout';
+import {Surface} from './store-layout';
 import {Button,Notice,Field} from './ui';
 import {AppText} from '../theme/typography';
 import {useTheme} from '../theme/theme-provider';
