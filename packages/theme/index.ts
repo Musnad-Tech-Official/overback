@@ -20,6 +20,6 @@ export const brandGradient=["#8A20ED","#7520DE","#5912AD","#7613DD"] as const;
 export function productGridLayout(availableWidth:number){
  const width=Number.isFinite(availableWidth)?Math.max(0,Math.min(1160,Math.floor(availableWidth))):0;
  const gap=12;
- const columns=width>=968?4:width>=618?3:width>=332?2:1;
+ const columns=width>=968?4:width>=618?3:width>=280?2:1;
  return {columns,gap,itemWidth:Math.floor((width-gap*(columns-1))/columns)};
 }

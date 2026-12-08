@@ -1,4 +1,4 @@
-import {useState,useRef} from 'react';
+import {useState,useRef,type ReactNode} from 'react';
 import {Platform,View} from 'react-native';
 import {useRouter} from 'expo-router';
 import {PaymentLogo} from './payment-logo';
@@ -16,7 +16,7 @@ import {CheckoutSteps,ChoiceCard,AmountRow} from './commerce-primitives';
 import {ConfirmDialog} from './overlays';
 import {useTheme} from '../theme/theme-provider';
 import {AppText} from '../theme/typography';
-export function ActiveCheckout({userId}:{userId:string}){
+export function ActiveCheckout({userId,quoteContent}:{userId:string;quoteContent:ReactNode}){
  const router=useRouter(),qc=useQueryClient(),[completed,setCompleted]=useState<string|null>(null),[confirm,setConfirm]=useState<string|null>(null),[cancelHold,setCancelHold]=useState<string|null>(null),[destinationId,setDestinationId]=useState<string|null>(null);
  const readiness=useCheckoutReadiness(userId);
  const {colors}=useTheme(),lock=useRef(false);
@@ -38,7 +38,7 @@ export function ActiveCheckout({userId}:{userId:string}){
  const h=q.data,busy=release.isPending||place.isPending,chosen=destinations.data?.find(d=>d.id===destinationId);
  if(q.isPending)return <Notice>جارٍ التحقق من الحجز…</Notice>;
  if(q.isError)return <Surface><Notice>تعذر التحقق من الحجز. أعد المحاولة قبل إنشاء طلب آخر.</Notice><Button label="إعادة المحاولة" variant="secondary" onPress={()=>void q.refetch()}/></Surface>;
- if(!h&&!completed&&!place.isError&&!release.isError)return null;
+ if(!h&&!completed&&!place.isError&&!release.isError){if(q.isFetching)return <Notice>جارٍ تحديث بيانات الشراء…</Notice>;return <>{quoteContent}</>;}
  return <Surface>{h&&<CheckoutSteps phase={3}/>}<SectionHeading title={h?'الدفع':'حالة الطلب'}/>
  {completed&&<Button label="متابعة الطلب والدفع" onPress={()=>router.replace({pathname:'/checkout-result',params:{order:completed}})}/>}
  {place.isError&&<Notice>لم نتأكد من نتيجة إرسال الطلب. حدّث الحجز وراجع طلباتي قبل إعادة الطلب.</Notice>}

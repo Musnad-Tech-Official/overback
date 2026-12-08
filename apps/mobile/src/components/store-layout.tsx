@@ -32,10 +32,12 @@ export function SectionHeading({title,action}:{title:string;action?:{label:strin
 export function Surface({children}:{children:ReactNode}){
  const {colors}=useTheme();return <View style={{padding:12,gap:10,backgroundColor:colors.surface,borderRadius:12,minWidth:0}}>{children}</View>;
 }
-export function ProductGrid({children}:{children:ReactNode[]}){
+export function ProductGrid({children,testID}:{children:ReactNode[];testID?:string}){
  const {width}=useWindowDimensions();
  const [measured,setMeasured]=useState<number|null>(null);
  const grid=productGridLayout(measured??Math.max(0,width-32));
- return <View onLayout={event=>setMeasured(event.nativeEvent.layout.width)} style={{width:'100%',flexDirection:'row-reverse',flexWrap:'wrap',gap:grid.gap}}>{Children.toArray(children).map((child,i)=><View key={isValidElement(child)?child.key??i:i} style={{width:grid.itemWidth,maxWidth:'100%',minWidth:0}}>{child}</View>)}</View>;
+ const items=Children.toArray(children);
+ const rows=Array.from({length:Math.ceil(items.length/grid.columns)},(_,row)=>items.slice(row*grid.columns,(row+1)*grid.columns));
+ return <View testID={testID} onLayout={event=>{const next=event.nativeEvent.layout.width;if(next>0)setMeasured(old=>old===next?old:next)}} style={{width:'100%',gap:grid.gap}}>{rows.map((row,index)=><View key={index} style={{width:'100%',flexDirection:'row-reverse',gap:grid.gap,alignItems:'flex-start'}}>{Array.from({length:grid.columns},(_,i)=>{const child=row[i];return <View key={isValidElement(child)?child.key??i:i} style={{flex:1,flexBasis:0,minWidth:0,maxWidth:'100%'}}>{child}</View>})}</View>)}</View>;
 }
 const styles=StyleSheet.create({scroll:{flexGrow:1,paddingHorizontal:16,paddingTop:12,paddingBottom:20},content:{width:'100%',maxWidth:1160,alignSelf:'center',gap:16},header:{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',gap:8,paddingVertical:12},action:{width:44,height:44,borderRadius:12,alignItems:'center',justifyContent:'center'},hero:{backgroundColor:theme.brand.primary,borderRadius:24,overflow:'hidden',justifyContent:'center'}});

@@ -21,8 +21,8 @@ test('text contrast meets WCAG AA for core and semantic tokens',()=>{
 });
 
 test('product grid fits the available container on narrow phones, tablets and desktops',()=>{
- for(const [width,columns] of [[0,1],[288,1],[328,1],[358,2],[618,3],[736,3],[968,4],[1160,4],[1600,4]]){
- const grid=productGridLayout(width);assert.equal(grid.columns,columns);assert.ok(grid.itemWidth>=0);assert.ok(grid.columns*grid.itemWidth+(grid.columns-1)*grid.gap<=Math.min(width,1160));if(columns>1)assert.ok(grid.itemWidth>=160);
+ for(const [width,columns] of [[0,1],[279,1],[288,2],[328,2],[358,2],[618,3],[736,3],[968,4],[1160,4],[1600,4]]){
+ const grid=productGridLayout(width);assert.equal(grid.columns,columns);assert.ok(grid.itemWidth>=0);assert.ok(grid.columns*grid.itemWidth+(grid.columns-1)*grid.gap<=Math.min(width,1160));if(columns>1)assert.ok(grid.itemWidth>=134);
  }
  assert.equal(productGridLayout(-1).itemWidth,0);assert.equal(productGridLayout(NaN).itemWidth,0);
 });
