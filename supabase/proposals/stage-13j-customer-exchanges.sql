@@ -5,7 +5,7 @@ create table overback_private.customer_exchanges(
  order_id uuid not null unique references public.customer_orders(id),
  customer_id uuid not null references auth.users(id),
  desired text not null check(char_length(btrim(desired)) between 3 and 500),
- created_at timestamptz not null default clock_timestamp()
+ created_at timestamptz not null default now()
 );
 create table overback_private.exchange_replacements(
  return_id uuid primary key references overback_private.customer_exchanges(return_id),
