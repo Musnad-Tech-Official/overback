@@ -11,12 +11,15 @@ export async function saveDestination(form:FormData){
  const instructions=String(form.get('instructions')??'').trim();if(instructions.length>500)redirect('/payments?result=invalid');
  const logoEnabled=process.env.OVERBACK_PAYMENT_LOGOS_ENABLED==='true';
  const logo=String(form.get('logo_path')??'').trim();
- if(logoEnabled&&((logo&&!paymentLogoPathSchema.safeParse(logo).success)||(active==='true'&&!logo)))redirect('/payments?result=invalid');
+ if(logoEnabled&&logo&&!paymentLogoPathSchema.safeParse(logo).success)redirect('/payments?result=invalid');
+ if(logoEnabled&&active==='true'&&!logo)redirect('/payments?result=requires-logo'+(idSchema.safeParse(id).success?'&edit='+encodeURIComponent(id):''));
  const branding=logoEnabled?{logo_path:logo||null}:{};
- let ok=false;
- if(id){if(!idSchema.safeParse(id).success)redirect('/payments?result=invalid');const result=await client.from('payment_destinations').update({instructions,active:active==='true',...branding}).eq('id',id).select('id').maybeSingle();ok=!result.error&&!!result.data}
- else{const v=paymentDestinationInputSchema.safeParse({kind:form.get('kind'),provider:form.get('provider'),beneficiary:form.get('beneficiary'),account_number:form.get('account_number'),currency_code:form.get('currency_code'),region_id:form.get('region_id')||null,instructions,active:active==='true',...branding});if(!v.success)redirect('/payments?result=invalid');const result=await client.from('payment_destinations').insert(v.data).select('id').single();ok=!result.error&&!!result.data}
- redirect('/payments?result='+(ok?'saved':'failed'));
+ let ok=false,reason='failed';
+ const failure=(error:{message:string}|null)=>error?.message==='active_destination_requires_account'?'requires-account':error?.message==='active_destination_requires_logo'?'requires-logo':'failed';
+ if(id){if(!idSchema.safeParse(id).success)redirect('/payments?result=invalid');const result=await client.from('payment_destinations').update({instructions,active:active==='true',...branding}).eq('id',id).select('id').maybeSingle();ok=!result.error&&!!result.data;reason=failure(result.error)}
+ else{const v=paymentDestinationInputSchema.safeParse({kind:form.get('kind'),provider:form.get('provider'),beneficiary:form.get('beneficiary'),account_number:form.get('account_number'),currency_code:form.get('currency_code'),region_id:form.get('region_id')||null,instructions,active:active==='true',...branding});if(!v.success)redirect('/payments?result=invalid');const result=await client.from('payment_destinations').insert(v.data).select('id').single();ok=!result.error&&!!result.data;reason=failure(result.error)}
+ // Preserve the edit target for actionable database rejections, without serializing bank details into URLs.
+ redirect('/payments?result='+(ok?'saved':reason)+(!ok&&id?'&edit='+encodeURIComponent(id):''));
 }
 export async function reviewPayment(form:FormData){
  const client=await authorized();if(form.get('confirmed')!=='yes')redirect('/payments?tab=review&result=invalid');
