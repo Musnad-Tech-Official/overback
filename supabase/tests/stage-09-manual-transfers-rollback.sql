@@ -53,6 +53,11 @@ do $$declare a uuid;q jsonb;r jsonb;h uuid;o uuid;d uuid;path text;op uuid:=gen_
  if public.overback_submit_transfer_receipt(auth.uid(),o,'QA-ref',path)<>'submitted' then raise exception 'versioned submit failed';end if;
  if public.overback_submit_transfer_receipt(auth.uid(),o,'QA-ref',path)<>'submitted' then raise exception 'versioned replay failed';end if;
  if (select receipt_path from public.order_transfers where order_id=o)<>path then raise exception 'wrong submitted image';end if;
+ update storage.objects set name=o::text||'/receipt-v2' where bucket_id='payment-receipts' and name=path;
+ if found then raise exception 'submitted replacement renamed';end if;
+ delete from storage.objects where bucket_id='payment-receipts' and name=path;
+ if found then raise exception 'submitted replacement deleted';end if;
+ begin insert into storage.objects(bucket_id,name) values('payment-receipts',o::text||'/receipt-v2');raise exception 'late replacement accepted';exception when insufficient_privilege then null;end;
  begin perform public.overback_reserve_receipt_replacement(auth.uid(),o,path,gen_random_uuid());raise exception 'submitted replacement allowed';exception when invalid_parameter_value then null;end;
  update qa_transfers set order_id=o,hold_id=h;
 end$$;

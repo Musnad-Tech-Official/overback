@@ -4,6 +4,7 @@ cd "$(git rev-parse --show-toplevel)"
 node scripts/test-barcode-label.mjs
 # Keep the installed migration byte-identical to the individually qualified SQL contracts.
 { cat supabase/proposals/customer-shopping-state.sql; printf '\n\n'; cat supabase/proposals/customer-address-replacement.sql; printf '\n\n'; cat supabase/proposals/customer-notification-controls.sql; } | cmp - supabase/migrations/20261208120009_qualified_customer_shopping_addresses_notification_controls.sql
+{ cat supabase/proposals/customer-review-controls.sql; printf '\n\n'; cat supabase/proposals/customer-support-archive.sql; } | cmp - supabase/migrations/20261208121122_qualified_customer_review_and_support_controls.sql
 # Strictly local CI only. Never use a project/database URL from the environment.
 export PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGDATABASE=overback_qa PGPASSWORD=overback_local_qa
 if ! command -v psql >/dev/null; then
