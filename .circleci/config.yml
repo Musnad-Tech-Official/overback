@@ -117,7 +117,7 @@ jobs:
             node -e '
             const fs = require("node:fs");
             const subdir = process.env.REPORT_SUBDIR || "";
-            if (subdir !== "" && subdir !== "pilot/" && subdir !== "ui-audit/" && subdir !== "dashboard-qa/" && subdir !== "web-qa/") throw new Error("Invalid report directory");
+            if (subdir !== "" && subdir !== "pilot/" && subdir !== "ui-audit/" && subdir !== "dashboard-qa/" && subdir !== "web-qa/" && subdir !== "deploy-qa/") throw new Error("Invalid report directory");
             const root = "/tmp/overback-ci-report/" + subdir;
             function read(name, max) {
               const file = root + name;
@@ -201,10 +201,28 @@ jobs:
       - run:
           name: Deploy approved Overback preview builds
           no_output_timeout: 20m
-          command: bash scripts/deploy-vercel-preview.sh
+          command: |
+            set -uo pipefail
+            root=/tmp/overback-deploy-report/deploy-qa
+            mkdir -p "$root"
+            export OVERBACK_DEPLOY_STAGE_FILE="$root/stage"
+            printf '%s\n' 'Deployment setup' > "$root/stage"
+            rc=0
+            bash scripts/deploy-vercel-preview.sh || rc=$?
+            printf '%s\n' "$rc" > "$root/exit-code"
+            git rev-parse HEAD > "$root/sha"
+            printf '%s\n' "${CIRCLE_BUILD_URL:-}" > "$root/job-url"
+            printf '%s\n' 'Only the allowlisted stage marker is reported; private deployment logs remain in CircleCI.' > "$root/log.txt"
+      - persist_to_workspace:
+          root: /tmp/overback-deploy-report
+          paths:
+            - deploy-qa
       - store_artifacts:
           path: /tmp/overback-vercel-urls
           destination: preview-urls
+      - run:
+          name: Preserve deployment result
+          command: exit "$(cat /tmp/overback-deploy-report/deploy-qa/exit-code)"
 
 
 
@@ -437,6 +455,18 @@ workflows:
           context: OVERBACK_VERCEL_DEPLOY
           requires:
             - approve-overback-preview
+          filters:
+            branches:
+              only: feat/03-auth-rbac
+      - report-to-github:
+          name: report-deploy-vercel-preview
+          mode: deploy-vercel-preview
+          subdirectory: deploy-qa/
+          context: GITHUB_REPORT_TOKEN
+          requires:
+            - deploy-vercel-preview:
+                - success
+                - failed
           filters:
             branches:
               only: feat/03-auth-rbac

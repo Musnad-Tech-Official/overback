@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 umask 077
+# Write only fixed, non-secret progress labels; never copy Vercel environment or raw logs.
+mark(){ if [[ -n "${OVERBACK_DEPLOY_STAGE_FILE:-}" ]]; then printf '%s\n' "$1" > "$OVERBACK_DEPLOY_STAGE_FILE"; fi; }
+mark 'Deployment identity check'
 test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
 test "$(git branch --show-current)" = "feat/03-auth-rbac" || test "${CIRCLE_BRANCH:-}" = "feat/03-auth-rbac"
 : "${VERCEL_TOKEN:?Configure protected deployment context}"
@@ -26,6 +29,7 @@ for(const [id,name,root] of [[process.env.OVERBACK_WEB_PROJECT_ID,"overback-web"
 }
 console.log("Verified team and both prototype preview targets");
 NODE
+mark 'Install pinned Vercel CLI'
 tools_dir="$(mktemp -d)"
 source_dir="$(mktemp -d)"
 trap 'rm -rf "$tools_dir" "$source_dir"' EXIT
@@ -41,9 +45,11 @@ deploy_one(){
     export VERCEL_PROJECT_ID="$id"
     mkdir -p .vercel
     node -e 'require("node:fs").writeFileSync(".vercel/project.json",JSON.stringify({orgId:process.env.VERCEL_ORG_ID,projectId:process.env.VERCEL_PROJECT_ID}))'
+    mark "Pull preview environment $name"
     echo "Pulling preview environment: $name"
     if ! vercel pull --yes --environment=preview >"$work/.vercel/pull.log" 2>&1; then echo "Vercel pull failed: $name (private logs not published)"; exit 1; fi
     rm -f "$work/.vercel/pull.log"
+    mark "Verify feature flags $name"
     if [[ "$name" == "overback-dashboard" ]]; then
       # Verify only the non-secret flag; never print the pulled environment.
       env -u OVERBACK_PAYMENT_LOGOS_ENABLED -u VERCEL_TOKEN node --env-file=.vercel/.env.preview.local -e 'if(process.env.OVERBACK_PAYMENT_LOGOS_ENABLED!=="true"){console.error("Payment logo preview flag missing or disabled");process.exit(1)}console.log("Verified payment logo preview flag")'
@@ -52,6 +58,7 @@ deploy_one(){
       env -u EXPO_PUBLIC_CHECKOUT_TEST_ENABLED -u VERCEL_TOKEN node --env-file=.vercel/.env.preview.local -e 'if(process.env.EXPO_PUBLIC_CHECKOUT_TEST_ENABLED!=="true"){console.error("Checkout readiness preview flag missing or disabled");process.exit(1)}console.log("Verified checkout readiness preview flag; server accounting gate unchanged")'
     fi
     if [[ "$name" == "overback-web" ]]; then
+      mark "Verify backend contracts $name"
       env -u VERCEL_TOKEN node --env-file=.vercel/.env.preview.local --input-type=module <<'NODE'
 const url=process.env.EXPO_PUBLIC_SUPABASE_URL,key=process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 if(!url||!key?.startsWith('sb_publishable_'))throw Error('Missing public preview Supabase configuration');
@@ -85,12 +92,15 @@ NODE
     fi
     if [[ "$name" == "overback-dashboard" ]]; then export OVERBACK_REVIEW_CONTROLS_ENABLED=true; fi
     # Preview configuration must be supplied in Vercel, not as secret-bearing build context.
+    mark "Build $name"
     echo "Building: $name"
     # The approved preview builds expose the isolated, non-data design gallery for QA only.
     env -u VERCEL_TOKEN EXPO_PUBLIC_DESIGN_GALLERY_ENABLED=true NEXT_PUBLIC_OVERBACK_DESIGN_GALLERY_ENABLED=true vercel build
+    mark "Deploy $name"
     echo "Deploying prebuilt preview: $name"
     url="$(vercel deploy --prebuilt --environment=preview --meta overbackCommit="$EXPECTED_SHA" --yes)"
     DEPLOYMENT_URL="$url" node -e 'const u=new URL(process.env.DEPLOYMENT_URL);if(u.protocol!=="https:"||u.origin!==process.env.DEPLOYMENT_URL||!u.hostname.endsWith(".vercel.app"))process.exit(1)'
+    mark "Verify deployment identity $name"
     DEPLOYMENT_URL="$url" node --input-type=module <<'NODE'
 const host=new URL(process.env.DEPLOYMENT_URL).hostname;
 const org=process.env.VERCEL_ORG_ID;
@@ -112,6 +122,7 @@ deploy_one "$OVERBACK_DASHBOARD_PROJECT_ID" overback-dashboard
 # Keep public prototype URLs stable while retaining the preview environment.
 # Only move aliases after BOTH builds have passed exact SHA and readiness checks.
 # Refuse a late approval of an obsolete branch revision.
+mark "Verify branch and stable alias targets"
 test "$(git ls-remote origin refs/heads/feat/03-auth-rbac | cut -f1)" = "$EXPECTED_SHA"
 node --input-type=module <<'NODE'
 import {readFileSync,writeFileSync} from 'node:fs';
@@ -143,3 +154,5 @@ for(const p of pairs){
  console.log("Verified stable URL: https://"+p.alias);
 }
 NODE
+
+mark "Verified both stable preview aliases"
