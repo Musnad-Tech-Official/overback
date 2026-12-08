@@ -30,6 +30,7 @@ function AppNavigator(){
  <Stack.Protected guard={policy.account} redirectTo="/login"><Stack.Screen name="account"/><Stack.Screen name="checkout"/><Stack.Screen name="checkout-result"/></Stack.Protected>
  </Stack.Protected>
  <Stack.Protected guard={policy.onboarding} redirectTo="/"><Stack.Screen name="onboarding"/></Stack.Protected>
+ <Stack.Screen name="delete-account"/>
  <Stack.Screen name="design-gallery"/>
  <Stack.Screen name="onboarding-preview"/>
  </Stack>{!hydrated&&<View style={{position:'absolute',top:0,bottom:0,left:0,right:0,backgroundColor:theme.brand.primary,alignItems:'center',justifyContent:'center'}}><BrandMark size={120} inverse/></View>}</View>;
