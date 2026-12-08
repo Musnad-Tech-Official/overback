@@ -40,12 +40,12 @@ export function HomeCategoryGrid({categories,offers,onSelect,onAll}:{categories:
  </Pressable>})}</View>)}</View>
  </View>;
 }
-export function HomeDiscovery({categories,offers,banners,bannersLoading,metaLoading,metaError,onRetry,onSelect,onAll,onBanner,products,regionControl,currencyControl}:{categories:Category[];offers:Tile[];banners:HomeBanner[];bannersLoading:boolean;metaLoading:boolean;metaError:boolean;onRetry:()=>void;onSelect:(id:string)=>void;onAll:()=>void;onBanner:(b:HomeBanner)=>void;products:ReactNode;regionControl:ReactNode;currencyControl:ReactNode}){
+export function HomeDiscovery({categories,offers,banners,bannersLoading,metaLoading,metaError,onRetry,onSelect,onAll,onAllCategories,onBanner,products,regionControl,currencyControl}:{categories:Category[];offers:Tile[];banners:HomeBanner[];bannersLoading:boolean;metaLoading:boolean;metaError:boolean;onRetry:()=>void;onSelect:(id:string)=>void;onAll:()=>void;onAllCategories:()=>void;onBanner:(b:HomeBanner)=>void;products:ReactNode;regionControl:ReactNode;currencyControl:ReactNode}){
  const {colors}=useTheme();
  return <View className="gap-5" testID="home-discovery">
  {bannersLoading?<Skeleton style={{height:164,borderRadius:16}}/>:banners.length>0?<HomeCarousel slides={banners} onOpen={onBanner}/>:null}
  {metaLoading?<View className="gap-2"><SectionHeading title="أقسام التسوق"/><View className="flex-row-reverse gap-2">{[0,1,2,3].map(i=><View key={i} className="flex-1 gap-2"><Skeleton style={{aspectRatio:1,height:undefined}}/><Skeleton style={{height:12}}/></View>)}</View></View>:metaError?<><SectionHeading title="أقسام التسوق"/><EmptyState title="تعذر تحميل الكتالوج" description="تحقق من اتصالك وأعد المحاولة." action={{label:'إعادة المحاولة',onPress:onRetry}}/></>:<>
- <HomeCategoryGrid categories={categories} offers={offers} onSelect={onSelect} onAll={onAll}/>
+ <HomeCategoryGrid categories={categories} offers={offers} onSelect={onSelect} onAll={onAllCategories}/>
  {regionControl??currencyControl??<View className="gap-3"><SectionHeading title="تصفح المنتجات" action={{label:'عرض الكل',onPress:onAll}}/>{products}<Button label="عرض جميع المنتجات" variant="outline" onPress={onAll}/></View>}
  </>}
  </View>;

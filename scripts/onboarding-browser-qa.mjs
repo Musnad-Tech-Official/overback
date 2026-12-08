@@ -195,6 +195,14 @@ try{
   await page.getByRole('button',{name:'مسح',exact:true}).click();
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('overback.catalog.v1')??'null')?.state?.searchHistory?.length===0);
  },true);
+ await run('home-redesign-populated',{width:360,height:800},async(page)=>{
+  await page.goto(base+'/');await visible(page,'أقسام التسوق');
+  const categories=page.getByTestId('home-category-grid');await categories.waitFor();const first=await categories.getByRole('button',{name:'قسم الاختبار 1',exact:true}).boundingBox(),second=await categories.getByRole('button',{name:'قسم الاختبار 2',exact:true}).boundingBox();
+  assert.ok(first&&second&&Math.abs(first.y-second.y)<3,'Home categories must share a row');
+  await page.getByTestId('product-grid').getByRole('button',{name:'منتج الاختبار 1',exact:true}).first().waitFor();await noOverflow(page);
+  await page.screenshot({path:join(artifacts,'home-redesign-360.png')});
+  await page.getByRole('button',{name:'عرض الكل',exact:true}).first().click();await page.waitForURL('**/browse');await visible(page,'الأقسام');
+ },true);
  await run('checkout-transfer-receipt-from-cart',{width:360,height:800},async(page,state)=>{
   await page.goto(base+'/cart');await button(page,'متابعة إتمام الطلب');await page.waitForURL('**/checkout');
   await visible(page,'عنوان التوصيل');await page.getByRole('radio',{name:/مستلم الاختبار/}).click();
