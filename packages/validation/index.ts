@@ -346,3 +346,9 @@ export const referralSummarySchema=z.strictObject({codes:referralCountSchema,cla
 
 export const exchangeTextSchema=z.string().trim().min(3).max(500);
 export const exchangeRowSchema=z.strictObject({return_id:idSchema,order_id:idSchema,desired:exchangeTextSchema,created_at:z.string(),replacement_order_id:idSchema.nullable(),status:z.enum(['requested','approved','rejected','received','awaiting_replacement','completed'])}).refine(x=>(x.status==='completed')===(x.replacement_order_id!==null));
+
+export const storePageSlugSchema=z.enum(['about','privacy','terms','returns','delivery']);
+export const storePageTitleSchema=z.string().trim().min(1).max(100);
+export const storePageBodySchema=z.string().trim().min(1).max(12000);
+export const publishedStorePageSchema=z.strictObject({slug:storePageSlugSchema,revision_id:idSchema,title:storePageTitleSchema,body:storePageBodySchema,published_at:z.string()});
+export const draftStorePageSchema=z.strictObject({slug:storePageSlugSchema,draft_revision:idSchema,title:storePageTitleSchema,body:storePageBodySchema,updated_at:z.string(),published_revision:idSchema.nullable(),published_at:z.string().nullable()});
