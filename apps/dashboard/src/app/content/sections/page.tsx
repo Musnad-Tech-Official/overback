@@ -28,10 +28,10 @@ export default async function HomeSectionsPage({searchParams}:{searchParams:Prom
  <h2 className="font-bold">القسم رقم {slot}</h2>
  <form action={saveHomeSection} key={slot+':'+(row?.revision??'new')} className="grid gap-3">{versions}<input type="hidden" name="action" value="save"/>
  <label>عنوان القسم<Input name="title" required maxLength={100} defaultValue={row?.title??''}/></label>
- <label>التصنيف<Select name="category" required defaultValue={row?.category_id??''}><option value="">اختر التصنيف</option>{categories.data?.map(c=><option key={c.id} value={c.id}>{c.name_ar}{!c.active?' (غير نشط)':''}</option>)}</Select></label>
- <label>المنطقة<Select name="region" defaultValue={row?.region_id??''}><option value="">كل المناطق</option>{regions.data?.map(r=><option key={r.id} value={r.id}>{r.name_ar}{!r.active?' (غير نشطة)':''}</option>)}</Select></label>
- <label>المنتجات<Select name="stock" defaultValue={String(row?.in_stock_only??true)}><option value="true">المتوفر فقط</option><option value="false">كل المنتجات المؤهلة</option></Select></label>
- <label>حالة النشر<Select name="active" defaultValue={String(row?.active??false)}><option value="false">غير منشور</option><option value="true">مفعّل</option></Select></label>
+ <label>التصنيف<Select name="category" aria-label="التصنيف" required defaultValue={row?.category_id??''}><option value="">اختر التصنيف</option>{categories.data?.map(c=><option key={c.id} value={c.id}>{c.name_ar}{!c.active?' (غير نشط)':''}</option>)}</Select></label>
+ <label>المنطقة<Select name="region" aria-label="المنطقة" defaultValue={row?.region_id??''}><option value="">كل المناطق</option>{regions.data?.map(r=><option key={r.id} value={r.id}>{r.name_ar}{!r.active?' (غير نشطة)':''}</option>)}</Select></label>
+ <label>المنتجات<Select name="stock" aria-label="المنتجات" defaultValue={String(row?.in_stock_only??true)}><option value="true">المتوفر فقط</option><option value="false">كل المنتجات المؤهلة</option></Select></label>
+ <label>حالة النشر<Select name="active" aria-label="حالة النشر" defaultValue={String(row?.active??false)}><option value="false">غير منشور</option><option value="true">مفعّل</option></Select></label>
  <label>بدء النشر بتوقيت اليمن<Input name="starts" type="datetime-local" defaultValue={local(row?.starts_at)}/></label>
  <label>انتهاء النشر بتوقيت اليمن<Input name="ends" type="datetime-local" defaultValue={local(row?.ends_at)}/></label>
  <label><input type="checkbox" name="confirmed" value="yes" required/> أؤكد إعدادات القسم وحالة النشر.</label><Button type="submit">حفظ القسم</Button></form>
