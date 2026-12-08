@@ -19,7 +19,7 @@ export function CustomerAddresses({userId,regionId,regionName,onChooseRegion}:{u
  const assertUser=()=>{if(useAuthStore.getState().session?.user.id!==userId)throw Error('session changed')};
  const reset=()=>{setAdding(false);setEditing(null);setArea('');setRecipient('');setPhone('');setDetails('')};
  const query=useQuery({queryKey:checkoutKeys.addresses(userId,regionId??''),enabled:!!regionId,queryFn:async({signal})=>{assertUser();const result=await loadAddresses(getAuthClient(),userId,regionId!,signal);assertUser();return result},gcTime:0,staleTime:0});
- const preferred=useQuery({queryKey:addressPreferenceKeys.own(userId,regionId??''),enabled:defaultEnabled&&!!regionId,queryFn:({signal})=>{assertUser();const result=await loadDefaultAddress(getAuthClient(),userId,regionId!,signal);assertUser();return result},gcTime:0,staleTime:0});
+ const preferred=useQuery({queryKey:addressPreferenceKeys.own(userId,regionId??''),enabled:defaultEnabled&&!!regionId,queryFn:async({signal})=>{assertUser();const result=await loadDefaultAddress(getAuthClient(),userId,regionId!,signal);assertUser();return result},gcTime:0,staleTime:0});
  const preference=useMutation({mutationFn:async(id:string)=>{assertUser();if(!regionId||!defaultEnabled)throw Error('unavailable');return setDefaultAddress(getAuthClient(),userId,regionId,id)},onSuccess:id=>{assertUser();qc.setQueryData(addressPreferenceKeys.own(userId,regionId!),id)},onSettled:()=>{lock.current=false},gcTime:0});
  const input=addressInputSchema.safeParse({area_id:area,recipient,phone,details});
  const refresh=()=>Promise.all([qc.invalidateQueries({queryKey:['checkout','addresses',userId]}),qc.invalidateQueries({queryKey:['address-default',userId]})]);
