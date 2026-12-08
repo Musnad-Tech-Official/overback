@@ -250,8 +250,9 @@ try{
  const addPayment=page.getByRole('dialog',{name:'إضافة حساب تحويل'});await addPayment.waitFor();
  await addPayment.getByRole('button',{name:'رفع الشعار',exact:true}).waitFor();
  assert.equal(await addPayment.locator('input[name=logo_path]').inputValue(),'');
- assert.equal(await addPayment.locator('select[name=active]').inputValue(),'false');
- assert.ok(await addPayment.locator('select[name=active] option[value=true]').isDisabled(),'New destination must start inactive in the form');
+ assert.equal(await addPayment.locator('input[type=hidden][name=active]').inputValue(),'false');
+ assert.equal(await addPayment.locator('select[name=active]').count(),0,'No activation control during creation');
+ await addPayment.getByText('سيُحفظ الحساب غير نشط حتى تكمل الربط المالي.',{exact:true}).waitFor();
  assert.equal(await addPayment.locator('input[type=file]').getAttribute('accept'),'image/jpeg,image/png,image/webp');
  await page.screenshot({path:join(output,'payment-logo-add.png')});
  await page.goto(base+'/payments?edit='+qaPayment.id,{waitUntil:'domcontentloaded'});
