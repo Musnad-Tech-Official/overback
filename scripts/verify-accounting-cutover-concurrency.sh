@@ -13,13 +13,13 @@ cleanup(){
  if [ -n "$b_pid" ]; then kill "$b_pid" 2>/dev/null || true; wait "$b_pid" 2>/dev/null || true; fi
  if [ -n "$c_pid" ]; then kill "$c_pid" 2>/dev/null || true; wait "$c_pid" 2>/dev/null || true; fi
  if [ "$created" = 1 ]; then psql -X -d postgres -v ON_ERROR_STOP=1 -c 'drop database overback_accounting_qa with (force)' || true; fi
- if [ "$roles_owned" = 1 ]; then psql -X -d postgres -v ON_ERROR_STOP=1 -c 'drop role if exists anon, authenticated' || true; fi
+ if [ "$roles_owned" = 1 ]; then psql -X -d postgres -v ON_ERROR_STOP=1 -c 'drop role if exists anon, authenticated, service_role' || true; fi
  rm -rf "$QA_CUTOVER_DIR"
 }
 trap cleanup EXIT
 # Refuse to reuse any existing database or roles; never delete another fixture.
 test "$(psql -XAt -d postgres -v ON_ERROR_STOP=1 -c "select count(*) from pg_database where datname='overback_accounting_qa'")" = 0
-test "$(psql -XAt -d postgres -v ON_ERROR_STOP=1 -c "select count(*) from pg_roles where rolname in ('anon','authenticated')")" = 0
+test "$(psql -XAt -d postgres -v ON_ERROR_STOP=1 -c "select count(*) from pg_roles where rolname in ('anon','authenticated','service_role')")" = 0
 psql -X -d postgres -v ON_ERROR_STOP=1 -c 'create database overback_accounting_qa template template0'
 created=1
 roles_owned=1
