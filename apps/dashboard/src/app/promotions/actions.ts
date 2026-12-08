@@ -47,3 +47,14 @@ export async function changeLiveCoupon(form:FormData){
  const {data,error}=await client.rpc('overback_set_coupon_live',{p_campaign:id.data,p_enabled:enabled==='true',p_expected:expected});
  redirect('/promotions?status='+(!error&&data===(enabled==='true')?'saved':'failed'));
 }
+
+export async function restoreCampaign(form:FormData){
+ const client=await authorized();
+ if(process.env.OVERBACK_PROMOTION_RESTORE_ENABLED!=='true')redirect('/promotions');
+ const id=idSchema.safeParse(form.get('id')),raw=String(form.get('expected')??'');
+ if(!id.success||raw.length>10000||form.get('confirmed')!=='yes')redirect('/promotions?status=invalid');
+ let expected:unknown;try{expected=JSON.parse(raw)}catch{redirect('/promotions?status=invalid')}
+ let status='failed';
+ try{const {data,error}=await client.rpc('overback_restore_promotion_draft',{p_campaign:id.data,p_expected:expected});if(!error&&['restored','stale','missing'].includes(data))status=data}catch{}
+ redirect('/promotions?status='+status);
+}
