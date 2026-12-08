@@ -59,7 +59,7 @@ async function installCommerceFixture(context){
  const quote={region_id:fixtureRegion,address_id:fixtureAddress,currency:'YER',rate_id:null,yer_per_unit:'1',lines:[{variant_id:fixtureOffers[0].variant_id,quantity:1,unit_yer:'1000',unit_display:'1000'}],products_yer:'1000',delivery_yer:'500',total_yer:'1500',products_display:'1000',delivery_display:'500',total_display:'1500',reserved:false};
  const destination={id:destinationId,kind:'bank',provider:'بنك الاختبار المعزول',beneficiary:'مستفيد الاختبار',account_number:'QA-NOT-PAYABLE',currency_code:'YER',region_id:fixtureRegion,instructions:'اختبار فقط، لا تحول أموالاً.',active:true,logo_path:null};
  const ticket={id:fid(81),order_id:null,subject:'تذكرة الاختبار',state:'closed',created_at:'2026-12-07T00:00:00Z',updated_at:'2026-12-07T00:00:00Z'};
- const state={placeFailure:null,placeAttempts:0,supportReads:0,threadReads:0,notificationReads:0,inbox:[{event_key:'support:'+ticket.id,kind:'support',target_id:ticket.id,status:'closed',created_at:'2026-12-07T00:00:00Z',is_read:false}],orderId,hold:null,order:null,proof:false,status:'awaiting_proof',reference:null,calls:[],violations:[],shopping:{revision:null,cart:[{variantId:fixtureOffers[0].variant_id,quantity:1}],favorites:fixtureOffers.map(o=>o.variant_id)},shoppingWrites:[],forceConflict:false,dropShoppingReply:false};
+ const state={hideOffers:false,placeFailure:null,placeAttempts:0,supportReads:0,threadReads:0,notificationReads:0,inbox:[{event_key:'support:'+ticket.id,kind:'support',target_id:ticket.id,status:'closed',created_at:'2026-12-07T00:00:00Z',is_read:false}],orderId,hold:null,order:null,proof:false,status:'awaiting_proof',reference:null,calls:[],violations:[],shopping:{revision:null,cart:[{variantId:fixtureOffers[0].variant_id,quantity:1}],favorites:fixtureOffers.map(o=>o.variant_id)},shoppingWrites:[],forceConflict:false,dropShoppingReply:false};
  const user={id:fixtureUser,aud:'authenticated',role:'authenticated',email:'qa@example.invalid',email_confirmed_at:'2026-12-07T00:00:00Z',created_at:'2026-12-07T00:00:00Z',app_metadata:{provider:'email'},user_metadata:{}};
  const jwt=Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url')+'.'+Buffer.from(JSON.stringify({sub:fixtureUser,aud:'authenticated',role:'authenticated',exp:expires_at})).toString('base64url')+'.fixture';
  await context.addInitScript(({user,jwt,expires_at,region,offers})=>{
@@ -130,6 +130,7 @@ async function installCommerceFixture(context){
    const transfer={order_id:orderId,destination_id:destinationId,destination_snapshot:{kind,provider,beneficiary,account_number,instructions,currency_code,logo_path},currency_code:'YER',expected_amount:'1500',status:state.status,proof_due_at:new Date(Date.now()+3600000).toISOString(),receipt_path:state.proof?orderId+'/receipt':null,customer_reference:state.reference,verified_reference:null,verified_amount:null,review_note:null};
    return respond(state.order?.payment_method==='manual_transfer'&&url.searchParams.get('order_id')==='eq.'+orderId?[transfer]:[]);
   }
+  if(state.hideOffers&&(endpoint==='catalog_offers'||endpoint==='catalog_offers_with_attributes'))return respond([]);
   const responses={user,pricing_regions:[{id:fixtureRegion,name_ar:'منطقة الاختبار'}],catalog_categories:fixtureCategories,home_banners:fixtureBanners,currencies:[{code:'YER',name_ar:'ريال يمني'}],current_exchange_rates:[],catalog_offers:fixtureOffers,catalog_offers_with_attributes:fixtureOffers,delivery_areas:[{id:fixtureArea,name_ar:'حي الاختبار',region_id:fixtureRegion}],customer_addresses:[{id:fixtureAddress,area_id:fixtureArea,recipient:'مستلم الاختبار',details:'عنوان الاختبار'}],overback_active_checkout:state.hold,overback_customer_checkout_ready:true,payment_destinations:[destination],overback_receipt_present:state.proof};
   return route.fulfill({status:200,headers,body:JSON.stringify(Object.hasOwn(responses,endpoint)?responses[endpoint]:[])});
  });
@@ -201,6 +202,18 @@ try{
    await page.screenshot({path:join(artifacts,'checkout-'+width+'.png')});
   },true);
  }
+ await run('favorites-unavailable-region',{width:360,height:800},async(page,state)=>{
+   state.hideOffers=true;
+   const before=[...state.shopping.favorites];
+   await page.goto(base+'/favorites');
+   await visible(page,'لا تتوفر الخيارات المحفوظة هنا');
+   await visible(page,'قد تختلف المنتجات والأسعار المتاحة حسب المنطقة والعملة. لم تُحذف خياراتك المحفوظة.');
+   await button(page,'تغيير المنطقة');
+   await visible(page,'منطقة التسوق');
+   assert.deepEqual(state.shopping.favorites,before);
+   assert.equal(state.shoppingWrites.length,0);
+   await noOverflow(page);
+ },true);
  await run('catalog-search-and-history',{width:360,height:800},async page=>{
   await page.goto(base+'/');await visible(page,'أقسام التسوق');
   const search=page.getByTestId('search-home').getByLabel('البحث',{exact:true});await search.fill('منتج الاختبار');
