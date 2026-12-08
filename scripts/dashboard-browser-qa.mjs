@@ -16,7 +16,7 @@ let authRequests=0,releaseAuth,authStatus=400,logs='',child,browser;
 let membershipRole='owner';
 let reportFixture=false,reportReads=0,reportUnbalanced=false;
 let inventoryExportFixture=false,inventoryExportReads=0;
-let inventoryLookupFixture=false,inventoryLookupEmpty=false;const inventoryLookupReads=[];
+let inventoryLookupFixture=false,inventoryLookupEmpty=false,receiptSearchFixture=false;const inventoryLookupReads=[],receiptSearchReads=[];
 const fixtureId=n=>'507eb380-0000-4000-8000-'+String(n).padStart(12,'0');
 const deliveredId='a107eb38-0000-4000-8000-000000000001',preparingId='b107eb38-0000-4000-8000-000000000002',variantId=fixtureId(30),addressId=fixtureId(31),regionId=fixtureId(32);
 const qaOrder=(id,status,recipient,phone)=>({id,customer_id:fixtureId(33),status,payment_method:'cash_on_delivery',currency_code:'YER',created_at:'2026-12-07T00:00:00Z',address_snapshot:{address_id:addressId,region_id:regionId,area_id:fixtureId(34),recipient,phone,details:'عنوان الاختبار',area_name:'منطقة الاختبار',region_name:'مدينة الاختبار'},quote:{region_id:regionId,address_id:addressId,currency:'YER',rate_id:null,yer_per_unit:'1',lines:[{variant_id:variantId,quantity:2,unit_yer:'1000',unit_display:'1000'}],products_yer:'2000',delivery_yer:'500',total_yer:'2500',products_display:'2000',delivery_display:'500',total_display:'2500',reserved:false},customer_order_lines:[{variant_id:variantId,product_name:'منتج الاختبار',variant_name:'قياسي',sku:'QA-1',quantity:2}]});
@@ -117,6 +117,14 @@ const auth=createServer(async(req,res)=>{
   if(req.method==='GET'&&url.pathname==='/rest/v1/currencies'){json(res,200,[{code:'YER',name_ar:'ريال يمني'}]);return;}
   if(req.method==='GET'&&url.pathname==='/rest/v1/catalog_products'){catalogRequests++;if(holdCatalog)await catalogGate;json(res,200,lifecycleFixture?[qaProduct]:[]);return;}
   if(lifecycleFixture&&req.method==='PATCH'&&url.pathname==='/rest/v1/catalog_products'){let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);if(url.searchParams.get('id')!=='eq.'+qaProduct.id||url.searchParams.get('active')!=='eq.'+qaProduct.active||Object.keys(body).length!==1||body.active!==!qaProduct.active){json(res,400,{message:'visibility request mismatch'});return;}qaProduct.active=body.active;visibilityChanges++;json(res,200,{id:qaProduct.id});return;}
+  if(receiptSearchFixture&&req.method==='GET'&&['/rest/v1/catalog_variants','/rest/v1/inventory_suppliers'].includes(url.pathname)&&!url.searchParams.has('id')){
+   const q=url.searchParams;receiptSearchReads.push({path:url.pathname,query:Object.fromEntries(q)});
+   const offset=Number(q.get('offset')??0);assert.equal(q.get('limit'),'31');
+   if(url.pathname.endsWith('inventory_suppliers')){assert.equal(q.get('active'),'eq.true');json(res,200,[{id:qaSupplier.id,name_ar:qaSupplier.name_ar}]);return;}
+   if(q.get('barcode')){assert.equal(q.get('barcode'),'eq.00123');json(res,200,[{id:variantId,name_ar:'متغير قديم',sku:'QA-HISTORIC',barcode:'00123',catalog_products:{name_ar:'منتج خارج أول ألف'}}]);return;}
+   assert.equal(q.get('catalog_products.name_ar'),'ilike.%منتج%');
+   json(res,200,Array.from({length:offset===0?31:1},(_,i)=>({id:fixtureId(200+offset+i),name_ar:'متغير '+(offset+i),sku:'QA-'+(offset+i),barcode:null,catalog_products:{name_ar:'منتج'}})));return;
+  }
   if(inventoryLookupFixture&&req.method==='GET'&&['/rest/v1/inventory_balances','/rest/v1/purchase_receipts','/rest/v1/catalog_variants','/rest/v1/inventory_suppliers'].includes(url.pathname)){
    const q=url.searchParams;inventoryLookupReads.push({path:url.pathname,id:q.get('id'),limit:q.get('limit'),order:q.get('order')});
    if(url.pathname.endsWith('inventory_balances')){json(res,200,inventoryLookupEmpty?[]:[{variant_id:variantId,quantity:7,stock_value_yer:'1234',updated_at:'2026-12-08T00:00:00Z'}]);return;}
@@ -495,7 +503,26 @@ try{
  await page.goto(base+'/inventory?tab=balances&page=1',{waitUntil:'domcontentloaded'});
  await page.getByText('لا توجد سجلات محفوظة حتى الآن.',{exact:true}).waitFor();
  assert.equal(inventoryLookupReads.filter(r=>r.path.endsWith('catalog_variants')).length,lookupsBefore);
- inventoryLookupFixture=false;
+ receiptSearchFixture=true;
+ await page.goto(base+'/inventory?tab=receipts&new=1',{waitUntil:'domcontentloaded'});
+ await page.getByRole('button',{name:'بحث عن المورد',exact:true}).click();
+ await page.getByLabel('المورد',{exact:true}).selectOption(qaSupplier.id);
+ await page.getByLabel('بحث متغير المنتج',{exact:true}).fill('منتج');
+ await page.getByRole('button',{name:'بحث عن متغير المنتج',exact:true}).click();
+ await page.getByLabel('متغير المنتج',{exact:true}).selectOption(fixtureId(200));
+ await page.getByRole('button',{name:'التالي',exact:true}).last().click();
+ await page.getByLabel('متغير المنتج',{exact:true}).locator('option[value="'+fixtureId(230)+'"]').waitFor({state:'attached'});
+ assert.equal(await page.getByLabel('متغير المنتج',{exact:true}).inputValue(),fixtureId(200));
+ await page.getByLabel('طريقة البحث عن متغير المنتج',{exact:true}).selectOption('barcode');
+ await page.getByLabel('بحث متغير المنتج',{exact:true}).fill('00123');
+ await page.getByRole('button',{name:'بحث عن متغير المنتج',exact:true}).click();
+ await page.getByLabel('متغير المنتج',{exact:true}).selectOption(variantId);
+ assert.equal(await page.getByLabel('المورد',{exact:true}).inputValue(),qaSupplier.id);
+ const countBefore=receiptSearchReads.length;
+ assert.equal((await page.request.get(base+'/inventory/receipt-lookup?kind=variant&field=sku&page=0')).status(),400);
+ membershipRole='sales';assert.equal((await page.request.get(base+'/inventory/receipt-lookup?kind=supplier&field=name&page=0')).status(),403);
+ assert.equal(receiptSearchReads.length,countBefore);membershipRole='owner';
+ receiptSearchFixture=false;inventoryLookupFixture=false;
  // Core catalog visibility and staff edit use only isolated loopback rows.
  lifecycleFixture=true;
  await page.setViewportSize({width:390,height:844});
