@@ -340,6 +340,21 @@ try{
   state.information=[];await button(page,'تحديث معلومات المتجر');await visible(page,'لا توجد صفحات منشورة حالياً.');
   assert.equal(await page.getByText('النص المنشور للاختبار',{exact:true}).count(),0);await noOverflow(page);
  },true);
+ await run('public-deletion-guest',{width:320,height:800},async page=>{
+  await page.goto(base+'/delete-account');await visible(page,'طلب حذف حساب أوفر باك');
+  await button(page,'تسجيل الدخول لمتابعة طلب الحذف');await page.waitForURL(/\/login\?next=delete-account/);
+  await visible(page,'مرحباً بعودتك');
+  await button(page,'متابعة التسوق كضيف');await page.waitForURL('**/delete-account');
+  await visible(page,'سجّل الدخول إلى حسابك الحالي للتحقق من هويتك قبل إرسال الطلب.');await noOverflow(page);
+ });
+ await run('public-deletion-authenticated',{width:360,height:800},async(page,state)=>{
+  await page.goto(base+'/delete-account');await visible(page,'حذف الحساب والبيانات');
+  await button(page,'طلب حذف الحساب');await button(page,'تأكيد إرسال الطلب');
+  await page.getByText(/تم تسجيل طلب حذف حسابك.*لم يُحذف الحساب بعد/).waitFor();assert.equal(state.deletionWrites.length,1);
+  await page.reload();await page.getByText(/تم تسجيل طلب حذف حسابك.*لم يُحذف الحساب بعد/).waitFor();assert.equal(state.deletionWrites.length,1);
+  await button(page,'إلغاء طلب الحذف');await page.getByText(/تم إلغاء طلب الحذف السابق/).waitFor();assert.equal(state.deletionWrites.length,2);
+  await noOverflow(page);assert.deepEqual(state.violations,[]);
+ },true);
  await run('account-privacy-request',{width:320,height:800},async(page,state)=>{
   await page.goto(base+'/my-shop?section=profile');await visible(page,'حذف الحساب والبيانات');
   await button(page,'طلب حذف الحساب');assert.equal(state.deletionWrites.length,0);
