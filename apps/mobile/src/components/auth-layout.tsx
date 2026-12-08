@@ -20,13 +20,13 @@ export function AuthLayout({title,description,children,footer,backLabel='الم�
  <AppText style={{fontSize:28,lineHeight:36,fontWeight:'700',color:'#FFFFFF',textAlign:'center'}}>تسوّق بطريقتك</AppText>
  <AppText style={{fontSize:16,lineHeight:24,color:'#FFFFFF',textAlign:'center'}}>كل ما تحتاجه، في مكان واحد.</AppText>
  </View>}
- <View style={{flex:wide?1:undefined,width:wide?undefined:'100%',maxWidth:480,alignSelf:'center',gap:12,padding:wide?24:4}}>
+ <View className="self-center gap-4 rounded-3xl" style={{flex:wide?1:undefined,width:wide?undefined:'100%',maxWidth:480,padding:wide?28:20,backgroundColor:colors.surface}}>
  <View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'space-between',gap:8}}>
  <View style={{flexDirection:'row-reverse',alignItems:'center',gap:6}}><BrandMark size={38} inverse={mode==='dark'}/><AppText style={{fontSize:22,fontWeight:'700',color:colors.text}}>overback</AppText></View>
  <Link href="/" asChild><Pressable accessibilityRole="link" style={{minHeight:44,flexDirection:'row-reverse',alignItems:'center',gap:4,paddingHorizontal:6}}><AppText style={{fontSize:13,color:colors.link,fontWeight:'700'}}>{backLabel}</AppText><Icon name="chevron" size={17} color={colors.link}/></Pressable></Link>
  </View>
  <View style={{gap:6,paddingTop:10}}><AppText accessibilityRole="header" style={{color:colors.text,fontSize:24,lineHeight:32,fontWeight:'700',textAlign:'right'}}>{title}</AppText>{description&&<AppText style={{fontSize:14,lineHeight:21,color:colors.muted,textAlign:'right'}}>{description}</AppText>}</View>
- <View style={{gap:10}}>{children}</View>
+ <View className="gap-3">{children}</View>
  {footer&&<View style={{borderTopWidth:1,borderColor:colors.border,paddingTop:10,gap:6}}>{footer}</View>}
  </View></View>
  </ScrollView></KeyboardAvoidingView></SafeAreaView>;
