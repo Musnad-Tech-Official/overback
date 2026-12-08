@@ -353,7 +353,7 @@ try{
  await page.goto(base+'/payments?edit='+qaPayment.id+'&result=requires-account',{waitUntil:'domcontentloaded'});
  const blockedPayment=page.getByRole('dialog',{name:'تعديل حالة الحساب'});await blockedPayment.waitFor();
  await blockedPayment.getByText('لا يمكن تفعيل وجهة التحويل قبل ربطها بحساب مالي نشط يطابق النوع والعملة.',{exact:true}).waitFor();
- assert.equal(await blockedPayment.getByRole('link',{name:'إدارة الربط والحساب المالي',exact:true}).getAttribute('href'),'/payments/accounts/details');
+ assert.equal(await blockedPayment.getByRole('link',{name:'إدارة الربط والحساب المالي',exact:true}).getAttribute('href'),'/payments/accounts/details?dest=0&link='+qaPayment.id);
  await page.goto(base+'/payments',{waitUntil:'domcontentloaded'});
  await page.getByRole('link',{name:'حذف الوسيلة غير المستخدمة',exact:true}).click();
  const removal=page.getByRole('dialog',{name:'حذف وسيلة دفع'});await removal.waitFor();await removal.getByRole('checkbox').check();await removal.getByRole('button',{name:'تأكيد الحذف',exact:true}).click();
