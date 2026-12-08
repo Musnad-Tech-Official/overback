@@ -1,6 +1,7 @@
 import {AppText as Text} from '../theme/typography';
-import {useEffect,useRef,useState} from 'react';
+import {useRef,useState} from 'react';
 import {View} from 'react-native';
+import {useQuery,useMutation,useQueryClient} from '@tanstack/react-query';
 import {useAuthStore} from '../state/app-state';
 import {Icon} from './icons';
 import {Field,Button,Notice} from './ui';
@@ -9,33 +10,21 @@ import {useTheme} from '../theme/theme-provider';
 import {readOwnProfile,saveOwnProfile,normalizeDisplayName} from '../lib/customer-profile';
 import {AccountDeletion} from './account-deletion';
 
-export function CustomerProfile({client,userId}:{client:SupabaseClient;userId:string}) {
-  const {colors} = useTheme(),email=useAuthStore(s=>s.session?.user.id===userId?s.session.user.email:undefined);
-  const [name,setName]=useState(''),[savedName,setSavedName]=useState(''),[status,setStatus]=useState(''),[ready,setReady]=useState(false),[busy,setBusy]=useState(false);
-  const [reload,setReload]=useState(0);
-  const alive=useRef(false),locked=useRef(false);
-  useEffect(()=>{
-    alive.current=true;
-    let cancelled=false;
-    setReady(false);setName('');setStatus('');
-    void readOwnProfile(client,userId).then(value=>{if(!cancelled){setName(value??'');setSavedName(value??'');setReady(true);}})
-      .catch(()=>{if(!cancelled)setStatus('تعذر تحميل ملفك. تحقق من اتصالك وحاول مجدداً.');});
-    return()=>{cancelled=true;alive.current=false;};
-  },[client,userId,reload]);
-  async function save(){
-    if(!ready||locked.current)return;
-    if(!normalizeDisplayName(name)){setStatus('أدخل اسماً من حرف واحد إلى 100 حرف.');return;}
-    locked.current=true;setBusy(true);setStatus('');
-    try{const saved=await saveOwnProfile(client,userId,name);if(alive.current){setName(saved);setSavedName(saved);setStatus('تم حفظ اسمك.');}}
-    catch{if(alive.current)setStatus('تعذر حفظ الاسم. حاول مجدداً.');}
-    finally{locked.current=false;if(alive.current)setBusy(false);}
-  }
-  return <>
-    <View className="items-center gap-2 py-4"><View className="h-16 w-16 items-center justify-center rounded-full" style={{backgroundColor:colors.infoSurface}}><Icon name="account" size={32} color={colors.link}/></View><Text style={{fontWeight:'700',fontSize:19,color:colors.text}}>{savedName||'الملف الشخصي'}</Text>{!!email&&<Text selectable style={{color:colors.muted,writingDirection:'ltr'}}>{email}</Text>}</View>
-    {ready?<><Field label="الاسم الظاهر" value={name} onChangeText={setName} maxLength={100} editable={!busy} style={{textAlign:'right'}}/>
-      <Button label={busy?'جارٍ الحفظ…':'حفظ الاسم'} busy={busy} disabled={name.trim()===savedName.trim()||!normalizeDisplayName(name)} onPress={()=>void save()}/></>
-      :status?<Button label="إعادة المحاولة" variant="secondary" onPress={()=>setReload(v=>v+1)}/>:<Text style={{color:colors.muted,textAlign:'right'}}>جارٍ تحميل الملف…</Text>}
-    {!!status&&<Notice>{status}</Notice>}
-    {process.env.EXPO_PUBLIC_OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED==='true'&&<AccountDeletion client={client} userId={userId}/>}
-  </>;
+export function CustomerProfile({client,userId}:{client:SupabaseClient;userId:string}){
+ const {colors}=useTheme(),qc=useQueryClient(),email=useAuthStore(s=>s.session?.user.id===userId?s.session.user.email:undefined);
+ const [draft,setDraft]=useState<string|null>(null),lock=useRef(false);
+ const key=['customer-profile',userId] as const;
+ const own=()=>{if(useAuthStore.getState().session?.user.id!==userId)throw Error('session changed')};
+ const q=useQuery({queryKey:key,queryFn:async()=>{own();const value=await readOwnProfile(client,userId);own();return value},gcTime:0,staleTime:0});
+ const save=useMutation({mutationFn:async(value:string)=>{own();const saved=await saveOwnProfile(client,userId,value);own();return saved},onSuccess:saved=>{if(useAuthStore.getState().session?.user.id!==userId)return;qc.setQueryData(key,saved);setDraft(null)},onSettled:()=>{lock.current=false},gcTime:0});
+ const name=draft??q.data??'',normalized=normalizeDisplayName(name);
+ return <><View className="items-center gap-2 py-4"><View className="h-16 w-16 items-center justify-center rounded-full" style={{backgroundColor:colors.infoSurface}}><Icon name="account" size={32} color={colors.link}/></View><Text style={{fontWeight:'700',fontSize:19,color:colors.text}}>{q.data||'الملف الشخصي'}</Text>{!!email&&<Text selectable style={{color:colors.muted,writingDirection:'ltr'}}>{email}</Text>}</View>
+ {q.isPending?<Notice>جارٍ تحميل الملف…</Notice>:q.isError?<><Notice tone="danger">تعذر تحميل الملف الشخصي.</Notice><Button label="إعادة المحاولة" variant="outline" onPress={()=>void q.refetch()}/></>:<>
+ <Field label="الاسم الظاهر" value={name} onChangeText={value=>{save.reset();setDraft(value)}} maxLength={100} editable={!save.isPending} style={{textAlign:'right'}}/>
+ <Button label="حفظ الاسم" busy={save.isPending} disabled={!normalized||normalized===(q.data??'').trim()||q.isFetching} onPress={()=>{if(lock.current||!normalized)return;lock.current=true;save.mutate(normalized)}}/>
+ {draft!==null&&<Button label="إلغاء التغييرات" variant="outline" disabled={save.isPending} onPress={()=>{setDraft(null);save.reset()}}/>}
+ {save.isError&&<Notice tone="danger">تعذر حفظ الاسم. تحقق من الاتصال وأعد المحاولة.</Notice>}{save.isSuccess&&<Notice tone="success">تم حفظ اسمك.</Notice>}
+ </>}
+ {process.env.EXPO_PUBLIC_OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED==='true'&&<AccountDeletion client={client} userId={userId}/>}
+ </>;
 }
