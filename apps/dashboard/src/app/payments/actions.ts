@@ -28,3 +28,13 @@ export async function reviewPayment(form:FormData){
  let ok=false;try{const result=await reviewTransfer(client,v.data);ok=result===(v.data.action==='verify'?'verified':'rejected')}catch{}
  redirect('/payments?tab=review&order='+v.data.order_id+'&result='+(ok?'saved':'failed'));
 }
+
+export async function deleteUnusedDestination(form:FormData){
+ const client=await authorized(),id=idSchema.safeParse(form.get('id'));
+ if(process.env.OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED!=='true'||!id.success||form.get('confirmed')!=='yes')redirect('/payments?result=invalid');
+ let result='delete-failed';
+ try{const response=await client.rpc('overback_delete_unused_payment_destination',{p_destination:id.data});
+ if(!response.error&&['deleted','active','referenced','missing'].includes(response.data))result='delete-'+response.data;
+ }catch{}
+ redirect('/payments?result='+result);
+}
