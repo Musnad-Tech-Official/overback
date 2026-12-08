@@ -1,0 +1,3 @@
+# Batch 02: discovery
+
+Base 77d4977 passed verify, browser QA and dashboard QA; preview approval pending at time of branching. Candidate only until release gate resolved. Added real debounced catalog suggestions, local bounded recent search history, search route replacement, representative selection preferring in-stock loaded variants; favorites retain exact variant. Added unit and browser regression for history, search route, and overflow. No synthetic business data in app. The browser fixture remains isolated. Full product-level grouping and sorting in the server, virtualized lists, account synchronization and dynamic merchandising remain open. No claim of visual or native acceptance.
