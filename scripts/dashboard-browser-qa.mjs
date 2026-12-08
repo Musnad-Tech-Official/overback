@@ -248,6 +248,8 @@ try{
  // Payment logo visibility and saved-path restoration on a real production Next build, isolated mock data only.
  await page.goto(base+'/payments?new=1',{waitUntil:'domcontentloaded'});
  const addPayment=page.getByRole('dialog',{name:'إضافة حساب تحويل'});await addPayment.waitFor();
+ await page.getByRole('list',{name:'خطوات إعداد التحويل'}).waitFor();
+ assert.equal(await page.getByRole('list',{name:'خطوات إعداد التحويل'}).getByRole('listitem').count(),3);
  await addPayment.getByRole('button',{name:'رفع الشعار',exact:true}).waitFor();
  assert.equal(await addPayment.locator('input[name=logo_path]').inputValue(),'');
  assert.equal(await addPayment.locator('input[type=hidden][name=active]').inputValue(),'false');
