@@ -217,6 +217,9 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -c 'rollback'
 echo 'Clean accounting cutover contract passed; rolled back.'
 
+# Qualify the proposed commerce upgrade against the actual installed migration order.
+bash scripts/verify-hosted-commerce-upgrade.sh
+
 bash scripts/verify-accounting-cutover-concurrency.sh
 bash scripts/verify-reservation-concurrency.sh
 
