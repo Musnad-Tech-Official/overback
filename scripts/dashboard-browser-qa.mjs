@@ -15,6 +15,7 @@ await mkdir(output,{recursive:true});
 let authRequests=0,releaseAuth,authStatus=400,logs='',child,browser;
 let membershipRole='owner';
 let reportFixture=false,reportReads=0,reportUnbalanced=false;
+let inventoryExportFixture=false,inventoryExportReads=0;
 const fixtureId=n=>'507eb380-0000-4000-8000-'+String(n).padStart(12,'0');
 const deliveredId='a107eb38-0000-4000-8000-000000000001',preparingId='b107eb38-0000-4000-8000-000000000002',variantId=fixtureId(30),addressId=fixtureId(31),regionId=fixtureId(32);
 const qaOrder=(id,status,recipient,phone)=>({id,customer_id:fixtureId(33),status,payment_method:'cash_on_delivery',currency_code:'YER',created_at:'2026-12-07T00:00:00Z',address_snapshot:{address_id:addressId,region_id:regionId,area_id:fixtureId(34),recipient,phone,details:'عنوان الاختبار',area_name:'منطقة الاختبار',region_name:'مدينة الاختبار'},quote:{region_id:regionId,address_id:addressId,currency:'YER',rate_id:null,yer_per_unit:'1',lines:[{variant_id:variantId,quantity:2,unit_yer:'1000',unit_display:'1000'}],products_yer:'2000',delivery_yer:'500',total_yer:'2500',products_display:'2000',delivery_display:'500',total_display:'2500',reserved:false},customer_order_lines:[{variant_id:variantId,product_name:'منتج الاختبار',variant_name:'قياسي',sku:'QA-1',quantity:2}]});
@@ -59,7 +60,17 @@ const auth=createServer(async(req,res)=>{
   res.end(JSON.stringify({code:authStatus===429?'over_request_rate_limit':'invalid_credentials',msg:'Local test rejection'}));
  }else if(req.headers.authorization==='Bearer '+qaToken){
   if(url.pathname==='/rest/v1/rpc/overback_prepare_order'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_order,preparingId);assert.equal(p.p_action,'assign');assert.ok(qaCouriers.some(c=>c.user_id===p.p_courier));assigned=p.p_courier;assignmentRequests++;json(res,200,'preparing');return;}
-  if(url.pathname!=='/rest/v1/rpc/overback_staff_application'&&url.pathname!=='/rest/v1/rpc/overback_delete_unused_payment_destination'&&url.pathname!=='/rest/v1/rpc/overback_restore_promotion_draft'&&url.pathname!=='/rest/v1/rpc/overback_set_coupon_live'&&url.pathname!=='/rest/v1/rpc/overback_link_exchange'&&url.pathname!=='/rest/v1/rpc/overback_exchange_rows'&&url.pathname!=='/rest/v1/rpc/overback_account_deletion'&&url.pathname!=='/rest/v1/rpc/overback_manage_store_information'&&url.pathname!=='/rest/v1/rpc/overback_manage_home_product_sections'&&!(reportFixture&&['/rest/v1/rpc/overback_order_operations_report','/rest/v1/rpc/overback_period_finance_report'].includes(url.pathname))&&!(manualFixture&&['/rest/v1/rpc/overback_manual_order_quote','/rest/v1/rpc/overback_place_manual_order','/rest/v1/rpc/overback_place_manual_transfer','/rest/v1/rpc/overback_manual_transfer_destinations','/rest/v1/rpc/overback_manual_receipt_present','/rest/v1/rpc/overback_submit_manual_transfer'].includes(url.pathname))&&!(manualFixture&&url.pathname.startsWith('/storage/v1/object/payment-receipts/'))&&!(req.method==='PATCH'&&['/rest/v1/catalog_products','/rest/v1/inventory_suppliers','/rest/v1/home_banners'].includes(url.pathname)))req.resume();
+  if(url.pathname!=='/rest/v1/rpc/overback_staff_application'&&url.pathname!=='/rest/v1/rpc/overback_delete_unused_payment_destination'&&url.pathname!=='/rest/v1/rpc/overback_restore_promotion_draft'&&url.pathname!=='/rest/v1/rpc/overback_set_coupon_live'&&url.pathname!=='/rest/v1/rpc/overback_link_exchange'&&url.pathname!=='/rest/v1/rpc/overback_exchange_rows'&&url.pathname!=='/rest/v1/rpc/overback_account_deletion'&&url.pathname!=='/rest/v1/rpc/overback_manage_store_information'&&url.pathname!=='/rest/v1/rpc/overback_manage_home_product_sections'&&!(reportFixture&&['/rest/v1/rpc/overback_order_operations_report','/rest/v1/rpc/overback_period_finance_report'].includes(url.pathname))&&!(inventoryExportFixture&&['/rest/v1/rpc/overback_inventory_monitor','/rest/v1/rpc/overback_inventory_reconciliation'].includes(url.pathname))&&!(manualFixture&&['/rest/v1/rpc/overback_manual_order_quote','/rest/v1/rpc/overback_place_manual_order','/rest/v1/rpc/overback_place_manual_transfer','/rest/v1/rpc/overback_manual_transfer_destinations','/rest/v1/rpc/overback_manual_receipt_present','/rest/v1/rpc/overback_submit_manual_transfer'].includes(url.pathname))&&!(manualFixture&&url.pathname.startsWith('/storage/v1/object/payment-receipts/'))&&!(req.method==='PATCH'&&['/rest/v1/catalog_products','/rest/v1/inventory_suppliers','/rest/v1/home_banners'].includes(url.pathname)))req.resume();
+  if(inventoryExportFixture&&['/rest/v1/rpc/overback_inventory_monitor','/rest/v1/rpc/overback_inventory_reconciliation'].includes(url.pathname)){
+   let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.ok(['owner','admin','inventory'].includes(membershipRole));inventoryExportReads++;
+   const row={variant_id:variantId,sku:'QA-INV',name_ar:'قياسي',product_name:'=QA inventory'};
+   if(url.pathname.endsWith('overback_inventory_monitor')){
+    assert.ok([0,2].includes(p.p_page));assert.equal(p.p_days,30);
+    if(p.p_action==='low')json(res,200,[{...row,physical_quantity:'2',reorder_quantity:'5'}]);
+    else {assert.equal(p.p_action,'expiry');json(res,200,[{...row,lot_id:fixtureId(120),lot_code:'QA-LOT',expires_on:'2026-12-29',physical_quantity:'2'}]);}
+   }else{assert.equal(p.p_page,0);assert.equal(p.p_only_differences,true);json(res,200,[{...row,balance_quantity:'2',lot_quantity:'3',movement_quantity:'2',lot_difference:'-1',movement_difference:'0'}]);}
+   return;
+  }
   if(reportFixture&&['/rest/v1/rpc/overback_order_operations_report','/rest/v1/rpc/overback_period_finance_report'].includes(url.pathname)){
    let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.ok(['owner','admin','accountant'].includes(membershipRole));assert.equal(p.p_from,'2026-12-01');assert.equal(p.p_to,'2026-12-07');reportReads++;
    if(url.pathname.endsWith('overback_order_operations_report'))json(res,200,{from:p.p_from,to:p.p_to,rows:[{currency_code:'YER',status:'delivered',payment_method:'cash_on_delivery',order_count:'2',gross_order_value:'5000'},{currency_code:'SAR',status:'delivered',payment_method:'manual_transfer',order_count:'1',gross_order_value:'94.25'}]});
@@ -123,7 +134,7 @@ await listen(auth);
 const reservation=createServer();await listen(reservation);const port=reservation.address().port;
 await new Promise(resolve=>reservation.close(resolve));
 const base='http://127.0.0.1:'+port;
-const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'true',OVERBACK_DISPATCH_TEST_ENABLED:'false',OVERBACK_PAYMENT_LOGOS_ENABLED:'true',OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED:'true',OVERBACK_SPECIALIST_ROLES_ENABLED:'true',OVERBACK_PROMOTIONS_DRAFTS_ENABLED:'true',OVERBACK_PROMOTION_RESTORE_ENABLED:'true',OVERBACK_LIVE_COUPONS_ENABLED:'true',OVERBACK_REFERRALS_ENABLED:'true',OVERBACK_RETURNS_ENABLED:'true',OVERBACK_EXCHANGES_ENABLED:'true',OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED:'true',OVERBACK_STORE_INFORMATION_ENABLED:'true',OVERBACK_HOME_SECTIONS_ENABLED:'true',OVERBACK_MANUAL_ORDERS_ENABLED:'true',OVERBACK_MANUAL_TRANSFERS_ENABLED:'true',OVERBACK_REPORTS_ENABLED:'true',OVERBACK_PARTIAL_RETURNS_ENABLED:'true',OVERBACK_SUPPORT_ENABLED:'true',OVERBACK_REVIEWS_ENABLED:'true',OVERBACK_REVIEW_CONTROLS_ENABLED:'true',OVERBACK_FINANCE_SETUP_ENABLED:'true',OVERBACK_FINANCE_POSTING_ENABLED:'false',OVERBACK_ACCOUNTING_ACTIVATION_ENABLED:'false',NEXT_TELEMETRY_DISABLED:'1'};
+const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'true',OVERBACK_DISPATCH_TEST_ENABLED:'false',OVERBACK_PAYMENT_LOGOS_ENABLED:'true',OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED:'true',OVERBACK_SPECIALIST_ROLES_ENABLED:'true',OVERBACK_PROMOTIONS_DRAFTS_ENABLED:'true',OVERBACK_PROMOTION_RESTORE_ENABLED:'true',OVERBACK_LIVE_COUPONS_ENABLED:'true',OVERBACK_REFERRALS_ENABLED:'true',OVERBACK_RETURNS_ENABLED:'true',OVERBACK_EXCHANGES_ENABLED:'true',OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED:'true',OVERBACK_STORE_INFORMATION_ENABLED:'true',OVERBACK_HOME_SECTIONS_ENABLED:'true',OVERBACK_MANUAL_ORDERS_ENABLED:'true',OVERBACK_MANUAL_TRANSFERS_ENABLED:'true',OVERBACK_REPORTS_ENABLED:'true',OVERBACK_INVENTORY_ALERTS_ENABLED:'true',OVERBACK_INVENTORY_RECONCILIATION_ENABLED:'true',OVERBACK_PARTIAL_RETURNS_ENABLED:'true',OVERBACK_SUPPORT_ENABLED:'true',OVERBACK_REVIEWS_ENABLED:'true',OVERBACK_REVIEW_CONTROLS_ENABLED:'true',OVERBACK_FINANCE_SETUP_ENABLED:'true',OVERBACK_FINANCE_POSTING_ENABLED:'false',OVERBACK_ACCOUNTING_ACTIVATION_ENABLED:'false',NEXT_TELEMETRY_DISABLED:'1'};
 function start(args){return spawn('pnpm',['--filter','@overback/dashboard','exec','next',...args],{env,stdio:['ignore','pipe','pipe'],detached:true});}
 function capture(proc){for(const stream of [proc.stdout,proc.stderr])stream.on('data',chunk=>{logs=(logs+String(chunk)).slice(-200000)});}
 async function until(fn,label,timeout=30000){const end=Date.now()+timeout;while(Date.now()<end){if(await fn())return;await sleep(100)}throw Error(label+' timed out');}
@@ -442,6 +453,27 @@ try{
  assert.equal((await page.request.get(base+'/reports/export?kind=orders&from=2026-02-30&to=2026-03-01')).status(),400);assert.equal(reportReads,previousReads);
  membershipRole='sales';assert.equal((await page.request.get(base+'/reports/export?kind=finance'+period)).status(),403);assert.equal(reportReads,previousReads);
  membershipRole='owner';reportFixture=false;
+ inventoryExportFixture=true;
+ const exportBase=base+'/inventory/export?';
+ await page.goto(base+'/inventory/alerts?mode=low&days=30&page=0',{waitUntil:'domcontentloaded'});
+ await page.getByRole('link',{name:'تصدير الصفحة الحالية CSV',exact:true}).waitFor();
+ const lowExport=await page.request.get(exportBase+'kind=alerts&mode=low&days=30&page=0');
+ assert.equal(lowExport.status(),200);assert.match(lowExport.headers()['cache-control'],/no-store/);
+ assert.match(lowExport.headers()['content-disposition'],/overback-inventory-alerts-low-30d-page-1.csv/);
+ assert.ok((await lowExport.text()).includes('"QA-INV","\'=QA inventory","قياسي",2,5'));
+ const expiryExport=await page.request.get(exportBase+'kind=alerts&mode=expiry&days=30&page=2');
+ assert.equal(expiryExport.status(),200);assert.match(expiryExport.headers()['content-disposition'],/page-3.csv/);assert.ok((await expiryExport.text()).includes('"QA-LOT","2026-12-29",2'));
+ await page.goto(base+'/inventory/reconciliation?mode=differences&page=0',{waitUntil:'domcontentloaded'});
+ await page.getByRole('link',{name:'تصدير الصفحة الحالية CSV',exact:true}).waitFor();
+ membershipRole='inventory';
+ const reconciliationExport=await page.request.get(exportBase+'kind=reconciliation&mode=differences&page=0');
+ assert.equal(reconciliationExport.status(),200);assert.ok((await reconciliationExport.text()).includes(',2,3,2,-1,0'));
+ const inventoryReadsBefore=inventoryExportReads;
+ assert.equal((await page.request.get(exportBase+'kind=alerts&mode=expiry&days=13&page=0')).status(),400);
+ membershipRole='sales';
+ assert.equal((await page.request.get(exportBase+'kind=reconciliation&mode=differences&page=0')).status(),403);
+ assert.equal(inventoryExportReads,inventoryReadsBefore);
+ membershipRole='owner';inventoryExportFixture=false;
  // Core catalog visibility and staff edit use only isolated loopback rows.
  lifecycleFixture=true;
  await page.setViewportSize({width:390,height:844});
