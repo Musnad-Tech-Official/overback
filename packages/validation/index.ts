@@ -343,3 +343,6 @@ export const referralCodeSchema=z.string().trim().toUpperCase().regex(/^[A-F0-9]
 const referralCountSchema=z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 export const customerReferralSchema=z.strictObject({code:referralCodeSchema.nullable(),referred:z.boolean(),can_claim:z.boolean(),invited_count:referralCountSchema,delivered_count:referralCountSchema}).refine(v=>v.delivered_count<=v.invited_count&&!(v.referred&&v.can_claim));
 export const referralSummarySchema=z.strictObject({codes:referralCountSchema,claims:referralCountSchema,delivered_customers:referralCountSchema}).refine(v=>v.delivered_customers<=v.claims);
+
+export const exchangeTextSchema=z.string().trim().min(3).max(500);
+export const exchangeRowSchema=z.strictObject({return_id:idSchema,order_id:idSchema,desired:exchangeTextSchema,created_at:z.string(),replacement_order_id:idSchema.nullable(),status:z.enum(['requested','approved','rejected','received','awaiting_replacement','completed'])}).refine(x=>(x.status==='completed')===(x.replacement_order_id!==null));
