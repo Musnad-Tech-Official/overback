@@ -1,28 +1,41 @@
 import {useEffect,useRef,useState,type ComponentRef} from 'react';
-import {Image,Pressable,ScrollView,View,useWindowDimensions,type NativeScrollEvent,type NativeSyntheticEvent} from 'react-native';
+import {ScrollView,View,useWindowDimensions,type NativeScrollEvent,type NativeSyntheticEvent} from 'react-native';
 import type {HomeBanner} from '@overback/api';
 import {theme} from '@overback/theme';
 import {AppText} from '../theme/typography';
 import {useTheme} from '../theme/theme-provider';
 import {Icon} from './icons';
-import {AnimatedDot} from './motion';
+import {AnimatedDot,MotionPressable} from './motion';
+import {ProductImage} from './commerce-primitives';
+import {useReducedMotion} from 'react-native-reanimated';
+
 export function HomeCarousel({slides,onOpen,busy=false}:{slides:HomeBanner[];onOpen:(slide:HomeBanner)=>void;busy?:boolean}){
- const {colors}=useTheme(),{width:windowWidth}=useWindowDimensions();
- const [width,setWidth]=useState(Math.min(1160,Math.max(1,windowWidth-24))),[index,setIndex]=useState(0);
- const scroll=useRef<ComponentRef<typeof ScrollView>>(null);
- const identity=slides.map(s=>s.id).join(':');
+ const {colors}=useTheme(),{width:windowWidth}=useWindowDimensions(),reduced=useReducedMotion();
+ const [width,setWidth]=useState(Math.max(1,Math.min(1160,windowWidth-32))),[index,setIndex]=useState(0);
+ const scroll=useRef<ComponentRef<typeof ScrollView>>(null),identity=slides.map(s=>s.id).join(':');
  useEffect(()=>{setIndex(0);scroll.current?.scrollTo({x:0,animated:false})},[identity,width]);
- const go=(i:number)=>{const n=Math.max(0,Math.min(slides.length-1,i));setIndex(n);scroll.current?.scrollTo({x:n*width,animated:true})};
+ const go=(i:number)=>{const next=Math.max(0,Math.min(slides.length-1,i));setIndex(next);scroll.current?.scrollTo({x:next*width,animated:!reduced})};
  const onScroll=(e:NativeSyntheticEvent<NativeScrollEvent>)=>{setIndex(Math.max(0,Math.min(slides.length-1,Math.round(e.nativeEvent.contentOffset.x/Math.max(width,1)))))};
  if(!slides.length)return null;
- return <View onLayout={e=>{const w=Math.floor(e.nativeEvent.layout.width);if(w>0)setWidth(w)}} style={{gap:9}}>
- <View style={{overflow:'hidden',borderRadius:18,backgroundColor:colors.surface}}>
+ const wide=width>=700;
+ return <View className="gap-1" testID="campaign-carousel" onLayout={e=>{const w=Math.floor(e.nativeEvent.layout.width);if(w>0)setWidth(w)}}>
+ <View className="overflow-hidden rounded-2xl" style={{backgroundColor:theme.brand.ink}}>
  <ScrollView ref={scroll} horizontal pagingEnabled snapToInterval={width} decelerationRate="fast" showsHorizontalScrollIndicator={false} onScroll={onScroll} scrollEventThrottle={32} style={{direction:'ltr'}} contentContainerStyle={{direction:'ltr'}} accessibilityLabel="شرائح عروض المتجر">
- {slides.map((slide,i)=><View key={slide.id} style={{width,minHeight:width>=700?244:164,flexDirection:'row-reverse',alignItems:'center',padding:width>=700?28:16,gap:8,backgroundColor:i%3===0?'#EAE3FF':i%3===1?'#E9F5CE':'#F1E6D9',overflow:'hidden'}}><View style={{position:'absolute',left:-30,bottom:-68,width:240,height:240,borderRadius:120,backgroundColor:i%3===0?'#D4C5FF':i%3===1?'#D6E9A9':'#E8D0B8'}}/>
- <View style={{flex:1,minWidth:0,gap:8,alignItems:'flex-end'}}><AppText numberOfLines={2} style={{fontSize:width>=700?34:22,lineHeight:width>=700?41:28,color:theme.brand.ink,fontWeight:'700',textAlign:'right'}}>{slide.title}</AppText>{!!slide.subtitle&&<AppText numberOfLines={3} style={{color:'#51475F',textAlign:'right',fontSize:13,lineHeight:19}}>{slide.subtitle}</AppText>}{slide.target_kind!=='none'&&<Pressable accessibilityRole="button" disabled={busy} onPress={()=>onOpen(slide)} style={{backgroundColor:theme.brand.ink,borderRadius:24,paddingHorizontal:14,minHeight:44,justifyContent:'center',opacity:busy?.6:1}}><AppText style={{fontWeight:'700',color:'#FFFFFF',textAlign:'center'}}>{slide.cta}</AppText></Pressable>}</View>
- <View style={{width:Math.min(width*.39,width>=700?220:150),aspectRatio:1,justifyContent:'center',alignItems:'center',borderRadius:18,backgroundColor:'transparent',overflow:'hidden'}}><Image source={{uri:width>=700?(slide.desktop_image_url??slide.image_url):slide.image_url}} resizeMode="contain" accessibilityLabel={slide.title} style={{width:'100%',height:'100%'}}/></View>
+ {slides.map((slide,i)=><View key={slide.id} accessibilityElementsHidden={i!==index} importantForAccessibility={i===index?'auto':'no-hide-descendants'} className="flex-row-reverse items-center gap-3 overflow-hidden" style={{width,minHeight:wide?220:160,padding:wide?28:14,backgroundColor:theme.brand.ink}}>
+ <View className="flex-1 min-w-0 items-end gap-2">
+ <AppText numberOfLines={2} style={{fontSize:wide?30:21,lineHeight:wide?38:27,fontWeight:'700',color:theme.brand.onPrimary,textAlign:'right'}}>{slide.title}</AppText>
+ {!!slide.subtitle&&<AppText numberOfLines={3} style={{fontSize:13,lineHeight:19,color:'#E7E0F5',textAlign:'right'}}>{slide.subtitle}</AppText>}
+ {slide.target_kind!=='none'&&<MotionPressable accessibilityRole="button" accessibilityLabel={slide.cta} disabled={busy} onPress={()=>onOpen(slide)} style={{minHeight:44,paddingHorizontal:14,borderRadius:12,backgroundColor:theme.brand.accent,justifyContent:'center',opacity:busy?.6:1}}><AppText style={{fontSize:13,fontWeight:'700',textAlign:'center',color:theme.brand.ink}}>{slide.cta}</AppText></MotionPressable>}
+ </View>
+ <View className="overflow-hidden rounded-xl" style={{width:Math.min(width*.36,wide?260:132),aspectRatio:1}}><ProductImage source={{uri:wide?(slide.desktop_image_url??slide.image_url):slide.image_url}} label={slide.title}/></View>
  </View>)}
- </ScrollView></View>
- {slides.length>1&&<View style={{flexDirection:'row-reverse',alignItems:'center',justifyContent:'center',gap:8}}><Pressable accessibilityRole="button" accessibilityLabel="الشريحة السابقة" onPress={()=>go(index-1)} disabled={index===0} style={{width:44,height:44,alignItems:'center',justifyContent:'center',opacity:index===0?.35:1}}><View style={{transform:[{rotate:'180deg'}]}}><Icon name="chevron" color={colors.text} size={18}/></View></Pressable><View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:5}}>{slides.map((slide,i)=><Pressable key={slide.id} accessibilityRole="button" accessibilityLabel={'الشريحة '+(i+1)+' من '+slides.length} accessibilityState={{selected:i===index}} onPress={()=>go(i)} style={{minWidth:24,minHeight:44,alignItems:'center',justifyContent:'center'}}><AnimatedDot selected={i===index} active={colors.link} inactive={colors.border}/></Pressable>)}</View><Pressable accessibilityRole="button" accessibilityLabel="الشريحة التالية" onPress={()=>go(index+1)} disabled={index===slides.length-1} style={{width:44,height:44,alignItems:'center',justifyContent:'center',opacity:index===slides.length-1?.35:1}}><Icon name="chevron" color={colors.text} size={18}/></Pressable></View>}
+ </ScrollView>
+ </View>
+ {slides.length>1&&<View className="flex-row-reverse items-center justify-center gap-2">
+ <MotionPressable accessibilityRole="button" accessibilityLabel="الشريحة السابقة" disabled={index===0} onPress={()=>go(index-1)} style={{height:44,width:44,justifyContent:'center',alignItems:'center',opacity:index===0?.4:1}}><View style={{transform:[{rotate:'180deg'}]}}><Icon name="chevron" size={20} color={colors.text}/></View></MotionPressable>
+ <View className="flex-row items-center justify-center gap-1" accessibilityLabel={'الشريحة '+(index+1)+' من '+slides.length}>{slides.map((slide,i)=><AnimatedDot key={slide.id} selected={i===index} active={colors.link} inactive={colors.border}/>)}</View>
+ <AppText style={{color:colors.muted,fontSize:12}} accessibilityLiveRegion="polite">{index+1} / {slides.length}</AppText>
+ <MotionPressable accessibilityRole="button" accessibilityLabel="الشريحة التالية" disabled={index===slides.length-1} onPress={()=>go(index+1)} style={{height:44,width:44,justifyContent:'center',alignItems:'center',opacity:index===slides.length-1?.4:1}}><Icon name="chevron" size={20} color={colors.text}/></MotionPressable>
+ </View>}
  </View>;
 }

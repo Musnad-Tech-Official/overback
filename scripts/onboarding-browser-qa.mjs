@@ -52,6 +52,7 @@ const fid=n=>'507eb380-0000-4000-8000-'+String(n).padStart(12,'0');
 const fixtureRegion=fid(1),fixtureUser=fid(2),fixtureArea=fid(3),fixtureAddress=fid(4);
 const fixtureCategories=[1,2,3].map((n,i)=>({id:fid(10+n),name_ar:'قسم الاختبار '+n,sort_order:i,image_url:null}));
 const fixtureOffers=[1,2,3,4].map(n=>({variant_id:fid(20+n),product_id:fid(30+n),category_id:fixtureCategories[(n-1)%3].id,category_name:fixtureCategories[(n-1)%3].name_ar,product_name:'منتج الاختبار '+n,variant_name:'قياسي',description:'',image_url:null,region_id:fixtureRegion,currency_code:'YER',price_yer:'1000',display_price:'1000',rate_id:null,in_stock:true}));
+const fixtureBanners=[1,2].map(n=>({id:fid(60+n),title:'حملة الاختبار '+n,subtitle:'عرض تجريبي معزول',image_url:'https://overback-qa.invalid/qa-banner.png',desktop_image_url:null,cta:'استكشف القسم '+n,target_kind:'category',product_id:null,category_id:fixtureCategories[n-1].id,region_id:null,sort_order:n,active:true,starts_at:null,ends_at:null}));
 async function installCommerceFixture(context){
  const expires_at=Math.floor(Date.now()/1000)+3600;
  const orderId=fid(50),holdId=fid(51),destinationId=fid(52);
@@ -71,6 +72,7 @@ async function installCommerceFixture(context){
   if(url.origin!=='https://overback-qa.invalid')return route.abort();
   const headers={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'GET,POST,OPTIONS','content-type':'application/json'};
   if(route.request().method()==='OPTIONS')return route.fulfill({status:204,headers});
+  if(url.pathname==='/qa-banner.png')return route.fulfill({status:200,headers:{'content-type':'image/png'},body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lfsAAAAASUVORK5CYII=','base64')});
   const endpoint=url.pathname.split('/').at(-1);
   const method=route.request().method();
   const body=route.request().postData();
@@ -110,7 +112,7 @@ async function installCommerceFixture(context){
    const transfer={order_id:orderId,destination_id:destinationId,destination_snapshot:{kind,provider,beneficiary,account_number,instructions,currency_code,logo_path},currency_code:'YER',expected_amount:'1500',status:state.status,proof_due_at:new Date(Date.now()+3600000).toISOString(),receipt_path:state.proof?orderId+'/receipt':null,customer_reference:state.reference,verified_reference:null,verified_amount:null,review_note:null};
    return respond(state.order?.payment_method==='manual_transfer'&&url.searchParams.get('order_id')==='eq.'+orderId?[transfer]:[]);
   }
-  const responses={user,pricing_regions:[{id:fixtureRegion,name_ar:'منطقة الاختبار'}],catalog_categories:fixtureCategories,currencies:[{code:'YER',name_ar:'ريال يمني'}],current_exchange_rates:[],catalog_offers:fixtureOffers,catalog_offers_with_attributes:fixtureOffers,delivery_areas:[{id:fixtureArea,name_ar:'حي الاختبار',region_id:fixtureRegion}],customer_addresses:[{id:fixtureAddress,area_id:fixtureArea,recipient:'مستلم الاختبار',details:'عنوان الاختبار'}],overback_active_checkout:state.hold,overback_customer_checkout_ready:true,payment_destinations:[destination],overback_receipt_present:state.proof};
+  const responses={user,pricing_regions:[{id:fixtureRegion,name_ar:'منطقة الاختبار'}],catalog_categories:fixtureCategories,home_banners:fixtureBanners,currencies:[{code:'YER',name_ar:'ريال يمني'}],current_exchange_rates:[],catalog_offers:fixtureOffers,catalog_offers_with_attributes:fixtureOffers,delivery_areas:[{id:fixtureArea,name_ar:'حي الاختبار',region_id:fixtureRegion}],customer_addresses:[{id:fixtureAddress,area_id:fixtureArea,recipient:'مستلم الاختبار',details:'عنوان الاختبار'}],overback_active_checkout:state.hold,overback_customer_checkout_ready:true,payment_destinations:[destination],overback_receipt_present:state.proof};
   return route.fulfill({status:200,headers,body:JSON.stringify(Object.hasOwn(responses,endpoint)?responses[endpoint]:[])});
  });
  return state;
@@ -202,6 +204,16 @@ try{
   await page.getByTestId('product-grid').getByRole('button',{name:'منتج الاختبار 1',exact:true}).first().waitFor();await noOverflow(page);
   await page.screenshot({path:join(artifacts,'home-redesign-360.png')});
   await page.getByRole('button',{name:'عرض الكل',exact:true}).first().click();await page.waitForURL('**/browse');await visible(page,'الأقسام');
+ },true);
+ await run('campaign-navigation',{width:360,height:800},async page=>{
+  await page.goto(base+'/');const carousel=page.getByTestId('campaign-carousel');await carousel.waitFor();
+  const next=carousel.getByRole('button',{name:'الشريحة التالية',exact:true}),previous=carousel.getByRole('button',{name:'الشريحة السابقة',exact:true});
+  assert.equal(await previous.isEnabled(),false);await next.click();await next.waitFor({state:'visible'});
+  await page.waitForFunction(()=>document.querySelector('[data-testid="campaign-carousel"]')?.textContent?.includes('2 / 2'));
+  assert.equal(await next.isEnabled(),false);await noOverflow(page);
+  await page.screenshot({path:join(artifacts,'campaign-second-360.png')});
+  await carousel.getByRole('button',{name:'استكشف القسم 2',exact:true}).click();
+  await page.waitForURL(/\/browse\?/);assert.equal(new URL(page.url()).searchParams.get('category'),fixtureCategories[1].id);
  },true);
  await run('checkout-transfer-receipt-from-cart',{width:360,height:800},async(page,state)=>{
   await page.goto(base+'/cart');await button(page,'متابعة إتمام الطلب');await page.waitForURL('**/checkout');
