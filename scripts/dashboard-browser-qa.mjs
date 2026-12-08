@@ -23,6 +23,7 @@ let assigned=null,assignmentRequests=0;const orderQueries=[];
 const qaPayment={id:'507eb380-0000-4000-8000-000000000077',kind:'wallet',provider:'QA wallet',beneficiary:'QA owner',account_number:'QA-WALLET',currency_code:'YER',region_id:null,instructions:'QA only',active:false,logo_path:'payment-logos/507eb380-0000-4000-8000-000000000078.png'};
 let applicationState='none',applicationSubmissions=0,decisionRequests=0,releaseDecision;
 let holdUser=false,releaseUser,userGate,userRequests=0;
+let readinessRequests=0;
 let holdMetrics=false,releaseMetrics,metricsGate,metricRequests=0;
 let holdCatalog=false,releaseCatalog,catalogGate,catalogRequests=0;
 let holdCourier=false,releaseCourier,courierGate,courierRequests=0;
@@ -46,6 +47,7 @@ const auth=createServer(async(req,res)=>{
   if(req.method==='GET'&&url.pathname==='/rest/v1/customer_orders'){const q=url.searchParams;orderQueries.push(Object.fromEntries(q));let rows=qaOrders.slice();for(const [key,field] of [['address_snapshot->>recipient','recipient'],['address_snapshot->>phone','phone']]){const term=q.get(key);if(term)rows=rows.filter(o=>o.address_snapshot[field].includes(term.replace(/^ilike\./,'').replace(/[%*]/g,'')));}const status=q.get('status');if(status)rows=rows.filter(o=>o.status===status.slice(3));const ids=q.getAll('id');for(const id of ids){if(id.startsWith('eq.'))rows=rows.filter(o=>o.id===id.slice(3));if(id.startsWith('gte.'))rows=rows.filter(o=>o.id>=id.slice(4));if(id.startsWith('lte.'))rows=rows.filter(o=>o.id<=id.slice(4));}json(res,200,rows);return;}
   if(url.pathname==='/rest/v1/rpc/overback_list_couriers'){json(res,200,qaCouriers);return;}
   if(url.pathname==='/rest/v1/delivery_assignments'){json(res,200,assigned?[{order_id:preparingId,courier_id:assigned,assigned_at:'2026-12-07T00:00:00Z'}]:[]);return;}
+  if(['/rest/v1/rpc/overback_opening_preview','/rest/v1/rpc/overback_accounting_readiness'].includes(url.pathname)){readinessRequests++;json(res,503,{message:'Intentional QA unavailable'});return;}
   if(url.pathname==='/rest/v1/rpc/overback_customer_return_queue'){json(res,200,[]);return;}
   if(url.pathname==='/auth/v1/user'){json(res,200,qaUser);return;}
   if(url.pathname==='/rest/v1/staff_memberships'){userRequests++;if(holdUser)await userGate;json(res,200,membershipRole?[{role:membershipRole,active:true}]:[]);return;}
@@ -161,6 +163,13 @@ try{
  await page.getByRole('heading',{name:'نظرة عامة',exact:true}).waitFor();
  await page.locator('.admin-metric-value').first().waitFor();
  await until(async()=>await page.getByRole('status',{name:'جارٍ تحميل الإحصائيات'}).count()===0,'First metrics loaded');
+ assert.equal(readinessRequests,0,'Collapsed readiness must not trigger backend requests');
+ await page.getByRole('link',{name:'عرض تفاصيل الجاهزية'}).click();
+ await page.getByText('تعذر التحقق',{exact:true}).waitFor();
+ assert.equal(readinessRequests,2,'Both readiness requests are explicit');
+ await page.getByRole('link',{name:'إخفاء تفاصيل الجاهزية'}).click();
+ await page.getByRole('link',{name:'عرض تفاصيل الجاهزية'}).waitFor();
+ assert.equal(readinessRequests,2,'Closing readiness must not fetch again');
  // Hold membership lookup inside the page, not auth.getClaims in proxy.
  const previousUsers=userRequests;holdUser=true;userGate=new Promise(resolve=>{releaseUser=resolve});
  await page.reload({waitUntil:'commit'});
