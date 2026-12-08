@@ -40,7 +40,7 @@ export function ActiveCheckout({userId}:{userId:string}){
  if(q.isError)return <Surface><Notice>تعذر التحقق من الحجز. أعد المحاولة قبل إنشاء طلب آخر.</Notice><Button label="إعادة المحاولة" variant="secondary" onPress={()=>void q.refetch()}/></Surface>;
  if(!h&&!completed&&!place.isError&&!release.isError)return null;
  return <Surface>{h&&<CheckoutSteps phase={3}/>}<SectionHeading title={h?'الدفع':'حالة الطلب'}/>
- {completed&&<Button label="متابعة الطلب والدفع" onPress={()=>router.replace({pathname:'/checkout-result',params:{order:completed}})}/>
+ {completed&&<Button label="متابعة الطلب والدفع" onPress={()=>router.replace({pathname:'/checkout-result',params:{order:completed}})}/>}
  {place.isError&&<Notice>لم نتأكد من نتيجة إرسال الطلب. حدّث الحجز وراجع طلباتي قبل إعادة الطلب.</Notice>}
  {release.isError&&<Notice>تعذر تأكيد إلغاء الحجز. حدّث الحالة.</Notice>}
  {h&&<>{readiness.message&&<Notice>{readiness.message}</Notice>}{readiness.state==='failed'&&<Button label="إعادة التحقق من توفر الشراء" variant="secondary" onPress={()=>void readiness.refetch()}/>}<View style={{gap:8,padding:10,borderRadius:10,borderWidth:1,borderColor:colors.border}}><AmountRow label="المنتجات" value={formatCatalogPrice(h.quote.products_display,h.quote.currency)}/><AmountRow label="التوصيل" value={formatCatalogPrice(h.quote.delivery_display,h.quote.currency)}/><AmountRow label="إجمالي الطلب" value={formatCatalogPrice(h.quote.total_display,h.quote.currency)} total/><AppText style={{color:colors.muted,textAlign:'right',fontSize:13}}>ينتهي الحجز: {new Date(h.expires_at).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})}</AppText></View>
