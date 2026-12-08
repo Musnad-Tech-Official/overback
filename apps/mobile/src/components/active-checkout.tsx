@@ -36,9 +36,9 @@ export function ActiveCheckout({userId,quoteContent}:{userId:string;quoteContent
   await refresh();
  },onSettled:()=>{lock.current=false},gcTime:0});
  const h=q.data,busy=release.isPending||place.isPending,chosen=destinations.data?.find(d=>d.id===destinationId);
- if(q.isPending)return <Notice>جارٍ التحقق من الحجز…</Notice>;
+ if(q.isPending)return <Surface><Notice>{q.fetchStatus==='paused'?'لا يوجد اتصال. تحقق من الإنترنت ثم أعد المحاولة.':'جارٍ التحقق من الحجز…'}</Notice>{q.fetchStatus==='paused'&&<Button label="إعادة المحاولة" variant="secondary" onPress={()=>void q.refetch()}/>}</Surface>;
  if(q.isError)return <Surface><Notice>تعذر التحقق من الحجز. أعد المحاولة قبل إنشاء طلب آخر.</Notice><Button label="إعادة المحاولة" variant="secondary" onPress={()=>void q.refetch()}/></Surface>;
- if(!h&&!completed&&!place.isError&&!release.isError){if(q.isFetching)return <Notice>جارٍ تحديث بيانات الشراء…</Notice>;return <>{quoteContent}</>;}
+ if(!h&&!completed&&!place.isError&&!release.isError)return <>{quoteContent}</>;
  return <Surface>{h&&<CheckoutSteps phase={3}/>}<SectionHeading title={h?'الدفع':'حالة الطلب'}/>
  {completed&&<Button label="متابعة الطلب والدفع" onPress={()=>router.replace({pathname:'/checkout-result',params:{order:completed}})}/>}
  {place.isError&&<Notice>لم نتأكد من نتيجة إرسال الطلب. حدّث الحجز وراجع طلباتي قبل إعادة الطلب.</Notice>}
