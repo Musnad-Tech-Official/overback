@@ -254,7 +254,13 @@ try{
   const next=carousel.getByRole('button',{name:'الشريحة التالية',exact:true}),previous=carousel.getByRole('button',{name:'الشريحة السابقة',exact:true});
   assert.equal(await previous.isEnabled(),false);await next.click();await next.waitFor({state:'visible'});
   await page.waitForFunction(()=>document.querySelector('[data-testid="campaign-carousel"]')?.textContent?.includes('2 / 2'));
-  assert.equal(await next.isEnabled(),false);await noOverflow(page);
+  assert.equal(await next.isEnabled(),false);assert.equal(await previous.isEnabled(),true);await noOverflow(page);
+  await previous.click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="campaign-carousel"]')?.textContent?.includes('1 / 2'));
+  assert.equal(await previous.isEnabled(),false);assert.equal(await next.isEnabled(),true);
+  await next.click();
+  await page.waitForFunction(()=>document.querySelector('[data-testid="campaign-carousel"]')?.textContent?.includes('2 / 2'));
+  assert.equal(await next.isEnabled(),false);
   await page.screenshot({path:join(artifacts,'campaign-second-360.png')});
   await carousel.getByRole('button',{name:'استكشف القسم 2',exact:true}).click();
   await page.waitForURL(/\/browse\?/);assert.equal(new URL(page.url()).searchParams.get('category'),fixtureCategories[1].id);
