@@ -20,3 +20,15 @@ export function parseCount(form:FormData){
  const parsed=inventoryCountSchema.safeParse(Object.fromEntries(['request_id','lot_id','operation','expected_quantity','counted_quantity','reason'].map(k=>[k,str(form,k)])));
  if(!parsed.success)return null;const {request_id,operation,...payload}=parsed.data;return {request_id,operation,payload};
 }
+
+export function receiptLookupParams(params:URLSearchParams){
+ const kind=params.get('kind'),field=params.get('field'),raw=params.get('page'),term=params.get('q')?.trim()??'';
+ if(!raw||!/^\d{1,5}$/.test(raw)||Number(raw)>10000||term.length>120||/[\u0000-\u001f\u007f*]/.test(term))return null;
+ if(kind==='supplier'&&field==='name')return {kind,field,term,page:Number(raw)} as const;
+ if(kind==='variant'&&(field==='product'||field==='name'||field==='sku'||field==='barcode')){
+  if((field==='sku'||field==='barcode')&&(!term||!/^[0-9A-Za-z_-]{1,64}$/.test(term)))return null;
+  return {kind,field,term,page:Number(raw)} as const;
+ }
+ return null;
+}
+export function receiptNamePattern(term:string){return '%'+term.replace(/[\\%_]/g,c=>'\\'+c)+'%';}
