@@ -215,6 +215,16 @@ try{
   await carousel.getByRole('button',{name:'استكشف القسم 2',exact:true}).click();
   await page.waitForURL(/\/browse\?/);assert.equal(new URL(page.url()).searchParams.get('category'),fixtureCategories[1].id);
  },true);
+ await run('cart-redesign-undo-and-quantity',{width:320,height:640},async page=>{
+  await page.goto(base+'/cart');const footer=page.getByTestId('cart-checkout-footer');await footer.waitFor();await visible(page,'منتج الاختبار 1');
+  await page.getByRole('button',{name:'زيادة الكمية',exact:true}).click();
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('overback.cart.v1')??'null')?.state?.lines?.[0]?.quantity===2);
+  await page.getByRole('button',{name:'إزالة المنتج',exact:true}).click();await visible(page,'سلتك فارغة');
+  await button(page,'تراجع');await visible(page,'منتج الاختبار 1');
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('overback.cart.v1')??'null')?.state?.lines?.[0]?.quantity===2);
+  await noOverflow(page);const bounds=await footer.boundingBox();assert.ok(bounds&&bounds.y+bounds.height<=640+1,'Checkout action remains inside viewport');
+  await page.screenshot({path:join(artifacts,'cart-redesign-320.png')});
+ },true);
  await run('checkout-transfer-receipt-from-cart',{width:360,height:800},async(page,state)=>{
   await page.goto(base+'/cart');await button(page,'متابعة إتمام الطلب');await page.waitForURL('**/checkout');
   await visible(page,'عنوان التوصيل');await page.getByRole('radio',{name:/مستلم الاختبار/}).click();
