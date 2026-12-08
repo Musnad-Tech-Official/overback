@@ -16,7 +16,7 @@ export async function saveDestination(form:FormData){
  if(logoEnabled&&active==='true'&&!logo)redirect('/payments?result=requires-logo'+(idSchema.safeParse(id).success?'&edit='+encodeURIComponent(id):''));
  const branding=logoEnabled?{logo_path:logo||null}:{};
  let ok=false,reason='failed';
- const failure=(error:{message:string}|null)=>error?.message==='active_destination_requires_account'?'requires-account':error?.message==='active_destination_requires_logo'?'requires-logo':'failed';
+ const failure=(error:{message:string}|null)=>error?.message==='active_destination_requires_account'?'requires-account':error?.message==='active_destination_requires_logo'?'requires-logo':error?.message==='payment_logo_missing'?'logo-missing':error?.message==='destination_account_closed'?'account-closed':'failed';
  if(id){if(!idSchema.safeParse(id).success)redirect('/payments?result=invalid');const result=await client.from('payment_destinations').update({instructions,active:active==='true',...branding}).eq('id',id).select('id').maybeSingle();ok=!result.error&&!!result.data;reason=failure(result.error)}
  else{const v=paymentDestinationInputSchema.safeParse({kind:form.get('kind'),provider:form.get('provider'),beneficiary:form.get('beneficiary'),account_number:form.get('account_number'),currency_code:form.get('currency_code'),region_id:form.get('region_id')||null,instructions,active:active==='true',...branding});if(!v.success)redirect('/payments?result=invalid');const result=await client.from('payment_destinations').insert(v.data).select('id').single();ok=!result.error&&!!result.data;reason=failure(result.error)}
  // Preserve the edit target for actionable database rejections, without serializing bank details into URLs.
