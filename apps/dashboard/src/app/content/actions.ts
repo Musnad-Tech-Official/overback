@@ -6,7 +6,7 @@ import {homeBannerSchema,idSchema} from '@overback/validation';
 export async function saveBanner(form:FormData){
  if(!hasAuthConfig())redirect('/');
  const client=await serverAuth(),access=await resolveStaffAccess(client);
- if(access.kind!=='allowed'||!['owner','admin'].includes(access.role))redirect('/');
+ if(access.kind!=='allowed'||!(['owner','admin'].includes(access.role)||access.role==='content'&&process.env.OVERBACK_SPECIALIST_ROLES_ENABLED==='true'))redirect('/');
  const get=(k:string)=>String(form.get(k)??'').trim(),id=get('id');
  const localDate=(k:string)=>{const s=get(k);if(!s)return null;if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(s))return 'invalid';return s+':00+03:00'};
  const kind=get('target_kind'),order=get('sort_order');
@@ -21,7 +21,7 @@ export async function saveBanner(form:FormData){
 export async function changeBannerState(form:FormData){
  if(!hasAuthConfig())redirect('/');
  const client=await serverAuth(),access=await resolveStaffAccess(client);
- if(access.kind!=='allowed'||!['owner','admin'].includes(access.role))redirect('/');
+ if(access.kind!=='allowed'||!(['owner','admin'].includes(access.role)||access.role==='content'&&process.env.OVERBACK_SPECIALIST_ROLES_ENABLED==='true'))redirect('/');
  const id=idSchema.safeParse(form.get('id')),expected=form.get('expected');
  if(!id.success||(expected!=='true'&&expected!=='false')||form.get('confirmed')!=='yes')redirect('/content?status=invalid');
  let status='failed';try{const r=await client.from('home_banners').update({active:expected==='false'}).eq('id',id.data).eq('active',expected==='true').select('id').maybeSingle();status=r.error?'failed':r.data?'state-saved':'state-stale'}catch{}
