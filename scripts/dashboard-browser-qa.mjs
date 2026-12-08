@@ -244,6 +244,8 @@ try{
  const addPayment=page.getByRole('dialog',{name:'إضافة حساب تحويل'});await addPayment.waitFor();
  await addPayment.getByRole('button',{name:'رفع الشعار',exact:true}).waitFor();
  assert.equal(await addPayment.locator('input[name=logo_path]').inputValue(),'');
+ assert.equal(await addPayment.locator('select[name=active]').inputValue(),'false');
+ assert.ok(await addPayment.locator('select[name=active] option[value=true]').isDisabled(),'New destination must start inactive in the form');
  assert.equal(await addPayment.locator('input[type=file]').getAttribute('accept'),'image/jpeg,image/png,image/webp');
  await page.screenshot({path:join(output,'payment-logo-add.png')});
  await page.goto(base+'/payments?edit='+qaPayment.id,{waitUntil:'domcontentloaded'});
@@ -253,6 +255,10 @@ try{
  await editPayment.getByRole('button',{name:'إزالة الصورة 1'}).click();
  assert.equal(await editPayment.locator('input[name=logo_path]').inputValue(),'','Logo remove clears path');
  await page.screenshot({path:join(output,'payment-logo-edit.png')});
+ await page.goto(base+'/payments?edit='+qaPayment.id+'&result=requires-account',{waitUntil:'domcontentloaded'});
+ const blockedPayment=page.getByRole('dialog',{name:'تعديل حالة الحساب'});await blockedPayment.waitFor();
+ await blockedPayment.getByText('لا يمكن تفعيل وجهة التحويل قبل ربطها بحساب مالي نشط يطابق النوع والعملة.',{exact:true}).waitFor();
+ assert.equal(await blockedPayment.getByRole('link',{name:'إدارة الربط والحساب المالي',exact:true}).getAttribute('href'),'/payments/accounts/details');
  // Experience batch 1: actual built UI on isolated fixture data, no live writes.
  await page.goto(base+'/orders',{waitUntil:'domcontentloaded'});
  const search=page.locator('input[name=q]');await search.fill('777111222');await page.getByRole('button',{name:'بحث عن طلب'}).click();
