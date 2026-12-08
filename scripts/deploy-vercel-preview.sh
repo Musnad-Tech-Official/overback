@@ -63,7 +63,13 @@ const contracts=[
  ['overback_customer_default_address',{p_user:uid,p_region:uid}],
  ['overback_set_customer_default_address',{p_user:uid,p_region:uid,p_address:uid}],
  ['overback_hide_notification',{p_user:uid,p_key:'order:0'}],
- ['overback_read_all_notifications',{p_user:uid}]
+ ['overback_read_all_notifications',{p_user:uid}],
+ ['overback_my_review_options_v2',{p_user:uid,p_order:uid}],
+ ['overback_change_own_review',{p_user:uid,p_review:uid,p_expected:uid,p_operation:uid,p_action:'withdraw',p_rating:null,p_body:null}],
+ ['overback_review_moderation_page_v2',{p_status:'pending',p_page:0}],
+ ['overback_moderate_product_review_v2',{p_review:uid,p_revision:uid,p_decision:'approved',p_note:'QA probe'}],
+ ['overback_own_archived_support_page',{p_user:uid,p_page:0}],
+ ['overback_archive_own_support_ticket',{p_user:uid,p_ticket:uid,p_archive:true}]
 ];
 for(const [fn,body] of contracts){
  const response=await fetch(new URL('/rest/v1/rpc/'+fn,url),{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
@@ -72,8 +78,9 @@ for(const [fn,body] of contracts){
 }
 console.log('Verified required preview backend contracts reject anonymous callers');
 NODE
-      export EXPO_PUBLIC_OVERBACK_ADDRESS_EDIT_ENABLED=true EXPO_PUBLIC_OVERBACK_ADDRESS_DEFAULT_ENABLED=true EXPO_PUBLIC_OVERBACK_NOTIFICATION_CONTROLS_ENABLED=true
+      export EXPO_PUBLIC_OVERBACK_ADDRESS_EDIT_ENABLED=true EXPO_PUBLIC_OVERBACK_ADDRESS_DEFAULT_ENABLED=true EXPO_PUBLIC_OVERBACK_NOTIFICATION_CONTROLS_ENABLED=true EXPO_PUBLIC_OVERBACK_REVIEW_CONTROLS_ENABLED=true EXPO_PUBLIC_OVERBACK_SUPPORT_ARCHIVE_ENABLED=true
     fi
+    if [[ "$name" == "overback-dashboard" ]]; then export OVERBACK_REVIEW_CONTROLS_ENABLED=true; fi
     # Preview configuration must be supplied in Vercel, not as secret-bearing build context.
     echo "Building: $name"
     # The approved preview builds expose the isolated, non-data design gallery for QA only.

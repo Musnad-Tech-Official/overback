@@ -318,3 +318,10 @@ export const shoppingWriteResultSchema=z.strictObject({status:z.enum(['applied',
 
 const shoppingDataSchema=z.strictObject({cart:shoppingCartSchema,favorites:shoppingFavoritesSchema});
 export const shoppingOutboxSchema=z.strictObject({userId:shoppingIdSchema,base:shoppingStateSchema,write:shoppingWriteSchema,guestImport:z.strictObject({snapshot:shoppingDataSchema,remaining:shoppingDataSchema}).optional()}).refine(v=>v.base.revision===v.write.expected);
+
+export const ownReviewOptionV2Schema=z.strictObject({product_id:idSchema,product_name:z.string(),status:reviewStatusSchema.nullable(),rating:z.number().int().min(1).max(5).nullable(),review_id:idSchema.nullable(),body:z.string().max(1000).nullable(),revision:idSchema.nullable(),withdrawn:z.boolean()}).refine(v=>v.review_id!==null?v.status!==null&&v.rating!==null&&v.body!==null&&v.revision!==null&&(!v.withdrawn||v.status==='rejected'):v.status===null&&v.rating===null&&v.body===null&&v.revision===null&&!v.withdrawn);
+
+export const moderationReviewV2Schema=moderationReviewSchema.extend({revision:idSchema});
+export const reviewDecisionV2Schema=reviewDecisionSchema.extend({revision:idSchema});
+const reviewChangeBase=z.object({userId:idSchema,reviewId:idSchema,expected:idSchema,operation:idSchema});
+export const ownReviewChangeSchema=z.discriminatedUnion('action',[reviewChangeBase.extend({action:z.literal('edit'),rating:z.number().int().min(1).max(5),body:z.string().trim().min(3).max(1000)}).strict(),reviewChangeBase.extend({action:z.literal('withdraw')}).strict()]).refine(v=>v.expected!==v.operation);
