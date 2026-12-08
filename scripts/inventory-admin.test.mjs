@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {canManageInventory,parseSupplier,parseReceipt,parseCount} from '../apps/dashboard/src/lib/inventory-admin.ts';
+import {canManageInventory,parseSupplier,parseReceipt,parseCount,receiptLookupParams,receiptNamePattern} from '../apps/dashboard/src/lib/inventory-admin.ts';
 const id='12345678-1234-4234-8234-123456789abc';
 const form=values=>{const f=new FormData();for(const [k,v] of Object.entries(values)){for(const item of Array.isArray(v)?v:[v])f.append(k,item);}return f;};
 test('inventory roles restricted',()=>{for(const r of ['owner','admin','inventory'])assert.equal(canManageInventory(r),true);for(const r of ['accountant','courier','customer'])assert.equal(canManageInventory(r),false)});
@@ -10,3 +10,11 @@ test('invalid or duplicate receipt lines denied',()=>{for(const change of [{quan
 test('damage only decreases and stocktake requires reason',()=>{const f={request_id:id,lot_id:id,operation:'damage',expected_quantity:'10',counted_quantity:'8',reason:'QA'};assert.equal(parseCount(form(f)).payload.counted_quantity,'8');assert.equal(parseCount(form({...f,counted_quantity:'12'})),null);assert.equal(parseCount(form({...f,reason:''})),null)});
 
 test('shared inventory validation preserves bounds',()=>{assert.equal(parseReceipt(form({...base,quantity:['1000001','5']})),null);assert.equal(parseReceipt(form({...base,unit_cost_yer:['0.0000','1']})),null);assert.equal(parseCount(form({request_id:id,lot_id:id,operation:'stocktake',expected_quantity:'1000000001',counted_quantity:'1',reason:'QA'})),null);});
+
+test('receipt search validates mode, exact codes and page',()=>{
+ const parse=s=>receiptLookupParams(new URLSearchParams(s));
+ assert.deepEqual(parse('kind=variant&field=barcode&q=00123&page=0'),{kind:'variant',field:'barcode',term:'00123',page:0});
+ assert.deepEqual(parse('kind=supplier&field=name&page=12'),{kind:'supplier',field:'name',term:'',page:12});
+ for(const s of ['kind=supplier&field=sku&q=A&page=0','kind=variant&field=sku&page=0','kind=variant&field=sku&q=a.b&page=0','kind=variant&field=name&q=*&page=0','kind=variant&field=product&page=-1','kind=variant&field=product&page=10001'])assert.equal(parse(s),null);
+ assert.equal(receiptNamePattern('A%_\\B'),'%A\\%\\_\\\\B%');
+});
