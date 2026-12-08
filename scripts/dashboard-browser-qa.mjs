@@ -246,10 +246,11 @@ try{
  assert.equal(financeAccountRequests,beforeAccounts+1,'Draft account load on demand');assert.equal(await draft.getByRole('button',{name:'حفظ المسودة للمراجعة'}).count(),1);
  openingFixture=false;
  // Payment logo visibility and saved-path restoration on a real production Next build, isolated mock data only.
- await page.goto(base+'/payments?new=1',{waitUntil:'domcontentloaded'});
+ await page.goto(base+'/payments',{waitUntil:'domcontentloaded'});
+ const setupSteps=page.getByRole('list',{name:'خطوات إعداد التحويل'});await setupSteps.waitFor();
+ assert.equal(await setupSteps.getByRole('listitem').count(),3);
+ await page.getByRole('link',{name:'+ إضافة حساب',exact:true}).click();
  const addPayment=page.getByRole('dialog',{name:'إضافة حساب تحويل'});await addPayment.waitFor();
- await page.getByRole('list',{name:'خطوات إعداد التحويل'}).waitFor();
- assert.equal(await page.getByRole('list',{name:'خطوات إعداد التحويل'}).getByRole('listitem').count(),3);
  await addPayment.getByRole('button',{name:'رفع الشعار',exact:true}).waitFor();
  assert.equal(await addPayment.locator('input[name=logo_path]').inputValue(),'');
  assert.equal(await addPayment.locator('input[type=hidden][name=active]').inputValue(),'false');
