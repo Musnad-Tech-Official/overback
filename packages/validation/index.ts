@@ -15,7 +15,7 @@ export const checkoutHoldSchema=z.object({hold_id:idSchema,expires_at:z.string()
 export const cartLineSchema=z.object({variantId:idSchema,quantity:z.number().int().min(1).max(99)});
 
 export const deliveryAreaSchema=z.object({id:idSchema,name_ar:z.string(),region_id:idSchema});
-export const customerAddressSchema=z.object({id:idSchema,area_id:idSchema,recipient:z.string(),details:z.string()});
+export const customerAddressSchema=z.object({id:idSchema,area_id:idSchema,recipient:z.string(),phone:z.string().optional(),details:z.string()});
 export const checkoutLinesSchema=cartLineSchema.array().min(1).max(30).refine(lines=>new Set(lines.map(l=>l.variantId)).size===lines.length);
 
 export const emailSchema=z.string().trim().max(254).regex(/^[^\s@]+@[^\s@]+\.[^\s@]+$/);
