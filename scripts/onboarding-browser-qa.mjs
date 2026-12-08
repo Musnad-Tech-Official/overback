@@ -57,6 +57,8 @@ async function installCommerceFixture(context){
  const expires_at=Math.floor(Date.now()/1000)+3600;
  const orderId=fid(50),holdId=fid(51),destinationId=fid(52);
  const quote={region_id:fixtureRegion,address_id:fixtureAddress,currency:'YER',rate_id:null,yer_per_unit:'1',lines:[{variant_id:fixtureOffers[0].variant_id,quantity:1,unit_yer:'1000',unit_display:'1000'}],products_yer:'1000',delivery_yer:'500',total_yer:'1500',products_display:'1000',delivery_display:'500',total_display:'1500',reserved:false};
+ const netQuote={...quote,lines:quote.lines.map(l=>({...l,unit_yer:'900',unit_display:'900'})),products_yer:'900',products_display:'900',total_yer:'1400',total_display:'1400'};
+ const couponPreview={simulation_only:true,campaign_id:fid(111),campaign_kind:'percentage',campaign_amount:'10',currency:'YER',minor_factor:1,products_discount_yer:'100',delivery_discount_yer:'0',products_discount_display_minor:'100',delivery_discount_display_minor:'0',net_total_yer:'1400',net_total_display_minor:'1400',line_discounts:[{variant_id:fixtureOffers[0].variant_id,discount_yer:'100',discount_display_minor:'100'}]};
  const destination={id:destinationId,kind:'bank',provider:'بنك الاختبار المعزول',beneficiary:'مستفيد الاختبار',account_number:'QA-NOT-PAYABLE',currency_code:'YER',region_id:fixtureRegion,instructions:'اختبار فقط، لا تحول أموالاً.',active:true,logo_path:null};
  const ticket={id:fid(81),order_id:null,subject:'تذكرة الاختبار',state:'closed',created_at:'2026-12-07T00:00:00Z',updated_at:'2026-12-07T00:00:00Z'};
  const state={sections:[],sectionReads:0,information:[{slug:'privacy',revision_id:fid(99),title:'خصوصية الاختبار',body:'النص المنشور للاختبار',published_at:'2026-12-08T00:00:00Z'}],deletion:{state:'none',id:null,requested_at:null},deletionWrites:[],exchange:null,exchangeWrites:[],referral:{code:null,referred:false,can_claim:true,invited_count:0,delivered_count:0},referralWrites:[],hideOffers:false,placeFailure:null,placeAttempts:0,supportReads:0,threadReads:0,notificationReads:0,inbox:[{event_key:'support:'+ticket.id,kind:'support',target_id:ticket.id,status:'closed',created_at:'2026-12-07T00:00:00Z',is_read:false}],orderId,hold:null,order:null,proof:false,status:'awaiting_proof',reference:null,calls:[],violations:[],shopping:{revision:null,cart:[{variantId:fixtureOffers[0].variant_id,quantity:1}],favorites:fixtureOffers.map(o=>o.variant_id)},shoppingWrites:[],forceConflict:false,dropShoppingReply:false};
@@ -132,6 +134,10 @@ async function installCommerceFixture(context){
    if(p.p_expected!==state.shopping.revision)return respond({status:'conflict',state:state.shopping});
    state.shopping={revision:p.p_operation,cart:p.p_cart,favorites:p.p_favorites};if(state.dropShoppingReply){state.dropShoppingReply=false;return route.abort('failed');}return respond({status:'applied',state:state.shopping});
   }
+  if(endpoint==='overback_active_checkout_v2'){const p=JSON.parse(body??'{}');if(p.p_user!==fixtureUser)return fail('active checkout actor');return respond(state.hold);}
+  if(endpoint==='overback_live_coupon_quote'){const p=JSON.parse(body??'{}');if(p.p_user!==fixtureUser||p.p_address!==fixtureAddress||p.p_currency!=='YER'||p.p_lines?.length!==1||p.p_lines[0].variant_id!==fixtureOffers[0].variant_id||p.p_lines[0].quantity!==1)return fail('coupon quote identity');if(p.p_code!=='QA10')return respond({code:'22023',message:'coupon_unavailable'},400);state.calls.push('coupon-quote');return respond({base_quote:quote,preview:couponPreview,net_quote:netQuote});}
+  if(endpoint==='overback_reserve_live_coupon'){const p=JSON.parse(body??'{}');if(state.hold||state.order||p.p_user!==fixtureUser||p.p_address!==fixtureAddress||p.p_currency!=='YER'||p.p_code!=='QA10'||p.p_base?.total_yer!=='1500'||p.p_preview?.net_total_yer!=='1400'||p.p_lines?.[0]?.variant_id!==fixtureOffers[0].variant_id)return fail('coupon reservation mismatch');state.hold={hold_id:holdId,expires_at:new Date(Date.now()+600000).toISOString(),quote:netQuote,coupon:{code:'QA10',base_quote:quote},active:true};state.calls.push('coupon-reserve');return respond(state.hold);}
+  if(endpoint==='overback_place_live_coupon_order'){const p=JSON.parse(body??'{}');if(state.order||!state.hold?.coupon||p.p_user!==fixtureUser||p.p_hold!==holdId||p.p_destination!==null||p.p_expected_net?.total_yer!=='1400')return fail('coupon conversion mismatch');state.seedDelivered();state.order.status='pending_confirmation';state.order.quote=netQuote;state.hold=null;state.calls.push('coupon-place-cod');return respond(orderId);}
   if(endpoint==='overback_checkout_quote'){
    const p=JSON.parse(body??'{}');
    if(p.p_address!==fixtureAddress||p.p_currency!=='YER'||JSON.stringify(p.p_lines)!==JSON.stringify([{variant_id:fixtureOffers[0].variant_id,quantity:1}]))return fail('quote identity');
@@ -425,6 +431,20 @@ try{
    assert.ok(await submit.isDisabled()||await submit.getAttribute('aria-disabled')==='true','Failed purchase must not be submitted again without refresh');
    assert.equal(state.placeAttempts,1);assert.equal(state.order,null);assert.ok(state.hold);
    await button(page,'مراجعة طلباتي');await page.waitForURL(/\/my-shop\?section=orders/);assert.deepEqual(state.violations,[]);
+ },true);
+ await run('checkout-live-coupon-cod',{width:390,height:844},async(page,state)=>{
+  await page.goto(base+'/cart');await button(page,'متابعة إتمام الطلب');await page.waitForURL('**/checkout');
+  await visible(page,'عنوان التوصيل');await page.getByRole('radio',{name:/مستلم الاختبار/}).click();
+  await button(page,'لدي كوبون خصم');await page.getByLabel('رمز الكوبون (اختياري)',{exact:true}).fill('BADCODE');
+  await button(page,'حساب الإجمالي والتوصيل');await visible(page,'تعذر حساب المعاينة. تحقق من الكوبون والعنوان وتوفر المنتجات.');
+  assert.equal(await page.getByRole('button',{name:'متابعة إلى الدفع',exact:true}).count(),0);
+  await page.getByLabel('رمز الكوبون (اختياري)',{exact:true}).fill('QA10');
+  await button(page,'حساب الإجمالي والتوصيل');await visible(page,'الإجمالي بعد الخصم');await button(page,'متابعة إلى الدفع');
+  await page.getByText(/تم تطبيق الكوبون QA10/).waitFor();
+  await page.getByRole('radio',{name:/الدفع عند الاستلام/}).click();await button(page,'إرسال الطلب');
+  await page.waitForURL(/\/checkout-result\?order=/);await visible(page,'تم تسجيل طلبك. تابع حالته من تفاصيل الطلب.');
+  assert.deepEqual(state.calls,['coupon-quote','coupon-reserve','coupon-place-cod']);assert.equal(state.order.quote.total_yer,'1400');assert.deepEqual(state.violations,[]);
+  await page.goto(base+'/cart');await visible(page,'سلتك فارغة');assert.deepEqual(state.shopping.cart,[]);await noOverflow(page);
  },true);
  await run('checkout-cod-from-cart',{width:390,height:844},async(page,state)=>{
   await page.goto(base+'/cart');await button(page,'متابعة إتمام الطلب');await page.waitForURL('**/checkout');
