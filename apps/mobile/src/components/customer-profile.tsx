@@ -11,6 +11,7 @@ import {readOwnProfile,saveOwnProfile,normalizeDisplayName} from '../lib/custome
 import {AccountDeletion} from './account-deletion';
 import {AccountSecurity} from './account-security';
 import {AccountContacts} from './account-contacts';
+import {CustomerReferrals} from './customer-referrals';
 
 export function CustomerProfile({client,userId}:{client:SupabaseClient;userId:string}){
  const {colors}=useTheme(),qc=useQueryClient(),email=useAuthStore(s=>s.session?.user.id===userId?s.session.user.email:undefined);
@@ -27,6 +28,7 @@ export function CustomerProfile({client,userId}:{client:SupabaseClient;userId:st
  {draft!==null&&<Button label="إلغاء التغييرات" variant="outline" disabled={save.isPending} onPress={()=>{setDraft(null);save.reset()}}/>}
  {save.isError&&<Notice tone="danger">تعذر حفظ الاسم. تحقق من الاتصال وأعد المحاولة.</Notice>}{save.isSuccess&&<Notice tone="success">تم حفظ اسمك.</Notice>}
  </>}
+ {process.env.EXPO_PUBLIC_OVERBACK_REFERRALS_ENABLED==='true'&&<CustomerReferrals key={'referral:'+userId} client={client} userId={userId}/>}
  <AccountContacts key={'contact:'+userId} client={client} userId={userId}/>
  <AccountSecurity key={userId} client={client} userId={userId}/>
  {process.env.EXPO_PUBLIC_OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED==='true'&&<AccountDeletion client={client} userId={userId}/>}
