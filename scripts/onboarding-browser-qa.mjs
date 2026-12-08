@@ -131,6 +131,9 @@ async function installCommerceFixture(context){
    return respond(state.order?.payment_method==='manual_transfer'&&url.searchParams.get('order_id')==='eq.'+orderId?[transfer]:[]);
   }
   if(state.hideOffers&&(endpoint==='catalog_offers'||endpoint==='catalog_offers_with_attributes'))return respond([]);
+   if(endpoint==='catalog_offers'&&url.searchParams.has('product_id'))return respond(fixtureOffers.filter(o=>'eq.'+o.product_id===url.searchParams.get('product_id')));
+   if(endpoint==='catalog_products'&&url.searchParams.has('id'))return respond({id:url.searchParams.get('id').slice(3),gallery_urls:[],specifications:[]});
+   if(endpoint==='delivery_areas'&&url.searchParams.get('select')?.includes('fee_yer'))return respond([{id:fixtureArea,name_ar:'حي الاختبار',fee_yer:'500'}]);
   const responses={user,pricing_regions:[{id:fixtureRegion,name_ar:'منطقة الاختبار'}],catalog_categories:fixtureCategories,home_banners:fixtureBanners,currencies:[{code:'YER',name_ar:'ريال يمني'}],current_exchange_rates:[],catalog_offers:fixtureOffers,catalog_offers_with_attributes:fixtureOffers,delivery_areas:[{id:fixtureArea,name_ar:'حي الاختبار',region_id:fixtureRegion}],customer_addresses:[{id:fixtureAddress,area_id:fixtureArea,recipient:'مستلم الاختبار',details:'عنوان الاختبار'}],overback_active_checkout:state.hold,overback_customer_checkout_ready:true,payment_destinations:[destination],overback_receipt_present:state.proof};
   return route.fulfill({status:200,headers,body:JSON.stringify(Object.hasOwn(responses,endpoint)?responses[endpoint]:[])});
  });
@@ -202,6 +205,16 @@ try{
    await page.screenshot({path:join(artifacts,'checkout-'+width+'.png')});
   },true);
  }
+ await run('product-unavailable-saved-variant',{width:360,height:800},async(page,state)=>{
+  await page.goto(base+'/product?id='+fixtureOffers[0].product_id+'&variant='+fid(99));
+  await visible(page,'الخيار الذي فتحته غير متاح هنا. راجع الخيار المعروض وسعره قبل الإضافة.');
+  const add=page.getByRole('button',{name:'إضافة إلى السلة',exact:true});
+  assert.ok(await add.isDisabled()||await add.getAttribute('aria-disabled')==='true');
+  await button(page,'اختيار الخيار المعروض');await add.waitFor();
+  await page.waitForFunction(()=>[...document.querySelectorAll('[role=button],button')].some(e=>e.textContent?.trim()==='إضافة إلى السلة'&&e.getAttribute('aria-disabled')!=='true'&&!e.disabled));
+  assert.equal(state.shoppingWrites.length,0);await noOverflow(page);
+  await button(page,'تغيير المنطقة');await visible(page,'منطقة التسوق');assert.equal(state.shoppingWrites.length,0);
+ },true);
  await run('favorites-unavailable-region',{width:360,height:800},async(page,state)=>{
    state.hideOffers=true;
    const before=[...state.shopping.favorites];
