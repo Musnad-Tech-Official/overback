@@ -9,8 +9,12 @@ import {loadMyReturnSummaries,requestMyReturn,loadMyFailedRefunds,loadMyPartialO
 import {OrderReviews} from './order-reviews';
 import {TransferDetails} from './transfer-details';
 import {useQuery,useMutation,useQueryClient} from '@tanstack/react-query';
-import {loadOrders,changeOrder,orderKeys,orderStatusLabels} from '@overback/api';
+import {loadOrders,changeOrder,orderKeys,orderStatusLabels,loadCartOffers} from '@overback/api';
 import {getAuthClient} from '../lib/auth-client';
+import {useCatalogState} from '../state/catalog-state';
+import {hydrateCart,useCartState} from '../state/cart-state';
+import {ConfirmDialog} from './overlays';
+import type {CartLine} from '../lib/cart';
 import {formatCatalogPrice} from '../lib/catalog';
 import {Surface} from './store-layout';
 import {OrderTimeline} from './order-timeline';
@@ -19,16 +23,19 @@ import type {z} from 'zod';
 import {Button,Notice,Field} from './ui';
 import {AppText} from '../theme/typography';
 import {useTheme} from '../theme/theme-provider';
-export function CustomerOrders({userId,orderId,onOpenOrder,onBack}:{userId:string;orderId?:string;onOpenOrder?:(id:string)=>void;onBack?:()=>void}){
+export function CustomerOrders({userId,orderId,onOpenOrder,onBack,onSupport,onCart}:{userId:string;orderId?:string;onOpenOrder?:(id:string)=>void;onBack?:()=>void;onSupport?:(id:string)=>void;onCart?:()=>void}){
  const [page,setPage]=useState(0),[filter,setFilter]=useState<z.infer<typeof codOrderStatusSchema>|undefined>(undefined),[cancelId,setCancelId]=useState<string|null>(null),qc=useQueryClient(),{colors}=useTheme();
  const orders=useQuery({queryKey:[...orderKeys.own(userId),page,orderId??null,filter??null],queryFn:({signal})=>loadOrders(getAuthClient(),{userId,page:orderId?0:page,orderId,status:orderId?undefined:filter},signal),gcTime:0,staleTime:0});
- const cancel=useMutation({mutationFn:(id:string)=>changeOrder(getAuthClient(),id,'cancel'),onSuccess:async()=>{setCancelId(null);await Promise.all([qc.invalidateQueries({queryKey:orderKeys.own(userId)}),qc.invalidateQueries({queryKey:['catalog']})]);},gcTime:0});
+ const cancel=useMutation({mutationFn:(id:string)=>{if(useAuthStore.getState().session?.user.id!==userId)throw Error('session changed');return changeOrder(getAuthClient(),id,'cancel')},onSuccess:async()=>{setCancelId(null);await Promise.all([qc.invalidateQueries({queryKey:orderKeys.own(userId)}),qc.invalidateQueries({queryKey:['catalog']})]);},gcTime:0});
+ const [repeat,setRepeat]=useState<CartLine[]|null>(null),repeatLock=useRef(false),[repeatMessage,setRepeatMessage]=useState('');
+ const regionId=useCatalogState(s=>s.regionId);
+ const reorder=useMutation({mutationFn:async(rows:CartLine[])=>{const before=useCatalogState.getState();if(!before.regionId||useAuthStore.getState().session?.user.id!==userId)throw Error('unavailable');await hydrateCart();const offers=await loadCartOffers(getAuthClient(),before.regionId,before.currency,rows.map(l=>l.variantId),new AbortController().signal);const now=useCatalogState.getState();if(useAuthStore.getState().session?.user.id!==userId||now.regionId!==before.regionId||now.currency!==before.currency)throw Error('context changed');return useCartState.getState().addAvailableOrder(rows,offers)},onSuccess:result=>{setRepeat(null);setRepeatMessage(result.added?('أضيف '+result.added+' من خيارات الطلب إلى السلة.'+(result.skipped?' تعذر إضافة '+result.skipped+' لعدم التوفر أو حدود الكمية.':'')):'لا توجد خيارات يمكن إضافتها حالياً.');},onError:()=>{setRepeat(null);setRepeatMessage('تعذر التحقق من التوفر الحالي. لم تتم إضافة المنتجات. حاول مجدداً.')},onSettled:()=>{repeatLock.current=false},gcTime:0});
  const enabled=process.env.EXPO_PUBLIC_OVERBACK_RETURNS_ENABLED==='true';
  const delivered=orders.data?.rows.filter(o=>o.status==='delivered').map(o=>o.id)??[];
- const returns=useQuery({queryKey:['own-returns',userId,delivered],enabled:enabled&&delivered.length>0,queryFn:({signal})=>loadMyReturnSummaries(getAuthClient(),delivered,signal),gcTime:0,staleTime:0});
+ const returns=useQuery({queryKey:['own-returns',userId,delivered],enabled:enabled&&!!orderId&&delivered.length>0,queryFn:({signal})=>loadMyReturnSummaries(getAuthClient(),delivered,signal),gcTime:0,staleTime:0});
  const failedEnabled=process.env.EXPO_PUBLIC_OVERBACK_FAILED_PREPAID_REFUNDS_ENABLED==='true';
  const failedIds=orders.data?.rows.filter(o=>(o.status==='returned_to_warehouse'||o.status==='cancelled')&&o.payment_method==='manual_transfer').map(o=>o.id)??[];
- const failedRefunds=useQuery({queryKey:['own-failed-refunds',userId,failedIds],enabled:failedEnabled&&failedIds.length>0,queryFn:({signal})=>loadMyFailedRefunds(getAuthClient(),failedIds,signal),gcTime:0,staleTime:0});
+ const failedRefunds=useQuery({queryKey:['own-failed-refunds',userId,failedIds],enabled:failedEnabled&&!!orderId&&failedIds.length>0,queryFn:({signal})=>loadMyFailedRefunds(getAuthClient(),failedIds,signal),gcTime:0,staleTime:0});
  const [returnOrder,setReturnOrder]=useState<string|null>(null),[reason,setReason]=useState(''),[uncertain,setUncertain]=useState(false),returnLock=useRef(false);
  const partialEnabled=enabled&&process.env.EXPO_PUBLIC_OVERBACK_PARTIAL_RETURNS_ENABLED==='true';
  const [mode,setMode]=useState<'full'|'partial'>('full'),[quantities,setQuantities]=useState<Record<string,string>>({});
@@ -44,7 +51,10 @@ export function CustomerOrders({userId,orderId,onOpenOrder,onBack}:{userId:strin
  {label(new Date(o.created_at).toLocaleDateString('ar-YE'))}
  <AmountRow label="المنتجات" value={formatCatalogPrice(o.quote.products_display,o.currency_code)}/><AmountRow label="التوصيل" value={formatCatalogPrice(o.quote.delivery_display,o.currency_code)}/>
  {o.customer_order_lines.map(l=><AppText key={l.variant_id} style={{color:colors.muted,textAlign:'right'}}>{l.product_name+' · '+l.variant_name+' × '+l.quantity}</AppText>)}
- {label(o.address_snapshot.area_name+' — '+o.address_snapshot.details)}
+ <Surface><AppText style={{fontWeight:'700',color:colors.text,textAlign:'right'}}>عنوان التوصيل</AppText>{label(o.address_snapshot.recipient)}{label(o.address_snapshot.area_name+' — '+o.address_snapshot.details)}<AppText selectable style={{color:colors.muted,writingDirection:'ltr',textAlign:'right'}}>{o.address_snapshot.phone}</AppText></Surface>
+ {onSupport&&<Button label="مساعدة بخصوص الطلب" icon="support" variant="outline" onPress={()=>onSupport(o.id)}/>}
+ {onCart&&(o.status==='delivered'||o.status==='cancelled'||o.status==='returned_to_warehouse')&&<Button label="شراء المنتجات مرة أخرى" icon="cart" variant="outline" disabled={!regionId||reorder.isPending} onPress={()=>{setRepeatMessage('');setRepeat(o.customer_order_lines.map(l=>({variantId:l.variant_id,quantity:l.quantity})))}}/>}
+ {!!repeatMessage&&<><Notice>{repeatMessage}</Notice>{reorder.data&&reorder.data.added>0&&onCart&&<Button label="عرض السلة" onPress={onCart}/>}</>}
  {process.env.EXPO_PUBLIC_OVERBACK_REVIEWS_ENABLED==='true'&&o.status==='delivered'&&<OrderReviews key={userId+':'+o.id} order={o.id} userId={userId}/>}
  {o.payment_method==='manual_transfer'&&<TransferDetails userId={userId} orderId={o.id}/>}
  {failedEnabled&&(o.status==='returned_to_warehouse'||o.status==='cancelled')&&o.payment_method==='manual_transfer'&&<Surface>{failedRefunds.isPending?<Notice>جارٍ تحميل حالة استرداد الحوالة…</Notice>:failedRefunds.isError?<Button label="إعادة تحميل حالة الاسترداد" variant="secondary" onPress={()=>void failedRefunds.refetch()}/>:<Notice>{(()=>{const r=failedRefunds.data?.find(x=>x.order_id===o.id);return r?(r.status==='refunded'?'تم استرداد كامل الحوالة: ':'بانتظار استرداد كامل الحوالة: ')+formatCatalogPrice(r.amount,r.currency_code):'لا توجد حالة استرداد مؤكدة لهذا الطلب.'})()}</Notice>}</Surface>}
@@ -61,6 +71,7 @@ export function CustomerOrders({userId,orderId,onOpenOrder,onBack}:{userId:strin
  <Button label="رجوع" variant="secondary" disabled={submitReturn.isPending||uncertain} onPress={()=>{setReturnOrder(null);setReason('');setQuantities({})}}/>{uncertain&&<Button label="تحديث حالة الإرجاع" variant="secondary" busy={returns.isFetching} onPress={()=>void returns.refetch()}/>}</>})()}</>}</Surface>}
  {o.payment_method==='cash_on_delivery'&&o.status==='pending_confirmation'&&(cancelId===o.id?<><Notice>هل تريد إلغاء هذا الطلب؟</Notice><Button label="تأكيد الإلغاء" variant="danger" busy={cancel.isPending} onPress={()=>cancel.mutate(o.id)}/><Button label="رجوع" variant="secondary" disabled={cancel.isPending} onPress={()=>setCancelId(null)}/></>:<Button label="إلغاء الطلب" variant="secondary" disabled={cancel.isPending} onPress={()=>setCancelId(o.id)}/>)}
  </Surface>)}
+ <ConfirmDialog open={!!repeat} title="شراء مرة أخرى" message="ستضاف الخيارات المتاحة بالسعر الحالي إلى سلتك. لن يتم إنشاء طلب أو دفع أي مبلغ الآن." confirmLabel="إضافة المتاح إلى السلة" busy={reorder.isPending} onClose={()=>{if(!reorder.isPending)setRepeat(null)}} onConfirm={()=>{if(!repeat||repeatLock.current)return;repeatLock.current=true;reorder.mutate(repeat)}}/>
  {cancel.isError&&<Notice>تعذر إلغاء الطلب. حدّث الحالة وحاول مرة أخرى.</Notice>}
  {orderId&&<Button label="تحديث حالة الطلب" variant="ghost" disabled={submitReturn.isPending} onPress={()=>{void orders.refetch();if(enabled&&delivered.length)void returns.refetch();if(failedEnabled&&failedIds.length)void failedRefunds.refetch()}}/>}
  {!orderId&&page>0&&<Button label="السابق" variant="secondary" disabled={submitReturn.isPending||!!returnOrder} onPress={()=>setPage(p=>p-1)}/>}
