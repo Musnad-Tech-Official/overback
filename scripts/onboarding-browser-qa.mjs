@@ -37,7 +37,7 @@ async function button(page,text){await page.getByRole('button',{name:text,exact:
 async function completed(page){return page.evaluate(k=>JSON.parse(localStorage.getItem(k)??'null')?.state?.completed===true,key);}
 async function noOverflow(page){assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Horizontal overflow');}
 async function run(name,viewport,fn){
- const context=await browser.newContext({viewport,locale:'ar-YE',isMobile:true,hasTouch:true});
+ const context=await browser.newContext({viewport,locale:'ar-YE',isMobile:true,hasTouch:true,reducedMotion:viewport.width===320?'reduce':'no-preference'});
  // The fixture is an offline, guest-only QA flow. Do not contact Supabase or other external services.
  await context.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
  const page=await context.newPage();const errors=[];
@@ -78,6 +78,8 @@ try{
   await page.goto(base+'/onboarding-preview');await visible(page,titles[0]);await button(page,'إغلاق المعاينة');
   await visible(page,'معرض المكونات');assert.equal(await completed(page),true);
   await page.goto(base+'/account');await visible(page,'مرحباً بعودتك');assert.equal(new URL(page.url()).pathname,'/login');
+  await page.goto(base+'/checkout');await visible(page,'مرحباً بعودتك');assert.equal(new URL(page.url()).pathname,'/login');
+  await page.goto(base+'/checkout-result?order=507eb380-0000-4000-8000-000000000001');await visible(page,'مرحباً بعودتك');assert.equal(new URL(page.url()).pathname,'/login');
  });
  await run('preview-does-not-complete-and-skip',{width:320,height:640},async page=>{
   await page.goto(base+'/onboarding-preview');await visible(page,titles[0]);await noOverflow(page);
