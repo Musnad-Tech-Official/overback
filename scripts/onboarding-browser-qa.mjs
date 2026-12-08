@@ -58,12 +58,12 @@ async function installCommerceFixture(context){
  const orderId=fid(50),holdId=fid(51),destinationId=fid(52);
  const quote={region_id:fixtureRegion,address_id:fixtureAddress,currency:'YER',rate_id:null,yer_per_unit:'1',lines:[{variant_id:fixtureOffers[0].variant_id,quantity:1,unit_yer:'1000',unit_display:'1000'}],products_yer:'1000',delivery_yer:'500',total_yer:'1500',products_display:'1000',delivery_display:'500',total_display:'1500',reserved:false};
  const destination={id:destinationId,kind:'bank',provider:'بنك الاختبار المعزول',beneficiary:'مستفيد الاختبار',account_number:'QA-NOT-PAYABLE',currency_code:'YER',region_id:fixtureRegion,instructions:'اختبار فقط، لا تحول أموالاً.',active:true,logo_path:null};
- const state={orderId,hold:null,order:null,proof:false,status:'awaiting_proof',reference:null,calls:[],violations:[]};
+ const state={orderId,hold:null,order:null,proof:false,status:'awaiting_proof',reference:null,calls:[],violations:[],shopping:{revision:null,cart:[{variantId:fixtureOffers[0].variant_id,quantity:1}],favorites:fixtureOffers.map(o=>o.variant_id)},shoppingWrites:[],forceConflict:false};
  const user={id:fixtureUser,aud:'authenticated',role:'authenticated',email:'qa@example.invalid',email_confirmed_at:'2026-12-07T00:00:00Z',created_at:'2026-12-07T00:00:00Z',app_metadata:{provider:'email'},user_metadata:{}};
  const jwt=Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url')+'.'+Buffer.from(JSON.stringify({sub:fixtureUser,aud:'authenticated',role:'authenticated',exp:expires_at})).toString('base64url')+'.fixture';
  await context.addInitScript(({user,jwt,expires_at,region,offers})=>{
   const set=(k,state)=>localStorage.setItem(k,JSON.stringify({state,version:0}));
-  set('overback.onboarding.v1',{completed:true});set('overback.catalog.v1',{regionId:region,currency:'YER',favorites:offers.map(o=>o.variant_id)});set('overback.cart.v1',{lines:[{variantId:offers[0].variant_id,quantity:1}]});
+  set('overback.onboarding.v1',{completed:true});set('overback.catalog.v1',{regionId:region,currency:'YER',favorites:[offers[3].variant_id]});set('overback.cart.v1',{lines:[{variantId:offers[3].variant_id,quantity:9}]});
   localStorage.setItem('sb-overback-qa-auth-token',JSON.stringify({access_token:jwt,refresh_token:'fixture-refresh',token_type:'bearer',expires_in:3600,expires_at,user}));
  },{user,jwt,expires_at,region:fixtureRegion,offers:fixtureOffers});
  await context.route('**/*',async route=>{
@@ -83,6 +83,17 @@ async function installCommerceFixture(context){
    const bytes=route.request().postDataBuffer();
    if(!bytes||bytes.length<8||!bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))return fail('expected PNG receipt bytes');
    state.proof=true;state.calls.push('upload');return respond({Key:'payment-receipts/'+orderId+'/receipt'});
+  }
+  if(endpoint==='overback_shopping_state'){
+   const p=JSON.parse(body??'{}');if(p.p_user!==fixtureUser)return fail('shopping owner mismatch');return respond(state.shopping);
+  }
+  if(endpoint==='overback_save_shopping_state'){
+   const p=JSON.parse(body??'{}');if(p.p_user!==fixtureUser||!Array.isArray(p.p_cart)||!Array.isArray(p.p_favorites)||typeof p.p_operation!=='string')return fail('shopping write contract');
+   state.shoppingWrites.push(p);
+   if(state.forceConflict){state.forceConflict=false;state.shopping={...state.shopping,revision:fid(90),cart:[{variantId:fixtureOffers[0].variant_id,quantity:4}]};}
+   if(p.p_operation===state.shopping.revision)return respond({status:'applied',state:state.shopping});
+   if(p.p_expected!==state.shopping.revision)return respond({status:'conflict',state:state.shopping});
+   state.shopping={revision:p.p_operation,cart:p.p_cart,favorites:p.p_favorites};return respond({status:'applied',state:state.shopping});
   }
   if(endpoint==='overback_checkout_quote'){
    const p=JSON.parse(body??'{}');
@@ -215,15 +226,27 @@ try{
   await carousel.getByRole('button',{name:'استكشف القسم 2',exact:true}).click();
   await page.waitForURL(/\/browse\?/);assert.equal(new URL(page.url()).searchParams.get('category'),fixtureCategories[1].id);
  },true);
- await run('cart-redesign-undo-and-quantity',{width:320,height:640},async page=>{
+ await run('cart-redesign-undo-and-quantity',{width:320,height:640},async (page,state)=>{
   await page.goto(base+'/cart');const footer=page.getByTestId('cart-checkout-footer');await footer.waitFor();await visible(page,'منتج الاختبار 1');
   await page.getByRole('button',{name:'زيادة الكمية',exact:true}).click();
-  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('overback.cart.v1')??'null')?.state?.lines?.[0]?.quantity===2);
+  await visible(page,'2 قطعة في السلة');assert.equal(state.shopping.cart[0]?.quantity,2);
   await page.getByRole('button',{name:'إزالة المنتج',exact:true}).click();await visible(page,'سلتك فارغة');
   await button(page,'تراجع');await visible(page,'منتج الاختبار 1');
-  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('overback.cart.v1')??'null')?.state?.lines?.[0]?.quantity===2);
+  await visible(page,'2 قطعة في السلة');assert.equal(state.shopping.cart[0]?.quantity,2);
   await noOverflow(page);const bounds=await footer.boundingBox();assert.ok(bounds&&bounds.y+bounds.height<=640+1,'Checkout action remains inside viewport');
   await page.screenshot({path:join(artifacts,'cart-redesign-320.png')});
+  assert.equal(state.shoppingWrites.length,3);await page.reload();await visible(page,'2 قطعة في السلة');assert.equal(state.shopping.cart[0]?.quantity,2);
+ },true);
+ await run('account-cart-conflict',{width:360,height:800},async(page,state)=>{
+  await page.goto(base+'/cart');await visible(page,'منتج الاختبار 1');
+  state.forceConflict=true;await page.getByRole('button',{name:'زيادة الكمية',exact:true}).click();
+  await visible(page,'تغيرت بيانات الحساب على جهاز آخر. اختر الاحتفاظ بنسخة الخادم ثم أعد التعديلات التي تريدها.');
+  assert.equal(state.shopping.cart[0].quantity,4);
+  assert.equal(await page.getByRole('button',{name:'متابعة إتمام الطلب',exact:true}).isEnabled(),false);
+  await button(page,'الاحتفاظ بنسخة الخادم');await button(page,'تأكيد');
+  await page.getByRole('button',{name:'متابعة إتمام الطلب',exact:true}).waitFor({state:'visible'});
+  await visible(page,'4 قطعة في السلة');assert.equal(state.shoppingWrites.length,1);
+  assert.deepEqual(state.violations,[]);
  },true);
  await run('checkout-transfer-receipt-from-cart',{width:360,height:800},async(page,state)=>{
   await page.goto(base+'/cart');await button(page,'متابعة إتمام الطلب');await page.waitForURL('**/checkout');
@@ -243,7 +266,7 @@ try{
   await page.getByLabel('مرجع التحويل (مطلوب)',{exact:true}).fill('QA-123');
   await button(page,'إرسال الإيصال للمراجعة');await visible(page,'بانتظار مراجعة التحويل');
   await visible(page,'تم إرسال الإيصال بنجاح. سيُراجع فريق المدفوعات التحويل قبل تأكيد الطلب.');
-  assert.deepEqual(state.calls,['quote','reserve','place-transfer','upload','submit']);assert.deepEqual(state.violations,[]);
+  assert.deepEqual(state.calls,['quote','reserve','place-transfer','upload','submit']);assert.deepEqual(state.violations,[]);assert.deepEqual(state.shopping.cart,[]);assert.equal(state.shoppingWrites.length,1);
   assert.equal(await page.getByRole('button',{name:'إرسال الإيصال للمراجعة',exact:true}).count(),0);
   await noOverflow(page);await page.screenshot({path:join(artifacts,'checkout-transfer-submitted-360.png')});
   // Reload the same order and verify the persisted server response, not an optimistic success label.
@@ -255,7 +278,7 @@ try{
   await button(page,'حساب الإجمالي والتوصيل');await button(page,'متابعة إلى الدفع');
   await page.getByRole('radio',{name:/الدفع عند الاستلام/}).click();await button(page,'إرسال الطلب');
   await page.waitForURL(/\/checkout-result\?order=/);await visible(page,'تم تسجيل طلبك. تابع حالته من تفاصيل الطلب.');
-  assert.deepEqual(state.calls,['quote','reserve','place-cod']);assert.deepEqual(state.violations,[]);await noOverflow(page);
-  await page.screenshot({path:join(artifacts,'checkout-cod-result-390.png')});
+  assert.deepEqual(state.calls,['quote','reserve','place-cod']);assert.deepEqual(state.violations,[]);await page.goto(base+'/cart');await visible(page,'سلتك فارغة');assert.deepEqual(state.shopping.cart,[]);assert.equal(state.shoppingWrites.length,1);await noOverflow(page);
+  await page.goto(base+'/checkout-result?order='+state.orderId);await visible(page,'تم تسجيل طلبك. تابع حالته من تفاصيل الطلب.');await page.screenshot({path:join(artifacts,'checkout-cod-result-390.png')});
  },true);
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
