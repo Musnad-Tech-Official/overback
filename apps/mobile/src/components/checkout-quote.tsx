@@ -27,22 +27,23 @@ export function CheckoutQuote({regionId,currency,lines}:{regionId:string;currenc
  const lock=useRef(false);
  const assertUser=()=>{if(!user||useAuthStore.getState().session?.user.id!==user)throw Error('session changed');};
  const [areaId,setAreaId]=useState(''),[addressId,setAddressId]=useState('');
+ const [addressSaved,setAddressSaved]=useState(false);
  const [recipient,setRecipient]=useState(''),[phone,setPhone]=useState(''),[details,setDetails]=useState(''),[adding,setAdding]=useState(false);
- const addressesQuery=useQuery({queryKey:checkoutKeys.addresses(user,regionId),enabled:!!user,staleTime:0,gcTime:0,queryFn:({signal})=>loadAddresses(getAuthClient(),user!,regionId,signal)});
+ const addressesQuery=useQuery({queryKey:checkoutKeys.addresses(user,regionId),enabled:!!user,staleTime:0,gcTime:0,queryFn:async({signal})=>{assertUser();const result=await loadAddresses(getAuthClient(),user!,regionId,signal);assertUser();return result}});
  const areas=addressesQuery.data?.areas??[],addresses=addressesQuery.data?.addresses??[];
  const [coupon,setCoupon]=useState(''),[couponOpen,setCouponOpen]=useState(false);
  const eligibleAddresses=addresses.filter(a=>areas.some(x=>x.id===a.area_id));
- const preferred=useQuery({queryKey:addressPreferenceKeys.own(user??'',regionId),enabled:!!user&&process.env.EXPO_PUBLIC_OVERBACK_ADDRESS_DEFAULT_ENABLED==='true',queryFn:({signal})=>{assertUser();return loadDefaultAddress(getAuthClient(),user!,regionId,signal)},gcTime:0,staleTime:0});
+ const preferred=useQuery({queryKey:addressPreferenceKeys.own(user??'',regionId),enabled:!!user&&process.env.EXPO_PUBLIC_OVERBACK_ADDRESS_DEFAULT_ENABLED==='true',queryFn:async({signal})=>{assertUser();const result=await loadDefaultAddress(getAuthClient(),user!,regionId,signal);assertUser();return result},gcTime:0,staleTime:0});
  const defaultAddress=eligibleAddresses.find(a=>a.id===preferred.data)?.id;
  const soleAddress=defaultAddress??(eligibleAddresses.length===1?eligibleAddresses[0]?.id:undefined);
- useEffect(()=>{if(!adding&&!addressesQuery.isFetching&&(!addressId||!eligibleAddresses.some(a=>a.id===addressId))){if(soleAddress)setAddressId(soleAddress);else if(addressId)setAddressId('')}},[soleAddress,addressId,adding,addressesQuery.isFetching]);
+ useEffect(()=>{if(!adding&&!addressSaved&&!addressesQuery.isFetching&&(!addressId||!eligibleAddresses.some(a=>a.id===addressId))){if(soleAddress)setAddressId(soleAddress);else if(addressId)setAddressId('')}},[soleAddress,addressId,adding,addressSaved,addressesQuery.isFetching]);
 
  const code=couponPreviewEnabled?coupon.trim().toUpperCase():'';
  const validCode=!code||couponPreviewCodeSchema.safeParse(code).success;
  const key=JSON.stringify([user,regionId,currency,addressId,lines,code]);
  const input=addressInputSchema.safeParse({area_id:areaId,recipient,phone,details});
- const saveMutation=useMutation({mutationFn:async()=>{assertUser();if(!input.success)throw Error('address invalid');await saveAddress(getAuthClient(),input.data)},onSuccess:async()=>{setAdding(false);setRecipient('');setPhone('');setDetails('');setAreaId('');await queryClient.invalidateQueries({queryKey:checkoutKeys.addresses(user,regionId)})},onSettled:()=>{lock.current=false},gcTime:0});
- const quoteMutation=useMutation({mutationFn:async()=>{assertUser();if(code&&liveCouponEnabled){const r=await requestLiveCouponQuote(getAuthClient(),user!,addressId,regionId,currency,lines,code);assertUser();return {key,value:r.base_quote,preview:r.preview,live:r};}if(code){const r=await requestCheckoutCouponPreview(getAuthClient(),addressId,regionId,currency,lines,code);assertUser();return {key,value:r.base_quote,preview:r.preview,live:null};}return {key,value:await requestCheckoutQuote(getAuthClient(),addressId,regionId,currency,lines),preview:null,live:null}},onSettled:()=>{lock.current=false},gcTime:0});
+ const saveMutation=useMutation({mutationFn:async()=>{assertUser();if(!input.success||!areas.some(a=>a.id===areaId))throw Error('address invalid');await saveAddress(getAuthClient(),input.data);assertUser()},onSuccess:async()=>{assertUser();setAddressSaved(true);setAddressId('');setAdding(false);setRecipient('');setPhone('');setDetails('');setAreaId('');await queryClient.invalidateQueries({queryKey:checkoutKeys.addresses(user,regionId)})},onSettled:()=>{lock.current=false},gcTime:0});
+ const quoteMutation=useMutation({mutationFn:async()=>{assertUser();if(code&&liveCouponEnabled){const r=await requestLiveCouponQuote(getAuthClient(),user!,addressId,regionId,currency,lines,code);assertUser();return {key,value:r.base_quote,preview:r.preview,live:r};}if(code){const r=await requestCheckoutCouponPreview(getAuthClient(),addressId,regionId,currency,lines,code);assertUser();return {key,value:r.base_quote,preview:r.preview,live:null};}const value=await requestCheckoutQuote(getAuthClient(),addressId,regionId,currency,lines);assertUser();return {key,value,preview:null,live:null}},onSettled:()=>{lock.current=false},gcTime:0});
  const hold=useQuery({queryKey:orderKeys.hold(user??''),enabled:!!user&&checkoutTestEnabled,queryFn:({signal})=>loadActiveCheckout(getAuthClient(),signal,liveCouponEnabled?user:undefined),refetchOnMount:false,staleTime:0,gcTime:0});
  const attempt=useRef<{key:string;id:string}|null>(null);
  const reservation=useMutation({mutationFn:async()=>{assertUser();if((code&&!liveCouponEnabled)||!readiness.enabled||!current||hold.isFetching||hold.isError||hold.data!==null)throw Error('checkout not available');if(attempt.current?.key!==key){const id=globalThis.crypto?.randomUUID?.()??'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const n=Math.floor(Math.random()*16);return (c==='x'?n:(n&3)|8).toString(16)});attempt.current={key,id};}if(code){const live=quoteMutation.data?.live;if(!live)throw Error('coupon quote missing');return reserveLiveCoupon(getAuthClient(),user!,attempt.current.id,addressId,currency,lines,code,live)}return reserveCheckout(getAuthClient(),attempt.current.id,addressId,currency,lines,current);},onSettled:async()=>{if(user)await queryClient.invalidateQueries({queryKey:orderKeys.hold(user)});await queryClient.invalidateQueries({queryKey:['catalog']});lock.current=false;},gcTime:0});
@@ -55,11 +56,13 @@ export function CheckoutQuote({regionId,currency,lines}:{regionId:string;currenc
  const run=(fn:()=>void)=>{if(lock.current)return;lock.current=true;fn()};
  if(hold.data)return null; // ActiveCheckout owns the payment step; never present a second checkout form.
  return <View className="gap-4">{readiness.enabled&&<CheckoutSteps phase={checkoutPhase(false,!!current)}/>}<View className="rounded-2xl gap-3 p-4" style={{backgroundColor:colors.surface}}><View className="flex-row-reverse items-center gap-2"><Icon name="pin" size={22} color={colors.link}/><SectionHeading title={readiness.enabled?'عنوان التوصيل':'حساب السعر والتوصيل'}/></View>
- {!!error&&<Notice>{error}</Notice>}
+ {!!error&&<Notice tone="warning">{error}</Notice>}
+ {addressSaved&&<Notice tone="success">تم حفظ العنوان. اختر عنوان التوصيل من القائمة المحدثة قبل حساب الإجمالي.</Notice>}
  {addressesQuery.isPending?<><Skeleton style={{height:66}}/><Skeleton style={{height:66}}/></>:addressesQuery.isError?<Button label="تحديث مناطق التوصيل" variant="secondary" disabled={busy} onPress={()=>void addressesQuery.refetch()}/>:<>
  {!areas.length?<Notice>لا توجد مناطق توصيل مفعّلة لهذه المنطقة حالياً.</Notice>:<>
- <View accessibilityRole="radiogroup" className="gap-2">{eligibleAddresses.map(a=><ChoiceCard key={a.id} title={a.recipient} description={(areas.find(x=>x.id===a.area_id)?.name_ar??'')+' — '+a.details} disabled={busy} selected={addressId===a.id} onPress={()=>{setAddressId(a.id);setAdding(false);quoteMutation.reset()}}/>)}</View>
- <Button icon={adding?'close':'plus'} label={adding?'إلغاء إضافة عنوان':'إضافة عنوان'} variant="outline" disabled={busy} onPress={()=>setAdding(v=>!v)}/>
+ {!eligibleAddresses.length&&!adding&&<Notice>أضف عنوان توصيل في المنطقة الحالية للمتابعة.</Notice>}
+ <View accessibilityRole="radiogroup" className="gap-2">{eligibleAddresses.map(a=><ChoiceCard key={a.id} title={a.recipient} description={(areas.find(x=>x.id===a.area_id)?.name_ar??'')+' — '+a.details} disabled={busy} selected={addressId===a.id} onPress={()=>{setAddressId(a.id);setAddressSaved(false);setAdding(false);quoteMutation.reset()}}/>)}</View>
+ <Button icon={adding?'close':'plus'} label={adding?'إلغاء إضافة عنوان':'إضافة عنوان'} variant="outline" disabled={busy} onPress={()=>{setAddressSaved(false);setAdding(v=>!v);quoteMutation.reset();saveMutation.reset()}}/>
  {adding&&<View className="gap-3">{areas.map(a=><Button key={a.id} label={a.name_ar} disabled={busy} variant={areaId===a.id?'primary':'secondary'} onPress={()=>setAreaId(a.id)}/>)}
  <Field label="اسم المستلم" value={recipient} maxLength={100} editable={!busy} onChangeText={setRecipient}/>
  <Field label="رقم الهاتف" value={phone} keyboardType="phone-pad" maxLength={16} editable={!busy} onChangeText={setPhone}/>
