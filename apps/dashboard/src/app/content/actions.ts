@@ -17,3 +17,13 @@ export async function saveBanner(form:FormData){
  const result=id?await client.from('home_banners').update(values).eq('id',id).select('id').maybeSingle():await client.from('home_banners').insert(values).select('id').single();
  redirect('/content?status='+(!result.error&&result.data?'saved':'failed'));
 }
+
+export async function changeBannerState(form:FormData){
+ if(!hasAuthConfig())redirect('/');
+ const client=await serverAuth(),access=await resolveStaffAccess(client);
+ if(access.kind!=='allowed'||!['owner','admin'].includes(access.role))redirect('/');
+ const id=idSchema.safeParse(form.get('id')),expected=form.get('expected');
+ if(!id.success||(expected!=='true'&&expected!=='false')||form.get('confirmed')!=='yes')redirect('/content?status=invalid');
+ let status='failed';try{const r=await client.from('home_banners').update({active:expected==='false'}).eq('id',id.data).eq('active',expected==='true').select('id').maybeSingle();status=r.error?'failed':r.data?'state-saved':'state-stale'}catch{}
+ redirect('/content?status='+status);
+}
