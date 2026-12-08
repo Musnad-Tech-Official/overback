@@ -48,16 +48,16 @@ function makeActions(change:<T>(fn:(data:ShoppingData)=>{data:ShoppingData;resul
   removePurchased:(rows:readonly {variant_id:string;quantity:number}[])=>update(data=>({...data,cart:data.cart.filter(row=>!rows.some(r=>r.variant_id===row.variantId&&r.quantity===row.quantity))}))
  };
 }
-function GuestBoundary({children}:{children:ReactNode}){
- const guest=useGuest(),ready=useAuthStore(s=>s.ready);
- const change=async<T,>(fn:(data:ShoppingData)=>{data:ShoppingData;result:T})=>{const auth=useAuthStore.getState(),latest=useGuest.getState();if(!auth.ready||auth.session||!latest.hydrated)throw Error('guest not ready');const next=fn({cart:latest.cart,favorites:latest.favorites});latest.replace(validate(next.data));return next.result;};
- const unavailable=async()=>{throw Error('account required')};
- const value:ShoppingController={data:ready&&guest.hydrated?{cart:guest.cart,favorites:guest.favorites}:empty,status:ready&&guest.hydrated?'ready':'loading',canWrite:ready&&guest.hydrated,account:false,guest:empty,guestReady:false,...makeActions(change),importGuest:unavailable,discardGuest:()=>{},retry:unavailable,discardPending:unavailable,refresh:async()=>{await hydrateGuest()}};
- return <Context.Provider value={value}>{children}</Context.Provider>;
-}
-function AccountBoundary({userId,children}:{userId:string;children:ReactNode}){
+// Single stable provider: changing accounts changes query keys, not the
+// navigation tree. Every command validates the current identity at execution.
+export function ShoppingProvider({children}:{children:ReactNode}){
+ const userId=useAuthStore(s=>s.session?.user.id)??'',authReady=useAuthStore(s=>s.ready);
  const controller=useAccountShopping(userId),guest=useGuest(),localLock=useRef(false);
- const own=()=>{if(useAuthStore.getState().session?.user.id!==userId)throw Error('session changed');};
+ useEffect(()=>{void hydrateGuest().catch(()=>{})},[]);
+ const guestChange=async<T,>(fn:(data:ShoppingData)=>{data:ShoppingData;result:T})=>{const auth=useAuthStore.getState(),latest=useGuest.getState();if(!auth.ready||auth.session||!latest.hydrated)throw Error('guest not ready');const next=fn({cart:latest.cart,favorites:latest.favorites});latest.replace(validate(next.data));return next.result;};
+ const unavailable=async()=>{throw Error('account required')};
+ const guestValue:ShoppingController={data:authReady&&guest.hydrated?{cart:guest.cart,favorites:guest.favorites}:empty,status:authReady&&guest.hydrated?'ready':'loading',canWrite:authReady&&guest.hydrated,account:false,guest:empty,guestReady:false,...makeActions(guestChange),importGuest:unavailable,discardGuest:()=>{},retry:unavailable,discardPending:unavailable,refresh:async()=>{await hydrateGuest()}};
+ const own=()=>{if(!userId||useAuthStore.getState().session?.user.id!==userId)throw Error('session changed');};
  const state=controller.server.data;
  const status:Status=controller.mutation.isPending?'saving':controller.pending?(controller.reconciliation?'conflict':'pending'):controller.server.isError||controller.outbox.isError?'error':!controller.server.isSuccess||!controller.outbox.isSuccess?'loading':'ready';
  const change=async<T,>(fn:(data:ShoppingData)=>{data:ShoppingData;result:T})=>{
@@ -75,13 +75,5 @@ function AccountBoundary({userId,children}:{userId:string;children:ReactNode}){
  };
  const discardGuest=()=>{own();if(localLock.current||status!=='ready')throw Error('shopping busy');useGuest.getState().replace(empty);};
  const value:ShoppingController={data:state?{cart:state.cart,favorites:state.favorites}:empty,status,canWrite:status==='ready',account:true,guest:{cart:guest.cart,favorites:guest.favorites},guestReady:guest.hydrated,...makeActions(change),importGuest,discardGuest,retry:async()=>{own();if(controller.pending){const result=await controller.retry();if(result.status!=='applied')throw Error('shopping conflict');}else{await Promise.all([controller.server.refetch(),controller.outbox.refetch()]);}},discardPending:async()=>{own();await controller.discardPending()},refresh:async()=>{own();await controller.server.refetch()}};
- return <Context.Provider value={value}>{children}</Context.Provider>;
-}
-// Mount once inside QueryProvider. The account boundary is keyed by identity,
-// so stale consumers and mutations cannot reuse another customer's state.
-// Integrate every shopping consumer before enabling this boundary in RootLayout.
-export function ShoppingProvider({children}:{children:ReactNode}){
- const userId=useAuthStore(s=>s.session?.user.id);
- useEffect(()=>{void hydrateGuest().catch(()=>{})},[]);
- return userId?<AccountBoundary key={userId} userId={userId}>{children}</AccountBoundary>:<GuestBoundary>{children}</GuestBoundary>;
+ return <Context.Provider value={userId?value:guestValue}>{children}</Context.Provider>;
 }

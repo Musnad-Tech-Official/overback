@@ -12,9 +12,9 @@ const operationId=()=>globalThis.crypto?.randomUUID?.()??'xxxxxxxx-xxxx-4xxx-yxx
 // after a lost response. No automatic overwrite on conflict.
 export function useAccountShopping(userId:string){
  const qc=useQueryClient(),key=shoppingKeys.own(userId),outboxKey=['shopping-outbox',userId] as const,lock=useRef(false);
- const own=()=>{if(useAuthStore.getState().session?.user.id!==userId)throw Error('session changed')};
- const server=useQuery({queryKey:key,queryFn:async({signal})=>{own();const state=await loadShoppingState(getAuthClient(),userId,signal);own();return state},staleTime:0,gcTime:0});
- const outbox=useQuery({queryKey:outboxKey,queryFn:async()=>{own();const pending=await readShoppingOutbox(userId);own();return pending},staleTime:Infinity,gcTime:0});
+ const own=()=>{if(!userId||useAuthStore.getState().session?.user.id!==userId)throw Error('session changed')};
+ const server=useQuery({queryKey:key,enabled:!!userId,queryFn:async({signal})=>{own();const state=await loadShoppingState(getAuthClient(),userId,signal);own();return state},staleTime:0,gcTime:0});
+ const outbox=useQuery({queryKey:outboxKey,enabled:!!userId,queryFn:async()=>{own();const pending=await readShoppingOutbox(userId);own();return pending},staleTime:Infinity,gcTime:0});
  const mutation=useMutation({mutationKey:['shopping-write',userId],networkMode:'always',retry:false,gcTime:0,mutationFn:async(pending:ShoppingOutbox)=>{
   own();return saveShoppingState(getAuthClient(),userId,pending.write);
  }});
