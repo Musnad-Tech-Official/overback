@@ -117,7 +117,7 @@ jobs:
             node -e '
             const fs = require("node:fs");
             const subdir = process.env.REPORT_SUBDIR || "";
-            if (subdir !== "" && subdir !== "pilot/" && subdir !== "ui-audit/" && subdir !== "dashboard-qa/") throw new Error("Invalid report directory");
+            if (subdir !== "" && subdir !== "pilot/" && subdir !== "ui-audit/" && subdir !== "dashboard-qa/" && subdir !== "web-qa/") throw new Error("Invalid report directory");
             const root = "/tmp/overback-ci-report/" + subdir;
             function read(name, max) {
               const file = root + name;
@@ -220,19 +220,49 @@ jobs:
       - attach_workspace:
           at: /tmp/overback-ci-report
       - run:
-          name: Verify first launch and onboarding in Chromium
-          no_output_timeout: 5m
+          name: Capture isolated mobile browser qualification
+          no_output_timeout: 10m
           command: |
-            set -euo pipefail
-            test "$(cat /tmp/overback-ci-report/sha)" = "$(git rev-parse HEAD)"
+            set -uo pipefail
+            root=/tmp/overback-web-report/web-qa
+            mkdir -p "$root" /tmp/overback-browser-qa
             export OVERBACK_BROWSER_TOOL_DIR="$(mktemp -d)"
+            export OVERBACK_BROWSER_ARTIFACTS=/tmp/overback-browser-qa
             trap 'rm -rf "$OVERBACK_BROWSER_TOOL_DIR"' EXIT
-            npm install --prefix "$OVERBACK_BROWSER_TOOL_DIR" --ignore-scripts --no-audit --no-fund playwright@1.64.1
-            node scripts/onboarding-browser-qa.mjs /tmp/overback-ci-report/browser-qa/dist
-            node scripts/pos-session-browser-qa.mjs
+            rc=0
+            stage="Mobile browser setup"
+            (
+              set -e
+              test "$(cat /tmp/overback-ci-report/sha)" = "$(git rev-parse HEAD)"
+              npm install --prefix "$OVERBACK_BROWSER_TOOL_DIR" --ignore-scripts --no-audit --no-fund playwright@1.64.1
+            ) > /tmp/overback-browser-qa/setup.log 2>&1 || rc=$?
+            if [ "$rc" = 0 ]; then
+              stage="Mobile browser interactions"
+              node scripts/onboarding-browser-qa.mjs /tmp/overback-ci-report/browser-qa/dist > /tmp/overback-browser-qa/mobile.log 2>&1 || rc=$?
+            fi
+            if [ "$rc" = 0 ]; then
+              stage="POS browser interactions"
+              node scripts/pos-session-browser-qa.mjs > /tmp/overback-browser-qa/pos.log 2>&1 || rc=$?
+            fi
+            {
+              tail -c 12000 /tmp/overback-browser-qa/setup.log
+              if [ -f /tmp/overback-browser-qa/mobile.log ]; then tail -c 24000 /tmp/overback-browser-qa/mobile.log; fi
+              if [ -f /tmp/overback-browser-qa/pos.log ]; then tail -c 12000 /tmp/overback-browser-qa/pos.log; fi
+            } > "$root/log.txt"
+            printf '%s\n' "$rc" > "$root/exit-code"
+            printf '%s\n' "$stage" > "$root/stage"
+            git rev-parse HEAD > "$root/sha"
+            printf '%s\n' "${CIRCLE_BUILD_URL:-}" > "$root/job-url"
       - store_artifacts:
           path: /tmp/overback-browser-qa
           destination: onboarding-browser-qa
+      - persist_to_workspace:
+          root: /tmp/overback-web-report
+          paths:
+            - web-qa
+      - run:
+          name: Preserve mobile browser result
+          command: exit "$(cat /tmp/overback-web-report/web-qa/exit-code)"
 
   dashboard-browser-qa:
     docker:
@@ -361,6 +391,18 @@ workflows:
       - web-browser-qa:
           requires:
             - verify
+          filters:
+            branches:
+              only: feat/03-auth-rbac
+      - report-to-github:
+          name: report-web-browser-qa
+          mode: web-browser-qa
+          subdirectory: web-qa/
+          context: GITHUB_REPORT_TOKEN
+          requires:
+            - web-browser-qa:
+                - success
+                - failed
           filters:
             branches:
               only: feat/03-auth-rbac
