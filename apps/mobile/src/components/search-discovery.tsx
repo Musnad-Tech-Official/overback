@@ -16,7 +16,7 @@ import {Button,IconButton} from './ui';
 
 export function SearchDiscovery({scope,value,onChange,onSubmit,client,region,currency,onOpen}:{scope:'home'|'categories';value:string;onChange:(v:string)=>void;onSubmit:(v:string)=>void;client:SupabaseClient|null;region:string|null;currency:Currency;onOpen:(offer:Offer)=>void}){
  const {colors}=useTheme(),[open,setOpen]=useState(false),[debounced,setDebounced]=useState('');
- const history=useCatalogState(s=>s.searchHistory),clear=useCatalogState(s=>s.clearSearchHistory);
+ const history=useCatalogState(s=>s.searchHistory),clear=useCatalogState(s=>s.clearSearchHistory),removeSearch=useCatalogState(s=>s.removeSearch);
  const normalized=normalizeCatalogSearch(value);
  useEffect(()=>{const timer=setTimeout(()=>setDebounced(normalized),350);return()=>clearTimeout(timer)},[normalized]);
  const suggestions=useQuery({queryKey:['catalog','search-suggestions',region,currency,debounced],enabled:open&&!!client&&!!region&&debounced.length>=2&&debounced===normalized,queryFn:({signal})=>loadOffers(client!,{regionId:region!,currency,category:null,search:debounced,sort:'new',favorites:null},0,signal),staleTime:30000});
@@ -26,6 +26,6 @@ export function SearchDiscovery({scope,value,onChange,onSubmit,client,region,cur
  return <View testID={'search-'+scope} className="gap-1"><SearchField value={value} onChange={v=>{onChange(v);setOpen(true)}} onFocus={()=>setOpen(true)} onSubmit={()=>submit(value)} placeholder="ما الذي تبحث عنه؟"/>
  {open&&(normalized.length>=2||(!normalized&&history.length>0))&&<View style={{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,borderRadius:12,padding:6}}>
  <View style={{flexDirection:'row-reverse',alignItems:'center',gap:8}}><AppText style={{flex:1,textAlign:'right',color:colors.muted,fontWeight:'700',fontSize:13}}>{normalized?'اقتراحات البحث':'عمليات البحث الأخيرة'}</AppText>{!normalized&&<Button label="مسح" variant="ghost" onPress={clear}/>}<IconButton icon="close" label="إغلاق اقتراحات البحث" onPress={()=>setOpen(false)}/></View>
- {normalized?<>{rows.map(o=>row(o.product_name,()=>{setOpen(false);onOpen(o)},o.product_id))}{!!region&&suggestions.isFetching&&<AppText style={{textAlign:'right',color:colors.muted,fontSize:12}}>جارٍ البحث…</AppText>}{row('البحث عن '+normalized,()=>submit(normalized),'search-all')}</>:history.slice(0,4).map(q=>row(q,()=>submit(q),q))}
+ {normalized?<>{rows.map(o=>row(o.product_name,()=>{setOpen(false);onOpen(o)},o.product_id))}{!!region&&suggestions.isFetching&&<AppText style={{textAlign:'right',color:colors.muted,fontSize:12}}>جارٍ البحث…</AppText>}{row('البحث عن '+normalized,()=>submit(normalized),'search-all')}</>:history.slice(0,8).map(q=><View key={q} className="flex-row-reverse items-center gap-1"><View className="flex-1 min-w-0">{row(q,()=>submit(q),q)}</View><IconButton icon="close" label={'حذف البحث '+q} onPress={()=>removeSearch(q)}/></View>)}
  </View>}</View>;
 }

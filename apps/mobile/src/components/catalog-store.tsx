@@ -54,6 +54,7 @@ export function CatalogStore({tab='home'}:{tab?:StoreTab}){
  const [draftMin,setDraftMin]=useState(''),[draftMax,setDraftMax]=useState(''),[draftStock,setDraftStock]=useState(false);
  const filterCount=Number(inStock)+Number(!!(min||max))+attributeCount;
  const openFilters=()=>{setDraftMin(min??'');setDraftMax(max??'');setDraftStock(inStock);setAttributeDraft({color:color??'',size:size??'',capacity:capacity??'',material:material??''});setAttributeOpen(true)};
+ const [clearFavoritesOpen,setClearFavoritesOpen]=useState(false);
  const [compareOpen,setCompareOpen]=useState(false),comparison=useComparison(s=>s.items);
  const [picker,setPicker]=useState<'region'|'currency'|'appearance'|null>(null);
  const client=useMemo(()=>{try{return createPublicClient()}catch{return null}},[]),queryClient=useQueryClient();
@@ -111,6 +112,7 @@ export function CatalogStore({tab='home'}:{tab?:StoreTab}){
  {accountPage==='appearance'?<Surface><ThemePicker showTitle={false}/></Surface>:!session?<EmptyState title="سجّل الدخول أولاً" description="يمكنك إدارة بيانات حسابك بعد تسجيل الدخول." icon="account" action={{label:'تسجيل الدخول',onPress:()=>router.push('/login')}}/>:accountPage==='notifications'?<CustomerNotifications key={session.user.id} userId={session.user.id} onOrders={id=>setAccountPage('orders',id)} onSupport={id=>setAccountPage(process.env.EXPO_PUBLIC_OVERBACK_SUPPORT_ENABLED==='true'?'support':'menu',id)}/>:accountPage==='support'?<CustomerSupport key={session.user.id+':'+(target??'')} userId={session.user.id} ticketId={target}/>:accountPage==='profile'?<Surface><CustomerProfile key={session.user.id} client={getAuthClient()} userId={session.user.id}/></Surface>:accountPage==='orders'?<><CustomerOrders key={'orders-'+session.user.id+':'+(target??'')} userId={session.user.id} orderId={target} onOpenOrder={id=>setAccountPage('orders',id)} onBack={()=>setAccountPage('orders')}/></>:<CustomerAddresses key={session.user.id+':'+regionId} userId={session.user.id} regionId={regionId} regionName={region?.name_ar} onChooseRegion={()=>setPicker('region')}/>}
  </>}
  </>:<>
+ {tab==='favorites'&&favorites.length>0&&<View className="flex-row-reverse items-center justify-between gap-2"><AppText style={{color:colors.text,fontWeight:'700'}}>{favorites.length+' خيار محفوظ'}</AppText><Button label="مسح المفضلة" variant="ghost" icon="trash" onPress={()=>setClearFavoritesOpen(true)}/></View>}
  {tab==='home'?<HomeDiscovery categories={categories} offers={offers} banners={banners.data??[]} bannersLoading={banners.isPending&&banners.fetchStatus==='fetching'} metaLoading={metaLoading} metaError={metaError} onRetry={refresh} onSelect={chooseCategory} onAll={()=>chooseCategory(null)} onAllCategories={()=>changeTab('categories')} onBanner={openBanner} products={productResults} regionControl={regionControl} currencyControl={currencyControl}/>:<>
  
  {metaLoading?<View style={{gap:12}}><View style={{flexDirection:'row-reverse',gap:12,overflow:'hidden'}}>{Array.from({length:5},(_,i)=><View key={i} style={{alignItems:'center',gap:8}}><Skeleton style={{width:64,height:64,borderRadius:20}}/><Skeleton style={{width:48,height:12}}/></View>)}</View></View>:metaError?<EmptyState title="تعذر تحميل الكتالوج" description="تحقق من الاتصال وأعد المحاولة." action={{label:'إعادة المحاولة',onPress:refresh}}/>:<>
@@ -126,6 +128,7 @@ export function CatalogStore({tab='home'}:{tab?:StoreTab}){
  </>}
  </>}
 
+ <BottomSheet open={clearFavoritesOpen} title="مسح المفضلة" onClose={()=>setClearFavoritesOpen(false)}><Notice>سيتم إزالة جميع المنتجات المحفوظة على هذا الجهاز، بما فيها المنتجات غير المتاحة حالياً. لن تتأثر طلباتك أو سلتك.</Notice><Button label="إزالة جميع المفضلة" variant="danger" onPress={()=>{preferences.clearFavorites();setClearFavoritesOpen(false);toast({message:'تم مسح المفضلة',tone:'success'})}}/><Button label="إلغاء" variant="outline" onPress={()=>setClearFavoritesOpen(false)}/></BottomSheet>
  {browse&&comparison.length>0&&<Button label={'مقارنة المنتجات ('+comparison.length+')'} variant="secondary" onPress={()=>setCompareOpen(true)}/>}
  <BottomSheet open={compareOpen} title="مقارنة المنتجات" onClose={()=>setCompareOpen(false)}>{client&&region?<ComparisonPanel client={client} region={region.id} currency={currency}/>:<Notice>اختر منطقة التسوق أولاً.</Notice>}</BottomSheet>
  <BottomSheet open={attributeOpen} title="تصفية المنتجات" onClose={()=>setAttributeOpen(false)}>
