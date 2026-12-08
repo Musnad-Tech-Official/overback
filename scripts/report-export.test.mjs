@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {adenReportDate,validReportRange,reportCsv,textCell,numberCell} from '../apps/dashboard/src/lib/report-export.ts';
+import {adenReportDate,validReportRange,reportCsv,textCell,numberCell,inventoryExportParams} from '../apps/dashboard/src/lib/report-export.ts';
 test('Aden date boundary and strict calendar range',()=>{
  assert.equal(adenReportDate(0,Date.parse('2026-12-08T21:01:00Z')),'2026-12-09');
  assert.equal(validReportRange('2026-09-10','2026-12-08','2026-12-08'),true);
@@ -14,4 +14,12 @@ test('Arabic UTF-8 BOM, quote escaping, formula neutralization and exact decimal
  for(const v of ['=1+1','1,000','1e3','NaN','Infinity','+123'])assert.throws(()=>reportCsv(['x'],[[numberCell(v)]]));
  assert.throws(()=>reportCsv(['x'],[[textCell('a'),textCell('b')]]));
  assert.equal(reportCsv(['x'],[]),'\uFEFF"x"\r\n');
+});
+
+test('inventory exports accept only explicit bounded pages and known modes',()=>{
+ const parse=s=>inventoryExportParams(new URLSearchParams(s));
+ assert.deepEqual(parse('kind=alerts&mode=expiry&days=60&page=2'),{kind:'alerts',mode:'expiry',days:60,page:2});
+ assert.deepEqual(parse('kind=reconciliation&mode=differences&page=0'),{kind:'reconciliation',mode:'differences',page:0,onlyDifferences:true});
+ assert.deepEqual(parse('kind=reconciliation&mode=all&page=10000'),{kind:'reconciliation',mode:'all',page:10000,onlyDifferences:false});
+ for(const s of ['kind=alerts&mode=expiry&days=14&page=0','kind=alerts&mode=unknown&days=30&page=0','kind=reconciliation&mode=all&page=-1','kind=reconciliation&mode=all&page=10001','kind=reconciliation&mode=all','kind=reconciliation&mode=all&page=1.5','kind=other&mode=all&page=0'])assert.equal(parse(s),null);
 });
