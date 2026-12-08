@@ -72,9 +72,9 @@ begin
   end if;
  end if;
  return coalesce((select jsonb_agg(to_jsonb(q) order by q.slug) from (
-  select d.slug,r.id draft_revision,r.title,r.body,r.created_at updated_at,p.revision_id published_revision,p.published_at
-  from overback_private.store_page_drafts d join overback_private.store_page_revisions r on r.id=d.revision_id
-  left join public.store_information_pages p on p.slug=d.slug
+  select draft.slug,revision.id draft_revision,revision.title,revision.body,revision.created_at updated_at,published.revision_id published_revision,published.published_at
+  from overback_private.store_page_drafts draft join overback_private.store_page_revisions revision on revision.id=draft.revision_id
+  left join public.store_information_pages published on published.slug=draft.slug
  )q),'[]'::jsonb);
 end $fn$;
 revoke all on function overback_private.manage_store_information(uuid,text,text,uuid,uuid,text,text) from public,anon,authenticated;
