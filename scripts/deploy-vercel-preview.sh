@@ -82,6 +82,7 @@ const contracts=[
  ['overback_submit_transfer_receipt',{p_user:uid,p_order:uid,p_reference:'QA',p_path:uid+'/receipt'}]
 ];
 for(const [fn,body] of contracts){
+ if(process.env.OVERBACK_DEPLOY_STAGE_FILE){const {writeFileSync}=await import('node:fs');writeFileSync(process.env.OVERBACK_DEPLOY_STAGE_FILE,'Verify contract '+fn+'\n');}
  const response=await fetch(new URL('/rest/v1/rpc/'+fn,url),{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
  const result=await response.json().catch(()=>null);
  if(![401,403].includes(response.status)||result?.code!=='42501')throw Error('Preview backend contract missing or anonymous access not denied: '+fn);
