@@ -70,6 +70,7 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/migrations/20261207221852_stage_16c_support_tickets.sql \
  -f supabase/tests/stage-16c-support-tickets-rollback.sql \
  -f supabase/migrations/20261207223707_stage_17a_notification_inbox.sql \
+ -f supabase/proposals/customer-notification-controls.sql \
  -f supabase/migrations/20261207223710_stage_18a_order_operations_report.sql \
  -f supabase/tests/stage-17a-18a-operations-rollback.sql \
  -f supabase/tests/catalog-storage-local-bootstrap.sql \

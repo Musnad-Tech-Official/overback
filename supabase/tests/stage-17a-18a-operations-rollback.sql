@@ -42,9 +42,27 @@ do $$begin
  if not exists(select 1 from jsonb_array_elements(public.overback_notification_inbox(0)) e where e->>'event_key'=current_setting('qa.support_notification') and e->>'kind'='support' and e->>'target_id'=current_setting('qa.inbox_ticket') and not(e?'body') and not(e?'actor_id')) then raise exception 'support notification missing or unsafe';end if;
  if not public.overback_read_notification(current_setting('qa.support_notification')) then raise exception 'support acknowledgement failed';end if;
 end$$;
+-- Run after the stage 17 inbox fixture and proposal, within its savepoint.
+select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000010","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000011"}',true);
+do $declare actor uuid:='38000000-0000-4000-8000-000000000010';k text:=current_setting('qa.support_notification');begin
+ if not public.overback_read_all_notifications(actor) then raise exception 'read all failed';end if;
+ if exists(select 1 from jsonb_array_elements(public.overback_notification_inbox(0)) e where e->>'is_read'='false') then raise exception 'unread remains';end if;
+ if not public.overback_hide_notification(actor,k) or not public.overback_hide_notification(actor,k) then raise exception 'hide replay failed';end if;
+ if exists(select 1 from jsonb_array_elements(public.overback_notification_inbox(0)) e where e->>'event_key'=k) then raise exception 'hidden event remains';end if;
+ perform public.overback_read_all_notifications(actor);
+ if exists(select 1 from jsonb_array_elements(public.overback_notification_inbox(0)) e where e->>'event_key'=k) then raise exception 'bulk read restored hidden event';end if;
+ begin perform public.overback_hide_notification(actor,'support:ffffffff-ffff-4fff-8fff-ffffffffffff');raise exception 'foreign notification accepted';exception when insufficient_privilege then null;end;
+ begin perform public.overback_read_all_notifications('38000000-0000-4000-8000-000000000020');raise exception 'wrong actor accepted';exception when insufficient_privilege then null;end;
+end $;
+select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000020","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000021"}',true);
+do $begin
+ begin perform public.overback_hide_notification('38000000-0000-4000-8000-000000000020',current_setting('qa.support_notification'));raise exception 'foreign hide accepted';exception when insufficient_privilege then null;end;
+end $;
+
 reset role;
 set local role anon;
 do $$begin
+ begin perform public.overback_read_all_notifications('38000000-0000-4000-8000-000000000010');raise exception 'anonymous bulk read accepted';exception when insufficient_privilege then null;end;
  begin perform public.overback_notification_inbox(0);raise exception 'anonymous notification exposed';exception when insufficient_privilege then null;end;
  begin perform public.overback_order_operations_report(current_date,current_date);raise exception 'anonymous report exposed';exception when insufficient_privilege then null;end;
 end$$;

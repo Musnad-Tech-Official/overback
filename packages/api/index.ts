@@ -514,3 +514,6 @@ export async function saveShoppingState(client:SupabaseClient,userId:string,inpu
  const {data,error}=await client.rpc('overback_save_shopping_state',{p_user:idSchema.parse(userId),p_expected:p.expected,p_operation:p.operation,p_cart:p.cart,p_favorites:p.favorites});
  if(error)throw error;return shoppingWriteResultSchema.parse(data);
 }
+
+export async function hideOwnNotification(client:SupabaseClient,userId:string,key:string){const {data,error}=await client.rpc('overback_hide_notification',{p_user:idSchema.parse(userId),p_key:notificationKeySchema.parse(key)});if(error||data!==true)throw Error('notification hide failed');return true;}
+export async function readAllOwnNotifications(client:SupabaseClient,userId:string){const {data,error}=await client.rpc('overback_read_all_notifications',{p_user:idSchema.parse(userId)});if(error||data!==true)throw Error('notification bulk read failed');return true;}
