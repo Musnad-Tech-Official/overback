@@ -317,7 +317,7 @@ try{
   await page.goto(base+'/my-shop?section=orders');await visible(page,'متابعة حالة التحويل والإيصال');
   await page.getByRole('button',{name:'عرض تفاصيل طلب '+state.orderId.slice(0,8),exact:true}).click();
   await visible(page,'متابعة الدفع');await visible(page,'بانتظار مراجعة التحويل');
-  const payment=await page.getByText('متابعة الدفع',{exact:true}).boundingBox();const status=await page.getByText('حالة الطلب',{exact:true}).boundingBox();assert.ok(payment&&status&&payment.y<status.y,'Pending transfer action precedes delivery timeline');
+  const payment=await page.getByText('متابعة الدفع',{exact:true}).boundingBox();const status=await page.getByText('مراحل تجهيز وتوصيل الطلب',{exact:true}).boundingBox();assert.ok(payment&&status&&payment.y<status.y,'Pending transfer action precedes delivery timeline');
   await noOverflow(page);assert.deepEqual(state.calls,['quote','reserve','place-transfer','upload','submit']);
  },true);
  await run('account-support-inbox-queries',{width:320,height:800},async(page,state)=>{
