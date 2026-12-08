@@ -21,3 +21,16 @@ export function reportCsv(headers:string[],rows:Cell[][]):string{
  if(rows.some(r=>r.length!==headers.length))throw Error('report column mismatch');
  return '\uFEFF'+[headers.map(textCell),...rows].map(row=>row.map(encode).join(',')).join('\r\n')+'\r\n';
 }
+
+export function inventoryExportParams(p:URLSearchParams){
+ const kind=p.get('kind'),raw=p.get('page'),mode=p.get('mode');
+ if(!raw||!/^\d{1,5}$/.test(raw)||Number(raw)>10000)return null;
+ const page=Number(raw);
+ if(kind==='alerts'&&(mode==='low'||mode==='expiry'||mode==='expired'||mode==='settings')){
+  const days=p.get('days');
+  if(days!=='7'&&days!=='30'&&days!=='60'&&days!=='90')return null;
+  return {kind,mode,page,days:Number(days)} as const;
+ }
+ if(kind==='reconciliation'&&(mode==='all'||mode==='differences'))return {kind,mode,page,onlyDifferences:mode==='differences'} as const;
+ return null;
+}
