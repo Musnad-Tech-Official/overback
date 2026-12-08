@@ -379,7 +379,7 @@ try{
  await page.goto(base+'/promotions',{waitUntil:'domcontentloaded'});
  await page.getByRole('checkbox',{name:/تأكيد اعتماد الكوبون الفعلي/}).check();
  await page.getByRole('button',{name:'اعتماد الكوبون',exact:true}).click();
- await page.getByText(/كوبون فعلي معتمد/).waitFor();assert.equal(couponLiveWrites,1);assert.equal(couponLive,true);
+ await page.getByText(/معتمد للتطبيق ضمن الفترة/).waitFor();assert.equal(couponLiveWrites,1);assert.equal(couponLive,true);
  await page.getByRole('checkbox',{name:/تأكيد إيقاف الكوبون الفعلي/}).check();
  await page.getByRole('button',{name:'إيقاف الكوبون',exact:true}).click();
  await page.getByRole('button',{name:'اعتماد الكوبون',exact:true}).waitFor();assert.equal(couponLiveWrites,2);assert.equal(couponLive,false);
