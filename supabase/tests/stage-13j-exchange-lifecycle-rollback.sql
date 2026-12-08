@@ -121,6 +121,9 @@ select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-00000000
 do $$begin
  if not exists(select 1 from jsonb_array_elements(public.overback_my_return_summaries(array[current_setting('qa.exchange_order')::uuid])) x where x->>'status'='refunded' and (x->>'refund_amount')::numeric=100) then raise exception 'online prepaid customer refund tracking';end if;
 end$$;
+-- A fresh checkout transaction uses the original deferred journal constraints.
+-- Force all checks before and after the new shipment; do not change constraints in the schema.
+set constraints all deferred;
 do $$declare o uuid:=current_setting('qa.exchange_order')::uuid;a uuid;q jsonb;h uuid;k uuid;ls jsonb:='[{"variant_id":"34050000-0000-4000-8000-000000000030","quantity":1}]';begin
  if public.overback_exchange_rows(auth.uid(),o,0,false)->0->>'status' is distinct from 'awaiting_replacement' then raise exception 'exchange refund state';end if;
  select id into strict a from public.customer_addresses where active;
@@ -166,7 +169,9 @@ end$$;
 select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000010","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000011"}',true);
 do $$begin if public.overback_exchange_rows(auth.uid(),current_setting('qa.exchange_order')::uuid,0,false)->0->>'replacement_order_id' is distinct from current_setting('qa.exchange_replacement') then raise exception 'customer replacement tracking';end if;end$$;
 reset role;
+set constraints all immediate;
 do $$begin
+ if (select sum(stock_value_yer) from public.inventory_balances) is distinct from (select sum(debit_yer-credit_yer) from overback_private.ledger_lines where account_code='1200') then raise exception 'exchange replacement inventory control mismatch';end if;
  if has_function_privilege('anon','public.overback_request_exchange(uuid,uuid,text,text)','EXECUTE') or has_function_privilege('anon','public.overback_exchange_rows(uuid,uuid,integer,boolean)','EXECUTE') or has_function_privilege('anon','public.overback_link_exchange(uuid,uuid)','EXECUTE') then raise exception 'anonymous exchange exposed';end if;
 end$$;
 rollback to savepoint qa_exchange_lifecycle;
