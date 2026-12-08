@@ -58,7 +58,8 @@ async function installCommerceFixture(context){
  const orderId=fid(50),holdId=fid(51),destinationId=fid(52);
  const quote={region_id:fixtureRegion,address_id:fixtureAddress,currency:'YER',rate_id:null,yer_per_unit:'1',lines:[{variant_id:fixtureOffers[0].variant_id,quantity:1,unit_yer:'1000',unit_display:'1000'}],products_yer:'1000',delivery_yer:'500',total_yer:'1500',products_display:'1000',delivery_display:'500',total_display:'1500',reserved:false};
  const destination={id:destinationId,kind:'bank',provider:'بنك الاختبار المعزول',beneficiary:'مستفيد الاختبار',account_number:'QA-NOT-PAYABLE',currency_code:'YER',region_id:fixtureRegion,instructions:'اختبار فقط، لا تحول أموالاً.',active:true,logo_path:null};
- const state={orderId,hold:null,order:null,proof:false,status:'awaiting_proof',reference:null,calls:[],violations:[],shopping:{revision:null,cart:[{variantId:fixtureOffers[0].variant_id,quantity:1}],favorites:fixtureOffers.map(o=>o.variant_id)},shoppingWrites:[],forceConflict:false,dropShoppingReply:false};
+ const ticket={id:fid(81),order_id:null,subject:'تذكرة الاختبار',state:'closed',created_at:'2026-12-07T00:00:00Z',updated_at:'2026-12-07T00:00:00Z'};
+ const state={supportReads:0,threadReads:0,notificationReads:0,inbox:[{event_key:'support:'+ticket.id,kind:'support',target_id:ticket.id,status:'closed',created_at:'2026-12-07T00:00:00Z',is_read:false}],orderId,hold:null,order:null,proof:false,status:'awaiting_proof',reference:null,calls:[],violations:[],shopping:{revision:null,cart:[{variantId:fixtureOffers[0].variant_id,quantity:1}],favorites:fixtureOffers.map(o=>o.variant_id)},shoppingWrites:[],forceConflict:false,dropShoppingReply:false};
  const user={id:fixtureUser,aud:'authenticated',role:'authenticated',email:'qa@example.invalid',email_confirmed_at:'2026-12-07T00:00:00Z',created_at:'2026-12-07T00:00:00Z',app_metadata:{provider:'email'},user_metadata:{}};
  const jwt=Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url')+'.'+Buffer.from(JSON.stringify({sub:fixtureUser,aud:'authenticated',role:'authenticated',exp:expires_at})).toString('base64url')+'.fixture';
  await context.addInitScript(({user,jwt,expires_at,region,offers})=>{
@@ -84,6 +85,10 @@ async function installCommerceFixture(context){
    if(!bytes||bytes.length<8||!bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))return fail('expected PNG receipt bytes');
    state.proof=true;state.calls.push('upload');return respond({Key:'payment-receipts/'+orderId+'/receipt'});
   }
+  if(endpoint==='overback_support_ticket_page'){state.supportReads++;return respond([ticket]);}
+  if(endpoint==='overback_support_ticket_thread'){const p=JSON.parse(body??'{}');if(p.p_ticket!==ticket.id||p.p_staff!==false)return fail('support thread mismatch');state.threadReads++;return respond({...ticket,messages:[{id:fid(82),sender:'staff',body:'رد الاختبار',created_at:ticket.created_at}]});}
+  if(endpoint==='overback_notification_inbox')return respond(state.inbox);
+  if(endpoint==='overback_read_notification'){const p=JSON.parse(body??'{}');if(p.p_key!==state.inbox[0]?.event_key)return fail('notification key mismatch');state.notificationReads++;state.inbox=state.inbox.map(n=>({...n,is_read:true}));return respond(true);}
   if(endpoint==='overback_shopping_state'){
    const p=JSON.parse(body??'{}');if(p.p_user!==fixtureUser)return fail('shopping owner mismatch');return respond(state.shopping);
   }
@@ -281,6 +286,12 @@ try{
   await noOverflow(page);await page.screenshot({path:join(artifacts,'checkout-transfer-submitted-360.png')});
   // Reload the same order and verify the persisted server response, not an optimistic success label.
   await page.reload();await visible(page,'بانتظار مراجعة التحويل');assert.deepEqual(state.calls,['quote','reserve','place-transfer','upload','submit']);
+ },true);
+ await run('account-support-inbox-queries',{width:320,height:800},async(page,state)=>{
+  await page.goto(base+'/my-shop?section=support&target='+fid(81));await visible(page,'رد الاختبار');assert.equal(state.supportReads,0,'Direct thread does not fetch list');assert.ok(state.threadReads>=1);await noOverflow(page);
+  await button(page,'العودة إلى التذاكر');await page.getByRole('button',{name:'تذكرة الاختبار · مغلقة',exact:true}).waitFor();assert.ok(state.supportReads>=1);
+  const before=state.supportReads;await button(page,'فتح تذكرة جديدة');await page.getByLabel('عنوان المشكلة',{exact:true}).waitFor();assert.equal(state.supportReads,before);await noOverflow(page);
+  await page.goto(base+'/my-shop?section=notifications');await visible(page,'رد جديد من خدمة العملاء');await button(page,'تحديد كمقروء');await page.getByRole('button',{name:'تحديد كمقروء',exact:true}).waitFor({state:'hidden'});assert.equal(state.notificationReads,1);await noOverflow(page);assert.deepEqual(state.violations,[]);
  },true);
  await run('checkout-cod-from-cart',{width:390,height:844},async(page,state)=>{
   await page.goto(base+'/cart');await button(page,'متابعة إتمام الطلب');await page.waitForURL('**/checkout');
