@@ -121,54 +121,54 @@ select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-00000000
 do $$begin
  if not exists(select 1 from jsonb_array_elements(public.overback_my_return_summaries(array[current_setting('qa.exchange_order')::uuid])) x where x->>'status'='refunded' and (x->>'refund_amount')::numeric=100) then raise exception 'online prepaid customer refund tracking';end if;
 end$$;
-do $declare o uuid:=current_setting('qa.exchange_order')::uuid;a uuid;q jsonb;h uuid;k uuid;ls jsonb:='[{"variant_id":"34050000-0000-4000-8000-000000000030","quantity":1}]';begin
+do $$declare o uuid:=current_setting('qa.exchange_order')::uuid;a uuid;q jsonb;h uuid;k uuid;ls jsonb:='[{"variant_id":"34050000-0000-4000-8000-000000000030","quantity":1}]';begin
  if public.overback_exchange_rows(auth.uid(),o,0,false)->0->>'status' is distinct from 'awaiting_replacement' then raise exception 'exchange refund state';end if;
  select id into strict a from public.customer_addresses where active;
  q:=public.overback_checkout_quote(a,'SAR',ls);
  h:=(public.overback_reserve_checkout(gen_random_uuid(),a,'SAR',ls,q)->>'hold_id')::uuid;
  k:=public.overback_place_cod_order(h);
  perform set_config('qa.exchange_replacement',k::text,true);
-end$;
+end$$;
 select set_config('request.jwt.claims','{"sub":"13b00000-0000-4000-8000-000000000020","role":"authenticated","is_anonymous":false,"session_id":"13b00000-0000-4000-8000-000000000021"}',true);
-do $begin
+do $$begin
  if public.overback_exchange_rows(auth.uid(),current_setting('qa.exchange_order')::uuid,0,false)<>'[]'::jsonb then raise exception 'foreign exchange visible';end if;
  begin perform public.overback_exchange_rows(auth.uid(),null,0,true);raise exception 'customer staff exchange list';exception when insufficient_privilege then null;end;
-end$;
+end$$;
 reset role;
 update public.staff_memberships set role='sales' where user_id='34050000-0000-4000-8000-000000000090';
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
-do $declare k uuid:=current_setting('qa.exchange_return')::uuid;o uuid:=current_setting('qa.exchange_replacement')::uuid;begin
+do $$declare k uuid:=current_setting('qa.exchange_return')::uuid;o uuid:=current_setting('qa.exchange_replacement')::uuid;begin
  begin perform public.overback_link_exchange(k,o);raise exception 'undelivered replacement linked';exception when invalid_parameter_value then null;end;
  begin perform public.overback_link_exchange(k,current_setting('qa.exchange_order')::uuid);raise exception 'original order linked as replacement';exception when invalid_parameter_value then null;end;
  begin perform public.overback_link_exchange(k,'12e40000-0000-4000-8000-000000000001');raise exception 'manual foreign order linked as replacement';exception when invalid_parameter_value then null;end;
  if public.overback_change_order(o,'confirm')<>'confirmed' or public.overback_prepare_order(o,'prepare',null)<>'preparing' or public.overback_prepare_order(o,'assign','12e30000-0000-4000-8000-000000000020')<>'preparing' or public.overback_prepare_order(o,'ready',null)<>'ready_for_dispatch' then raise exception 'replacement preparation';end if;
-end$;
+end$$;
 reset role;
 update public.staff_memberships set role='inventory' where user_id='34050000-0000-4000-8000-000000000090';
 set local role authenticated;
-do $begin if public.overback_dispatch_order(current_setting('qa.exchange_replacement')::uuid)<>'out_for_delivery' then raise exception 'replacement dispatch';end if;end$;
+do $$begin if public.overback_dispatch_order(current_setting('qa.exchange_replacement')::uuid)<>'out_for_delivery' then raise exception 'replacement dispatch';end if;end$$;
 set constraints all immediate;
 reset role;
 set constraints all deferred;
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"12e30000-0000-4000-8000-000000000020","role":"authenticated","is_anonymous":false,"session_id":"12e30000-0000-4000-8000-000000000021"}',true);
-do $begin if public.overback_record_delivery(current_setting('qa.exchange_replacement')::uuid,'delivered','104','QA replacement delivery')<>'delivered' then raise exception 'replacement delivery';end if;end$;
+do $$begin if public.overback_record_delivery(current_setting('qa.exchange_replacement')::uuid,'delivered','104','QA replacement delivery')<>'delivered' then raise exception 'replacement delivery';end if;end$$;
 set constraints all immediate;
 reset role;
 update public.staff_memberships set role='sales' where user_id='34050000-0000-4000-8000-000000000090';
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
-do $declare k uuid:=current_setting('qa.exchange_return')::uuid;o uuid:=current_setting('qa.exchange_replacement')::uuid;begin
+do $$declare k uuid:=current_setting('qa.exchange_return')::uuid;o uuid:=current_setting('qa.exchange_replacement')::uuid;begin
  if not public.overback_link_exchange(k,o) or not public.overback_link_exchange(k,o) then raise exception 'replacement linkage replay';end if;
  if public.overback_exchange_rows(auth.uid(),null,0,true)->0->>'status' is distinct from 'completed' then raise exception 'staff exchange completion';end if;
-end$;
+end$$;
 select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000010","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000011"}',true);
-do $begin if public.overback_exchange_rows(auth.uid(),current_setting('qa.exchange_order')::uuid,0,false)->0->>'replacement_order_id' is distinct from current_setting('qa.exchange_replacement') then raise exception 'customer replacement tracking';end if;end$;
+do $$begin if public.overback_exchange_rows(auth.uid(),current_setting('qa.exchange_order')::uuid,0,false)->0->>'replacement_order_id' is distinct from current_setting('qa.exchange_replacement') then raise exception 'customer replacement tracking';end if;end$$;
 reset role;
-do $begin
+do $$begin
  if has_function_privilege('anon','public.overback_request_exchange(uuid,uuid,text,text)','EXECUTE') or has_function_privilege('anon','public.overback_exchange_rows(uuid,uuid,integer,boolean)','EXECUTE') or has_function_privilege('anon','public.overback_link_exchange(uuid,uuid)','EXECUTE') then raise exception 'anonymous exchange exposed';end if;
-end$;
+end$$;
 rollback to savepoint qa_exchange_lifecycle;
 release savepoint qa_exchange_lifecycle;
 set constraints all deferred;
