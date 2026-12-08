@@ -140,6 +140,8 @@ set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
 do $declare k uuid:=current_setting('qa.exchange_return')::uuid;o uuid:=current_setting('qa.exchange_replacement')::uuid;begin
  begin perform public.overback_link_exchange(k,o);raise exception 'undelivered replacement linked';exception when invalid_parameter_value then null;end;
+ begin perform public.overback_link_exchange(k,current_setting('qa.exchange_order')::uuid);raise exception 'original order linked as replacement';exception when invalid_parameter_value then null;end;
+ begin perform public.overback_link_exchange(k,'12e40000-0000-4000-8000-000000000001');raise exception 'manual foreign order linked as replacement';exception when invalid_parameter_value then null;end;
  if public.overback_change_order(o,'confirm')<>'confirmed' or public.overback_prepare_order(o,'prepare',null)<>'preparing' or public.overback_prepare_order(o,'assign','12e30000-0000-4000-8000-000000000020')<>'preparing' or public.overback_prepare_order(o,'ready',null)<>'ready_for_dispatch' then raise exception 'replacement preparation';end if;
 end$;
 reset role;
