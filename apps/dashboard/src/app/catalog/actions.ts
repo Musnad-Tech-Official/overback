@@ -2,7 +2,7 @@
 import {redirect} from 'next/navigation';
 import {serverAuth,hasAuthConfig} from '../../lib/server-auth';
 import {resolveStaffAccess} from '../../lib/staff-access';
-import {canManageCatalog,parseCatalogMutation,sectionOf} from '../../lib/catalog-admin';
+import {canManageCatalog,parseCatalogMutation,sectionOf,validId,tables} from '../../lib/catalog-admin';
 export async function saveCatalog(form:FormData){
  const section=sectionOf(form.get('section'));
  const url='/catalog?section='+section;
@@ -21,4 +21,21 @@ export async function saveCatalog(form:FormData){
   }
  }catch{/* Report only a generic failure, never server details. */}
  redirect(url+'&status='+(ok?'saved':'failed'));
+}
+
+/** Only visibility changes for ordinary catalog entities; never deletes historical records. */
+export async function changeCatalogVisibility(form:FormData){
+ const section=form.get('section'),id=String(form.get('id')??''),expected=form.get('expected');
+ if(section!=='products'&&section!=='categories'&&section!=='variants')redirect('/catalog?status=invalid');
+ const url='/catalog?section='+section;
+ if(!hasAuthConfig())redirect('/');
+ const client=await serverAuth(),access=await resolveStaffAccess(client);
+ if(access.kind!=='allowed'||!canManageCatalog(access.role))redirect('/');
+ if(!validId(id)||(expected!=='true'&&expected!=='false')||form.get('confirmed')!=='yes')redirect(url+'&status=invalid');
+ let status='failed';
+ try{
+  const result=await client.from(tables[section]).update({active:expected==='false'}).eq('id',id).eq('active',expected==='true').select('id').maybeSingle();
+  status=result.error?'failed':result.data?'visibility-saved':'visibility-stale';
+ }catch{}
+ redirect(url+'&status='+status);
 }
