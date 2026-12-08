@@ -568,3 +568,21 @@ export async function ownReferral(client:SupabaseClient,userId:string,action:'st
 export async function loadReferralSummary(client:SupabaseClient){
  const {data,error}=await client.rpc('overback_referral_summary');if(error)throw error;return referralSummarySchema.parse(data);
 }
+
+import {exchangeRowSchema,exchangeTextSchema} from '@overback/validation';
+export async function loadExchanges(client:SupabaseClient,userId:string,orderId:string|null,page=0,staff=false,signal?:AbortSignal){
+ if(!Number.isInteger(page)||page<0||page>10000)throw Error('invalid exchange page');
+ let request=client.rpc('overback_exchange_rows',{p_actor:idSchema.parse(userId),p_order:orderId===null?null:idSchema.parse(orderId),p_page:page,p_staff:staff});
+ if(signal)request=request.abortSignal(signal);
+ const {data,error}=await request;if(error)throw error;const rows=exchangeRowSchema.array().max(21).parse(data);
+ if(orderId!==null&&rows.some(r=>r.order_id!==orderId))throw Error('exchange order mismatch');
+ return {rows:rows.slice(0,20),more:rows.length>20};
+}
+export async function requestExchange(client:SupabaseClient,userId:string,orderId:string,reason:string,desired:string){
+ const {data,error}=await client.rpc('overback_request_exchange',{p_actor:idSchema.parse(userId),p_order:idSchema.parse(orderId),p_reason:exchangeTextSchema.parse(reason),p_desired:exchangeTextSchema.parse(desired)});
+ if(error)throw error;return idSchema.parse(data);
+}
+export async function linkExchange(client:SupabaseClient,returnId:string,replacement:string){
+ const {data,error}=await client.rpc('overback_link_exchange',{p_return:idSchema.parse(returnId),p_replacement:idSchema.parse(replacement)});
+ if(error||data!==true)throw Error('exchange linkage not confirmed');
+}
