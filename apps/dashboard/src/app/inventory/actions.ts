@@ -1,4 +1,5 @@
 'use server';
+import {idSchema} from '@overback/validation';
 import {redirect} from 'next/navigation';
 import {serverAuth,hasAuthConfig} from '../../lib/server-auth';
 import {resolveStaffAccess} from '../../lib/staff-access';
@@ -34,5 +35,12 @@ export async function postCount(form:FormData){
  const r=await client.rpc('overback_post_inventory',{p_operation:parsed.operation,p_request_id:parsed.request_id,p_payload:parsed.payload});
  if(!r.error)status='saved';else if(r.error.code==='40001')status='stale';
  }catch{}
+ redirect(url+'&status='+status);
+}
+
+export async function changeSupplierState(form:FormData){
+ const client=await inventoryClient(),url='/inventory?tab=suppliers',id=idSchema.safeParse(form.get('id')),expected=form.get('expected');
+ if(!id.success||(expected!=='true'&&expected!=='false')||form.get('confirmed')!=='yes')redirect(url+'&status=invalid');
+ let status='failed';try{const r=await client.from('inventory_suppliers').update({active:expected==='false'}).eq('id',id.data).eq('active',expected==='true').select('id').maybeSingle();status=r.error?'failed':r.data?'supplier-state-saved':'supplier-state-stale'}catch{}
  redirect(url+'&status='+status);
 }
