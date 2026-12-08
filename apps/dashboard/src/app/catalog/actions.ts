@@ -26,15 +26,18 @@ export async function saveCatalog(form:FormData){
 /** Only visibility changes for ordinary catalog entities; never deletes historical records. */
 export async function changeCatalogVisibility(form:FormData){
  const section=form.get('section'),id=String(form.get('id')??''),expected=form.get('expected');
- if(section!=='products'&&section!=='categories'&&section!=='variants')redirect('/catalog?status=invalid');
+ if(section!=='products'&&section!=='categories'&&section!=='variants'&&section!=='regions'&&section!=='delivery'&&section!=='prices')redirect('/catalog?status=invalid');
  const url='/catalog?section='+section;
  if(!hasAuthConfig())redirect('/');
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!canManageCatalog(access.role))redirect('/');
- if(!validId(id)||(expected!=='true'&&expected!=='false')||form.get('confirmed')!=='yes')redirect(url+'&status=invalid');
+ const keys=id.split(':');
+ if((section==='prices'?keys.length!==2||!keys.every(validId):!validId(id))||(expected!=='true'&&expected!=='false')||form.get('confirmed')!=='yes')redirect(url+'&status=invalid');
  let status='failed';
  try{
-  const result=await client.from(tables[section]).update({active:expected==='false'}).eq('id',id).eq('active',expected==='true').select('id').maybeSingle();
+  let query=client.from(tables[section]).update({active:expected==='false'}).eq('active',expected==='true');
+  query=section==='prices'?query.eq('variant_id',keys[0]!).eq('region_id',keys[1]!):query.eq('id',id);
+  const result=await query.select(section==='prices'?'variant_id,region_id':'id').maybeSingle();
   status=result.error?'failed':result.data?'visibility-saved':'visibility-stale';
  }catch{}
  redirect(url+'&status='+status);
