@@ -402,7 +402,8 @@ try{
  await page.getByRole('button',{name:'احتساب السعر ورسوم التوصيل',exact:true}).click();
  await page.getByRole('checkbox',{name:/راجعت البيانات وأكدت الطلب/}).check();
  await page.getByRole('button',{name:'إنشاء الطلب وحجز المخزون',exact:true}).click();
- await page.getByText('توجد عملية غير مؤكدة. لا تعِد إدخال الطلب بمعرف جديد.',{exact:true}).waitFor();assert.equal(manualAttempts,1);
+ await page.getByText('توجد عملية غير مؤكدة. لا تعِد إدخال الطلب بمعرف جديد.',{exact:true}).waitFor();
+ await page.getByText('لم تتأكد نتيجة التسجيل. تحقق من الطلب أو أعد المحاولة بالمرجع نفسه.',{exact:true}).waitFor();assert.equal(manualAttempts,1);
  await page.reload();await page.getByRole('button',{name:'إعادة المحاولة بالمرجع نفسه',exact:true}).click();
  await page.getByRole('heading',{name:'تم إنشاء الطلب وحجز المخزون',exact:true}).waitFor();assert.equal(manualAttempts,2);
  assert.equal(await page.getByRole('link',{name:'عرض الطلب',exact:true}).getAttribute('href'),'/orders?order='+manualSaved.p_id);
