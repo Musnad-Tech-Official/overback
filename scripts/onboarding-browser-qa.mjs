@@ -59,7 +59,7 @@ async function installCommerceFixture(context){
  const quote={region_id:fixtureRegion,address_id:fixtureAddress,currency:'YER',rate_id:null,yer_per_unit:'1',lines:[{variant_id:fixtureOffers[0].variant_id,quantity:1,unit_yer:'1000',unit_display:'1000'}],products_yer:'1000',delivery_yer:'500',total_yer:'1500',products_display:'1000',delivery_display:'500',total_display:'1500',reserved:false};
  const destination={id:destinationId,kind:'bank',provider:'بنك الاختبار المعزول',beneficiary:'مستفيد الاختبار',account_number:'QA-NOT-PAYABLE',currency_code:'YER',region_id:fixtureRegion,instructions:'اختبار فقط، لا تحول أموالاً.',active:true,logo_path:null};
  const ticket={id:fid(81),order_id:null,subject:'تذكرة الاختبار',state:'closed',created_at:'2026-12-07T00:00:00Z',updated_at:'2026-12-07T00:00:00Z'};
- const state={exchange:null,exchangeWrites:[],referral:{code:null,referred:false,can_claim:true,invited_count:0,delivered_count:0},referralWrites:[],hideOffers:false,placeFailure:null,placeAttempts:0,supportReads:0,threadReads:0,notificationReads:0,inbox:[{event_key:'support:'+ticket.id,kind:'support',target_id:ticket.id,status:'closed',created_at:'2026-12-07T00:00:00Z',is_read:false}],orderId,hold:null,order:null,proof:false,status:'awaiting_proof',reference:null,calls:[],violations:[],shopping:{revision:null,cart:[{variantId:fixtureOffers[0].variant_id,quantity:1}],favorites:fixtureOffers.map(o=>o.variant_id)},shoppingWrites:[],forceConflict:false,dropShoppingReply:false};
+ const state={deletion:{state:'none',id:null,requested_at:null},deletionWrites:[],exchange:null,exchangeWrites:[],referral:{code:null,referred:false,can_claim:true,invited_count:0,delivered_count:0},referralWrites:[],hideOffers:false,placeFailure:null,placeAttempts:0,supportReads:0,threadReads:0,notificationReads:0,inbox:[{event_key:'support:'+ticket.id,kind:'support',target_id:ticket.id,status:'closed',created_at:'2026-12-07T00:00:00Z',is_read:false}],orderId,hold:null,order:null,proof:false,status:'awaiting_proof',reference:null,calls:[],violations:[],shopping:{revision:null,cart:[{variantId:fixtureOffers[0].variant_id,quantity:1}],favorites:fixtureOffers.map(o=>o.variant_id)},shoppingWrites:[],forceConflict:false,dropShoppingReply:false};
  state.seedDelivered=()=>{state.order={id:orderId,customer_id:fixtureUser,status:'delivered',payment_method:'cash_on_delivery',currency_code:'YER',quote,address_snapshot:{address_id:fixtureAddress,recipient:'مستلم الاختبار',phone:'777000000',details:'عنوان الاختبار',area_id:fixtureArea,area_name:'حي الاختبار',region_id:fixtureRegion,region_name:'منطقة الاختبار'},created_at:new Date().toISOString(),customer_order_lines:[{variant_id:fixtureOffers[0].variant_id,product_name:fixtureOffers[0].product_name,variant_name:'قياسي',sku:'QA-1',quantity:1}]};};
  const user={id:fixtureUser,aud:'authenticated',role:'authenticated',email:'qa@example.invalid',email_confirmed_at:'2026-12-07T00:00:00Z',created_at:'2026-12-07T00:00:00Z',app_metadata:{provider:'email'},user_metadata:{}};
  const jwt=Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url')+'.'+Buffer.from(JSON.stringify({sub:fixtureUser,aud:'authenticated',role:'authenticated',exp:expires_at})).toString('base64url')+'.fixture';
@@ -101,6 +101,14 @@ async function installCommerceFixture(context){
   if(endpoint==='overback_request_exchange'){
    const p=JSON.parse(body??'{}');if(p.p_actor!==fixtureUser||p.p_order!==orderId||p.p_reason!=='QA سبب الاستبدال'||p.p_desired!=='QA المنتج البديل')return fail('exchange request mismatch');
    state.exchangeWrites.push(p);state.exchange={return_id:fid(97),order_id:orderId,desired:p.p_desired,created_at:new Date().toISOString(),replacement_order_id:null,status:'requested'};return respond(state.exchange.return_id);
+  }
+  if(endpoint==='overback_account_deletion'){
+   const p=JSON.parse(body??'{}');if(p.p_expected_actor!==fixtureUser)return fail('privacy actor mismatch');
+   if(p.p_action==='state')return respond(state.deletion);
+   state.deletionWrites.push(p);
+   if(p.p_action==='request'){if(!['requested','reviewing'].includes(state.deletion.state))state.deletion={state:'requested',id:fid(98),requested_at:new Date().toISOString()};return respond(state.deletion);}
+   if(p.p_action==='cancel'&&p.p_request===state.deletion.id){state.deletion.state='cancelled';return respond(state.deletion);}
+   return fail('invalid privacy action');
   }
   if(endpoint==='overback_customer_referral'){
    const p=JSON.parse(body??'{}');if(p.p_actor!==fixtureUser)return fail('referral owner mismatch');
@@ -310,6 +318,17 @@ try{
   assert.equal(state.exchangeWrites.length,1);await noOverflow(page);
   await page.reload();await visible(page,'الاستبدال: بانتظار المراجعة');assert.equal(state.exchangeWrites.length,1);
   assert.deepEqual(state.violations,[]);await page.screenshot({path:join(artifacts,'account-exchange-320.png')});
+ },true);
+ await run('account-privacy-request',{width:320,height:800},async(page,state)=>{
+  await page.goto(base+'/my-shop?section=profile');await visible(page,'حذف الحساب والبيانات');
+  await button(page,'طلب حذف الحساب');assert.equal(state.deletionWrites.length,0);
+  await button(page,'تراجع');assert.equal(state.deletionWrites.length,0);
+  await button(page,'طلب حذف الحساب');await button(page,'تأكيد إرسال الطلب');
+  await page.getByText(/تم تسجيل طلب حذف حسابك.*لم يُحذف الحساب بعد/).waitFor();assert.equal(state.deletionWrites.length,1);
+  await page.reload();await page.getByText(/تم تسجيل طلب حذف حسابك.*لم يُحذف الحساب بعد/).waitFor();
+  await button(page,'إلغاء طلب الحذف');await page.getByText(/تم إلغاء طلب الحذف السابق/).waitFor();
+  assert.equal(state.deletionWrites.length,2);assert.equal(state.deletionWrites[1].p_request,fid(98));
+  await noOverflow(page);assert.deepEqual(state.violations,[]);
  },true);
  await run('account-referral-attribution',{width:320,height:800},async(page,state)=>{
   await page.goto(base+'/my-shop?section=profile');await visible(page,'دعوة الأصدقاء');
