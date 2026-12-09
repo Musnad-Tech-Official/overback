@@ -14,6 +14,7 @@ reset role;
 insert into storage.objects(bucket_id,name) values('customer-avatars','11b40000-0000-4000-8000-000000000090/avatar');
 set local role authenticated;
 do $test$ declare affected integer;begin
+ update storage.objects set metadata=jsonb_build_object('qa',true) where bucket_id='customer-avatars' and name=auth.uid()::text||'/avatar';get diagnostics affected=row_count;if affected<>1 then raise exception 'own avatar update failed';end if;
  if exists(select 1 from storage.objects where bucket_id='customer-avatars' and name='11b40000-0000-4000-8000-000000000090/avatar') then raise exception 'foreign avatar visible';end if;
  update storage.objects set metadata='{}'::jsonb where bucket_id='customer-avatars' and name='11b40000-0000-4000-8000-000000000090/avatar';get diagnostics affected=row_count;if affected<>0 then raise exception 'foreign avatar updated';end if;
  delete from storage.objects where bucket_id='customer-avatars' and name='11b40000-0000-4000-8000-000000000090/avatar';get diagnostics affected=row_count;if affected<>0 then raise exception 'foreign avatar deleted';end if;
