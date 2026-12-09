@@ -32,7 +32,7 @@ do $test$ declare o uuid:=current_setting('qa.checkout_correction_order')::uuid;
  begin perform public.overback_verify_transfer_with_hash(o,o::text||'/receipt',repeat('a',64),'QA-CORRECT-FIRST','104','QA old proof');raise exception 'old proof verified';exception when invalid_parameter_value then if sqlerrm<>'correction_pending' then raise;end if;end;
 end $test$;
 reset role;
-select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000020","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000021"}',true);
+select set_config('request.jwt.claims','{"sub":"13b00000-0000-4000-8000-000000000020","role":"authenticated","is_anonymous":false,"session_id":"13b00000-0000-4000-8000-000000000021"}',true);
 set local role authenticated;
 do $test$ declare t uuid:=current_setting('qa.checkout_support')::uuid;o uuid:=current_setting('qa.checkout_correction_order')::uuid;begin
  begin perform public.overback_support_image_ids(t);raise exception 'foreign attachment list accepted';exception when insufficient_privilege then null;end;
@@ -91,9 +91,10 @@ do $test$ declare a uuid:=current_setting('qa.checkout_correction_order')::uuid;
  if exists(select 1 from jsonb_array_elements(public.overback_notification_inbox_filtered(0,'all',false)->'rows') x where x->>'kind'='payment') then raise exception 'payment flag ignored';end if;
 end $test$;
 reset role;
-select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000020","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000021"}',true);
+select set_config('request.jwt.claims','{"sub":"13b00000-0000-4000-8000-000000000020","role":"authenticated","is_anonymous":false,"session_id":"13b00000-0000-4000-8000-000000000021"}',true);
 set local role authenticated;
 do $test$ declare a uuid:=current_setting('qa.checkout_correction_order')::uuid;begin
+ if not overback_private.checkout_customer() then raise exception 'cross-account QA fixture must have a verified live session';end if;
  begin perform public.overback_customer_order_display(a);raise exception 'foreign display exposed';exception when insufficient_privilege then null;end;
  if exists(select 1 from jsonb_array_elements(public.overback_notification_inbox_filtered(0,'all',true)->'rows') x where x->>'target_id'=a::text) then raise exception 'foreign notification exposed';end if;
 end $test$;

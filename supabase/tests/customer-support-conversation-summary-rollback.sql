@@ -19,7 +19,7 @@ do $test$ declare m uuid:=gen_random_uuid();begin
  perform public.overback_reply_support_ticket(current_setting('qa.summary_ticket')::uuid,m,'QA staff message',true);
  perform set_config('qa.summary_reply',m::text,true);
 end $test$;
-select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000020","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000021"}',true);
+select set_config('request.jwt.claims','{"sub":"13b00000-0000-4000-8000-000000000020","role":"authenticated","is_anonymous":false,"session_id":"13b00000-0000-4000-8000-000000000021"}',true);
 do $test$ declare t uuid:=current_setting('qa.summary_ticket')::uuid;m uuid:=current_setting('qa.summary_reply')::uuid;begin
  begin perform public.overback_own_support_conversation_summaries(array[t]);raise exception 'foreign preview exposed';exception when insufficient_privilege then null;end;
  begin perform public.overback_acknowledge_support_replies(t,array[m]);raise exception 'foreign acknowledgment accepted';exception when insufficient_privilege then null;end;

@@ -9,7 +9,7 @@ do $test$ declare d uuid;begin
  begin perform public.overback_claim_push_batch(10);raise exception 'customer push worker exposed';exception when insufficient_privilege then null;end;
  begin perform count(*) from overback_private.push_devices;raise exception 'push tokens exposed';exception when insufficient_privilege then null;end;
 end $test$;
-select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000020","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000021"}',true);
+select set_config('request.jwt.claims','{"sub":"13b00000-0000-4000-8000-000000000020","role":"authenticated","is_anonymous":false,"session_id":"13b00000-0000-4000-8000-000000000021"}',true);
 do $test$ begin
  begin perform public.overback_register_push_device(auth.uid(),'ExpoPushToken[QA_not_a_real_device]','android');raise exception 'foreign token hijack';exception when insufficient_privilege then null;end;
  perform public.overback_unregister_push_device(auth.uid(),current_setting('qa.push_device')::uuid);
