@@ -1,6 +1,8 @@
 import {AuthLayout,AuthAction} from '../src/components/auth-layout';
 import {AppText as Text} from '../src/theme/typography';
 import {useState,useRef} from 'react';
+import {View} from 'react-native';
+import {Chip} from '../src/components/design-primitives';
 import {Field,Button,Notice} from '../src/components/ui';
 import {useRouter,useLocalSearchParams} from 'expo-router';
 import {accountReturnParams} from '../src/lib/shop-routes';
@@ -21,9 +23,9 @@ export default function Login(){
  finally{lock.current=false;setBusy(false);}}
  return <AuthLayout title="مرحباً بعودتك" description="سجّل الدخول إلى حسابك لمتابعة طلباتك وإدارة بياناتك." footer={<><Text style={{color:colors.muted,fontSize:13,textAlign:'center'}}>جديد في أوفر باك؟</Text><AuthAction label="إنشاء حساب" disabled={busy} onPress={()=>router.push({pathname:'/account-access',params:next==='/'?{next:'home'}:next==='/cart'?{next:'cart'}:next==='/delete-account'?{next:'delete-account'}:accountReturn})}/><AuthAction label="متابعة التسوق كضيف" disabled={busy} onPress={()=>(useAuthReturn.getState().clear(),next==='/delete-account'?router.dismissTo('/delete-account'):router.replace(next==='/cart'?'/cart':'/'))}/></>}>
  {!ready?<Text style={{color:colors.muted,textAlign:'right'}}>جارٍ التحقق من الجلسة…</Text>:<>
- {phoneEnabled&&<Button label={mode==='email'?'الدخول برقم الهاتف':'الدخول بالبريد الإلكتروني'} variant="outline" disabled={busy} onPress={()=>{setMode(mode==='email'?'phone':'email');setEmail('');setPassword('');setMessage('')}}/>}
- <Field label={mode==='email'?'البريد الإلكتروني':'رقم الهاتف الدولي (+967…)'} value={email} onChangeText={setEmail} keyboardType={mode==='email'?'email-address':'phone-pad'} autoCapitalize="none" autoCorrect={false} autoComplete={mode==='email'?'email':'tel'} editable={!busy} maxLength={mode==='email'?254:16}/>
- <Field label="كلمة المرور" value={password} onChangeText={setPassword} secureTextEntry autoComplete="current-password" editable={!busy} maxLength={1024}/>
+ {phoneEnabled&&<View className="flex-row-reverse gap-2">{(['email','phone'] as const).map(value=><Chip key={value} label={value==='email'?'البريد الإلكتروني':'رقم الهاتف'} selected={mode===value} disabled={busy} onPress={()=>{if(value!==mode){setMode(value);setEmail('');setPassword('');setMessage('')}}}/>)}</View>}
+ <Field label={mode==='email'?'البريد الإلكتروني':'رقم الهاتف الدولي (+967…)'} value={email} onChangeText={v=>{setEmail(v);setMessage('')}} error={email.length>0&&!valid?(mode==='email'?'أدخل بريداً إلكترونياً صالحاً':'أدخل رقم هاتف دولياً صالحاً'):undefined} placeholder={mode==='email'?'name@example.com':'+967…'} keyboardType={mode==='email'?'email-address':'phone-pad'} autoCapitalize="none" autoCorrect={false} autoComplete={mode==='email'?'email':'tel'} editable={!busy} maxLength={mode==='email'?254:16}/>
+ <Field label="كلمة المرور" value={password} onChangeText={v=>{setPassword(v);setMessage('')}} placeholder="أدخل كلمة المرور" returnKeyType="go" onSubmitEditing={()=>void submit()} secureTextEntry autoComplete="current-password" editable={!busy} maxLength={1024}/>
  <AuthAction label="نسيت كلمة المرور؟" disabled={busy} onPress={()=>router.push({pathname:'/account-access',params:{mode:'recover',...(mode==='phone'?{channel:'phone'}:{}),...(next==='/'?{next:'home'}:next==='/cart'?{next:'cart'}:next==='/delete-account'?{next:'delete-account'}:accountReturn)}})}/>
  <Button label={busy?'جارٍ الاتصال…':'تسجيل الدخول'} busy={busy} disabled={!valid||!password} onPress={()=>void submit()}/></>}
  {!!message&&<Notice>{message}</Notice>}</AuthLayout>;
