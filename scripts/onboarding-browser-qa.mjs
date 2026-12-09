@@ -533,17 +533,23 @@ try{
   const layout=page.getByTestId('auth-form-layout');await layout.waitFor();assert.equal(await page.getByTestId('auth-brand').count(),1);
   const email=page.getByLabel('البريد الإلكتروني',{exact:true});await email.fill('invalid');await visible(page,'أدخل بريداً إلكترونياً صالحاً');
   await email.fill('test@example.invalid');const pass=page.getByLabel('كلمة المرور',{exact:true});await pass.fill('ExamplePassword123');
-  await button(page,'إظهار كلمة المرور');assert.equal(await pass.getAttribute('type'),'text');await button(page,'إخفاء كلمة المرور');assert.equal(await pass.getAttribute('type'),'password');
+  // React Native Web may omit the type attribute for an ordinary text input.
+  // Check the browser's effective input type and wait for the React commit.
+  const waitPasswordType=async(type)=>{await page.waitForFunction(expected=>{const el=document.querySelector('input[aria-label="كلمة المرور"]');return el instanceof HTMLInputElement&&el.type===expected},type);assert.equal(await pass.evaluate(el=>el.type),type);assert.equal(await pass.inputValue(),'ExamplePassword123');};
+  await waitPasswordType('password');
+  await button(page,'إظهار كلمة المرور');await page.getByRole('button',{name:'إخفاء كلمة المرور',exact:true}).waitFor();await waitPasswordType('text');
+  await button(page,'إخفاء كلمة المرور');await page.getByRole('button',{name:'إظهار كلمة المرور',exact:true}).waitFor();await waitPasswordType('password');
   await noOverflow(page);await page.screenshot({path:join(artifacts,'compact-login-'+width+'.png')});
-  await button(page,'إنشاء حساب');await visible(page,'إنشاء حساب');await page.getByLabel('الاسم الكامل',{exact:true}).fill('اسم الاختبار');
+  await button(page,'إنشاء حساب');await page.waitForURL('**/account-access*');await page.getByRole('heading',{name:'إنشاء حساب',exact:true}).waitFor();await page.getByLabel('الاسم الكامل',{exact:true}).fill('اسم الاختبار');
   await page.getByLabel('البريد الإلكتروني',{exact:true}).fill('test@example.invalid');
   await page.getByLabel('كلمة المرور',{exact:true}).fill('ExamplePassword123');
   await page.getByLabel('تأكيد كلمة المرور',{exact:true}).fill('Mismatch123456');await visible(page,'كلمتا المرور غير متطابقتين.');
   await page.getByLabel('تأكيد كلمة المرور',{exact:true}).fill('ExamplePassword123');
-  await page.getByRole('button',{name:'إنشاء حساب',exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'إنشاء حساب',exact:true}).isEnabled(),true);await noOverflow(page);
+  const signupButton=page.getByRole('button',{name:'إنشاء حساب',exact:true});
+  await signupButton.click({trial:true,timeout:15000});assert.equal(await signupButton.isEnabled(),true);await noOverflow(page);
   await page.screenshot({path:join(artifacts,'compact-signup-'+width+'.png'),fullPage:true});
   await button(page,'لدي رمز تأكيد');await page.getByLabel('رمز التحقق',{exact:true}).waitFor();await noOverflow(page);
-  await button(page,'العودة إلى تسجيل الدخول');await button(page,'نسيت كلمة المرور؟');await visible(page,'استرداد كلمة المرور');
+  await button(page,'العودة إلى تسجيل الدخول');await page.waitForURL('**/login*');await button(page,'نسيت كلمة المرور؟');await page.waitForURL('**/account-access?*');await page.getByRole('heading',{name:'استرداد كلمة المرور',exact:true}).waitFor();
   await button(page,'لدي رمز استرداد');await page.getByLabel('رمز التحقق',{exact:true}).waitFor();await noOverflow(page);
  });
  await run('phone-auth-ui',{width:360,height:800},async page=>{
