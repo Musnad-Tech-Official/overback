@@ -181,6 +181,7 @@ async function installCommerceFixture(context,firstGuest=false){
    return respond(state.order?.payment_method==='manual_transfer'&&url.searchParams.get('order_id')==='eq.'+orderId?[transfer]:[]);
   }
   if(state.hideOffers&&(endpoint==='catalog_offers'||endpoint==='catalog_offers_with_attributes'))return respond([]);
+   if(state.pageFeed&&endpoint==='catalog_offers'&&!url.searchParams.has('product_id')&&url.searchParams.has('offset')){const offset=Number(url.searchParams.get('offset')),limit=Number(url.searchParams.get('limit')??25);state.feedOffsets.push(offset);return respond(state.pageFeed.slice(offset,offset+limit));}
    if(endpoint==='catalog_offers'&&url.searchParams.has('product_id')){
     const filter=url.searchParams.get('product_id');
     if(filter.startsWith('in.'))return respond(fixtureOffers.filter(o=>filter.includes(o.product_id)));
@@ -338,8 +339,17 @@ try{
   const circles=categories.getByTestId('home-category-image');assert.ok(await circles.count()>0);const circle=circles.first();const size=await circle.boundingBox();assert.ok(size&&Math.abs(size.width-60)<=1&&Math.abs(size.height-60)<=1,'Small circular category image');assert.ok(await circle.evaluate(el=>parseFloat(getComputedStyle(el).borderTopLeftRadius)>=29),'Category image is circular');
   assert.equal(await page.getByTestId('home-header').getByLabel('البحث',{exact:true}).count(),0);await page.getByRole('button',{name:'اختيار العملة',exact:true}).waitFor();
   await page.getByTestId('product-grid').getByRole('button',{name:'منتج الاختبار 1',exact:true}).first().waitFor();await noOverflow(page);
+  const add=page.getByTestId('product-grid').getByRole('button',{name:'عرض خيارات منتج الاختبار 1',exact:true});assert.equal((await add.innerText()).trim(),'أضف');assert.ok(await add.evaluate(el=>!['transparent','rgba(0, 0, 0, 0)'].includes(getComputedStyle(el).backgroundColor)),'Compact add button must be filled');assert.equal(await page.getByText('عرض جميع المنتجات',{exact:true}).count(),0);
   await page.screenshot({path:join(artifacts,'home-redesign-360.png')});
   await page.getByRole('button',{name:'عرض الكل',exact:true}).first().click();await page.waitForURL('**/browse');await visible(page,'الأقسام');
+ },true);
+ await run('home-infinite-feed',{width:360,height:800},async(page,state)=>{
+  state.pageFeed=Array.from({length:145},(_,i)=>({...fixtureOffers[0],variant_id:fid(1000+i),product_id:fid(2000+i),product_name:'منتج صفحة '+(i+1)}));state.feedOffsets=[];
+  await page.goto(base+'/');const grid=page.getByTestId('product-grid');await grid.waitFor();
+  for(const n of [24,48,72,96,120,144]){const card=grid.getByRole('button',{name:'منتج صفحة '+n,exact:true}).first();await card.waitFor();await card.scrollIntoViewIfNeeded();}
+  await grid.getByRole('button',{name:'منتج صفحة 145',exact:true}).first().waitFor();await visible(page,'وصلت إلى آخر المنتجات');
+  assert.equal(await grid.getByRole('button',{name:'منتج صفحة 145',exact:true}).count(),2,'one image and one name control for last product');
+  assert.ok(state.feedOffsets.includes(144),'Seventh page fetched automatically');assert.equal(await page.getByText('عرض المزيد',{exact:true}).count(),0);assert.equal(await page.getByText('عرض جميع المنتجات',{exact:true}).count(),0);await noOverflow(page);
  },true);
  await run('home-quick-shop-and-discovery',{width:360,height:800},async(page,state)=>{
   await page.goto(base+'/');await visible(page,'وصل حديثاً');
