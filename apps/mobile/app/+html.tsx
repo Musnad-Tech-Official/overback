@@ -4,7 +4,7 @@ import type {PropsWithChildren} from 'react';
 export default function Root({children}:PropsWithChildren){
  const {htmlAttributes,headNodes,bodyAttributes,bodyNodes}=useServerDocumentContext();
  return <html {...htmlAttributes} lang="ar">
- <head><meta charSet="utf-8"/><meta httpEquiv="X-UA-Compatible" content="IE=edge"/><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"/><ScrollViewStyleReset/>{headNodes}</head>
+ <head><meta charSet="utf-8"/><meta httpEquiv="X-UA-Compatible" content="IE=edge"/><meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no"/><title>أوفر باك</title><link rel="manifest" href="/manifest.json"/><link rel="apple-touch-icon" href="/pwa/icon.png"/><meta name="apple-mobile-web-app-title" content="أوفر باك"/><meta name="theme-color" content="#673DE6"/><script defer src="/pwa-register.js"/><ScrollViewStyleReset/>{headNodes}</head>
  <body {...bodyAttributes}>{children}{bodyNodes}</body>
  </html>;
 }

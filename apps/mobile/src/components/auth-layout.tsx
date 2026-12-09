@@ -22,7 +22,7 @@ export function AuthLayout({title,description,children,footer,backLabel='الم�
  </View>}
  <View className={"self-center gap-4 rounded-2xl max-w-[480px] "+(wide?"flex-1 p-7":"w-full p-4")} style={{backgroundColor:colors.surface}}>
  <View className="flex-row-reverse items-center justify-between gap-2">
- <View className="flex-row-reverse items-center gap-1.5"><BrandMark size={34} inverse={mode==='dark'}/><AppText className="text-lg" style={{fontWeight:'700',color:colors.text}}>overback</AppText></View>
+ <View className="flex-row-reverse items-center gap-1.5"><BrandMark size={34} inverse={mode==='dark'}/><AppText className="text-lg" style={{fontWeight:'700',color:colors.text}}>أوفر باك</AppText></View>
  <Link href="/" asChild><Pressable accessibilityRole="link" className="min-h-11 flex-row-reverse items-center gap-1 px-1.5"><AppText style={{fontSize:13,color:colors.link,fontWeight:'700'}}>{backLabel}</AppText><Icon name="chevron" size={17} color={colors.link}/></Pressable></Link>
  </View>
  <View className="items-center pt-1"><BrandMark size={72} inverse={mode==='dark'}/></View><View className="gap-1.5"><AppText accessibilityRole="header" style={{color:colors.text,fontSize:24,lineHeight:32,fontWeight:'700',textAlign:'right'}}>{title}</AppText>{description&&<AppText style={{fontSize:14,lineHeight:21,color:colors.muted,textAlign:'right'}}>{description}</AppText>}</View>

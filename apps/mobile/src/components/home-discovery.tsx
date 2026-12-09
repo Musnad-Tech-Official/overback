@@ -16,7 +16,7 @@ type Tile={category_id:string;image_url?:string|null};
 export function ShoppingHeader({onSearch,onNotifications,unread}:{onSearch:()=>void;onNotifications?:()=>void;unread?:string}){
  const {colors,mode}=useTheme();
  return <View testID="home-header" className="flex-row-reverse items-center justify-between px-3 py-1" style={{backgroundColor:colors.surface}}>
-  <View className="flex-row-reverse items-center gap-1.5"><BrandMark size={29} inverse={mode==='dark'}/><AppText className="text-xl" style={{color:colors.text,fontWeight:'700'}}>overback</AppText></View>
+  <View className="flex-row-reverse items-center gap-1.5"><BrandMark size={29} inverse={mode==='dark'}/><AppText className="text-xl" style={{color:colors.text,fontWeight:'700'}}>أوفر باك</AppText></View>
   <View className="flex-row-reverse items-center"><IconButton icon="search" label="فتح البحث" onPress={onSearch}/>{onNotifications&&<View className="relative"><IconButton icon="bell" label={unread?"الإشعارات، "+unread+" غير مقروءة":"الإشعارات"} onPress={onNotifications}/>{!!unread&&<View pointerEvents="none" className="absolute top-0 right-0 min-w-[17px] h-[17px] px-1 rounded-full items-center justify-center" style={{backgroundColor:colors.link}}><AppText className="text-[10px]" style={{color:colors.surface,fontWeight:"700"}}>{unread}</AppText></View>}</View>}</View>
  </View>;
 }

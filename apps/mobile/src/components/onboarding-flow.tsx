@@ -29,7 +29,7 @@ export function OnboardingFlow({onComplete,preview=false}:{onComplete:()=>void;p
  return <SafeAreaView className="flex-1" style={{backgroundColor:colors.background}}>
   <View className="w-full max-w-[520px] flex-1 self-center">
    <View className="flex-row-reverse items-center justify-between px-5 py-2">
-    <View className="flex-row-reverse items-center gap-1.5"><BrandMark size={38} inverse={mode==='dark'}/><AppText className="text-xl" style={{fontWeight:'700',color:colors.text}}>overback</AppText></View>
+    <View className="flex-row-reverse items-center gap-1.5"><BrandMark size={38} inverse={mode==='dark'}/><AppText className="text-xl" style={{fontWeight:'700',color:colors.text}}>أوفر باك</AppText></View>
     <Pressable accessibilityRole="button" onPress={onComplete} className="min-h-11 justify-center px-2"><AppText className="text-sm" style={{color:colors.muted,fontWeight:'700'}}>{preview?'إغلاق المعاينة':'تخطي'}</AppText></Pressable>
    </View>
    <ScrollView className="flex-1" showsVerticalScrollIndicator={false} contentContainerClassName="grow justify-center py-2"

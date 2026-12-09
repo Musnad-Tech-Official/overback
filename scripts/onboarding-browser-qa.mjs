@@ -212,6 +212,26 @@ async function sameRow(a,b,label,minWidth=100){
 }
 try{
  browser=await chromium.launch({headless:true,args:['--disable-dev-shm-usage']});
+ await run('native-browser-install-metadata',{width:390,height:844},async page=>{
+  await page.goto(base+'/');
+  await visible(page,titles[0]);
+  assert.equal(await page.locator('link[rel="manifest"]').count(),1);
+  assert.equal(await page.locator('link[rel="manifest"]').getAttribute('href'),'/manifest.json');
+  assert.equal(await page.title(),'أوفر باك');
+  const response=await page.request.get(base+'/manifest.json');assert.equal(response.ok(),true);
+  const manifest=await response.json();
+  assert.equal(manifest.name,'أوفر باك');assert.equal(manifest.short_name,'أوفر باك');
+  assert.equal(manifest.lang,'ar');assert.equal(manifest.dir,'rtl');assert.equal(manifest.display,'standalone');
+  assert.equal(manifest.id,'/');assert.equal(manifest.scope,'/');assert.equal(manifest.start_url,'/');
+  for(const size of ['192x192','512x512']){
+   const icon=manifest.icons.find(icon=>icon.sizes===size);assert.ok(icon,'Missing '+size+' install icon');
+   assert.equal((await page.request.get(base+icon.src)).ok(),true);
+  }
+  assert.equal((await page.request.get(base+'/pwa/icon.png')).ok(),true);
+  await page.waitForFunction(async()=>!!(await navigator.serviceWorker.getRegistration('/'))?.active,{},{timeout:20000});
+  assert.equal(await page.getByText('overback',{exact:true}).count(),0);
+  // Browser chrome and real consent UI are not asserted in headless mode.
+ });
  await run('first-launch-and-persist',{width:390,height:844},async page=>{
   await page.goto(base+'/');
   await visible(page,titles[0]);assert.equal(new URL(page.url()).pathname,'/onboarding');
@@ -221,7 +241,7 @@ try{
    if(i<titles.length-1)await button(page,'التالي');
   }
   await button(page,'ابدأ التسوّق');
-  await page.getByTestId('welcome-screen').waitFor();assert.equal(new URL(page.url()).pathname,'/welcome');assert.equal(await completed(page),false);
+  await page.getByTestId('welcome-screen').waitFor();assert.equal(await page.getByText('overback',{exact:true}).count(),0);assert.equal(new URL(page.url()).pathname,'/welcome');assert.equal(await completed(page),false);
   assert.equal(await page.getByRole('tablist').count(),0);await noOverflow(page);await page.screenshot({path:join(artifacts,'welcome-390.png')});
   await button(page,'المتابعة كضيف');
   await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)??'null')?.state?.completed===true,key);

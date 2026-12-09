@@ -18,7 +18,6 @@ export default function Welcome(){
      <View className="items-center justify-center rounded-full p-6" style={{backgroundColor:colors.surface}}><BrandMark size={logoSize} inverse={mode==='dark'}/></View>
      <View className="items-center gap-1">
       <AppText accessibilityRole="header" className="text-[36px] leading-[45px] text-center" style={{color:colors.text,fontWeight:'700'}}>أوفر باك</AppText>
-      <AppText className="text-xl text-center" style={{color:colors.link,fontWeight:'700'}}>overback</AppText>
      </View>
      <AppText className="max-w-[340px] text-base leading-[26px] text-center" style={{color:colors.muted}}>متجرك للتسوق بسهولة. اكتشف المنتجات التي تناسبك، واطلبها من منطقتك وتابعها حتى تصل إليك.</AppText>
     </View>
