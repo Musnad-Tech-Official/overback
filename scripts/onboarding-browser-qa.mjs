@@ -40,6 +40,8 @@ async function checkIntroLayout(page){
  await noOverflow(page);
 }
 let browser;
+const failures=[];
+let passed=0;
 async function visible(page,text){
  await page.getByText(text,{exact:true}).first().waitFor({state:'visible',timeout:20000});
 }
@@ -53,8 +55,8 @@ async function run(name,viewport,fn,fixture=false){
  if(!fixture)await context.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
  const page=await context.newPage();const errors=[];
  page.on('pageerror',error=>errors.push(error.message));
- try{await fn(page,state);assert.deepEqual(errors,[],'Uncaught browser errors');console.log('PASS '+name);}
- catch(error){await page.screenshot({path:join(artifacts,name+'-failure.png'),fullPage:true}).catch(()=>{});throw error;}
+ try{await fn(page,state);assert.deepEqual(errors,[],'Uncaught browser errors');passed++;console.log('PASS '+name);}
+ catch(error){await page.screenshot({path:join(artifacts,name+'-failure.png'),fullPage:true,timeout:10000}).catch(()=>{});const detail=String(error?.message??error).replace(/\s+/g,' ').slice(0,500);const location=String(error?.stack??'').split('\n').find(line=>line.includes('/scripts/onboarding-browser-qa.mjs:')&&!line.includes('at visible ')&&!line.includes('at button ')&&!line.includes('at run '))?.trim()??'';failures.push({name,detail,location});console.error('FAIL '+name+': '+detail+' '+location);}
  finally{await context.close();}
 }
 // Only this isolated Chromium context receives synthetic responses. Never contact live Supabase.
@@ -699,3 +701,6 @@ try{
   await page.goto(base+'/checkout-result?order='+state.orderId);await visible(page,'تم تسجيل طلبك!');await page.screenshot({path:join(artifacts,'checkout-cod-result-390.png')});
  },true);
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
+console.log('Browser scenarios: '+passed+' passed, '+failures.length+' failed');
+if(failures.length){for(const f of failures)console.error('FAILED '+f.name+': '+f.detail+' '+f.location);process.exitCode=1;}
+
