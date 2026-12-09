@@ -73,6 +73,15 @@ do $test$ begin
  if (select count(*) from overback_private.ledger_journals where source_id=current_setting('qa.checkout_correction_order')::uuid and source_type='verified_transfer')<>1 then raise exception 'verification journal replay mismatch';end if;
  if exists(select 1 from overback_private.ledger_journals where source_id=current_setting('qa.checkout_second_order')::uuid) then raise exception 'duplicate proof posted funds';end if;
 end $test$;
+select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000010","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000011"}',true);
+set local role authenticated;
+do $test$ declare events jsonb;ev text;begin
+ events:=public.overback_notification_inbox_v2(0);
+ select x->>'event_key' into ev from jsonb_array_elements(events)x where x->>'kind'='payment' and x->>'status'='verified' and x->>'target_id'=current_setting('qa.checkout_correction_order');
+ if ev is null or not public.overback_read_notification(ev) then raise exception 'payment notification missing';end if;
+ if not exists(select 1 from jsonb_array_elements(public.overback_notification_inbox_v2(0))x where x->>'event_key'=ev and x->>'is_read'='true') then raise exception 'payment notification acknowledgement missing';end if;
+end $test$;
+reset role;
 rollback to savepoint qa_checkout_completion;
 release savepoint qa_checkout_completion;
 set constraints all deferred;
