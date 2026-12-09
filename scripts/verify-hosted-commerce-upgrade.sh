@@ -92,6 +92,8 @@ args+=(
  -f supabase/tests/product-detail-public-information-rollback.sql
  -f supabase/proposals/product-variant-presentation.sql
  -f supabase/tests/product-variant-presentation-rollback.sql
+  -f supabase/proposals/home-product-sections-v2.sql
+  -f supabase/tests/home-product-sections-v2-rollback.sql
  -c rollback)
 psql "${args[@]}"
 echo 'Hosted-order migration replay and manual/coupon/legacy transfer regressions passed; rolled back.'
