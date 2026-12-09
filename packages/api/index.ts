@@ -560,7 +560,9 @@ export async function loadOrderTransferStates(client:SupabaseClient,ids:string[]
 }
 
 import {notificationKeySchema,notificationInboxRowSchema,reportDateSchema,orderOperationsReportSchema} from '@overback/validation';
-export async function loadNotificationInbox(client:SupabaseClient,page:number,signal?:AbortSignal,withPayments=false){
+export type NotificationFilter='all'|'order'|'support'|'payment'|'unread';
+export async function loadNotificationInbox(client:SupabaseClient,page:number,signal?:AbortSignal,withPayments=false,filter?:NotificationFilter):Promise<{rows:ReturnType<typeof notificationInboxRowSchema.parse>[];more:boolean;unreadCount?:number}>{
+ if(filter!==undefined){let query=client.rpc('overback_notification_inbox_filtered',{p_page:page,p_filter:filter,p_payments:withPayments});if(signal)query=query.abortSignal(signal);const {data,error}=await query;if(error||!data||!Number.isSafeInteger(data.unread_count)||data.unread_count<0)throw Error('notification inbox unavailable');const rows=notificationInboxRowSchema.array().max(21).parse(data.rows);return {rows:rows.slice(0,20),more:rows.length>20,unreadCount:data.unread_count};}
  let query=client.rpc(withPayments?'overback_notification_inbox_v2':'overback_notification_inbox',{p_page:page});if(signal)query=query.abortSignal(signal);
  const {data,error}=await query;if(error)throw error;const rows=notificationInboxRowSchema.array().max(21).parse(data);return {rows:rows.slice(0,20),more:rows.length>20};
 }
