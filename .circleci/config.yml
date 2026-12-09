@@ -91,6 +91,52 @@ jobs:
           command: |
             rc="$(cat /tmp/overback-ci-report/exit-code)"
             exit "$rc"
+  commerce-sql-qa:
+    docker:
+      - image: cimg/node:24.22.0
+      - image: postgres:17.4
+        environment:
+          POSTGRES_DB: overback_qa
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: overback_local_qa
+    resource_class: medium
+    steps:
+      - checkout
+      - run:
+          name: Verify chronological commerce SQL in disposable PostgreSQL
+          command: |
+            set -uo pipefail
+            umask 077
+            root=/tmp/overback-ci-report/commerce-sql
+            mkdir -p "$root"
+            (
+              set -e
+              if ! command -v psql >/dev/null; then
+                sudo apt-get update -qq
+                sudo apt-get install -y -qq --no-install-recommends postgresql-client
+              fi
+              for i in $(seq 1 30); do
+                if pg_isready -h 127.0.0.1 -p 5432 -q; then break; fi
+                sleep 1
+              done
+              pg_isready -h 127.0.0.1 -p 5432 -q
+              bash scripts/verify-hosted-commerce-upgrade.sh
+            ) > "$root/raw.log" 2>&1
+            rc=$?
+            tail -c 100000 "$root/raw.log" > "$root/log.txt"
+            rm -f "$root/raw.log"
+            printf '%s\n' "$rc" > "$root/exit-code"
+            printf '%s\n' "Commerce SQL replay" > "$root/stage"
+            git rev-parse HEAD > "$root/sha"
+            printf '%s\n' "${CIRCLE_BUILD_URL:-}" > "$root/job-url"
+            exit 0
+      - persist_to_workspace:
+          root: /tmp/overback-ci-report
+          paths:
+            - commerce-sql
+      - run:
+          name: Preserve actual SQL replay exit status
+          command: exit "$(cat /tmp/overback-ci-report/commerce-sql/exit-code)"
   report-to-github:
     parameters:
       mode:
@@ -119,7 +165,7 @@ jobs:
             node -e '
             const fs = require("node:fs");
             const subdir = process.env.REPORT_SUBDIR || "";
-            if (subdir !== "" && subdir !== "pilot/" && subdir !== "ui-audit/" && subdir !== "dashboard-qa/" && subdir !== "web-qa/" && subdir !== "deploy-qa/") throw new Error("Invalid report directory");
+            if (subdir !== "" && subdir !== "pilot/" && subdir !== "ui-audit/" && subdir !== "dashboard-qa/" && subdir !== "web-qa/" && subdir !== "deploy-qa/" && subdir !== "commerce-sql/") throw new Error("Invalid report directory");
             const root = "/tmp/overback-ci-report/" + subdir;
             function read(name, max) {
               const file = root + name;
@@ -379,6 +425,22 @@ jobs:
 workflows:
   verify:
     jobs:
+      - commerce-sql-qa:
+          filters:
+            branches:
+              only: feat/03-auth-rbac
+      - report-to-github:
+          name: report-commerce-sql-qa
+          mode: commerce-sql-qa
+          subdirectory: commerce-sql/
+          context: GITHUB_REPORT_TOKEN
+          requires:
+            - commerce-sql-qa:
+                - success
+                - failed
+          filters:
+            branches:
+              only: feat/03-auth-rbac
       - live-preview-audit:
           filters:
             branches:
