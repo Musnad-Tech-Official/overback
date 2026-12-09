@@ -81,6 +81,22 @@ do $test$ declare events jsonb;ev text;begin
  if ev is null or not public.overback_read_notification(ev) then raise exception 'payment notification missing';end if;
  if not exists(select 1 from jsonb_array_elements(public.overback_notification_inbox_v2(0))x where x->>'event_key'=ev and x->>'is_read'='true') then raise exception 'payment notification acknowledgement missing';end if;
 end $test$;
+do $test$ declare a uuid:=current_setting('qa.checkout_correction_order')::uuid;b uuid:=current_setting('qa.checkout_second_order')::uuid;v jsonb;inbox jsonb;begin
+ if (select order_number from public.customer_orders where id=a) is null or (select order_number from public.customer_orders where id=a)=(select order_number from public.customer_orders where id=b) then raise exception 'order number missing or repeated';end if;
+ v:=public.overback_customer_order_display(a);
+ if (v->>'discount')::numeric<>0 then raise exception 'full price incorrectly discounted';end if;
+ inbox:=public.overback_notification_inbox_filtered(0,'payment',true);
+ if not exists(select 1 from jsonb_array_elements(inbox->'rows') x where x->>'target_id'=a::text and x->>'status'='verified') or exists(select 1 from jsonb_array_elements(inbox->'rows') x where x->>'kind'<>'payment') then raise exception 'payment filter mismatch';end if;
+ if exists(select 1 from jsonb_array_elements(public.overback_notification_inbox_filtered(0,'unread',true)->'rows') x where (x->>'is_read')::boolean) then raise exception 'read event in unread filter';end if;
+ if exists(select 1 from jsonb_array_elements(public.overback_notification_inbox_filtered(0,'all',false)->'rows') x where x->>'kind'='payment') then raise exception 'payment flag ignored';end if;
+end $test$;
+reset role;
+select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000020","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000021"}',true);
+set local role authenticated;
+do $test$ declare a uuid:=current_setting('qa.checkout_correction_order')::uuid;begin
+ begin perform public.overback_customer_order_display(a);raise exception 'foreign display exposed';exception when insufficient_privilege then null;end;
+ if exists(select 1 from jsonb_array_elements(public.overback_notification_inbox_filtered(0,'all',true)->'rows') x where x->>'target_id'=a::text) then raise exception 'foreign notification exposed';end if;
+end $test$;
 reset role;
 rollback to savepoint qa_checkout_completion;
 release savepoint qa_checkout_completion;
