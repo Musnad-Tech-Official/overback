@@ -7,6 +7,7 @@ function mock({user={id,email_confirmed_at:'confirmed',is_anonymous:false},exist
  const chain={
   select(v){calls.push(['select',v]);return this;},
   eq(k,v){calls.push(['eq',k,v]);return this;},
+  abortSignal(signal){calls.push(['abortSignal',signal]);return this;},
   async maybeSingle(){return {data:existing,error:null};},
   insert(v){calls.push(['insert',v]);return this;},
   update(v){calls.push(['update',v]);return this;},
@@ -22,3 +23,5 @@ test('existing profile updates only display name',async()=>{const m=mock({existi
 test('write failure is not reported as saved',async()=>{const m=mock({fail:true});await assert.rejects(saveOwnProfile(m.client,id,'Name'));});
 
 test('verified phone-only customer can read and save profile',async()=>{const m=mock({user:{id,phone_confirmed_at:'yes',is_anonymous:false}});assert.equal(await saveOwnProfile(m.client,id,'Name'),'Name');assert.deepEqual(m.calls.find(c=>c[0]==='insert'),['insert',{user_id:id,display_name:'Name'}])});
+
+test('profile reads consume query cancellation signal and aborted reads do not query records',async()=>{const m=mock({existing:{display_name:'Name'}}),c=new AbortController();assert.equal(await readOwnProfile(m.client,id,c.signal),'Name');assert.deepEqual(m.calls.at(-1),['abortSignal',c.signal]);const stopped=mock();c.abort();await assert.rejects(readOwnProfile(stopped.client,id,c.signal));assert.equal(stopped.calls.length,0)});

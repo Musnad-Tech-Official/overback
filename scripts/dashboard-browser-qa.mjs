@@ -610,6 +610,10 @@ try{
  await restoreDialog.getByRole('button',{name:'تأكيد إعادة التفعيل',exact:true}).click();
  await activeProduct.waitFor();assert.equal(qaProduct.active,true);assert.equal(visibilityChanges,2);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Catalog actions mobile overflow');
+ for(const [section,title,field,pattern] of [['variants','إضافة · المتغيرات','sku',/^SKU-[A-F0-9]{12}$/],['regions','إضافة · مناطق التسعير','code',/^region-[a-f0-9]{12}$/]]){
+  await page.goto(base+'/catalog?section='+section+'&new=1',{waitUntil:'domcontentloaded'});const dialog=page.getByRole('dialog',{name:title});await dialog.waitFor();const input=dialog.locator('input[name='+field+']');const first=await input.inputValue();assert.match(first,pattern);await dialog.getByRole('button',{name:'توليد رمز',exact:true}).click();await until(async()=>await input.inputValue()!==first,'generated catalog code');assert.match(await input.inputValue(),pattern);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Generated code form overflow');
+ }
+
  await page.goto(base+'/staff',{waitUntil:'domcontentloaded'});
  await page.locator('.staff-mobile-records').getByRole('link',{name:'إدارة العضوية',exact:true}).click();
  const staffEdit=page.getByRole('dialog',{name:'إدارة العضوية'});await staffEdit.waitFor();
