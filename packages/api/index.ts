@@ -109,6 +109,9 @@ export async function saveAddress(client:SupabaseClient,input:unknown){
  const {error}=await client.from('customer_addresses').insert(addressInputSchema.parse(input));
  if(error)throw error;
 }
+export async function createCheckoutAddress(client:SupabaseClient,input:unknown){
+ const {data,error}=await client.from('customer_addresses').insert(addressInputSchema.parse(input)).select('id').single();if(error)throw error;return idSchema.parse(data?.id);
+}
 export async function replaceCustomerAddress(client:SupabaseClient,id:string,input:unknown){
  const address=addressInputSchema.parse(input);
  const {data,error}=await client.rpc('overback_replace_customer_address',{p_address:idSchema.parse(id),p_area:address.area_id,p_recipient:address.recipient,p_phone:address.phone,p_details:address.details});
