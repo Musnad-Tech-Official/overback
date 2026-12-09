@@ -47,3 +47,15 @@ test('generated record codes fit catalog validation and preserve distinct namesp
 
 import {financeIdentityFromId} from '../apps/dashboard/src/lib/record-code.ts';
 test('finance account code is deterministic for idempotent creation and has no user-supplied secret',()=>{const id='A107EB38-0000-4000-8000-000000000001',key=financeIdentityFromId(id);assert.equal(key,'account-a107eb38-0000-4000-8000-000000000001');assert.equal(financeIdentityFromId(id.toLowerCase()),key);assert.match(key,/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/);assert.equal(financeIdentityFromId('secret'),null)});
+
+test('optional product brand is gated, trimmed, bounded and preserves legacy forms',()=>{
+ const before=process.env.OVERBACK_SEARCH_V2_ENABLED,base={section:'products',category_id:id,name_ar:'منتج',active:'true'};
+ try{delete process.env.OVERBACK_SEARCH_V2_ENABLED;assert.equal(parseCatalogMutation(form({...base,brand_name:'Example'})),null);
+ process.env.OVERBACK_SEARCH_V2_ENABLED='true';
+ assert.equal(parseCatalogMutation(form({...base,brand_name:' Example '})).values.brand_name,'Example');
+ assert.equal(parseCatalogMutation(form({...base,brand_name:''})).values.brand_name,null);
+ assert.equal(Object.hasOwn(parseCatalogMutation(form(base)).values,'brand_name'),false);
+ assert.equal(parseCatalogMutation(form({...base,brand_name:'a'.repeat(101)})),null);
+ assert.equal(parseCatalogMutation(form({...base,brand_name:'abc\ndef'})),null);
+ }finally{if(before===undefined)delete process.env.OVERBACK_SEARCH_V2_ENABLED;else process.env.OVERBACK_SEARCH_V2_ENABLED=before}
+});
