@@ -1,6 +1,6 @@
 import {useCallback,useEffect,useState,useMemo,useRef,type ComponentRef} from 'react';
 import {useQuery,useInfiniteQuery,useQueryClient,useQueries} from '@tanstack/react-query';
-import {catalogKeys,loadCatalogMeta,loadRates,loadOffers,loadProductDetail,productDetailKeys,loadNewArrivalOffers,loadHomeBestsellers,loadHomePriceReductions,loadNotificationInbox,loadCartOffers,loadProductReviewSummary,loadCatalogAttributeChoices,homeBannerKeys,loadHomeBanners,type HomeBanner} from '@overback/api';
+import {catalogKeys,loadCatalogMeta,loadRates,loadOffers,loadProductDetail,productDetailKeys,loadVariantPresentation,loadNewArrivalOffers,loadHomeBestsellers,loadHomePriceReductions,loadNotificationInbox,loadCartOffers,loadProductReviewSummary,loadCatalogAttributeChoices,homeBannerKeys,loadHomeBanners,type HomeBanner} from '@overback/api';
 import {ActivityIndicator,Pressable,ScrollView,View} from 'react-native';
 import {useRouter,useLocalSearchParams,useFocusEffect} from 'expo-router';
 import {shopId,browseParams,browseHref,priceBound,attributeBound,accountParam,shopPaths,type AccountPage,type BrowseSort} from '../lib/shop-routes';
@@ -135,6 +135,11 @@ export function CatalogStore({tab='home'}:{tab?:StoreTab}){
    if(selected&&selected.variant_id===o.variant_id&&selected.in_stock===true&&selected.display_price===o.display_price){
     const existing=shopping.data.cart.find(l=>l.variantId===selected.variant_id)?.quantity??0;
     if(existing>=MAX_QUANTITY||(!existing&&shopping.data.cart.length>=MAX_LINES)){toast({message:'بلغت الحد المسموح للسلة.',tone:'warning'});return}
+    if(process.env.EXPO_PUBLIC_OVERBACK_VARIANT_PRESENTATION_ENABLED==='true'){
+     const current=await queryClient.fetchQuery({queryKey:['catalog','variant-presentation',o.product_id,o.region_id,o.currency_code],queryFn:({signal})=>loadVariantPresentation(client,o.product_id,o.region_id,o.currency_code,signal),staleTime:0});
+     if(!context())return;
+     if((current.find(v=>v.id===selected.variant_id)?.max_quantity??0)<=existing){toast({message:'لا توجد كمية إضافية متاحة.',tone:'warning'});return}
+    }
     await shopping.addQuantity(selected.variant_id,1);if(context())toast({message:'أضيف المنتج إلى السلة',tone:'success'});
    }else setQuickOffer(o);
   }catch{if(context())toast({message:'تعذر تأكيد الإضافة. راجع السعر والسلة ثم أعد المحاولة.',tone:'warning'})}
