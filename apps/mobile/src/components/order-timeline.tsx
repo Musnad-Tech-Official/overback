@@ -1,12 +1,25 @@
 import {View} from 'react-native';
+import {useQuery} from '@tanstack/react-query';
 import {AppText} from '../theme/typography';
 import {useTheme} from '../theme/theme-provider';
-import {Icon} from './icons';
+import {Icon,type IconName} from './icons';
 import {orderStatusLabels} from '@overback/api';
-const stages=[['pending_confirmation','استلام الطلب'],['confirmed','التأكيد'],['preparing','التجهيز'],['ready_for_dispatch','جاهز للتوصيل'],['out_for_delivery','في الطريق'],['delivered','تم التسليم']] as const;
-export function OrderTimeline({status}:{status:keyof typeof orderStatusLabels}){
+import {codOrderStatusSchema,idSchema} from '@overback/validation';
+import {getAuthClient} from '../lib/auth-client';
+import {useAuthStore} from '../state/app-state';
+const stages=[['pending_confirmation','استلام الطلب','receipt'],['confirmed','التأكيد','check'],['preparing','التجهيز','package'],['ready_for_dispatch','جاهز للتوصيل','bag'],['out_for_delivery','في الطريق','truck'],['delivered','تم التسليم','home']] as const;
+const historyEnabled=process.env.EXPO_PUBLIC_OVERBACK_ORDER_TIMELINE_ENABLED==='true';
+type Event={status:keyof typeof orderStatusLabels;created_at:string};
+export function OrderTimeline({status,orderId,userId}:{status:keyof typeof orderStatusLabels;orderId?:string;userId?:string}){
  const {colors}=useTheme(),index=stages.findIndex(s=>s[0]===status);
- return <View className="gap-3 rounded-xl p-3" style={{backgroundColor:colors.background}}><AppText style={{color:colors.text,fontWeight:'700',textAlign:'right'}}>حالة الطلب</AppText>
- {index<0?<AppText style={{color:colors.danger,textAlign:'right'}}>{orderStatusLabels[status]}</AppText>:stages.map(([key,label],i)=><View key={key} className="flex-row-reverse items-center gap-3"><View className="h-8 w-8 items-center justify-center rounded-full" style={{backgroundColor:i<=index?colors.successSurface:colors.surface,borderWidth:1,borderColor:i<=index?colors.success:colors.border}}>{i<index?<Icon name="check" color={colors.success} size={16}/>:<AppText style={{color:i===index?colors.success:colors.muted,fontWeight:'700'}}>{i+1}</AppText>}</View><AppText style={{color:i<=index?colors.text:colors.muted,fontWeight:i===index?'700':'400',textAlign:'right'}}>{label}{i===index?' — الحالية':''}</AppText></View>)}
- <AppText style={{color:colors.muted,fontSize:12,textAlign:'right'}}>يعرض التسلسل الحالة الحالية، وليس أوقات انتقال مؤكدة.</AppText></View>;
+ const events=useQuery({queryKey:['order-timeline',userId,orderId,status],enabled:historyEnabled&&!!userId&&!!orderId,queryFn:async({signal})=>{
+  if(useAuthStore.getState().session?.user.id!==userId)throw Error('session changed');
+  const {data,error}=await getAuthClient().rpc('overback_customer_order_timeline',{p_order:idSchema.parse(orderId)}).abortSignal(signal);
+  if(error||!Array.isArray(data)||data.length>100)throw Error('timeline unavailable');
+  return data.map(row=>{const status=codOrderStatusSchema.parse(row.status),created_at=String(row.created_at);if(!Number.isFinite(Date.parse(created_at)))throw Error('invalid event time');return {status,created_at} as Event});
+ },staleTime:0,gcTime:0,refetchInterval:15000,refetchIntervalInBackground:false});
+ const date=(key:keyof typeof orderStatusLabels)=>{const e=events.data?.filter(r=>r.status===key).at(-1);return e?new Date(e.created_at).toLocaleString('ar-YE',{timeZone:'Asia/Aden'}):null};
+ const step=(key:keyof typeof orderStatusLabels,label:string,icon:IconName,i:number)=>{const current=key===status,done=index>=0&&i<index,when=date(key);return <View key={key} className="flex-row-reverse gap-3"><View className="items-center w-9"><View className="size-9 rounded-full items-center justify-center" style={{backgroundColor:current||done?colors.successSurface:colors.surface,borderWidth:1,borderColor:current||done?colors.success:colors.border}}><Icon name={done?'check':icon} color={current||done?colors.success:colors.muted} size={18}/></View>{i<stages.length-1&&index>=0&&<View className="w-0.5 flex-1 min-h-3" style={{backgroundColor:done?colors.success:colors.border}}/>}</View><View className="flex-1 min-w-0 pb-3 gap-1"><AppText style={{color:current||done?colors.text:colors.muted,fontWeight:current?'700':'400',textAlign:'right'}}>{label}{current?' — الحالية':''}</AppText>{when&&<AppText className="text-right text-xs" style={{color:colors.muted}}>{when}</AppText>}</View></View>};
+ return <View className="rounded-xl p-3 gap-1" style={{backgroundColor:colors.background}}>{index<0?step(status,orderStatusLabels[status],'alert',stages.length):stages.map(([key,label,icon],i)=>step(key,label,icon,i))}
+ {(!historyEnabled||!events.data?.length)&&<AppText className="text-right text-xs" style={{color:colors.muted}}>يعرض التسلسل حالة الطلب الحالية. لا تتوفر أوقات انتقال مؤكدة.</AppText>}</View>;
 }
