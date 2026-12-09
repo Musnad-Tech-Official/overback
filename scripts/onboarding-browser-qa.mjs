@@ -299,6 +299,8 @@ try{
   await page.goto(base+'/');await visible(page,'أقسام التسوق');
   const categories=page.getByTestId('home-category-grid');await categories.waitFor();const first=await categories.getByRole('button',{name:'قسم الاختبار 1',exact:true}).boundingBox(),second=await categories.getByRole('button',{name:'قسم الاختبار 2',exact:true}).boundingBox();
   assert.ok(first&&second&&Math.abs(first.y-second.y)<3,'Home categories must share a row');
+  const circles=categories.getByTestId('home-category-image');assert.ok(await circles.count()>0);const circle=circles.first();const size=await circle.boundingBox();assert.ok(size&&Math.abs(size.width-60)<=1&&Math.abs(size.height-60)<=1,'Small circular category image');assert.ok(await circle.evaluate(el=>parseFloat(getComputedStyle(el).borderTopLeftRadius)>=29),'Category image is circular');
+  assert.equal(await page.getByTestId('home-header').getByLabel('البحث',{exact:true}).count(),0);await page.getByRole('button',{name:'اختيار العملة',exact:true}).waitFor();
   await page.getByTestId('product-grid').getByRole('button',{name:'منتج الاختبار 1',exact:true}).first().waitFor();await noOverflow(page);
   await page.screenshot({path:join(artifacts,'home-redesign-360.png')});
   await page.getByRole('button',{name:'عرض الكل',exact:true}).first().click();await page.waitForURL('**/browse');await visible(page,'الأقسام');
