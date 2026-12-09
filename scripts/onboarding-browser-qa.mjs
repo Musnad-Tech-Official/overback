@@ -182,7 +182,8 @@ async function installCommerceFixture(context,firstGuest=false){
   }
   if(state.hideOffers&&(endpoint==='catalog_offers'||endpoint==='catalog_offers_with_attributes'))return respond([]);
    if(state.pageFeed&&endpoint==='catalog_offers'&&!url.searchParams.has('product_id')&&url.searchParams.has('offset')){const offset=Number(url.searchParams.get('offset')),limit=Number(url.searchParams.get('limit')??25);state.feedOffsets.push(offset);return respond(state.pageFeed.slice(offset,offset+limit));}
-   if(endpoint==='catalog_offers'&&url.searchParams.has('variant_id')){const filter=url.searchParams.get('variant_id');const rows=state.extraVariant?[...fixtureOffers,{...fixtureOffers[0],variant_id:fid(299),variant_name:'خيار إضافي'}]:fixtureOffers;return respond(rows.filter(o=>filter.includes(o.variant_id)));}
+   if(endpoint==='catalog_offers'&&url.searchParams.has('variant_id')){const filter=url.searchParams.get('variant_id');const rows=state.favoriteFeed??(state.extraVariant?[...fixtureOffers,{...fixtureOffers[0],variant_id:fid(299),variant_name:'خيار إضافي'}]:fixtureOffers);const matched=rows.filter(o=>filter.includes(o.variant_id));if(state.favoriteFeed)state.favoriteReads.push(matched.length);return respond(matched.map(o=>state.changedPrice&&o.variant_id===fixtureOffers[0].variant_id?{...o,price_yer:'1300',display_price:'1300'}:o));}
+   if(endpoint==='catalog_variants'&&url.searchParams.get('select')?.includes('catalog_products!inner')){if(state.hidePreview)return respond([]);const filter=url.searchParams.get('id')??'';return respond((state.favoriteFeed??fixtureOffers).filter(o=>filter.includes(o.variant_id)).map(o=>({id:o.variant_id,name_ar:o.variant_name,catalog_products:{name_ar:o.product_name,image_url:o.image_url}})));}
    if(endpoint==='catalog_offers'&&url.searchParams.has('product_id')){
     const filter=url.searchParams.get('product_id');
     if(filter.startsWith('in.'))return respond(fixtureOffers.filter(o=>filter.includes(o.product_id)));
@@ -455,7 +456,22 @@ try{
   await button(page,'تعديل الخيار');await page.getByRole('radio',{name:/خيار إضافي/}).click();await button(page,'حفظ التعديل');
   await page.waitForFunction(()=>document.body.textContent?.includes('تم تعديل الخيار'));assert.deepEqual(state.shopping.cart,[{variantId:fid(299),quantity:1}]);
   await page.getByRole('button',{name:'نقل إلى المفضلة',exact:true}).click();await visible(page,'سلتك فارغة');assert.ok(state.shopping.favorites.includes(fid(299)));assert.deepEqual(state.shopping.cart,[]);
-  await button(page,'تراجع');await visible(page,'منتج الاختبار 1');assert.deepEqual(state.shopping.cart,[{variantId:fid(299),quantity:1}]);await noOverflow(page);
+  await button(page,'تراجع');await visible(page,'منتج الاختبار 1');assert.deepEqual(state.shopping.cart,[{variantId:fid(299),quantity:1}]);assert.ok(!state.shopping.favorites.includes(fid(299)),'Undo removes only favorite introduced by move');await noOverflow(page);
+ },true);
+ await run('favorites-progressive-and-cached-preview',{width:360,height:700},async(page,state)=>{
+  state.favoriteFeed=Array.from({length:26},(_,i)=>({...fixtureOffers[0],variant_id:fid(600+i),product_id:fid(700+i),product_name:'محفوظ '+(i+1)}));state.favoriteReads=[];state.shopping.favorites=state.favoriteFeed.map(o=>o.variant_id);
+  await page.goto(base+'/favorites');await visible(page,'محفوظ 1');assert.equal(state.favoriteReads[0],12);assert.ok(state.favoriteReads.every(n=>n<=12));
+  await button(page,'إجراءات');await page.getByRole('radio',{name:'الأقل سعراً',exact:true}).click();
+  await page.waitForFunction(()=>!document.body.textContent?.includes('جارٍ تحميل بقية العناصر لتطبيق الترتيب والتصفية على المفضلة كاملة.'));
+  assert.ok(state.favoriteReads.length>=3);assert.ok(state.favoriteReads.includes(2));assert.ok(state.favoriteReads.every(n=>n<=12));
+  await page.waitForFunction(()=>Object.keys(localStorage).some(k=>k.startsWith('overback.saved-preview.v1.')&&(localStorage.getItem(k)??'').includes('محفوظ 1')));
+  state.hideOffers=true;state.hidePreview=true;await page.reload();await visible(page,'محفوظ 1');assert.ok(state.shopping.favorites.length===26);await noOverflow(page);
+ },true);
+ await run('cart-price-change-and-existing-favorite-undo',{width:360,height:800},async(page,state)=>{
+  await page.goto(base+'/cart');await visible(page,'منتج الاختبار 1');
+  state.changedPrice=true;await button(page,'إجراءات');await button(page,'تحديث الأسعار والتوفر');await visible(page,'تغير سعر بعض المنتجات. راجع المجموع الجديد قبل المتابعة.');
+  assert.ok(await page.getByRole('button',{name:'إتمام الطلب',exact:true}).isDisabled());await button(page,'اعتماد الأسعار المحدثة');
+  const before=[...state.shopping.favorites];await page.getByRole('button',{name:'نقل إلى المفضلة',exact:true}).click();await visible(page,'سلتك فارغة');await button(page,'تراجع');await visible(page,'منتج الاختبار 1');assert.deepEqual(state.shopping.favorites,before);assert.deepEqual(state.shopping.cart,[{variantId:fixtureOffers[0].variant_id,quantity:1}]);await noOverflow(page);
  },true);
  await run('account-exchange-attribution',{width:320,height:800},async(page,state)=>{
   state.seedDelivered();
