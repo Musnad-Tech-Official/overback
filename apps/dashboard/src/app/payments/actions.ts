@@ -1,8 +1,9 @@
 'use server';
 import {redirect} from 'next/navigation';
+import {createHash} from 'node:crypto';
 import {serverAuth,hasAuthConfig} from '../../lib/server-auth';
 import {resolveStaffAccess} from '../../lib/staff-access';
-import {paymentDestinationInputSchema,idSchema,transferReviewSchema,paymentLogoPathSchema} from '@overback/validation';
+import {paymentDestinationInputSchema,idSchema,transferReviewSchema,paymentLogoPathSchema,isOrderReceiptPath} from '@overback/validation';
 import {reviewTransfer} from '@overback/api';
 async function authorized(){if(!hasAuthConfig())redirect('/');const client=await serverAuth(),access=await resolveStaffAccess(client);if(access.kind!=='allowed'||!['owner','admin','accountant'].includes(access.role))redirect('/');return client}
 export async function saveDestination(form:FormData){
@@ -25,8 +26,20 @@ export async function saveDestination(form:FormData){
 export async function reviewPayment(form:FormData){
  const client=await authorized();if(form.get('confirmed')!=='yes')redirect('/payments?tab=review&result=invalid');
  const v=transferReviewSchema.safeParse({action:form.get('action'),order_id:form.get('order_id'),reference:form.get('reference'),amount:form.get('amount'),note:form.get('note')});if(!v.success)redirect('/payments?tab=review&result=invalid');
- let ok=false;try{const result=await reviewTransfer(client,v.data);ok=result===(v.data.action==='verify'?'verified':'rejected')}catch{}
- redirect('/payments?tab=review&order='+v.data.order_id+'&result='+(ok?'saved':'failed'));
+ let outcome='failed';try{
+  if(v.data.action==='verify'&&process.env.OVERBACK_RECEIPT_HASH_ENABLED==='true'){
+   const {data:t,error}=await client.from('order_transfers').select('receipt_path').eq('order_id',v.data.order_id).single();
+   if(error||!isOrderReceiptPath(v.data.order_id,t?.receipt_path))throw Error('receipt unavailable');
+   const path=String(t.receipt_path),download=await client.storage.from('payment-receipts').download(path);
+   if(download.error||!download.data||download.data.size<1||download.data.size>2097152)throw Error('receipt unavailable');
+   const bytes=Buffer.from(await download.data.arrayBuffer());
+   if(!(bytes.length>=8&&bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))||bytes.length>=3&&bytes[0]===255&&bytes[1]===216&&bytes[2]===255||bytes.length>=12&&bytes.toString('ascii',0,4)==='RIFF'&&bytes.toString('ascii',8,12)==='WEBP'))throw Error('invalid image');
+   const hash=createHash('sha256').update(bytes).digest('hex');
+   const result=await client.rpc('overback_verify_transfer_with_hash',{p_order:v.data.order_id,p_path:path,p_hash:hash,p_reference:v.data.reference,p_amount:v.data.amount,p_note:v.data.note});
+   if(result.error)throw result.error;if(result.data==='verified')outcome='saved';
+  }else{const result=await reviewTransfer(client,v.data);if(result===(v.data.action==='verify'?'verified':'rejected'))outcome='saved'}
+ }catch(error){const code=typeof error==='object'&&error!==null&&'message' in error?error.message:null;if(code==='duplicate_receipt_image')outcome='duplicate-image';else if(code==='correction_pending')outcome='correction-pending';else if(code==='receipt_changed')outcome='receipt-changed'}
+ redirect('/payments?tab=review&order='+v.data.order_id+'&result='+outcome);
 }
 
 export async function deleteUnusedDestination(form:FormData){
