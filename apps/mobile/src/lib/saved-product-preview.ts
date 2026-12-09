@@ -22,7 +22,8 @@ export function rememberSavedPreviews(actor:string,rows:SavedProductPreview[]){
  const prev=queues.get(actor)??Promise.resolve();
  const job=prev.catch(()=>{}).then(async()=>{const old=await readSavedPreviews(actor),incoming=rows.flatMap(v=>{const row=clean(v);return row?[row]:[]});const merged=[...new Map([...incoming,...old.filter(v=>!incoming.some(r=>r.id===v.id))].map(v=>[v.id,v])).values()].slice(0,100);
  // Display-only metadata: never retain a historical price or stock as a purchasable offer.
- await sessionStorage.setItem(key(actor),JSON.stringify(merged));}).catch(()=>{});
+ let serialized=JSON.stringify(merged);while(Array.from(serialized).length>95000&&merged.length){merged.pop();serialized=JSON.stringify(merged)}
+ await sessionStorage.setItem(key(actor),serialized);}).catch(()=>{});
  queues.set(actor,job);void job.finally(()=>{if(queues.get(actor)===job)queues.delete(actor)});return job;
 }
 export async function loadPublicSavedPreviews(client:SupabaseClient,ids:string[],signal:AbortSignal){
