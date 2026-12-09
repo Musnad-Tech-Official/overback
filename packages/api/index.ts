@@ -36,6 +36,21 @@ export async function loadOffers(client:SupabaseClient,o:Options,offset:number,s
  if(error)throw error;const rows=offerSchema.array().parse(data??[]);
  return {rows:rows.slice(0,PAGE_SIZE),next:rows.length>PAGE_SIZE?offset+PAGE_SIZE:undefined};
 }
+/** Newly created public products, not UUID order or fabricated popularity.
+ * The bounded discovery window is filtered by actual region/currency availability.
+ */
+export async function loadNewArrivalOffers(client:SupabaseClient,regionId:string,currency:Currency,signal:AbortSignal){
+ const region=idSchema.parse(regionId),code=currencySchema.parse(currency);
+ const {data,error}=await client.from('catalog_products').select('id').eq('active',true).order('created_at',{ascending:false}).order('id').limit(24).abortSignal(signal);
+ if(error)throw error;
+ const ids=(data??[]).map(row=>idSchema.parse(row.id));
+ if(!ids.length)return [];
+ const offers=await client.from('catalog_offers').select(OFFER_FIELDS).eq('region_id',region).eq('currency_code',code).eq('in_stock',true).in('product_id',ids).order('product_id').order('price_sort').order('variant_id').limit(200).abortSignal(signal);
+ if(offers.error)throw offers.error;
+ const rows=offerSchema.array().parse(offers.data??[]);
+ return ids.flatMap(id=>{const first=rows.find(row=>row.product_id===id);return first?[first]:[]}).slice(0,6);
+}
+
 export async function loadCartOffers(client:SupabaseClient,regionId:string,currency:Currency,ids:string[],signal:AbortSignal){
  const {data,error}=await client.from('catalog_offers').select(OFFER_FIELDS).eq('region_id',regionId).eq('currency_code',currency).in('variant_id',ids).abortSignal(signal);
  if(error)throw error;return offerSchema.array().parse(data??[]);
