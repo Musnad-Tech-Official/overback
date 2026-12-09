@@ -107,6 +107,7 @@ args+=(
  -f supabase/proposals/customer-delivery-contact.sql
  -f supabase/proposals/customer-transfer-correction.sql
  -f supabase/proposals/receipt-verification-hash.sql
+ -f supabase/proposals/customer-payment-notifications.sql
  -f supabase/tests/checkout-completion-rollback.sql
  -c rollback)
 psql "${args[@]}"
