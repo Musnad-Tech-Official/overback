@@ -19,9 +19,17 @@ export function AmountRow({label,value,total=false}:{label:string;value:string;t
  const {colors}=useTheme();
  return <View style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center',gap:8,...(total?{paddingTop:8,borderTopWidth:1,borderColor:colors.border}:{})}}><AppText style={{flex:1,color:total?colors.text:colors.muted,fontWeight:total?'700':'400',textAlign:'right'}}>{label}</AppText><AppText style={{flexShrink:1,color:total?colors.link:colors.text,fontWeight:'700',fontSize:total?18:14,textAlign:'left'}}>{value}</AppText></View>;
 }
-export function ProductImage({source,label}:{source?:ImageSourcePropType;label?:string}){
- const {colors}=useTheme(),[failed,setFailed]=useState(false);
+/** Shared image loading: use the platform HTTP/image cache, bounded layout and fallback.
+ * Do not save authenticated receipts or signed private URLs through this public catalog component.
+ */
+export function ProductImage({source,label,fit='contain'}:{source?:ImageSourcePropType;label?:string;fit?:'contain'|'cover'}){
+ const {colors}=useTheme(),[failed,setFailed]=useState(false),[loading,setLoading]=useState(!!source);
  const identity=typeof source==='object'&&source!==null&&!Array.isArray(source)&&'uri' in source?source.uri:source;
- useEffect(()=>setFailed(false),[identity]);
- return source&&!failed?<Image source={source} accessibilityLabel={label} resizeMode="contain" onError={()=>setFailed(true)} style={{width:'100%',height:'100%'}}/>:<View style={{flex:1,alignItems:'center',justifyContent:'center'}}><Icon name="package" size={40} color={colors.muted}/></View>;
+ useEffect(()=>{setFailed(false);setLoading(!!source)},[identity]);
+ const resolved=typeof source==='object'&&source!==null&&!Array.isArray(source)&&'uri' in source?{...source,cache:'default' as const}:source;
+ if(!source||failed)return <View className="flex-1 items-center justify-center"><Icon name="package" size={40} color={colors.muted}/></View>;
+ return <View className="flex-1 w-full overflow-hidden items-center justify-center">
+ {loading&&<View pointerEvents="none" className="absolute inset-0 items-center justify-center" style={{backgroundColor:colors.background}}><Icon name="package" size={28} color={colors.muted}/></View>}
+ <Image source={resolved} accessibilityLabel={label} resizeMode={fit} onLoadStart={()=>setLoading(true)} onLoadEnd={()=>setLoading(false)} onError={()=>{setFailed(true);setLoading(false)}} className="w-full h-full" fadeDuration={100}/>
+ </View>;
 }
