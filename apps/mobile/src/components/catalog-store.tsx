@@ -90,8 +90,9 @@ export function CatalogStore({tab='home'}:{tab?:StoreTab}){
   if(tab!=='home'||!hydrated||metaLoading||metaError||regionId||region||!regions.length||picker||searchOpen||autoRegionShown.current)return;
   autoRegionShown.current=true;setPicker('region');
  },[tab,hydrated,metaLoading,metaError,regionId,region,regions.length,picker,searchOpen]));
- const options={regionId:regionId??'',currency,category,search:query,sort,inStock,min,max,color,size,capacity,material,favorites:tab==='favorites'?[...favorites].sort():null};
- const facetContext={regionId:regionId??'',currency,category,search:query,inStock,min,max};
+ const enhancedSearch=process.env.EXPO_PUBLIC_OVERBACK_SEARCH_V2_ENABLED==='true';
+ const options={regionId:regionId??'',currency,category,search:query,sort,inStock,min,max,color,size,capacity,material,enhancedSearch,favorites:tab==='favorites'?[...favorites].sort():null};
+ const facetContext={regionId:regionId??'',currency,category,search:query,inStock,min,max,enhancedSearch};
  const facets=useQuery({queryKey:['catalog','attribute-choices',facetContext],enabled:attributesEnabled&&attributeOpen&&!!client&&!!region&&currencyAvailable,queryFn:({signal})=>loadCatalogAttributeChoices(client!,facetContext,signal),staleTime:30000});
  const products=useInfiniteQuery({queryKey:catalogKeys.offers(options),enabled:!!client&&hydrated&&!!region&&currencyAvailable&&browse&&!categoryIndex&&(tab!=='favorites'||favorites.length>0),initialPageParam:0,queryFn:({pageParam,signal})=>loadOffers(client!,options,pageParam,signal),getNextPageParam:last=>last.next});
  const banners=useQuery({queryKey:homeBannerKeys.list(regionId),enabled:!!client&&hydrated&&tab==='home',queryFn:({signal})=>loadHomeBanners(client!,regionId,signal),staleTime:30000,refetchInterval:60000});
