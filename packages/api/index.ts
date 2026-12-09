@@ -19,7 +19,7 @@ export async function loadRates(client:SupabaseClient,regionId:string,signal:Abo
  const {data,error}=await client.from('current_exchange_rates').select('currency_code').eq('region_id',regionId).abortSignal(signal);
  if(error)throw error;return (data??[]).map(r=>currencySchema.parse(r.currency_code));
 }
-type Options={regionId:string;currency:Currency;category:string|null;search:string;sort:'new'|'low'|'high';inStock?:boolean;min?:string;max?:string;color?:string;size?:string;capacity?:string;material?:string;favorites:string[]|null};
+type Options={regionId:string;currency:Currency;category:string|null;search:string;sort:'new'|'low'|'high';inStock?:boolean;min?:string;max?:string;color?:string;size?:string;capacity?:string;material?:string;favorites:string[]|null;enhancedSearch?:boolean};
 export async function loadOffers(client:SupabaseClient,o:Options,offset:number,signal:AbortSignal){
  const attrs=[['color_ar',o.color],['size_ar',o.size],['capacity_ar',o.capacity],['material_ar',o.material]] as const;
  const filtered=attrs.some(([,v])=>v!==undefined);
@@ -32,6 +32,12 @@ export async function loadOffers(client:SupabaseClient,o:Options,offset:number,s
  if(o.min!==undefined){if(!bound.test(o.min))throw Error('invalid minimum price');q=q.gte('price_sort',o.min);}
  if(o.max!==undefined){if(!bound.test(o.max))throw Error('invalid maximum price');q=q.lte('price_sort',o.max);}
  if(o.min&&o.max&&Number(o.min)>Number(o.max))throw Error('invalid price range');
+ if(o.enhancedSearch&&o.search&&o.favorites===null){
+  if(!Number.isSafeInteger(offset)||offset<0||offset>2147483647||o.search.length>100)throw Error('invalid search page');
+  const {data,error}=await client.rpc('overback_search_catalog_offers',{p_region:idSchema.parse(o.regionId),p_currency:currencySchema.parse(o.currency),p_search:o.search,p_category:o.category?idSchema.parse(o.category):null,p_in_stock:o.inStock??false,p_min:o.min??null,p_max:o.max??null,p_color:o.color?.trim()??null,p_size:o.size?.trim()??null,p_capacity:o.capacity?.trim()??null,p_material:o.material?.trim()??null,p_sort:o.sort,p_offset:offset}).abortSignal(signal);
+  if(error)throw error;const rows=offerSchema.array().max(PAGE_SIZE+1).parse(data);
+  return {rows:rows.slice(0,PAGE_SIZE),next:rows.length>PAGE_SIZE?offset+PAGE_SIZE:undefined};
+ }
  if(o.sort!=='new')q=q.order('price_sort',{ascending:o.sort==='low'});
  const {data,error}=await q.order('variant_id').range(offset,offset+PAGE_SIZE).abortSignal(signal);
  if(error)throw error;const rows=offerSchema.array().parse(data??[]);
@@ -410,8 +416,8 @@ export async function importCatalogDrafts(client:SupabaseClient,input:unknown){c
 import {variantAttributeRowSchema} from '@overback/validation';
 
 import {catalogAttributeChoicesSchema} from '@overback/validation';
-export async function loadCatalogAttributeChoices(client:SupabaseClient,o:Pick<Options,'regionId'|'currency'|'category'|'search'|'inStock'|'min'|'max'>,signal:AbortSignal){
- const {data,error}=await client.rpc('overback_catalog_attribute_choices',{p_region:idSchema.parse(o.regionId),p_currency:currencySchema.parse(o.currency),p_category:o.category?idSchema.parse(o.category):null,p_search:o.search,p_in_stock:o.inStock??false,p_min:o.min??null,p_max:o.max??null}).abortSignal(signal);
+export async function loadCatalogAttributeChoices(client:SupabaseClient,o:Pick<Options,'regionId'|'currency'|'category'|'search'|'inStock'|'min'|'max'|'enhancedSearch'>,signal:AbortSignal){
+ const {data,error}=await client.rpc(o.enhancedSearch&&o.search?'overback_catalog_attribute_choices_v2':'overback_catalog_attribute_choices',{p_region:idSchema.parse(o.regionId),p_currency:currencySchema.parse(o.currency),p_category:o.category?idSchema.parse(o.category):null,p_search:o.search,p_in_stock:o.inStock??false,p_min:o.min??null,p_max:o.max??null}).abortSignal(signal);
  if(error)throw error;return catalogAttributeChoicesSchema.parse(data);
 }
 
