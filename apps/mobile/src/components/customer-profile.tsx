@@ -6,7 +6,7 @@ import {StatusBadge} from './design-primitives';
 import {Surface} from './store-layout';
 import {useQuery,useMutation,useQueryClient} from '@tanstack/react-query';
 import {useAuthStore} from '../state/app-state';
-import {Icon} from './icons';
+import {ProfileAvatar} from './profile-avatar';
 import {Field,Button,Notice} from './ui';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {useTheme} from '../theme/theme-provider';
@@ -20,7 +20,7 @@ export function CustomerProfile({client,userId,onContacts,onSecurity}:{client:Su
  const q=useQuery({queryKey:key,queryFn:async({signal})=>{own();const value=await readOwnProfile(client,userId,signal);own();return value},gcTime:0,staleTime:0});
  const save=useMutation({mutationFn:async(value:string)=>{own();const saved=await saveOwnProfile(client,userId,value);own();return saved},onSuccess:async saved=>{if(useAuthStore.getState().session?.user.id!==userId)return;await qc.cancelQueries({queryKey:key,exact:true});if(useAuthStore.getState().session?.user.id!==userId)return;qc.setQueryData(key,saved);setDraft(null);setEditing(false)},onSettled:()=>{lock.current=false},gcTime:0});
  const name=draft??q.data??'',normalized=normalizeDisplayName(name);
- return <><View className="items-center gap-2 py-4"><View className="size-20 rounded-full items-center justify-center" style={{backgroundColor:colors.infoSurface}}>{q.data?<Text className="text-3xl" style={{color:colors.link,fontWeight:'700'}}>{Array.from(q.data.trim())[0]?.toUpperCase()}</Text>:<Icon name="account" size={36} color={colors.link}/>}</View><Text className="text-xl" style={{color:colors.text,fontWeight:'700'}}>{q.data||'الملف الشخصي'}</Text></View>
+ return <><View className="items-center gap-2 py-4"><ProfileAvatar client={client} userId={userId} name={q.data} editable/><Text className="text-xl" style={{color:colors.text,fontWeight:'700'}}>{q.data||'الملف الشخصي'}</Text></View>
  <Surface><View className="flex-row-reverse items-center justify-between"><Text style={{color:colors.text,fontWeight:'700'}}>المعلومات الشخصية</Text><Button label="تعديل الاسم" variant="ghost" size="compact" disabled={!q.isSuccess||q.isFetching} onPress={()=>{setDraft(q.data??'');save.reset();setEditing(true)}}/></View>
  {q.isPending?<Notice>جارٍ تحميل الملف…</Notice>:q.isError?<><Notice>تعذر تحميل الاسم.</Notice><Button label="إعادة المحاولة" variant="ghost" onPress={()=>void q.refetch()}/></>:<Text className="text-right" style={{color:colors.text}}>{q.data||'لم تضف اسمك بعد'}</Text>}
  {save.isSuccess&&<Notice tone="success">تم حفظ اسمك.</Notice>}
