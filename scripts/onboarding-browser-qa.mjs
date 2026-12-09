@@ -181,7 +181,16 @@ async function installCommerceFixture(context){
    return respond(state.order?.payment_method==='manual_transfer'&&url.searchParams.get('order_id')==='eq.'+orderId?[transfer]:[]);
   }
   if(state.hideOffers&&(endpoint==='catalog_offers'||endpoint==='catalog_offers_with_attributes'))return respond([]);
-   if(endpoint==='catalog_offers'&&url.searchParams.has('product_id'))return respond(fixtureOffers.filter(o=>'eq.'+o.product_id===url.searchParams.get('product_id')));
+   if(endpoint==='catalog_offers'&&url.searchParams.has('product_id')){
+    const filter=url.searchParams.get('product_id');
+    if(filter.startsWith('in.'))return respond(fixtureOffers.filter(o=>filter.includes(o.product_id)));
+    const rows=fixtureOffers.filter(o=>'eq.'+o.product_id===filter);
+    if(state.extraVariant&&rows[0]?.product_id===fixtureOffers[0].product_id)return respond([...rows,{...rows[0],variant_id:fid(299),variant_name:'خيار إضافي'}]);
+    return respond(rows);
+   }
+   if(endpoint==='catalog_products'&&url.searchParams.get('select')==='id')return respond(fixtureOffers.map(o=>({id:o.product_id})));
+   if(endpoint==='overback_product_review_summary')return respond({count:'2',average:'4.5'});
+   if(endpoint==='overback_product_review_page')return respond([]);
    if(endpoint==='catalog_products'&&url.searchParams.has('id'))return respond({id:url.searchParams.get('id').slice(3),gallery_urls:[],specifications:[]});
    if(endpoint==='delivery_areas'&&url.searchParams.get('select')?.includes('fee_yer'))return respond([{id:fixtureArea,name_ar:'حي الاختبار',fee_yer:'500'}]);
   const responses={user,pricing_regions:[{id:fixtureRegion,name_ar:'منطقة الاختبار'}],catalog_categories:fixtureCategories,home_banners:fixtureBanners,currencies:[{code:'YER',name_ar:'ريال يمني'}],current_exchange_rates:[],catalog_offers:fixtureOffers,catalog_offers_with_attributes:fixtureOffers,delivery_areas:[{id:fixtureArea,name_ar:'حي الاختبار',region_id:fixtureRegion}],customer_addresses:[{id:fixtureAddress,area_id:fixtureArea,recipient:'مستلم الاختبار',details:'عنوان الاختبار'}],overback_active_checkout:state.hold,overback_customer_checkout_ready:true,payment_destinations:[destination],overback_receipt_present:state.proof};
@@ -304,6 +313,25 @@ try{
   await page.getByTestId('product-grid').getByRole('button',{name:'منتج الاختبار 1',exact:true}).first().waitFor();await noOverflow(page);
   await page.screenshot({path:join(artifacts,'home-redesign-360.png')});
   await page.getByRole('button',{name:'عرض الكل',exact:true}).first().click();await page.waitForURL('**/browse');await visible(page,'الأقسام');
+ },true);
+ await run('home-quick-shop-and-discovery',{width:360,height:800},async(page,state)=>{
+  await page.goto(base+'/');await visible(page,'وصل حديثاً');
+  const grid=page.getByTestId('product-grid');await grid.waitFor();
+  await page.getByRole('button',{name:'الإشعارات، 1 غير مقروءة',exact:true}).waitFor();
+  const add=grid.getByRole('button',{name:'عرض خيارات منتج الاختبار 1',exact:true});
+  await add.click();await page.waitForFunction(()=>document.body.textContent?.includes('أضيف المنتج إلى السلة'));
+  assert.equal(state.shopping.cart[0].quantity,2);assert.equal(state.shoppingWrites.length,1);
+  state.extraVariant=true;
+  await add.click();await visible(page,'اختر الخيار المناسب');
+  assert.equal(state.shoppingWrites.length,1);
+  await page.getByRole('radio',{name:/خيار إضافي/}).click();
+  await button(page,'إضافة إلى السلة');await page.waitForFunction(()=>document.body.textContent?.includes('أضيف المنتج إلى السلة'));
+  assert.ok(state.shopping.cart.some(l=>l.variantId===fid(299)&&l.quantity===1));
+  assert.equal(state.shoppingWrites.length,2);await noOverflow(page);
+  await grid.getByRole('button',{name:'منتج الاختبار 1',exact:true}).first().click();
+  await page.waitForURL(/\/product\?/);await visible(page,'تفاصيل المنتج');
+  await button(page,'إغلاق تفاصيل المنتج');await page.waitForURL('**/');
+  await visible(page,'شاهدتها مؤخراً');await noOverflow(page);assert.deepEqual(state.violations,[]);
  },true);
  await run('campaign-navigation',{width:360,height:800},async page=>{
   await page.goto(base+'/');const carousel=page.getByTestId('campaign-carousel');await carousel.waitFor();
