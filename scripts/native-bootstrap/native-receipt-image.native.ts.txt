@@ -1,5 +1,6 @@
 import {File} from 'expo-file-system';
 import {ImageManipulator,SaveFormat} from 'expo-image-manipulator';
+export const nativeReceiptCompressionAvailable=true;
 export type PreparedNativeReceipt={uri:string;bytes:ArrayBuffer;compressed:boolean;temporary:boolean};
 const limit=2*1024*1024,sourceLimit=24*1024*1024;
 export function disposeNativeReceipt(uri:string){try{const f=new File(uri);if(f.exists)f.delete()}catch{/* cache cleanup best effort */}}
