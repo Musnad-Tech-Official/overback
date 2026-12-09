@@ -4,6 +4,8 @@ import {useQuery} from '@tanstack/react-query';
 import {catalogKeys,loadCatalogMeta,loadProductDetail,productDetailKeys} from '@overback/api';
 import {createPublicClient} from '../src/lib/supabase';
 import {hydrateCatalog,useCatalogState} from '../src/state/catalog-state';
+import {useAuthStore} from '../src/state/app-state';
+import {useRecentlyViewed} from '../src/state/recently-viewed';
 import {useShopping} from '../src/components/shopping-provider';
 import {useToast,BottomSheet} from '../src/components/overlays';
 import {shopId} from '../src/lib/shop-routes';
@@ -27,6 +29,8 @@ export default function ProductRoute(){
  const back=()=>router.canGoBack()?router.back():router.replace('/');
  const requested=detail.data?.variants.find(v=>v.variant_id===variant);
  const initial=requested??detail.data?.variants.find(v=>v.in_stock)??detail.data?.variants[0];
+ const actor=useAuthStore(s=>s.ready?s.session?.user.id??'guest':null),remember=useRecentlyViewed(s=>s.remember);
+ useEffect(()=>{if(actor&&initial&&!detail.isError)remember(actor,{productId:initial.product_id,variantId:initial.variant_id})},[actor,initial?.product_id,initial?.variant_id,detail.isError,remember]);
  if(id&&region&&initial&&!detail.isError)return <ProductDetail key={id+':'+regionId+':'+currency+':'+(variant??'')} standalone initial={initial} client={client} regionName={region.name_ar} favorites={favorites} onFavorite={toggleFavorite} onClose={back} onCart={()=>router.navigate('/cart')} onChooseRegion={()=>setRegionOpen(true)} requestedUnavailable={!!variant&&!requested} regionOverlay={<BottomSheet open={regionOpen} title="منطقة التسوق" onClose={()=>setRegionOpen(false)}>{meta.data?.regions.map(r=><ChoiceCard key={r.id} title={r.name_ar} selected={r.id===regionId} onPress={()=>{setRegion(r.id);setRegionOpen(false)}}/>)}</BottomSheet>}/>;
  return <StoreLayout header={<AppBar title="تفاصيل المنتج" back={{label:'رجوع',onPress:back}}/>}>
  {!id?<EmptyState title="رابط المنتج غير صالح" description="اختر منتجاً من المتجر." action={{label:'فتح المتجر',onPress:()=>router.replace('/')}}/>:
