@@ -50,6 +50,7 @@ jobs:
               # Validate the pinned SDK against its shipped compatibility map, not rolling remote patch recommendations.
               run_stage "Expo pinned SDK dependency compatibility" env EXPO_OFFLINE=1 pnpm --filter @overback/app exec expo install --check || return $?
               run_stage "TypeScript" pnpm typecheck || return $?
+              run_stage "UI architecture inventory" node scripts/ui-architecture-audit.mjs || return $?
               run_stage "Email auth unit tests" node --test scripts/email-auth.test.mjs || return $?
               run_stage "Push worker protocol unit tests" node --test scripts/push-protocol.test.mjs || return $?
               run_stage "Customer profile unit tests" node --test scripts/customer-profile.test.mjs || return $?

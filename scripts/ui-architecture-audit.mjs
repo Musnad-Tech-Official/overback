@@ -1,0 +1,12 @@
+import {readdirSync,readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import assert from 'node:assert/strict';
+function walk(dir){return readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(join(dir,e.name)):[join(dir,e.name)]).filter(f=>/\.tsx?$/.test(f));}
+function count(s,re){return [...s.matchAll(re)].length;}
+const mobile=[...walk('apps/mobile/app'),...walk('apps/mobile/src')].map(file=>{const s=readFileSync(file,'utf8');return {file,classes:count(s,/\b(?:className|contentContainerClassName)\s*=/g),inline:count(s,/\bstyle\s*=\s*\{/g),sheets:count(s,/StyleSheet\.create\(/g),queries:count(s,/\buse(?:Infinite)?Query\s*\(/g),mutations:count(s,/\buseMutation\s*\(/g)};});
+const dashboard=walk('apps/dashboard/src/app').map(file=>{const s=readFileSync(file,'utf8');return {file,rawControls:count(s,/<(?:button|select|input)\b(?![^>]*\btype=["']hidden["'])/g),sharedControls:count(s,/<(?:Button|SubmitButton|Input|Select|RecordPicker)\b/g),technicalLabels:count(s,/المعرف الكامل|معرّف UUID|معرف UUID/g)};});
+const sum=(rows,key)=>rows.reduce((n,row)=>n+row[key],0);
+console.log(JSON.stringify({mobile:{files:mobile.length,nativewindProps:sum(mobile,'classes'),inlineStyleProps:sum(mobile,'inline'),styleSheetCreates:sum(mobile,'sheets'),queryHooks:sum(mobile,'queries'),mutationHooks:sum(mobile,'mutations'),remainingStyleFiles:mobile.filter(x=>x.inline||x.sheets).sort((a,b)=>b.inline-a.inline)},dashboard:{files:dashboard.length,sharedControls:sum(dashboard,'sharedControls'),rawControls:sum(dashboard,'rawControls'),technicalLabels:sum(dashboard,'technicalLabels'),remainingControlFiles:dashboard.filter(x=>x.rawControls||x.technicalLabels).sort((a,b)=>b.rawControls-a.rawControls)}},null,2));
+// Static inventory is not a measurement of visual quality. Permit runtime colors, animations, responsive measurements and native-only props. Guard only migrated modules against reintroducing static StyleSheet declarations.
+for(const file of ['apps/mobile/src/components/ui.tsx','apps/mobile/src/components/auth-layout.tsx','apps/mobile/src/components/account-deletion.tsx']){const s=readFileSync(file,'utf8');assert.ok(s.includes('className='),file+' needs NativeWind classes');assert.ok(!s.includes('StyleSheet.create('),file+' should not restore a static stylesheet');}
+assert.ok(!readFileSync('apps/dashboard/src/app/returns/page.tsx','utf8').includes('المعرف الكامل للطلب البديل'),'Replacement selection must not require a UUID');

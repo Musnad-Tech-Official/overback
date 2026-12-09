@@ -20,7 +20,7 @@ export function AuthLayout({title,description,children,footer,backLabel='الم�
  <AppText style={{fontSize:28,lineHeight:36,fontWeight:'700',color:'#FFFFFF',textAlign:'center'}}>تسوّق بطريقتك</AppText>
  <AppText style={{fontSize:16,lineHeight:24,color:'#FFFFFF',textAlign:'center'}}>كل ما تحتاجه، في مكان واحد.</AppText>
  </View>}
- <View className="self-center gap-4 rounded-3xl" style={{flex:wide?1:undefined,width:wide?undefined:'100%',maxWidth:480,padding:wide?28:20,backgroundColor:colors.surface}}>
+ <View className={"self-center gap-4 rounded-3xl max-w-[480px] "+(wide?"flex-1 p-7":"w-full p-5")} style={{backgroundColor:colors.surface}}>
  <View className="flex-row-reverse items-center justify-between gap-2">
  <View className="flex-row-reverse items-center gap-1.5"><BrandMark size={38} inverse={mode==='dark'}/><AppText style={{fontSize:22,fontWeight:'700',color:colors.text}}>overback</AppText></View>
  <Link href="/" asChild><Pressable accessibilityRole="link" className="min-h-11 flex-row-reverse items-center gap-1 px-1.5"><AppText style={{fontSize:13,color:colors.link,fontWeight:'700'}}>{backLabel}</AppText><Icon name="chevron" size={17} color={colors.link}/></Pressable></Link>
