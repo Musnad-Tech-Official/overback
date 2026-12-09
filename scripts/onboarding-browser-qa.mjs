@@ -176,6 +176,7 @@ async function installCommerceFixture(context,firstGuest=false){
   }
   if(endpoint==='customer_orders')return respond(state.order&&url.searchParams.get('customer_id')==='eq.'+fixtureUser&&(!url.searchParams.has('id')||url.searchParams.get('id')==='eq.'+orderId)?[state.order]:[]);
   if(endpoint==='order_transfers'){
+   if(url.searchParams.get('select')?.includes('customer_orders!inner'))return respond(state.previousTransfers??[]);
    const {kind,provider,beneficiary,account_number,instructions,currency_code,logo_path}=destination;
    const transfer={order_id:orderId,destination_id:destinationId,destination_snapshot:{kind,provider,beneficiary,account_number,instructions,currency_code,logo_path},currency_code:'YER',expected_amount:'1500',status:state.status,proof_due_at:new Date(Date.now()+3600000).toISOString(),receipt_path:state.proof?orderId+'/receipt':null,customer_reference:state.reference,verified_reference:null,verified_amount:null,review_note:null};
    return respond(state.order?.payment_method==='manual_transfer'&&url.searchParams.get('order_id')==='eq.'+orderId?[transfer]:[]);
@@ -572,23 +573,23 @@ try{
  await run('checkout-transfer-receipt-from-cart',{width:360,height:800},async(page,state)=>{
   await page.goto(base+'/cart');await button(page,'إتمام الطلب');await page.waitForURL('**/checkout');
   await visible(page,'عنوان التوصيل');await page.getByRole('radio',{name:/مستلم الاختبار/}).click();
-  await button(page,'حساب الإجمالي والتوصيل');await visible(page,'مراجعة المبلغ');await noOverflow(page);
+  await visible(page,'مراجعة المبلغ');await noOverflow(page);
   await page.screenshot({path:join(artifacts,'checkout-price-review-360.png')});
   await button(page,'متابعة إلى الدفع');await visible(page,'اختر طريقة الدفع');
   await page.getByRole('radio',{name:/بنك الاختبار المعزول/}).click();await noOverflow(page);
   await page.screenshot({path:join(artifacts,'checkout-transfer-confirm-360.png')});
-  await button(page,'إرسال الطلب');await page.waitForURL(/\/checkout-result\?order=/);assert.equal(new URL(page.url()).searchParams.get('order'),state.orderId);
+  await button(page,'تأكيد الطلب');await page.waitForURL(/\/checkout-result\?order=/);assert.equal(new URL(page.url()).searchParams.get('order'),state.orderId);
   await visible(page,'بانتظار الإيصال');await page.getByRole('button',{name:'اختيار لقطة شاشة الإيصال',exact:true}).waitFor();
-  assert.equal(await page.getByRole('button',{name:'إرسال الإيصال للمراجعة',exact:true}).isEnabled(),false);
+  assert.equal(await page.getByRole('button',{name:'إرسال إثبات الدفع',exact:true}).isEnabled(),false);
   await noOverflow(page);await page.screenshot({path:join(artifacts,'checkout-transfer-receipt-360.png')});
   const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lfsAAAAASUVORK5CYII=','base64');
   await page.locator('input[type=file]').setInputFiles({name:'qa-receipt.png',mimeType:'image/png',buffer:png});
   await button(page,'رفع هذه الصورة');await visible(page,'تم رفع الصورة. أدخل مرجع التحويل وأرسل الإيصال للمراجعة.');
   await page.getByLabel('مرجع التحويل (مطلوب)',{exact:true}).fill('QA-123');
-  await button(page,'إرسال الإيصال للمراجعة');await visible(page,'بانتظار مراجعة التحويل');
+  await button(page,'إرسال إثبات الدفع');await visible(page,'بانتظار مراجعة التحويل');
   await visible(page,'تم إرسال الإيصال بنجاح. سيُراجع فريق المدفوعات التحويل قبل تأكيد الطلب. لا ترسل حوالة أخرى لهذا الطلب.');
   assert.deepEqual(state.calls,['quote','reserve','place-transfer','upload','submit']);assert.deepEqual(state.violations,[]);assert.deepEqual(state.shopping.cart,[]);assert.equal(state.shoppingWrites.length,1);
-  assert.equal(await page.getByRole('button',{name:'إرسال الإيصال للمراجعة',exact:true}).count(),0);
+  assert.equal(await page.getByRole('button',{name:'إرسال إثبات الدفع',exact:true}).count(),0);
   await noOverflow(page);await page.screenshot({path:join(artifacts,'checkout-transfer-submitted-360.png')});
   // Reload the same order and verify the persisted server response, not an optimistic success label.
   await page.reload();await visible(page,'بانتظار مراجعة التحويل');assert.deepEqual(state.calls,['quote','reserve','place-transfer','upload','submit']);
@@ -601,17 +602,25 @@ try{
  await run('account-support-inbox-queries',{width:320,height:800},async(page,state)=>{
   await page.goto(base+'/my-shop?section=support&target='+fid(81));await visible(page,'رد الاختبار');assert.equal(state.supportReads,0,'Direct thread does not fetch list');assert.ok(state.threadReads>=1);await noOverflow(page);
   await button(page,'العودة إلى التذاكر');await page.getByRole('button',{name:'تذكرة الاختبار · مغلقة',exact:true}).waitFor();assert.ok(state.supportReads>=1);
-  const before=state.supportReads;await button(page,'فتح تذكرة جديدة');await page.getByLabel('عنوان المشكلة',{exact:true}).waitFor();assert.equal(state.supportReads,before);await noOverflow(page);
+  const before=state.supportReads;await button(page,'محادثة جديدة');await page.getByLabel('عنوان المشكلة',{exact:true}).waitFor();assert.equal(state.supportReads,before);await noOverflow(page);
   await page.goto(base+'/my-shop?section=notifications');await visible(page,'رد جديد من خدمة العملاء');await button(page,'تحديد كمقروء');await page.getByRole('button',{name:'تحديد كمقروء',exact:true}).waitFor({state:'hidden'});assert.equal(state.notificationReads,1);await noOverflow(page);assert.deepEqual(state.violations,[]);
+ },true);
+ await run('checkout-pending-transfer-early-notice',{width:360,height:800},async(page,state)=>{
+  state.previousTransfers=[{order_id:fid(973),status:'awaiting_proof'}];
+  await page.goto(base+'/checkout');await visible(page,'لديك طلب بانتظار رفع إيصال الدفع. يمكنك استكماله أو اختيار الدفع عند الاستلام للطلب الجديد.');
+  await visible(page,'مراجعة المبلغ');await button(page,'متابعة إلى الدفع');
+  const transfer=page.getByRole('radio',{name:/بنك الاختبار المعزول/});
+  await transfer.waitFor();assert.equal(await transfer.getAttribute('aria-disabled'),'true');
+  await page.getByRole('radio',{name:/الدفع عند الاستلام/}).click();await visible(page,'تأكيد الطلب');assert.equal(state.placeAttempts,0);await noOverflow(page);
  },true);
  await run('checkout-pending-transfer-recovery',{width:390,height:844},async(page,state)=>{
    state.placeFailure='pending_transfer_exists';
    await page.goto(base+'/cart');await button(page,'إتمام الطلب');await page.waitForURL('**/checkout');
    await visible(page,'عنوان التوصيل');await page.getByRole('radio',{name:/مستلم الاختبار/}).click();
-   await button(page,'حساب الإجمالي والتوصيل');await button(page,'متابعة إلى الدفع');
-   await page.getByRole('radio',{name:/الدفع عند الاستلام/}).click();await button(page,'إرسال الطلب');
+   await visible(page,'مراجعة المبلغ');await button(page,'متابعة إلى الدفع');
+   await page.getByRole('radio',{name:/بنك الاختبار المعزول/}).click();await button(page,'تأكيد الطلب');
    await visible(page,'لديك طلب تحويل سابق بانتظار الإيصال أو المراجعة. افتح طلباتي وأكمل إجراءات الطلب السابق قبل الشراء مجدداً.');
-   const submit=page.getByRole('button',{name:'إرسال الطلب',exact:true});
+   const submit=page.getByRole('button',{name:'تأكيد الطلب',exact:true});
    assert.ok(await submit.isDisabled()||await submit.getAttribute('aria-disabled')==='true','Failed purchase must not be submitted again without refresh');
    assert.equal(state.placeAttempts,1);assert.equal(state.order,null);assert.ok(state.hold);
    await button(page,'مراجعة طلباتي');await page.waitForURL(/\/my-shop\?section=orders/);assert.deepEqual(state.violations,[]);
@@ -620,35 +629,35 @@ try{
   await page.goto(base+'/cart');await button(page,'إتمام الطلب');await page.waitForURL('**/checkout');
   await visible(page,'عنوان التوصيل');await page.getByRole('radio',{name:/مستلم الاختبار/}).click();
   await button(page,'لدي كوبون خصم');await page.getByLabel('رمز الكوبون (اختياري)',{exact:true}).fill('BADCODE');
-  await button(page,'حساب الإجمالي والتوصيل');await visible(page,'تعذر حساب المعاينة. تحقق من الكوبون والعنوان وتوفر المنتجات.');
+  await button(page,'تطبيق الكوبون وتحديث الإجمالي');await visible(page,'تعذر حساب المعاينة. تحقق من الكوبون والعنوان وتوفر المنتجات.');
   assert.equal(await page.getByRole('button',{name:'متابعة إلى الدفع',exact:true}).count(),0);
   await page.getByLabel('رمز الكوبون (اختياري)',{exact:true}).fill('QA10');
-  await button(page,'حساب الإجمالي والتوصيل');await visible(page,'الإجمالي بعد الخصم');await button(page,'متابعة إلى الدفع');
+  await button(page,'تطبيق الكوبون وتحديث الإجمالي');await visible(page,'الإجمالي بعد الخصم');await button(page,'متابعة إلى الدفع');
   await page.getByText(/تم تطبيق الكوبون QA10/).waitFor();
-  await page.getByRole('radio',{name:/الدفع عند الاستلام/}).click();await button(page,'إرسال الطلب');
-  await page.waitForURL(/\/checkout-result\?order=/);await visible(page,'تم تسجيل طلبك. تابع حالته من تفاصيل الطلب.');
-  assert.deepEqual(state.calls,['coupon-quote','coupon-reserve','coupon-place-cod']);assert.equal(state.order.quote.total_yer,'1400');assert.deepEqual(state.violations,[]);
+  await page.getByRole('radio',{name:/الدفع عند الاستلام/}).click();await button(page,'تأكيد الطلب');
+  await page.waitForURL(/\/checkout-result\?order=/);await visible(page,'تم تسجيل طلبك!');
+  assert.deepEqual(state.calls,['quote','coupon-quote','coupon-reserve','coupon-place-cod']);assert.equal(state.order.quote.total_yer,'1400');assert.deepEqual(state.violations,[]);
   await page.goto(base+'/cart');await visible(page,'سلتك فارغة');assert.deepEqual(state.shopping.cart,[]);await noOverflow(page);
  },true);
  await run('checkout-automatic-coupon-cod',{width:390,height:844},async(page,state)=>{
   state.automaticCoupon=true;
   await page.goto(base+'/cart');await button(page,'إتمام الطلب');await page.waitForURL('**/checkout');
   await visible(page,'عنوان التوصيل');await page.getByRole('radio',{name:/مستلم الاختبار/}).click();
-  await button(page,'حساب الإجمالي والتوصيل');await visible(page,'تم اختيار أفضل كوبون مؤهل تلقائياً لهذه السلة. يمكنك إدخال كوبون آخر بدلاً منه وإعادة حساب الإجمالي.');
+  await visible(page,'تم اختيار أفضل كوبون مؤهل تلقائياً لهذه السلة. يمكنك إدخال كوبون آخر بدلاً منه وإعادة حساب الإجمالي.');
   await visible(page,'الإجمالي بعد الخصم');
   assert.deepEqual(state.calls,['automatic-quote']);assert.equal(state.hold,null);
   await button(page,'متابعة إلى الدفع');await page.getByText(/تم تطبيق الكوبون QA10/).waitFor();
-  await page.getByRole('radio',{name:/الدفع عند الاستلام/}).click();await button(page,'إرسال الطلب');
-  await page.waitForURL(/\/checkout-result\?order=/);await visible(page,'تم تسجيل طلبك. تابع حالته من تفاصيل الطلب.');
+  await page.getByRole('radio',{name:/الدفع عند الاستلام/}).click();await button(page,'تأكيد الطلب');
+  await page.waitForURL(/\/checkout-result\?order=/);await visible(page,'تم تسجيل طلبك!');
   assert.deepEqual(state.calls,['automatic-quote','coupon-reserve','coupon-place-cod']);assert.equal(state.order.quote.total_yer,'1400');assert.deepEqual(state.shopping.cart,[]);assert.deepEqual(state.violations,[]);await noOverflow(page);
  },true);
  await run('checkout-cod-from-cart',{width:390,height:844},async(page,state)=>{
   await page.goto(base+'/cart');await button(page,'إتمام الطلب');await page.waitForURL('**/checkout');
   await visible(page,'عنوان التوصيل');await page.getByRole('radio',{name:/مستلم الاختبار/}).click();
-  await button(page,'حساب الإجمالي والتوصيل');await button(page,'متابعة إلى الدفع');
-  await page.getByRole('radio',{name:/الدفع عند الاستلام/}).click();await button(page,'إرسال الطلب');
-  await page.waitForURL(/\/checkout-result\?order=/);await visible(page,'تم تسجيل طلبك. تابع حالته من تفاصيل الطلب.');
+  await visible(page,'مراجعة المبلغ');await button(page,'متابعة إلى الدفع');
+  await page.getByRole('radio',{name:/الدفع عند الاستلام/}).click();await button(page,'تأكيد الطلب');
+  await page.waitForURL(/\/checkout-result\?order=/);await visible(page,'تم تسجيل طلبك!');
   assert.deepEqual(state.calls,['quote','reserve','place-cod']);assert.deepEqual(state.violations,[]);await page.goto(base+'/cart');await visible(page,'سلتك فارغة');assert.deepEqual(state.shopping.cart,[]);assert.equal(state.shoppingWrites.length,1);await noOverflow(page);
-  await page.goto(base+'/checkout-result?order='+state.orderId);await visible(page,'تم تسجيل طلبك. تابع حالته من تفاصيل الطلب.');await page.screenshot({path:join(artifacts,'checkout-cod-result-390.png')});
+  await page.goto(base+'/checkout-result?order='+state.orderId);await visible(page,'تم تسجيل طلبك!');await page.screenshot({path:join(artifacts,'checkout-cod-result-390.png')});
  },true);
 }finally{await browser?.close();await new Promise(resolve=>server.close(resolve));}
