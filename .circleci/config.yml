@@ -91,6 +91,46 @@ jobs:
           command: |
             rc="$(cat /tmp/overback-ci-report/exit-code)"
             exit "$rc"
+  expo-lock-repair:
+    docker:
+      - image: cimg/node:24.22.0
+    resource_class: medium
+    steps:
+      - checkout
+      - run:
+          name: Generate and validate SDK 58 dependency lock
+          command: |
+            set -uo pipefail
+            umask 077
+            root=/tmp/overback-ci-report/expo-lock
+            mkdir -p "$root"
+            (
+              set -e
+              export PATH="$HOME/.overback-ci-tools/bin:$PATH"
+              npm install --global --prefix "$HOME/.overback-ci-tools" --no-audit --no-fund pnpm@12.26.0
+              test "$(pnpm --version)" = 12.26.0
+              pnpm install --lockfile-only --no-frozen-lockfile
+              pnpm install --frozen-lockfile
+              pnpm --filter @overback/app exec expo install --check
+              git diff --exit-code -- apps/mobile/package.json
+              cp pnpm-lock.yaml "$root/pnpm-lock.yaml"
+            ) > "$root/log.txt" 2>&1
+            rc=$?
+            printf '%s\n' "$rc" > "$root/exit-code"
+            printf '%s\n' "Expo lock repair" > "$root/stage"
+            git rev-parse HEAD > "$root/sha"
+            printf '%s\n' "${CIRCLE_BUILD_URL:-}" > "$root/job-url"
+            exit 0
+      - persist_to_workspace:
+          root: /tmp/overback-ci-report
+          paths:
+            - expo-lock
+      - store_artifacts:
+          path: /tmp/overback-ci-report/expo-lock/pnpm-lock.yaml
+          destination: expo-sdk58-lock
+      - run:
+          name: Preserve actual lock repair status
+          command: exit "$(cat /tmp/overback-ci-report/expo-lock/exit-code)"
   report-to-github:
     parameters:
       mode:
@@ -119,7 +159,7 @@ jobs:
             node -e '
             const fs = require("node:fs");
             const subdir = process.env.REPORT_SUBDIR || "";
-            if (subdir !== "" && subdir !== "pilot/" && subdir !== "ui-audit/" && subdir !== "dashboard-qa/" && subdir !== "web-qa/" && subdir !== "deploy-qa/") throw new Error("Invalid report directory");
+            if (subdir !== "" && subdir !== "pilot/" && subdir !== "ui-audit/" && subdir !== "dashboard-qa/" && subdir !== "web-qa/" && subdir !== "deploy-qa/" && subdir !== "expo-lock/") throw new Error("Invalid report directory");
             const root = "/tmp/overback-ci-report/" + subdir;
             function read(name, max) {
               const file = root + name;
@@ -181,6 +221,17 @@ jobs:
             (async()=>{
               await post(header + (rc === "0" && mode !== "live-preview-ui-audit" ? "\nChecks completed for the stated mode." : "\nBounded, redacted log excerpt:\n\n" + fence + "text\n" + safeLog + "\n" + fence));
               if (captureError) { process.exitCode = 1; return; }
+              if (mode !== "expo-lock-repair" || rc !== "0" || subdir !== "expo-lock/") return;
+              const lock = read("pnpm-lock.yaml",500000);
+              if (!/^lockfileVersion:/m.test(lock) || !/^importers:/m.test(lock) ||
+                  !/^  apps\/mobile:/m.test(lock) || !/^  apps\/dashboard:/m.test(lock) ||
+                  /(?:github_pat_|gh[pousr]_|sk_(?:live|test)_|sb_secret_|AIza)[A-Za-z0-9_-]{10,}/.test(lock) ||
+                  /https?:\/\/[^/\s]+@|(?:_authToken|authorization|password)\s*[:=]/i.test(lock) ||
+                  lock.includes(process.env.GITHUB_REPORT_TOKEN)) throw Error("Lockfile validation failed; not published");
+              const bytes=Buffer.from(lock,"utf8");
+              const gitBlob=require("node:crypto").createHash("sha1").update("blob "+bytes.length+"\0").update(bytes).digest("hex");
+              const b64=bytes.toString("base64"), count=Math.ceil(b64.length/24000);
+              for(let i=0;i<count;i++) await post("## Overback Expo lock repair "+(i+1)+"/"+count+"\n\nCommit: "+sha+"\nGit blob: "+gitBlob+"\nBytes: "+bytes.length+"\n\n"+fence+"text\n"+b64.slice(i*24000,(i+1)*24000)+"\n"+fence);
             })().catch(e=>{ console.error(e.message); process.exitCode=1; });
             '
 
@@ -379,6 +430,22 @@ jobs:
 workflows:
   verify:
     jobs:
+      - expo-lock-repair:
+          filters:
+            branches:
+              only: feat/03-auth-rbac
+      - report-to-github:
+          name: report-expo-lock-repair
+          mode: expo-lock-repair
+          subdirectory: expo-lock/
+          context: GITHUB_REPORT_TOKEN
+          requires:
+            - expo-lock-repair:
+                - success
+                - failed
+          filters:
+            branches:
+              only: feat/03-auth-rbac
       - live-preview-audit:
           filters:
             branches:
