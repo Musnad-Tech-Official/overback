@@ -4,7 +4,7 @@ import {BottomSheet} from './overlays';
 import {AppText} from '../theme/typography';
 import {useTheme} from '../theme/theme-provider';
 import * as ImagePicker from 'expo-image-picker';
-import {File} from 'expo-file-system';
+import {prepareNativeReceipt,disposeNativeReceipt} from '../lib/native-receipt-image';
 import {Button,Notice} from './ui';
 import {prepareWebReceipt} from '../lib/web-receipt-image';
 const maxBytes=2*1024*1024;
@@ -17,19 +17,19 @@ function imageMime(bytes:ArrayBuffer){
 }
 export function ReceiptPicker({disabled,onBusy,onFile,purpose='receipt'}:{purpose?:'receipt'|'support';disabled:boolean;onBusy:(busy:boolean)=>void;onFile:(bytes:ArrayBuffer,mime:string)=>Promise<void>}){
  const inFlight=useRef(false),[busy,setBusy]=useState(false),[selected,setSelected]=useState<ImagePicker.ImagePickerAsset|null>(null),[ready,setReady]=useState(false),[error,setError]=useState('');
- const {colors}=useTheme(),[preview,setPreview]=useState(false),[phase,setPhase]=useState<'choose'|'prepare'|'upload'|null>(null),[prepared,setPrepared]=useState<{uri:string;bytes:ArrayBuffer;mime:string;compressed:boolean}|null>(null);
- useEffect(()=>()=>{if(prepared?.uri.startsWith('blob:'))URL.revokeObjectURL(prepared.uri)},[prepared?.uri]);
+ const {colors}=useTheme(),[preview,setPreview]=useState(false),[phase,setPhase]=useState<'choose'|'prepare'|'upload'|null>(null),[prepared,setPrepared]=useState<{uri:string;bytes:ArrayBuffer;mime:string;compressed:boolean;temporary:boolean}|null>(null);
+ useEffect(()=>()=>{if(!prepared)return;if(Platform.OS==='web'&&prepared.uri.startsWith('blob:'))URL.revokeObjectURL(prepared.uri);else if(prepared.temporary)disposeNativeReceipt(prepared.uri)},[prepared?.uri,prepared?.temporary]);
  const choose=async(camera=false)=>{
   if(disabled||inFlight.current)return;inFlight.current=true;setBusy(true);onBusy(true);setError('');setPhase('choose');
   try{
    if(camera){const permission=await ImagePicker.requestCameraPermissionsAsync();if(!permission.granted){setError('يلزم السماح بالكاميرا لالتقاط الإيصال.');return}}
-   const options:ImagePicker.ImagePickerOptions={mediaTypes:['images'],allowsEditing:false,allowsMultipleSelection:false,quality:Platform.OS==='web'?1:0.88,exif:false,base64:false};
+   const options:ImagePicker.ImagePickerOptions={mediaTypes:['images'],allowsEditing:false,allowsMultipleSelection:false,quality:1,exif:false,base64:false};
    const result=camera?await ImagePicker.launchCameraAsync(options):await ImagePicker.launchImageLibraryAsync(options);
    if(result.canceled)return;const asset=result.assets[0];if(!asset)throw Error('missing image');
-   setPhase('prepare');let bytes:ArrayBuffer,uri=asset.uri,compressed=false;
-   if(Platform.OS==='web'){const raw=asset.file??await (await fetch(asset.uri)).blob();if(!imageMime(await raw.slice(0,12).arrayBuffer()))throw Error('invalid image format');const result=await prepareWebReceipt(raw);bytes=await result.blob.arrayBuffer();compressed=result.compressed;uri=URL.createObjectURL(result.blob)}else{const file=new File(asset.uri);if(!file.exists||file.size<=0||file.size>maxBytes){setError('اختر صورة أو لقطة شاشة أصغر من 2 ميجابايت.');return}bytes=await file.arrayBuffer()}
-   const mime=imageMime(bytes);if(!mime||bytes.byteLength>maxBytes){if(uri.startsWith('blob:'))URL.revokeObjectURL(uri);throw Error('invalid prepared image')}
-   setReady(false);setPrepared({uri,bytes,mime,compressed});setSelected({...asset,uri});
+   setPhase('prepare');let bytes:ArrayBuffer,uri=asset.uri,compressed=false,temporary=false;
+   if(Platform.OS==='web'){const raw=asset.file??await (await fetch(asset.uri)).blob();if(!imageMime(await raw.slice(0,12).arrayBuffer()))throw Error('invalid image format');const result=await prepareWebReceipt(raw);bytes=await result.blob.arrayBuffer();compressed=result.compressed;uri=URL.createObjectURL(result.blob)}else{const result=await prepareNativeReceipt(asset);bytes=result.bytes;uri=result.uri;compressed=result.compressed;temporary=result.temporary}
+   const mime=imageMime(bytes);if(!mime||bytes.byteLength>maxBytes){if(Platform.OS==='web'&&uri.startsWith('blob:'))URL.revokeObjectURL(uri);else if(temporary)disposeNativeReceipt(uri);throw Error('invalid prepared image')}
+   setReady(false);setPrepared({uri,bytes,mime,compressed,temporary});setSelected({...asset,uri});
   }catch{setError('تعذر تجهيز صورة واضحة ضمن الحد المسموح. اختر صورة PNG أو JPEG أو WebP أصغر.')}
   finally{inFlight.current=false;setPhase(null);setBusy(false);onBusy(false)}
  };
