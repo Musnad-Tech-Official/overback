@@ -14,7 +14,7 @@ import {AccountContacts} from './account-contacts';
 import {CustomerReferrals} from './customer-referrals';
 
 export function CustomerProfile({client,userId}:{client:SupabaseClient;userId:string}){
- const {colors}=useTheme(),qc=useQueryClient(),email=useAuthStore(s=>s.session?.user.id===userId?s.session.user.email:undefined);
+ const {colors}=useTheme(),qc=useQueryClient(),email=useAuthStore(s=>s.session?.user.id===userId?(s.session.user.email||s.session.user.phone):undefined);
  const [draft,setDraft]=useState<string|null>(null),lock=useRef(false);
  const key=['customer-profile',userId] as const;
  const own=()=>{if(useAuthStore.getState().session?.user.id!==userId)throw Error('session changed')};

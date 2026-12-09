@@ -20,3 +20,5 @@ test('read uses verified own id',async()=>{const m=mock({existing:{display_name:
 test('new profile inserts only allowed columns',async()=>{const m=mock();assert.equal(await saveOwnProfile(m.client,id,' Name '),'Name');assert.deepEqual(m.calls.find(c=>c[0]==='insert'),['insert',{user_id:id,display_name:'Name'}]);});
 test('existing profile updates only display name',async()=>{const m=mock({existing:{user_id:id}});assert.equal(await saveOwnProfile(m.client,id,'Name'),'Name');assert.deepEqual(m.calls.find(c=>c[0]==='update'),['update',{display_name:'Name'}]);});
 test('write failure is not reported as saved',async()=>{const m=mock({fail:true});await assert.rejects(saveOwnProfile(m.client,id,'Name'));});
+
+test('verified phone-only customer can read and save profile',async()=>{const m=mock({user:{id,phone_confirmed_at:'yes',is_anonymous:false}});assert.equal(await saveOwnProfile(m.client,id,'Name'),'Name');assert.deepEqual(m.calls.find(c=>c[0]==='insert'),['insert',{user_id:id,display_name:'Name'}])});

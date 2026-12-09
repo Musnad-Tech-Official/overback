@@ -6,7 +6,7 @@ export function normalizeDisplayName(value:string):string|null {
 }
 async function verifiedUserId(client:SupabaseClient,expectedUserId:string) {
   const {data:{user},error}=await client.auth.getUser();
-  if(error||!user||user.id!==expectedUserId||user.is_anonymous||!user.email_confirmed_at)throw new Error('Unverified identity');
+  if(error||!user||user.id!==expectedUserId||user.is_anonymous||!(user.email_confirmed_at||user.phone_confirmed_at))throw new Error('Unverified identity');
   return user.id;
 }
 export async function readOwnProfile(client:SupabaseClient,expectedUserId:string) {

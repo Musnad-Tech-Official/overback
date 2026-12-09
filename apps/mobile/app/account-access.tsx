@@ -6,7 +6,8 @@ import {useLocalSearchParams,useRouter} from 'expo-router';
 import { createPublicClient } from '../src/lib/supabase';
 import { registerEmail,confirmEmail,resetEmailPassword,recoveryFailureMessage,validEmail,validPassword,validCode } from '../src/lib/email-flows';
 type Mode='signup'|'confirm'|'recover'|'reset';
-import {validAccountPhone,requestPhoneRecovery,resetPhonePassword} from '@overback/api';
+import {validAccountPhone,requestPhoneRecovery,resetPhonePassword,registerPhone,confirmPhone} from '@overback/api';
+const phoneSignupEnabled=process.env.EXPO_PUBLIC_OVERBACK_PHONE_SIGNUP_ENABLED==='true';
 const phoneRecoveryEnabled=process.env.EXPO_PUBLIC_OVERBACK_PHONE_RECOVERY_ENABLED==='true';
 const enabled=process.env.EXPO_PUBLIC_EMAIL_OTP_ENABLED==='true';
 const titles:Record<Mode,string>={signup:'إنشاء حساب',confirm:'تأكيد البريد الإلكتروني',recover:'استرداد كلمة المرور',reset:'تعيين كلمة مرور جديدة'};
@@ -17,9 +18,10 @@ export default function AccountAccess(){
  const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[repeat,setRepeat]=useState(''),[code,setCode]=useState('');
  const [busy,setBusy]=useState(false),[message,setMessage]=useState('');
  const locked=useRef(false),lastSent=useRef(0);
- function switchMode(next:Mode){if(locked.current)return;if(next==='signup'||next==='confirm'){setChannel('email');setEmail('');}setMode(next);setPassword('');setRepeat('');setCode('');setMessage('');}
+ function switchMode(next:Mode){if(locked.current)return;if(channel==='phone'&&((next==='signup'||next==='confirm')?!phoneSignupEnabled:!phoneRecoveryEnabled)){setChannel('email');setEmail('');}setMode(next);setPassword('');setRepeat('');setCode('');setMessage('');}
+ const registration=mode==='signup'||mode==='confirm',phoneOption=registration?phoneSignupEnabled:phoneRecoveryEnabled,channelEnabled=channel==='phone'?phoneOption:enabled;
  async function submit(resend=false){
-  if(!(channel==='phone'?phoneRecoveryEnabled:enabled)||locked.current)return;
+  if(!channelEnabled||locked.current)return;
   if(!(channel==='phone'?validAccountPhone(email):validEmail(email))){setMessage(channel==='phone'?'أدخل رقم هاتف دولياً صالحاً.':'أدخل بريداً إلكترونياً صالحاً.');return;}
   if(!resend&&(mode==='signup'||mode==='reset')&&(!validPassword(password)||password!==repeat)){setMessage('استخدم 12 حرفاً على الأقل و72 بايت كحد أقصى، وأعد كتابة كلمة المرور بشكل مطابق.');return;}
   if(!resend&&(mode==='confirm'||mode==='reset')&&!validCode(code)){setMessage('أدخل رمز التحقق.');return;}
@@ -27,7 +29,9 @@ export default function AccountAccess(){
   locked.current=true;setBusy(true);setMessage('');
   try{
    const c=createPublicClient(),address=email.trim();
-   if(channel==='phone'&&(mode==='recover'||resend)){lastSent.current=Date.now();await requestPhoneRecovery(c,address);setMode('reset');setCode('');setMessage('إذا كان الرقم مرتبطاً بحساب مؤهل للاسترداد فسيصلك رمز التحقق.');}
+   if(channel==='phone'&&mode==='signup'&&!resend){lastSent.current=Date.now();const result=await registerPhone(c,address,password);setPassword('');setRepeat('');if(result==='confirmation-required'){setMessage('خدمة تأكيد الهاتف غير مهيأة. تواصل مع الدعم.');return;}setMode('confirm');setMessage('إذا أمكن إرسال الرمز فسيصلك عبر رسالة نصية.');}
+   else if(channel==='phone'&&mode==='confirm'){if(resend){lastSent.current=Date.now();await c.auth.resend({type:'sms',phone:address});setMessage('إذا أمكن إعادة الإرسال فسيصلك الرمز.');}else{const ok=await confirmPhone(c,address,code);setCode('');setMessage(ok?'تم تأكيد الهاتف. يمكنك الآن تسجيل الدخول.':'تعذر التحقق. تأكد من صحة الرمز وصلاحيته.');}}
+   else if(channel==='phone'&&(mode==='recover'||resend)){lastSent.current=Date.now();await requestPhoneRecovery(c,address);setMode('reset');setCode('');setMessage('إذا كان الرقم مرتبطاً بحساب مؤهل للاسترداد فسيصلك رمز التحقق.');}
    else if(channel==='phone'&&mode==='reset'){const result=await resetPhonePassword(c,address,code,password);setCode('');setPassword('');setRepeat('');if(result==='changed'||result==='changed-revoke-failed'){setMode('recover');setMessage(result==='changed'?'تم تغيير كلمة المرور. عد إلى تسجيل الدخول.':'تم تغيير كلمة المرور، لكن تعذر التحقق من إنهاء الجلسات الأخرى.');}else setMessage(result==='invalid'?'تحقق من رقم الهاتف والرمز وشروط كلمة المرور.':recoveryFailureMessage(result));}
    else if(mode==='signup'&&!resend){
     lastSent.current=Date.now();
@@ -50,13 +54,13 @@ export default function AccountAccess(){
  }
  const descriptions:Record<Mode,string>={signup:'ابدأ تجربتك في أوفر باك باستخدام بريدك الإلكتروني.',confirm:'أدخل الرمز المرسل إلى بريدك لتأكيد الحساب.',recover:'أدخل بريد حسابك لإرسال رمز الاسترداد.',reset:'أدخل رمز الاسترداد وكلمة المرور الجديدة.'};
  const action=(label:string,onPress:()=>void)=><AuthAction label={label} disabled={busy} onPress={onPress}/>;
- return <AuthLayout title={titles[mode]} description={channel==='phone'?'استرداد حسابك برقم هاتف مؤكد مرتبط به.':descriptions[mode]} footer={<AuthAction label="العودة إلى تسجيل الدخول" disabled={busy} onPress={()=>router.replace({pathname:'/login',params:params.next==='cart'?{next:'cart'}:params.next==='delete-account'?{next:'delete-account'}:{}})}/>}>
- {(mode==='recover'||mode==='reset')&&phoneRecoveryEnabled&&<Button label={channel==='email'?'الاسترداد برقم الهاتف':'الاسترداد بالبريد الإلكتروني'} variant="outline" disabled={busy} onPress={()=>{setChannel(channel==='email'?'phone':'email');setMode('recover');setEmail('');setPassword('');setRepeat('');setCode('');setMessage('')}}/>}
- {!(channel==='phone'?phoneRecoveryEnabled:enabled)?<Notice>إنشاء الحسابات والاسترداد غير متاحين حالياً حتى تفعيل خدمة البريد.</Notice>:<>
+ return <AuthLayout title={channel==='phone'&&mode==='confirm'?'تأكيد رقم الهاتف':titles[mode]} description={channel==='phone'?(registration?'أنشئ حسابك وأكد رقم هاتفك برسالة نصية.':'استرداد حسابك برقم هاتف مؤكد مرتبط به.'):descriptions[mode]} footer={<AuthAction label="العودة إلى تسجيل الدخول" disabled={busy} onPress={()=>router.replace({pathname:'/login',params:params.next==='cart'?{next:'cart'}:params.next==='delete-account'?{next:'delete-account'}:{}})}/>}>
+ {phoneOption&&<Button label={registration?(channel==='email'?'التسجيل برقم الهاتف':'التسجيل بالبريد الإلكتروني'):(channel==='email'?'الاسترداد برقم الهاتف':'الاسترداد بالبريد الإلكتروني')} variant="outline" disabled={busy} onPress={()=>{setChannel(channel==='email'?'phone':'email');setMode(registration?'signup':'recover');setEmail('');setPassword('');setRepeat('');setCode('');setMessage('')}}/>}
+ {!channelEnabled?<Notice>خدمة التحقق المحددة غير متاحة حالياً.</Notice>:<>
  <Field label={channel==='phone'?'رقم الهاتف الدولي (+967…)':'البريد الإلكتروني'} value={email} onChangeText={setEmail} keyboardType={channel==='phone'?'phone-pad':'email-address'} autoCapitalize="none" autoCorrect={false} autoComplete={channel==='phone'?'tel':'email'} editable={!busy} maxLength={channel==='phone'?16:254}/>
  {(mode==='confirm'||mode==='reset')&&<Field label="رمز التحقق" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" editable={!busy} maxLength={8}/>}
  {(mode==='signup'||mode==='reset')&&<><Field label={mode==='reset'?'كلمة المرور الجديدة (مختلفة عن الحالية)':'كلمة المرور'} value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" editable={!busy} maxLength={72}/><Field label="تأكيد كلمة المرور" value={repeat} onChangeText={setRepeat} secureTextEntry autoComplete="new-password" editable={!busy} maxLength={72}/></>}
- <Button label={busy?'جارٍ الاتصال…':mode==='recover'?'إرسال رمز الاسترداد':titles[mode]} busy={busy} onPress={()=>void submit()}/>
+ <Button label={busy?'جارٍ الاتصال…':mode==='recover'?'إرسال رمز الاسترداد':channel==='phone'&&mode==='confirm'?'تأكيد رقم الهاتف':titles[mode]} busy={busy} onPress={()=>void submit()}/>
  <View style={{flexDirection:'row-reverse',flexWrap:'wrap',justifyContent:'center'}}>
  {(mode==='confirm'||mode==='reset')&&action('إعادة إرسال الرمز',()=>void submit(true))}
  {mode!=='signup'&&action('إنشاء حساب جديد',()=>switchMode('signup'))}
