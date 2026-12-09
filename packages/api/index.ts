@@ -675,3 +675,6 @@ export async function loadAccountErasurePreflight(client:SupabaseClient,actor:st
 
 import {publicProductInformationSchema} from '@overback/validation';
 export async function loadPublicProductInformation(client:SupabaseClient,product:string,signal:AbortSignal){const {data,error}=await client.rpc('overback_product_public_information',{p_product:idSchema.parse(product)}).abortSignal(signal);if(error)throw error;return publicProductInformationSchema.nullable().parse(data);}
+
+import {variantPresentationSchema} from '@overback/validation';
+export async function loadVariantPresentation(client:SupabaseClient,product:string,region:string,currency:Currency,signal:AbortSignal){const {data,error}=await client.rpc('overback_product_variant_presentation',{p_product:idSchema.parse(product),p_region:idSchema.parse(region),p_currency:currencySchema.parse(currency)}).abortSignal(signal);if(error)throw error;const rows=variantPresentationSchema.array().max(200).parse(data);if(new Set(rows.map(r=>r.id)).size!==rows.length)throw Error('duplicate variant');return rows;}
