@@ -354,9 +354,6 @@ jobs:
             stage="Dashboard browser dependencies"
             (
               set -e
-              npm install --global --prefix "$HOME/.overback-ci-tools" --no-audit --no-fund pnpm@12.26.0 &&
-              pnpm install --frozen-lockfile --filter @overback/dashboard... &&
-              npm install --prefix "$OVERBACK_BROWSER_TOOL_DIR" --ignore-scripts --no-audit --no-fund playwright@1.64.1 &&
               # APT mirrors can rotate metadata while a signed index is being downloaded.
               # Retry the complete dependency install, never ignore signature/hash errors.
               install_browser() {
@@ -369,6 +366,9 @@ jobs:
                 done
                 return 1
               }
+              npm install --global --prefix "$HOME/.overback-ci-tools" --no-audit --no-fund pnpm@12.26.0 &&
+              pnpm install --frozen-lockfile --filter @overback/dashboard... &&
+              npm install --prefix "$OVERBACK_BROWSER_TOOL_DIR" --ignore-scripts --no-audit --no-fund playwright@1.64.1 &&
               install_browser &&
               git diff --exit-code -- pnpm-lock.yaml
             ) > /tmp/overback-dashboard-browser-qa/setup.log 2>&1 || rc=$?
