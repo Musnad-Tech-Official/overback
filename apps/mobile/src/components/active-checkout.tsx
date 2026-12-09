@@ -60,7 +60,7 @@ export function ActiveCheckout({userId,quoteContent}:{userId:string;quoteContent
  const h=q.data,busy=release.isPending||place.isPending,chosen=destinations.data?.find(d=>d.id===destinationId);
  const reviewAddresses=useQuery({queryKey:checkoutKeys.addresses(userId,h?.quote.region_id??''),enabled:!!h&&confirm===h.hold_id,queryFn:({signal})=>loadAddresses(getAuthClient(),userId,h!.quote.region_id,signal),staleTime:0,gcTime:0});
  const reviewItems=useQuery({queryKey:['catalog','checkout-review',userId,h?.hold_id],enabled:!!h&&confirm===h.hold_id,queryFn:({signal})=>loadPublicSavedPreviews(getAuthClient(),h!.quote.lines.map(l=>l.variant_id),signal),staleTime:0,gcTime:0});
- const reviewAddress=reviewAddresses.data?.addresses.find(a=>a.id===h?.quote.address_id);
+ const reviewAddress=reviewAddresses.data?.addresses.find(a=>a.id===h?.quote.address_id&&reviewAddresses.data?.areas.some(area=>area.id===a.area_id));
  const seconds=h?Math.max(0,Math.ceil((Date.parse(h.expires_at)-now)/1000)):0;
  const expired=!!h&&(!Number.isFinite(seconds)||seconds<=0);
  const countdown=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
