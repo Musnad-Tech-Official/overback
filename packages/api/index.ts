@@ -642,8 +642,8 @@ export async function placeLiveCouponOrder(client:SupabaseClient,userId:string,h
 }
 
 import {customerReferralSchema,referralCodeSchema,referralSummarySchema} from '@overback/validation';
-export async function ownReferral(client:SupabaseClient,userId:string,action:'state'|'create'|'claim',code?:string,signal?:AbortSignal){
- let q=client.rpc('overback_customer_referral',{p_actor:idSchema.parse(userId),p_action:action,p_code:action==='claim'?referralCodeSchema.parse(code):null});
+export async function ownReferral(client:SupabaseClient,userId:string,action:'state'|'create'|'claim',code?:string,signal?:AbortSignal,shortCodes=false){
+ let q=client.rpc(shortCodes?'overback_customer_referral_v2':'overback_customer_referral',{p_actor:idSchema.parse(userId),p_action:action,p_code:action==='claim'?referralCodeSchema.parse(code):null});
  if(signal)q=q.abortSignal(signal);
  const {data,error}=await q;if(error)throw error;return customerReferralSchema.parse(data);
 }

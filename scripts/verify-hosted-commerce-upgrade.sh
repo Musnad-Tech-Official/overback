@@ -57,6 +57,7 @@ args+=(
  # Verify legacy online transfer and return behavior after both upgrades.
  -f supabase/tests/stage-11f-online-transfer-lifecycle.sql
  -c 'reset role; set constraints all immediate'
+ -f supabase/proposals/customer-short-referrals.sql
  -f supabase/tests/stage-14i-referral-attribution-rollback.sql
  -c 'reset role; set constraints all immediate'
  -f supabase/migrations/20261208193945_qualified_customer_exchanges.sql

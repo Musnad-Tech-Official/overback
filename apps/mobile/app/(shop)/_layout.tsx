@@ -5,14 +5,16 @@ import {BottomNavigation,type StoreTab} from '../../src/components/storefront';
 import {useShopping} from '../../src/components/shopping-provider';
 import {useIntroStore} from '../../src/state/app-state';
 import {useTheme} from '../../src/theme/theme-provider';
-import {useRouter} from 'expo-router';
+import {useGlobalSearchParams,usePathname,useRouter} from 'expo-router';
 const routeNames={home:'index',categories:'browse',favorites:'favorites',cart:'cart',account:'my-shop'} as const;
 const tabNames:Record<string,StoreTab>={index:'home',browse:'categories',favorites:'favorites',cart:'cart','my-shop':'account'};
 export default function ShopTabs(){
  const {colors}=useTheme(),router=useRouter(),hydrated=useIntroStore(s=>s.hydrated);
+ const pathname=usePathname(),params=useGlobalSearchParams<{section?:string;target?:string}>();
+ const inThread=pathname==='/my-shop'&&params.section==='support'&&typeof params.target==='string'&&params.target.length>0;
  const count=useShopping().data.cart.reduce((n,l)=>n+l.quantity,0);
  return <Tabs backBehavior="history" screenOptions={{headerShown:false}} tabBar={({state,emitter,navigateToTab})=>{
-  if(!hydrated)return null;
+  if(!hydrated||inThread)return null;
   const active=tabNames[state.routes[state.index]?.name??'index']??'home';
   return <SafeAreaView edges={['bottom','left','right']} style={{backgroundColor:colors.surface}}><View style={{width:'100%',maxWidth:1160,alignSelf:'center'}}><BottomNavigation active={active} cartCount={count} onChange={next=>{
     const route=state.routes.find(r=>r.name===routeNames[next]);if(!route)return;
