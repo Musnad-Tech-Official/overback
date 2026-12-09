@@ -3,6 +3,7 @@ import {redirect} from 'next/navigation';
 import {serverAuth,hasAuthConfig} from '../../lib/server-auth';
 import {resolveStaffAccess} from '../../lib/staff-access';
 import {idSchema,promotionCampaignSchema} from '@overback/validation';
+import {parseGroupRequirements} from '../../lib/promotion-group';
 async function authorized(){
  if(!hasAuthConfig()||process.env.OVERBACK_PROMOTIONS_DRAFTS_ENABLED!=='true')redirect('/content');
  const client=await serverAuth(),access=await resolveStaffAccess(client);
@@ -19,7 +20,14 @@ export async function saveCampaign(form:FormData){
  if(!parsed.success||(id&&!idSchema.safeParse(id).success))redirect('/promotions?status=invalid');
  const automatic=s('automatic_apply');
  if(form.has('automatic_apply')&&(process.env.OVERBACK_AUTOMATIC_COUPONS_ENABLED!=='true'||!['true','false'].includes(automatic)||(automatic==='true'&&!parsed.data.code)))redirect('/promotions?status=invalid');
- const values={...parsed.data,...(form.has('automatic_apply')?{automatic_apply:automatic==='true'}:{})};
+ const group=form.has('group_requirements')?parseGroupRequirements(form.get('group_requirements')):undefined;
+ if(group===null||(group!==undefined&&process.env.OVERBACK_GROUP_COUPONS_ENABLED!=='true'))redirect('/promotions?status=invalid');
+ if(group?.length){
+  const ids=group.map(g=>g.variant_id);
+  const check=await client.from('catalog_variants').select('id,catalog_products!inner(active,catalog_categories!inner(active))').in('id',ids).eq('active',true).eq('catalog_products.active',true).eq('catalog_products.catalog_categories.active',true);
+  if(check.error||!Array.isArray(check.data)||check.data.length!==ids.length)redirect('/promotions?status=group-unavailable');
+ }
+ const values={...parsed.data,...(form.has('automatic_apply')?{automatic_apply:automatic==='true'}:{}),...(group!==undefined?{group_requirements:group}:{})};
  const result=id?await client.from('promotion_campaigns').update(values).eq('id',id).eq('archived',false).select('id').maybeSingle():await client.from('promotion_campaigns').insert(values).select('id').single();
  redirect('/promotions?status='+(!result.error&&result.data?'saved':'failed'));
 }

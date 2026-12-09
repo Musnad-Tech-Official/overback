@@ -30,3 +30,11 @@ test('category comparison requires explicit feature flag and boolean, old form p
 
 import {campaignTiming,campaignTimingFilter} from '../apps/dashboard/src/lib/promotion-simulation.ts';
 test('campaign windows distinguish schedule from approval, with inclusive start and exclusive end',()=>{const a='2026-12-08T00:00:00+03:00',b='2026-12-09T00:00:00+03:00',start=Date.parse(a),end=Date.parse(b);assert.equal(campaignTiming(a,b,start-1),'scheduled');assert.equal(campaignTiming(a,b,start),'current');assert.equal(campaignTiming(a,b,end-1),'current');assert.equal(campaignTiming(a,b,end),'expired');assert.equal(campaignTiming(b,a,start),'invalid');assert.equal(campaignTiming(null,b,start),'invalid');assert.equal(campaignTimingFilter('expired'),'expired');assert.equal(campaignTimingFilter('other'),'');});
+
+import {parseGroupRequirements} from '../apps/dashboard/src/lib/promotion-group.ts';
+test('group editor accepts only distinct bounded variant requirements and explicit empty group',()=>{
+ const a='34050000-0000-4000-8000-000000000030',b='34050000-0000-4000-8000-000000000031',rows=[{variant_id:b,quantity:2},{variant_id:a,quantity:1}],parse=x=>parseGroupRequirements(JSON.stringify(x));
+ assert.deepEqual(parse([]),[]);assert.deepEqual(parse(rows),[rows[1],rows[0]]);
+ for(const x of [[rows[0]],[rows[0],rows[0]],[rows[0],{variant_id:a,quantity:0}],[rows[0],{variant_id:a,quantity:100}],[rows[0],{variant_id:a,quantity:'1'}],[rows[0],{variant_id:'invalid',quantity:1}],[rows[0],{...rows[1],extra:true}],null])assert.equal(parse(x),null);
+ assert.equal(parseGroupRequirements('bad json'),null);
+});
