@@ -8,7 +8,7 @@ import {getAuthClient} from '../lib/auth-client';
 import {useAuthStore} from '../state/app-state';
 import {useTheme} from '../theme/theme-provider';
 import {AppText} from '../theme/typography';
-import {Surface} from './store-layout';
+import {useListNearEnd,Surface} from './store-layout';
 import {Button,Notice} from './ui';
 import {ConfirmDialog,BottomSheet} from './overlays';
 import {PushControls} from './push-controls';
@@ -20,6 +20,7 @@ export function CustomerNotifications({userId,onOrders,onSupport}:{userId:string
  const paymentLabels:Record<string,string>={awaiting_proof:'بانتظار إيصال الدفع',submitted:'تم استلام إثبات الدفع',verified:'تم اعتماد الدفع',rejected:'لم يُعتمد التحويل',correction_requested:'مطلوب تصحيح إثبات الدفع',correction_submitted:'تم إرسال الإثبات المصحح'};
  const prefix=['notifications',userId],assertUser=()=>{if(useAuthStore.getState().session?.user.id!==userId)throw Error('session changed')};
  const pages=useInfiniteQuery({queryKey:[...prefix,'pages'],initialPageParam:0,getNextPageParam:(last,_pages,p)=>last.more&&p<10000?p+1:undefined,enabled,refetchInterval:15000,refetchIntervalInBackground:false,queryFn:async({signal,pageParam})=>{assertUser();const result=await loadNotificationInbox(getAuthClient(),pageParam,signal,process.env.EXPO_PUBLIC_OVERBACK_PAYMENT_NOTIFICATIONS_ENABLED==='true');assertUser();return result},staleTime:0,gcTime:0});
+ useListNearEnd(()=>{if(pages.hasNextPage&&!pages.isFetching&&!pages.isFetchNextPageError)void pages.fetchNextPage({cancelRefetch:false})},enabled);
  const q={...pages,data:pages.data?{rows:[...new Map(pages.data.pages.flatMap(p=>p.rows).map(n=>[n.event_key,n])).values()]}:undefined};
  const rows=q.data?.rows??[],visible=rows.filter(n=>filter==='all'||(filter==='unread'?!n.is_read:n.kind===filter)),selected=rows.find(n=>n.event_key===actions);
  const day=(v:string)=>new Date(v).toLocaleDateString('en-CA',{timeZone:'Asia/Aden'});
