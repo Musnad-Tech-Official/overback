@@ -524,9 +524,16 @@ try{
   await button(page,'إلغاء طلب الحذف');await page.getByText(/تم إلغاء طلب الحذف السابق/).waitFor();assert.equal(state.deletionWrites.length,2);
   await noOverflow(page);assert.deepEqual(state.violations,[]);
  },true);
- await run('account-session-inventory',{width:360,height:800},async(page,state)=>{await page.goto(base+'/my-shop?section=profile');await visible(page,'جلسات الحساب المسجلة');await visible(page,'الجلسة الحالية · Android');await visible(page,'Windows');await button(page,'تحديث الجلسات');await visible(page,'Windows');await noOverflow(page);assert.deepEqual(state.violations,[]);},true);
+ await run('account-hub-separated-profile',{width:360,height:800},async(page,state)=>{
+  await page.goto(base+'/my-shop');await visible(page,'عرض وتعديل الملف الشخصي');await visible(page,'طلباتي');
+  await page.getByRole('button',{name:'عرض الملف الشخصي',exact:true}).click();
+  await visible(page,'المعلومات الشخصية');await button(page,'تعديل الاسم');await visible(page,'الاسم الظاهر');
+  assert.equal(await page.getByText('جلسات الحساب المسجلة',{exact:true}).count(),0);
+  await noOverflow(page);
+ },true);
+ await run('account-session-inventory',{width:360,height:800},async(page,state)=>{await page.goto(base+'/my-shop?section=sessions');await visible(page,'الأجهزة والجلسات');await visible(page,'Android');await visible(page,'Windows');await button(page,'تحديث الجلسات');await visible(page,'Windows');await noOverflow(page);assert.deepEqual(state.violations,[]);},true);
  await run('account-privacy-request',{width:320,height:800},async(page,state)=>{
-  await page.goto(base+'/my-shop?section=profile');await visible(page,'حذف الحساب والبيانات');
+  await page.goto(base+'/my-shop?section=privacy');await visible(page,'حذف الحساب والبيانات');
   await button(page,'طلب حذف الحساب');assert.equal(state.deletionWrites.length,0);
   await button(page,'تراجع');assert.equal(state.deletionWrites.length,0);
   await button(page,'طلب حذف الحساب');await button(page,'تأكيد إرسال الطلب');
@@ -537,9 +544,9 @@ try{
   await noOverflow(page);assert.deepEqual(state.violations,[]);
  },true);
  await run('account-referral-attribution',{width:320,height:800},async(page,state)=>{
-  await page.goto(base+'/my-shop?section=profile');await visible(page,'دعوة الأصدقاء');
+  await page.goto(base+'/my-shop?section=referrals');await visible(page,'دعوة الأصدقاء');
   await button(page,'إنشاء رمز دعوة');
-  await page.waitForFunction(()=>document.querySelector('input[aria-label="رمز دعوتك"]')?.value==='A'.repeat(32));
+  await visible(page,'A'.repeat(32));
   const field=page.getByLabel('رمز دعوة صديق',{exact:true});await field.fill('B'.repeat(32));
   await button(page,'تسجيل رمز الدعوة');assert.equal(state.referralWrites.length,1);
   await button(page,'تراجع');await button(page,'تسجيل رمز الدعوة');await button(page,'تأكيد تسجيل الدعوة');
