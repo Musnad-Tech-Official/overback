@@ -101,6 +101,13 @@ args+=(
   -f supabase/tests/catalog-search-relevance-rollback.sql
   -f supabase/proposals/catalog-browse-v3.sql
   -f supabase/tests/catalog-browse-v3-rollback.sql
+ -c 'reset role; set constraints all immediate'
+ -f supabase/proposals/customer-address-kinds.sql
+ -f supabase/proposals/customer-support-images.sql
+ -f supabase/proposals/customer-delivery-contact.sql
+ -f supabase/proposals/customer-transfer-correction.sql
+ -f supabase/proposals/receipt-verification-hash.sql
+ -f supabase/tests/checkout-completion-rollback.sql
  -c rollback)
 psql "${args[@]}"
 echo 'Hosted-order migration replay and manual/coupon/legacy transfer regressions passed; rolled back.'
