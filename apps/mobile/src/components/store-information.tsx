@@ -1,5 +1,9 @@
 import type {StoreInformationSlug} from '../lib/shop-routes';
-import {View} from 'react-native';
+import {View,Pressable} from 'react-native';
+import {BrandMark} from './brand';
+import {Icon,type IconName} from './icons';
+import {Skeleton} from './design-primitives';
+import {EmptyState} from './storefront';
 import {useQuery} from '@tanstack/react-query';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {loadPublishedStorePages} from '@overback/api';
@@ -8,11 +12,12 @@ import {AppText} from '../theme/typography';
 import {Button,Notice} from './ui';
 import {Surface} from './store-layout';
 export function StoreInformation({client,selected,onSelect}:{client:SupabaseClient|null;selected?:StoreInformationSlug;onSelect:(slug?:StoreInformationSlug)=>void}){
- const {colors}=useTheme();
+ const {colors,mode}=useTheme();
+ const glyphs:Record<StoreInformationSlug,IconName>={about:'info',privacy:'shield',terms:'receipt',returns:'package',delivery:'truck'};
  const q=useQuery({queryKey:['published-store-information'],enabled:!!client,queryFn:({signal})=>loadPublishedStorePages(client!,signal),staleTime:0});
  const row=q.data?.find(r=>r.slug===selected);
  return <Surface><View className="gap-3">
- {!client?<Notice>معلومات المتجر غير متاحة حالياً.</Notice>:q.isPending?<Notice>جارٍ تحميل معلومات المتجر…</Notice>:q.isError?<><Notice>تعذر تحميل معلومات المتجر.</Notice><Button label="إعادة المحاولة" variant="outline" onPress={()=>void q.refetch()}/></>:row?<><Button label="كل صفحات المتجر" variant="ghost" onPress={()=>onSelect()}/><AppText style={{color:colors.text,fontSize:20,fontWeight:'700',textAlign:'right'}}>{row.title}</AppText><AppText style={{color:colors.text,textAlign:'right',lineHeight:26}} selectable>{row.body}</AppText><AppText style={{color:colors.muted,textAlign:'right',fontSize:12}}>{'آخر نشر: '+new Date(row.published_at).toLocaleDateString('ar-YE',{timeZone:'Asia/Aden'})}</AppText></>:selected?<><Notice>هذه الصفحة غير منشورة حالياً.</Notice><Button label="كل صفحات المتجر" variant="ghost" onPress={()=>onSelect()}/></>:q.data?.length?q.data.map(p=><Button key={p.slug} label={p.title} variant="outline" onPress={()=>onSelect(p.slug)}/>):<Notice>لا توجد صفحات منشورة حالياً.</Notice>}
+ {!client?<Notice>معلومات المتجر غير متاحة حالياً.</Notice>:q.isPending?<><Skeleton style={{height:100}}/><Skeleton style={{height:48}}/><Skeleton style={{height:48}}/></>:q.isError?<><Notice>تعذر تحميل معلومات المتجر.</Notice><Button label="إعادة المحاولة" variant="outline" onPress={()=>void q.refetch()}/></>:row?<><Button label="كل صفحات المتجر" variant="ghost" onPress={()=>onSelect()}/><AppText style={{color:colors.text,fontSize:20,fontWeight:'700',textAlign:'right'}}>{row.title}</AppText><AppText style={{color:colors.text,textAlign:'right',lineHeight:26}} selectable>{row.body}</AppText><AppText style={{color:colors.muted,textAlign:'right',fontSize:12}}>{'آخر نشر: '+new Date(row.published_at).toLocaleDateString('ar-YE',{timeZone:'Asia/Aden'})}</AppText></>:selected?<><Notice>هذه الصفحة غير منشورة حالياً.</Notice><Button label="كل صفحات المتجر" variant="ghost" onPress={()=>onSelect()}/></>:<><View className="items-center py-4 gap-2"><BrandMark size={76} inverse={mode==='dark'}/><AppText className="text-xl" style={{fontWeight:'700',color:colors.text}}>overback</AppText></View>{q.data?.length?q.data.map(p=><Pressable accessibilityRole="button" accessibilityLabel={p.title} key={p.slug} onPress={()=>onSelect(p.slug)} className="flex-row-reverse items-center gap-3 border-b py-3" style={{borderColor:colors.border}}><Icon name={glyphs[p.slug]} color={colors.link} size={22}/><AppText className="flex-1 text-right" style={{color:colors.text,fontWeight:'600'}}>{p.title}</AppText><Icon name="chevron" color={colors.muted} size={18}/></Pressable>):<EmptyState title="معلومات المتجر غير متاحة حالياً" description="يمكنك العودة لاحقاً للاطلاع على الصفحات التي تنشرها الإدارة." icon="info"/>}</>}
  {!!client&&<Button label="تحديث معلومات المتجر" variant="ghost" busy={q.isFetching} onPress={()=>void q.refetch()}/>}
  </View></Surface>;
 }
