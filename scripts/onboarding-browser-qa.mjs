@@ -210,7 +210,7 @@ try{
   await button(page,'ابدأ التسوّق');
   await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)??'null')?.state?.completed===true,key);
   await visible(page,'أقسام التسوق');
-  const search=page.getByLabel('البحث',{exact:true});await search.waitFor();assert.ok((await search.boundingBox()).height>=44,'Search touch height');await noOverflow(page);
+  assert.equal(await page.getByLabel('البحث',{exact:true}).count(),0,'Home must not show an inline search field');await button(page,'فتح البحث');const search=page.getByTestId('home-search-modal').getByLabel('البحث',{exact:true});await search.waitFor();assert.ok((await search.boundingBox()).height>=44,'Search touch height');await noOverflow(page);await button(page,'إغلاق البحث');await page.getByTestId('home-search-modal').waitFor({state:'hidden'});
   await page.goto(base+'/');await visible(page,'أقسام التسوق');assert.equal(await completed(page),true);
   await page.getByRole('tab',{name:'السلة',exact:true}).click();await page.waitForURL('**/cart');await visible(page,'سلتك فارغة');await noOverflow(page);
   await page.getByRole('tab',{name:'المفضلة',exact:true}).click();await page.waitForURL('**/favorites');await noOverflow(page);assert.equal(await page.getByRole('tablist').count(),1,'single persistent tab bar');
@@ -283,10 +283,10 @@ try{
  },true);
  await run('catalog-search-and-history',{width:360,height:800},async page=>{
   await page.goto(base+'/');await visible(page,'أقسام التسوق');
-  const search=page.getByTestId('search-home').getByLabel('البحث',{exact:true});await search.fill('منتج الاختبار');
+  assert.equal(await page.getByTestId('search-home').count(),0);await button(page,'فتح البحث');const search=page.getByTestId('home-search-modal').getByLabel('البحث',{exact:true});await search.fill('منتج الاختبار');
   await visible(page,'اقتراحات البحث');await visible(page,'البحث عن منتج الاختبار');await noOverflow(page);
   await page.getByRole('button',{name:'البحث عن منتج الاختبار',exact:true}).click();
-  await page.waitForURL(/\/browse\?/);await visible(page,'نتائج البحث');
+  await page.waitForURL(/\/browse\?/);await visible(page,'نتائج البحث');await page.getByTestId('home-search-modal').waitFor({state:'hidden'});
   assert.equal(new URL(page.url()).searchParams.get('q'),'منتج الاختبار');
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('overback.catalog.v1')??'null')?.state?.searchHistory?.[0]==='منتج الاختبار');
   await page.getByTestId('search-categories').getByLabel('البحث',{exact:true}).fill('');
@@ -305,16 +305,12 @@ try{
  },true);
  await run('campaign-navigation',{width:360,height:800},async page=>{
   await page.goto(base+'/');const carousel=page.getByTestId('campaign-carousel');await carousel.waitFor();
-  const next=carousel.getByRole('button',{name:'الشريحة التالية',exact:true}),previous=carousel.getByRole('button',{name:'الشريحة السابقة',exact:true});
-  assert.equal(await previous.isEnabled(),false);await next.click();await next.waitFor({state:'visible'});
-  await page.waitForFunction(()=>document.querySelector('[data-testid="campaign-carousel"]')?.textContent?.includes('2 / 2'));
-  assert.equal(await next.isEnabled(),false);assert.equal(await previous.isEnabled(),true);await noOverflow(page);
-  await previous.click();
-  await page.waitForFunction(()=>document.querySelector('[data-testid="campaign-carousel"]')?.textContent?.includes('1 / 2'));
-  assert.equal(await previous.isEnabled(),false);assert.equal(await next.isEnabled(),true);
-  await next.click();
-  await page.waitForFunction(()=>document.querySelector('[data-testid="campaign-carousel"]')?.textContent?.includes('2 / 2'));
-  assert.equal(await next.isEnabled(),false);
+  const first=carousel.getByRole('button',{name:'الشريحة 1',exact:true}),second=carousel.getByRole('button',{name:'الشريحة 2',exact:true});
+  await first.waitFor();
+  assert.equal(await first.getAttribute('aria-selected'),'true');
+  await second.click();await page.waitForFunction(()=>document.querySelector('[data-testid="campaign-carousel"] [aria-label="الشريحة 2"][aria-selected="true"]')!==null);
+  await first.click();await page.waitForFunction(()=>document.querySelector('[data-testid="campaign-carousel"] [aria-label="الشريحة 1"][aria-selected="true"]')!==null);
+  await second.click();await noOverflow(page);
   await page.screenshot({path:join(artifacts,'campaign-second-360.png')});
   await carousel.getByRole('button',{name:'استكشف القسم 2',exact:true}).click();
   await page.waitForURL(/\/browse\?/);assert.equal(new URL(page.url()).searchParams.get('category'),fixtureCategories[1].id);
