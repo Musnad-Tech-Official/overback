@@ -329,7 +329,7 @@ try{
   await toolbar.getByRole('button',{name:'تصفية',exact:true}).click();await visible(page,'نطاق السعر (ر.ي)');
   await page.getByRole('radio',{name:'المنتجات المتوفرة فقط',exact:true}).click();await button(page,'عرض النتائج');await page.waitForURL(/stock=1/);
   await toolbar.getByRole('button',{name:'مسح الكل',exact:true}).click();await page.waitForFunction(()=>!new URL(location.href).searchParams.has('stock'));
-  await noOverflow(page);await page.screenshot({path:join(artifacts,'category-product-toolbar-360.png')});
+  await noOverflow(page);const cards=page.getByTestId('product-grid-row').first().getByTestId('store-product-card');await cards.first().waitFor();if(await cards.count()>1){const heights=await cards.evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().height));assert.ok(Math.max(...heights)-Math.min(...heights)<=1,'Aligned product cards');}await page.screenshot({path:join(artifacts,'category-product-toolbar-360.png')});
  },true);
  await run('catalog-search-and-history',{width:360,height:800},async page=>{
   await page.goto(base+'/');await visible(page,'أقسام التسوق');
@@ -353,23 +353,24 @@ try{
   const circles=categories.getByTestId('home-category-image');assert.ok(await circles.count()>0);const circle=circles.first();const size=await circle.boundingBox();assert.ok(size&&Math.abs(size.width-60)<=1&&Math.abs(size.height-60)<=1,'Small circular category image');assert.ok(await circle.evaluate(el=>parseFloat(getComputedStyle(el).borderTopLeftRadius)>=29),'Category image is circular');
   assert.equal(await page.getByTestId('home-header').getByLabel('البحث',{exact:true}).count(),0);await page.getByRole('button',{name:'اختيار العملة',exact:true}).waitFor();
   await page.getByTestId('product-grid').getByRole('button',{name:'منتج الاختبار 1',exact:true}).first().waitFor();await noOverflow(page);
-  const add=page.getByTestId('product-grid').getByRole('button',{name:'عرض خيارات منتج الاختبار 1',exact:true});assert.equal((await add.innerText()).trim(),'أضف');assert.ok(await add.evaluate(el=>!['transparent','rgba(0, 0, 0, 0)'].includes(getComputedStyle(el).backgroundColor)),'Compact add button must be filled');assert.equal(await page.getByText('عرض جميع المنتجات',{exact:true}).count(),0);
+  const add=page.getByTestId('product-grid-row').getByRole('button',{name:'عرض خيارات منتج الاختبار 1',exact:true});assert.equal((await add.innerText()).trim(),'أضف');assert.ok(await add.evaluate(el=>!['transparent','rgba(0, 0, 0, 0)'].includes(getComputedStyle(el).backgroundColor)),'Compact add button must be filled');assert.equal(await page.getByText('عرض جميع المنتجات',{exact:true}).count(),0);
   await page.screenshot({path:join(artifacts,'home-redesign-360.png')});
   await page.getByRole('button',{name:'عرض الكل',exact:true}).first().click();await page.waitForURL('**/browse');await visible(page,'الأقسام');
  },true);
  await run('home-infinite-feed',{width:360,height:800},async(page,state)=>{
   state.pageFeed=Array.from({length:145},(_,i)=>({...fixtureOffers[0],variant_id:fid(1000+i),product_id:fid(2000+i),product_name:'منتج صفحة '+(i+1)}));state.feedOffsets=[];
   await page.goto(base+'/');const grid=page.getByTestId('product-grid');await grid.waitFor();
-  for(const n of [24,48,72,96,120,144]){const card=grid.getByRole('button',{name:'منتج صفحة '+n,exact:true}).first();await card.waitFor();await card.scrollIntoViewIfNeeded();}
-  await grid.getByRole('button',{name:'منتج صفحة 145',exact:true}).first().waitFor();await visible(page,'وصلت إلى آخر المنتجات');
-  assert.equal(await grid.getByRole('button',{name:'منتج صفحة 145',exact:true}).count(),2,'one image and one name control for last product');
+  for(let i=0;i<120;i++){if(await grid.getByTestId('product-grid-row').getByRole('button',{name:'منتج صفحة 145',exact:true}).count())break;await grid.evaluate(el=>{const candidates=[el,...el.querySelectorAll('*')];const scroll=candidates.find(node=>node instanceof HTMLElement&&node.clientHeight>100&&node.scrollHeight>node.clientHeight&&/auto|scroll/.test(getComputedStyle(node).overflowY));if(!scroll)throw Error('virtual scroll host missing');scroll.scrollTop+=Math.max(150,scroll.clientHeight*.8)});await page.waitForTimeout(120);}
+  assert.ok(await grid.getByTestId('product-grid-row').count()<73,'Long feed should not mount all 73 rows');
+  await grid.getByTestId('product-grid-row').getByRole('button',{name:'منتج صفحة 145',exact:true}).first().waitFor();await visible(page,'وصلت إلى آخر المنتجات');
+  assert.equal(await grid.getByTestId('product-grid-row').getByRole('button',{name:'منتج صفحة 145',exact:true}).count(),2,'one image and one name control for last product');
   assert.ok(state.feedOffsets.includes(144),'Seventh page fetched automatically');assert.equal(await page.getByText('عرض المزيد',{exact:true}).count(),0);assert.equal(await page.getByText('عرض جميع المنتجات',{exact:true}).count(),0);await noOverflow(page);
  },true);
  await run('home-quick-shop-and-discovery',{width:360,height:800},async(page,state)=>{
   await page.goto(base+'/');await visible(page,'وصل حديثاً');
   const grid=page.getByTestId('product-grid');await grid.waitFor();
   await page.getByRole('button',{name:'الإشعارات، 1 غير مقروءة',exact:true}).waitFor();
-  const add=grid.getByRole('button',{name:'عرض خيارات منتج الاختبار 1',exact:true});
+  const add=grid.getByTestId('product-grid-row').getByRole('button',{name:'عرض خيارات منتج الاختبار 1',exact:true});
   await add.click();await page.waitForFunction(()=>document.body.textContent?.includes('أضيف المنتج إلى السلة'));
   assert.equal(state.shopping.cart[0].quantity,2);assert.equal(state.shoppingWrites.length,1);
   state.extraVariant=true;
@@ -379,7 +380,7 @@ try{
   await button(page,'إضافة إلى السلة');await page.getByText('اختر الخيار المناسب',{exact:true}).waitFor({state:'hidden'});
   assert.ok(state.shopping.cart.some(l=>l.variantId===fid(299)&&l.quantity===1));
   assert.equal(state.shoppingWrites.length,2);await noOverflow(page);
-  await grid.getByRole('button',{name:'منتج الاختبار 1',exact:true}).first().click();
+  await grid.getByTestId('product-grid-row').getByRole('button',{name:'منتج الاختبار 1',exact:true}).first().click();
   await page.waitForURL(/\/product\?/);await visible(page,'تفاصيل المنتج');
   await button(page,'إغلاق تفاصيل المنتج');await page.waitForURL('**/');
   await visible(page,'شاهدتها مؤخراً');await noOverflow(page);
