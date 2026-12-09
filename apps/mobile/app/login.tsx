@@ -3,6 +3,7 @@ import {AppText as Text} from '../src/theme/typography';
 import {useState,useRef} from 'react';
 import {Field,Button,Notice} from '../src/components/ui';
 import {useRouter,useLocalSearchParams} from 'expo-router';
+import {accountReturnParams} from '../src/lib/shop-routes';
 import {authDestination} from '../src/lib/checkout-presentation';
 import {useTheme} from '../src/theme/theme-provider';
 import {getAuthClient} from '../src/lib/auth-client';
@@ -11,19 +12,19 @@ import {useAuthStore,useAuthReturn} from '../src/state/app-state';
 const phoneEnabled=process.env.EXPO_PUBLIC_OVERBACK_PHONE_AUTH_ENABLED==='true';
 export default function Login(){
  const {colors}=useTheme(),router=useRouter(),ready=useAuthStore(s=>s.ready);
- const next=authDestination(useLocalSearchParams().next);
+ const params=useLocalSearchParams(),next=authDestination(params.next),accountReturn=next==='/my-shop'?accountReturnParams(params.section,params.status):{};
  const [mode,setMode]=useState<'email'|'phone'>('email'),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[busy,setBusy]=useState(false),[message,setMessage]=useState('');const lock=useRef(false);
  const valid=mode==='email'?validEmail(email):phoneEnabled&&validAccountPhone(email);
  async function submit(){if(lock.current||!ready||!valid||!password)return;lock.current=true;setBusy(true);setMessage('');
- try{useAuthReturn.getState().setTo(next);const {error}=await getAuthClient().auth.signInWithPassword(mode==='phone'?{phone:email.trim(),password}:{email:email.trim(),password});if(error){useAuthReturn.getState().clear();setMessage('تعذر تسجيل الدخول. تحقق من بيانات الدخول وكلمة المرور وتأكيد الحساب.');}else setPassword('');}
+ try{useAuthReturn.getState().setTo(next,accountReturn);const {error}=await getAuthClient().auth.signInWithPassword(mode==='phone'?{phone:email.trim(),password}:{email:email.trim(),password});if(error){useAuthReturn.getState().clear();setMessage('تعذر تسجيل الدخول. تحقق من بيانات الدخول وكلمة المرور وتأكيد الحساب.');}else setPassword('');}
  catch{useAuthReturn.getState().clear();setMessage('تعذر الاتصال. تحقق من إعداد الاتصال وحاول مرة أخرى.');}
  finally{lock.current=false;setBusy(false);}}
- return <AuthLayout title="مرحباً بعودتك" description="سجّل الدخول إلى حسابك لمتابعة طلباتك وإدارة بياناتك." footer={<><Text style={{color:colors.muted,fontSize:13,textAlign:'center'}}>جديد في أوفر باك؟</Text><AuthAction label="إنشاء حساب" disabled={busy} onPress={()=>router.push({pathname:'/account-access',params:next==='/'?{next:'home'}:next==='/cart'?{next:'cart'}:next==='/delete-account'?{next:'delete-account'}:{}})}/><AuthAction label="متابعة التسوق كضيف" disabled={busy} onPress={()=>(useAuthReturn.getState().clear(),next==='/delete-account'?router.dismissTo('/delete-account'):router.replace(next==='/cart'?'/cart':'/'))}/></>}>
+ return <AuthLayout title="مرحباً بعودتك" description="سجّل الدخول إلى حسابك لمتابعة طلباتك وإدارة بياناتك." footer={<><Text style={{color:colors.muted,fontSize:13,textAlign:'center'}}>جديد في أوفر باك؟</Text><AuthAction label="إنشاء حساب" disabled={busy} onPress={()=>router.push({pathname:'/account-access',params:next==='/'?{next:'home'}:next==='/cart'?{next:'cart'}:next==='/delete-account'?{next:'delete-account'}:accountReturn})}/><AuthAction label="متابعة التسوق كضيف" disabled={busy} onPress={()=>(useAuthReturn.getState().clear(),next==='/delete-account'?router.dismissTo('/delete-account'):router.replace(next==='/cart'?'/cart':'/'))}/></>}>
  {!ready?<Text style={{color:colors.muted,textAlign:'right'}}>جارٍ التحقق من الجلسة…</Text>:<>
  {phoneEnabled&&<Button label={mode==='email'?'الدخول برقم الهاتف':'الدخول بالبريد الإلكتروني'} variant="outline" disabled={busy} onPress={()=>{setMode(mode==='email'?'phone':'email');setEmail('');setPassword('');setMessage('')}}/>}
  <Field label={mode==='email'?'البريد الإلكتروني':'رقم الهاتف الدولي (+967…)'} value={email} onChangeText={setEmail} keyboardType={mode==='email'?'email-address':'phone-pad'} autoCapitalize="none" autoCorrect={false} autoComplete={mode==='email'?'email':'tel'} editable={!busy} maxLength={mode==='email'?254:16}/>
  <Field label="كلمة المرور" value={password} onChangeText={setPassword} secureTextEntry autoComplete="current-password" editable={!busy} maxLength={1024}/>
- <AuthAction label="نسيت كلمة المرور؟" disabled={busy} onPress={()=>router.push({pathname:'/account-access',params:{mode:'recover',...(mode==='phone'?{channel:'phone'}:{}),...(next==='/'?{next:'home'}:next==='/cart'?{next:'cart'}:next==='/delete-account'?{next:'delete-account'}:{})}})}/>
+ <AuthAction label="نسيت كلمة المرور؟" disabled={busy} onPress={()=>router.push({pathname:'/account-access',params:{mode:'recover',...(mode==='phone'?{channel:'phone'}:{}),...(next==='/'?{next:'home'}:next==='/cart'?{next:'cart'}:next==='/delete-account'?{next:'delete-account'}:accountReturn)}})}/>
  <Button label={busy?'جارٍ الاتصال…':'تسجيل الدخول'} busy={busy} disabled={!valid||!password} onPress={()=>void submit()}/></>}
  {!!message&&<Notice>{message}</Notice>}</AuthLayout>;
 }
