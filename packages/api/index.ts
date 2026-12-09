@@ -1,3 +1,4 @@
+import {homePriceReductionSchema} from '@overback/validation';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import type {Currency,CartLine} from '@overback/types';
 import {manualOrderQuoteInputSchema,manualOrderInputSchema,posSearchInputSchema,posSearchRowSchema,posQuoteInputSchema,posQuoteSchema,posSaleInputSchema,posCashOptionsSchema,posReceiptSchema,posReceiptRowSchema,posPageSchema} from '@overback/validation';
@@ -49,6 +50,29 @@ export async function loadNewArrivalOffers(client:SupabaseClient,regionId:string
  if(offers.error)throw offers.error;
  const rows=offerSchema.array().parse(offers.data??[]);
  return ids.flatMap(id=>{const first=rows.find(row=>row.product_id===id);return first?[first]:[]}).slice(0,6);
+}
+
+export async function loadHomeBestsellers(client:SupabaseClient,regionId:string,currency:Currency,signal:AbortSignal){
+ const region=idSchema.parse(regionId),code=currencySchema.parse(currency);
+ const response=await client.rpc('overback_home_bestsellers',{p_region:region}).abortSignal(signal);
+ if(response.error)throw response.error;
+ const ids=idSchema.array().max(12).parse(response.data);
+ if(new Set(ids).size!==ids.length)throw Error('duplicate bestseller');
+ if(!ids.length)return [];
+ const offers=await client.from('catalog_offers').select(OFFER_FIELDS).eq('region_id',region).eq('currency_code',code).eq('in_stock',true).in('product_id',ids).order('product_id').order('price_sort').order('variant_id').limit(200).abortSignal(signal);
+ if(offers.error)throw offers.error;
+ const rows=offerSchema.array().parse(offers.data??[]);
+ return ids.flatMap(id=>{const row=rows.find(o=>o.product_id===id&&o.region_id===region&&o.currency_code===code&&o.in_stock);return row?[row]:[]}).slice(0,6);
+}
+export async function loadHomePriceReductions(client:SupabaseClient,regionId:string,signal:AbortSignal){
+ const region=idSchema.parse(regionId);
+ const result=await client.rpc('overback_home_price_reductions',{p_region:region}).abortSignal(signal);
+ if(result.error)throw result.error;
+ const rows=homePriceReductionSchema.array().max(24).parse(result.data);
+ if(new Set(rows.map(row=>row.variant_id)).size!==rows.length)throw Error('duplicate price reduction');
+ if(!rows.length)return [];
+ const offers=await loadCartOffers(client,region,'YER',rows.map(row=>row.variant_id),signal);
+ return rows.flatMap(row=>{const offer=offers.find(o=>o.variant_id===row.variant_id&&o.region_id===region&&o.currency_code==='YER'&&o.in_stock&&o.price_yer===row.current_yer&&o.display_price===row.current_yer);return offer?[{offer,previousYER:row.previous_yer}]:[]});
 }
 
 export async function loadCartOffers(client:SupabaseClient,regionId:string,currency:Currency,ids:string[],signal:AbortSignal){
