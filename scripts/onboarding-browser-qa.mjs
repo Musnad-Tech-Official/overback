@@ -29,6 +29,16 @@ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
 const base='http://127.0.0.1:'+server.address().port;
 const titles=['كل ما تحتاجه، في مكان واحد','اعثر على ما يعجبك بسهولة','من منطقتك إلى باب منزلك','جاهز لتبدأ التسوّق؟'];
 const key='overback.onboarding.v1';
+const removedIntroKickers=['تسوّق بطريقتك','اختيار أسهل','أقرب إليك','تجربة مريحة'];
+async function checkIntroLayout(page){
+ const art=page.getByTestId('onboarding-illustration');await art.waitFor();
+ const box=await art.boundingBox(),width=page.viewportSize().width;
+ assert.ok(box&&box.width>=Math.min(width-12,450),'Illustration should use nearly the full screen width');
+ assert.ok(box.height>=Math.min(width*.72,300),'Illustration should occupy substantial vertical space');
+ for(const label of removedIntroKickers)assert.equal(await page.getByText(label,{exact:true}).count(),0,'Redundant intro kicker removed');
+ const next=page.getByRole('button',{name:/^(التالي|ابدأ التسوّق)$/});const action=await next.boundingBox();assert.ok(action&&action.y>=0&&action.y+action.height<=page.viewportSize().height+1,'Primary action remains in viewport');
+ await noOverflow(page);
+}
 let browser;
 async function visible(page,text){
  await page.getByText(text,{exact:true}).first().waitFor({state:'visible',timeout:20000});
@@ -193,7 +203,7 @@ try{
   await page.goto(base+'/');
   await visible(page,titles[0]);assert.equal(new URL(page.url()).pathname,'/onboarding');
   for(let i=0;i<titles.length;i++){
-   await visible(page,titles[i]);await noOverflow(page);
+   await visible(page,titles[i]);await checkIntroLayout(page);
    await page.screenshot({path:join(artifacts,'intro-'+(i+1)+'.png')});
    if(i<titles.length-1)await button(page,'التالي');
   }
@@ -228,7 +238,11 @@ try{
   await page.goto(base+'/checkout-result?order=507eb380-0000-4000-8000-000000000001');await visible(page,'مرحباً بعودتك');assert.equal(new URL(page.url()).pathname,'/login');
  });
  await run('preview-does-not-complete-and-skip',{width:320,height:640},async page=>{
-  await page.goto(base+'/onboarding-preview');await visible(page,titles[0]);await noOverflow(page);
+  await page.goto(base+'/onboarding-preview');await visible(page,titles[0]);await checkIntroLayout(page);
+  await button(page,'التالي');await visible(page,titles[1]);await checkIntroLayout(page);
+  await button(page,'السابق');await visible(page,titles[0]);await checkIntroLayout(page);
+  await page.getByRole('button',{name:'الصفحة 4',exact:true}).click();await visible(page,titles[3]);await checkIntroLayout(page);
+  await page.screenshot({path:join(artifacts,'intro-compact-final.png')});
   await button(page,'إغلاق المعاينة');await visible(page,'معرض المكونات');assert.equal(await completed(page),false);
   await page.goto(base+'/');await visible(page,titles[0]);await button(page,'تخطي');
   await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)??'null')?.state?.completed===true,key);
