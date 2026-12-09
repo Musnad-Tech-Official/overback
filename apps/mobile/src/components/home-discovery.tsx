@@ -1,4 +1,4 @@
-import {View,Pressable,ScrollView,useWindowDimensions} from 'react-native';
+import {View,Pressable,ScrollView} from 'react-native';
 import type {ReactNode} from 'react';
 import type {HomeBanner} from '@overback/api';
 import {useTheme} from '../theme/theme-provider';
@@ -30,14 +30,13 @@ export function HomeShoppingContext({region,currency,onRegion,onCurrency}:{regio
  </View>;
 }
 export function HomeCategoryGrid({categories,offers,onSelect,onAll}:{categories:Category[];offers:Tile[];onSelect:(id:string)=>void;onAll:()=>void}){
- const {colors}=useTheme(),{width}=useWindowDimensions();
- const tileWidth=width>=760?106:Math.max(66,Math.min(86,(width-48)/4.2));
+ const {colors}=useTheme();
  return <View className="gap-1">
  <SectionHeading title="أقسام التسوق" action={{label:'عرض الكل',onPress:onAll}}/>
- <ScrollView horizontal showsHorizontalScrollIndicator={false} testID="home-category-grid" contentContainerStyle={{flexDirection:'row-reverse',gap:10,paddingBottom:4}} keyboardShouldPersistTaps="handled">
- {categories.slice(0,12).map(category=>{const uri=category.image_url??offers.find(o=>o.category_id===category.id&&o.image_url)?.image_url;return <Pressable key={category.id} accessibilityRole="button" accessibilityLabel={category.name_ar} onPress={()=>onSelect(category.id)} className="items-center gap-1.5" style={{width:tileWidth}}>
- <View className="w-full aspect-square rounded-2xl overflow-hidden items-center justify-center p-1" style={{backgroundColor:colors.surface}}><ProductImage source={uri?{uri}:undefined}/></View>
- <AppText numberOfLines={2} className="text-center text-xs leading-[17px]" style={{color:colors.text}}>{category.name_ar}</AppText>
+ <ScrollView horizontal showsHorizontalScrollIndicator={false} testID="home-category-grid" contentContainerClassName="flex-row-reverse gap-3 pb-1" keyboardShouldPersistTaps="handled">
+ {categories.slice(0,12).map(category=>{const uri=category.image_url??offers.find(o=>o.category_id===category.id&&o.image_url)?.image_url;return <Pressable key={category.id} accessibilityRole="button" accessibilityLabel={category.name_ar} onPress={()=>onSelect(category.id)} className="w-[68px] shrink-0 items-center gap-1.5">
+ <View testID="home-category-image" className="size-[60px] rounded-full overflow-hidden items-center justify-center p-1" style={{backgroundColor:colors.surface}}><ProductImage source={uri?{uri}:undefined}/></View>
+ <AppText numberOfLines={2} className="w-full text-center text-xs leading-[16px]" style={{color:colors.text}}>{category.name_ar}</AppText>
  </Pressable>})}
  </ScrollView></View>;
 }
