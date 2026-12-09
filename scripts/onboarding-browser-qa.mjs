@@ -497,6 +497,7 @@ try{
  },true);
  await run('store-information-published',{width:320,height:800},async(page,state)=>{
   await page.goto(base+'/my-shop?section=information');await button(page,'خصوصية الاختبار');await visible(page,'النص المنشور للاختبار');
+  await page.goto(base+'/my-shop?section=information&policy=privacy');await visible(page,'النص المنشور للاختبار');
   state.information=[];await button(page,'تحديث معلومات المتجر');await visible(page,'لا توجد صفحات منشورة حالياً.');
   assert.equal(await page.getByText('النص المنشور للاختبار',{exact:true}).count(),0);await noOverflow(page);
  },true);
