@@ -11,6 +11,7 @@ import {useShopping} from './shopping-provider';
 import {MAX_LINES,MAX_QUANTITY} from '../lib/cart';
 import {hydrateRecentlyViewed,useRecentlyViewed} from '../state/recently-viewed';
 import {HomeQuickShop} from './home-quick-shop';
+import {useCatalogImagePrefetch} from '../lib/catalog-image-prefetch';
 import {ShoppingStatusPanel} from './shopping-status-panel';
 import {CartView} from './cart-view';
 import {useAuthStore} from '../state/app-state';
@@ -148,6 +149,7 @@ export function CatalogStore({tab='home'}:{tab?:StoreTab}){
  // Product discovery is one card per product, not one card per variant. Favorites retain the exact variant saved.
  const uniqueOffers=tab==='favorites'?offers:representativeOffers(offers);
  const visibleOffers=tab==='home'?uniqueOffers.slice(0,60):uniqueOffers;
+ useCatalogImagePrefetch([...(banners.data??[]).slice(0,2).map(b=>b.image_url),...visibleOffers.slice(0,6).map(o=>o.image_url)],tab==='home'&&hydrated&&!!region);
  const ratingIds=tab==='home'&&process.env.EXPO_PUBLIC_OVERBACK_REVIEWS_ENABLED==='true'?[...new Set([...(arrivals.data??[]),...(bestsellers.data??[]),...discountedOffers,...recentOffers,...visibleOffers].map(o=>o.product_id))].slice(0,12):[];
  const ratingQueries=useQueries({queries:ratingIds.map(id=>({queryKey:['product-reviews',id,'summary'],enabled:!!client,queryFn:({signal}:{signal:AbortSignal})=>loadProductReviewSummary(client!,id,signal),staleTime:300000}))});
  const ratingFor=(id:string)=>{const q=ratingQueries[ratingIds.indexOf(id)];return q?.isSuccess&&q.data.count!=='0'?q.data.average+' · '+q.data.count:undefined};
