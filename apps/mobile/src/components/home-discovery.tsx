@@ -40,6 +40,11 @@ export function HomeCategoryGrid({categories,offers,onSelect,onAll}:{categories:
  </Pressable>})}
  </ScrollView></View>;
 }
+export function HomeProductRail({children}:{children:ReactNode[]}){
+ return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="flex-row-reverse gap-3 pb-1" keyboardShouldPersistTaps="handled">
+ {children.map((child,i)=><View key={i} className="w-[148px] shrink-0">{child}</View>)}
+ </ScrollView>;
+}
 export function HomeDiscovery({categories,offers,banners,bannersLoading,metaLoading,metaError,onRetry,onSelect,onAll,onAllCategories,onBanner,shelves,products,regionControl,currencyControl}:{categories:Category[];offers:Tile[];banners:HomeBanner[];bannersLoading:boolean;metaLoading:boolean;metaError:boolean;onRetry:()=>void;onSelect:(id:string)=>void;onAll:()=>void;onAllCategories:()=>void;onBanner:(b:HomeBanner)=>void;shelves?:ReactNode;products:ReactNode;regionControl:ReactNode;currencyControl:ReactNode}){
  return <View className="gap-4" testID="home-discovery">
  {bannersLoading?<Skeleton style={{height:164,borderRadius:16}}/>:banners.length>0?<HomeCarousel slides={banners} onOpen={onBanner}/>:null}
