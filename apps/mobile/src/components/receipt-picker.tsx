@@ -4,7 +4,7 @@ import {BottomSheet} from './overlays';
 import {AppText} from '../theme/typography';
 import {useTheme} from '../theme/theme-provider';
 import * as ImagePicker from 'expo-image-picker';
-import {prepareNativeReceipt,disposeNativeReceipt} from '../lib/native-receipt-image';
+import {prepareNativeReceipt,disposeNativeReceipt,nativeReceiptCompressionAvailable} from '../lib/native-receipt-image';
 import {Button,Notice} from './ui';
 import {prepareWebReceipt} from '../lib/web-receipt-image';
 const maxBytes=2*1024*1024;
@@ -23,7 +23,7 @@ export function ReceiptPicker({disabled,onBusy,onFile,purpose='receipt'}:{purpos
   if(disabled||inFlight.current)return;inFlight.current=true;setBusy(true);onBusy(true);setError('');setPhase('choose');
   try{
    if(camera){const permission=await ImagePicker.requestCameraPermissionsAsync();if(!permission.granted){setError('يلزم السماح بالكاميرا لالتقاط الإيصال.');return}}
-   const options:ImagePicker.ImagePickerOptions={mediaTypes:['images'],allowsEditing:false,allowsMultipleSelection:false,quality:1,exif:false,base64:false};
+   const options:ImagePicker.ImagePickerOptions={mediaTypes:['images'],allowsEditing:false,allowsMultipleSelection:false,quality:Platform.OS==='web'||nativeReceiptCompressionAvailable?1:0.88,exif:false,base64:false};
    const result=camera?await ImagePicker.launchCameraAsync(options):await ImagePicker.launchImageLibraryAsync(options);
    if(result.canceled)return;const asset=result.assets[0];if(!asset)throw Error('missing image');
    setPhase('prepare');let bytes:ArrayBuffer,uri=asset.uri,compressed=false,temporary=false;
