@@ -25,8 +25,8 @@ import {codOrderStatusSchema} from '@overback/validation';
 import {Button,Notice,Field} from './ui';
 import {AppText} from '../theme/typography';
 import {useTheme} from '../theme/theme-provider';
-export function CustomerOrders({userId,orderId,onOpenOrder,onBack,onSupport,onCart,onChooseRegion}:{userId:string;orderId?:string;onChooseRegion?:()=>void;onOpenOrder?:(id:string)=>void;onBack?:()=>void;onSupport?:(id:string)=>void;onCart?:()=>void}){
- const [page,setPage]=useState(0),[filter,setFilter]=useState<ReturnType<typeof codOrderStatusSchema.parse>|undefined>(undefined),[cancelId,setCancelId]=useState<string|null>(null),qc=useQueryClient(),{colors}=useTheme();
+export function CustomerOrders({userId,orderId,onOpenOrder,onBack,onSupport,onCart,onChooseRegion,initialStatus}:{initialStatus?:ReturnType<typeof codOrderStatusSchema.parse>;userId:string;orderId?:string;onChooseRegion?:()=>void;onOpenOrder?:(id:string)=>void;onBack?:()=>void;onSupport?:(id:string)=>void;onCart?:()=>void}){
+ const [page,setPage]=useState(0),[filter,setFilter]=useState<ReturnType<typeof codOrderStatusSchema.parse>|undefined>(initialStatus),[cancelId,setCancelId]=useState<string|null>(null),qc=useQueryClient(),{colors}=useTheme();
  const assertUser=()=>{if(useAuthStore.getState().session?.user.id!==userId)throw Error('session changed')};
  const cancelLock=useRef(false);
  const orders=useQuery({refetchInterval:orderId?15000:false,refetchIntervalInBackground:false,queryKey:[...orderKeys.own(userId),page,orderId??null,filter??null],queryFn:async({signal})=>{assertUser();const result=await loadOrders(getAuthClient(),{userId,page:orderId?0:page,orderId,status:orderId?undefined:filter},signal);assertUser();return result},gcTime:0,staleTime:0});
