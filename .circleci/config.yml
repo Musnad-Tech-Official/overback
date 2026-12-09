@@ -526,6 +526,7 @@ workflows:
             - verify
             - web-browser-qa
             - dashboard-browser-qa
+            - commerce-sql-qa
           filters:
             branches:
               only: feat/03-auth-rbac
