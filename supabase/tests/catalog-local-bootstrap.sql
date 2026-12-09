@@ -5,7 +5,7 @@ create role authenticated nologin;
 create role service_role nologin;
 create schema auth;
 create table auth.users(id uuid primary key,email text,email_confirmed_at timestamptz,is_anonymous boolean not null default false,banned_until timestamptz);
-create table auth.sessions(id uuid primary key,user_id uuid not null references auth.users(id),not_after timestamptz);
+create table auth.sessions(id uuid primary key,user_id uuid not null references auth.users(id),not_after timestamptz,created_at timestamptz,updated_at timestamptz,user_agent text);
 create function auth.jwt() returns jsonb language sql stable as $fn$
  select coalesce(nullif(current_setting('request.jwt.claims',true),''),'{}')::jsonb
 $fn$;

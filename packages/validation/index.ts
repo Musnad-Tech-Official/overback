@@ -355,3 +355,6 @@ export const draftStorePageSchema=z.strictObject({slug:storePageSlugSchema,draft
 
 export const homeProductSectionInputSchema=z.strictObject({title:z.string().trim().min(1).max(100),category_id:idSchema,region_id:idSchema.nullable(),in_stock_only:z.boolean(),active:z.boolean(),starts_at:z.string().refine(v=>Number.isFinite(Date.parse(v))).nullable(),ends_at:z.string().refine(v=>Number.isFinite(Date.parse(v))).nullable()});
 export const homeProductSectionSchema=homeProductSectionInputSchema.extend({id:idSchema,slot:z.number().int().min(1).max(8),revision:idSchema});
+
+const sessionTimestampSchema=z.string().refine(v=>Number.isFinite(Date.parse(v))).nullable();
+export const accountSessionSchema=z.strictObject({id:idSchema,current:z.boolean(),created_at:sessionTimestampSchema,updated_at:sessionTimestampSchema,platform:z.enum(['android','ios','windows','mac','linux','unknown'])});

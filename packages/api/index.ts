@@ -615,3 +615,13 @@ export async function manageHomeProductSections(client:SupabaseClient,actor:stri
  const {data,error}=await client.rpc('overback_manage_home_product_sections',{p_actor:idSchema.parse(actor),p_action:action,p_slot:slot,p_expected:revision?idSchema.parse(revision):null,p_data:action==='save'?homeProductSectionInputSchema.parse(input):null});
  if(error)throw error;return homeProductSectionSchema.array().max(8).parse(data);
 }
+
+import {accountSessionSchema} from '@overback/validation';
+export async function loadOwnAccountSessions(client:SupabaseClient,userId:string,page=0,signal?:AbortSignal){
+ if(!Number.isInteger(page)||page<0||page>1000)throw Error('invalid session page');
+ let request=client.rpc('overback_own_account_sessions',{p_actor:idSchema.parse(userId),p_page:page});if(signal)request=request.abortSignal(signal);
+ const {data,error}=await request;if(error)throw error;const rows=accountSessionSchema.array().max(21).parse(data);
+ if(new Set(rows.map(x=>x.id)).size!==rows.length||(page===0&&rows[0]?.current!==true)||(page>0&&rows.some(x=>x.current)))throw Error('invalid session inventory');
+ return {rows:rows.slice(0,20),more:rows.length>20};
+}
+export const accountSessionPlatform={android:'Android',ios:'iOS',windows:'Windows',mac:'macOS',linux:'Linux',unknown:'جهاز غير محدد'} as const;
