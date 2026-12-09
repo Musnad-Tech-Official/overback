@@ -1,7 +1,7 @@
 import {useCallback,useEffect,useState,useMemo,useRef,type ComponentRef,type ReactNode} from 'react';
 import {useQuery,useInfiniteQuery,useQueryClient,useQueries} from '@tanstack/react-query';
 import {catalogKeys,loadCatalogMeta,loadRates,loadOffers,loadProductDetail,productDetailKeys,loadVariantPresentation,loadNewArrivalOffers,loadHomeBestsellers,loadHomePriceReductions,loadNotificationInbox,loadCartOffers,loadProductReviewSummary,loadCatalogAttributeChoices,homeBannerKeys,loadHomeBanners,type HomeBanner} from '@overback/api';
-import {ActivityIndicator,Pressable,ScrollView,FlatList,Platform,View} from 'react-native';
+import {ActivityIndicator,Pressable,ScrollView,FlatList,View} from 'react-native';
 import {useRouter,useLocalSearchParams,useFocusEffect} from 'expo-router';
 import {shopId,browseParams,browseHref,priceBound,attributeBound,brandBound,accountParam,shopPaths,type AccountPage,type BrowseSort} from '../lib/shop-routes';
 import {createPublicClient} from '../lib/supabase';
