@@ -100,8 +100,8 @@ export async function loadCartOffers(client:SupabaseClient,regionId:string,curre
 }
 
 export const checkoutKeys={addresses:(userId:string|undefined,regionId:string)=>['checkout','addresses',userId,regionId] as const};
-export async function loadAddresses(client:SupabaseClient,userId:string,regionId:string,signal:AbortSignal){
- const [a,d]=await Promise.all([client.from('delivery_areas').select('id,name_ar,region_id').eq('region_id',regionId).eq('active',true).order('name_ar').abortSignal(signal),client.from('customer_addresses').select('id,area_id,recipient,phone,details').eq('user_id',userId).eq('active',true).order('created_at',{ascending:false}).limit(100).abortSignal(signal)]);
+export async function loadAddresses(client:SupabaseClient,userId:string,regionId:string,signal:AbortSignal,withKinds=false){
+ const [a,d]=await Promise.all([client.from('delivery_areas').select('id,name_ar,region_id').eq('region_id',regionId).eq('active',true).order('name_ar').abortSignal(signal),client.from('customer_addresses').select(withKinds?'id,area_id,recipient,phone,details,address_kind':'id,area_id,recipient,phone,details').eq('user_id',userId).eq('active',true).order('created_at',{ascending:false}).limit(100).abortSignal(signal)]);
  if(a.error||d.error)throw Error('address load');
  return {areas:deliveryAreaSchema.array().parse(a.data??[]),addresses:customerAddressSchema.array().parse(d.data??[])};
 }
@@ -114,7 +114,7 @@ export async function createCheckoutAddress(client:SupabaseClient,input:unknown)
 }
 export async function replaceCustomerAddress(client:SupabaseClient,id:string,input:unknown){
  const address=addressInputSchema.parse(input);
- const {data,error}=await client.rpc('overback_replace_customer_address',{p_address:idSchema.parse(id),p_area:address.area_id,p_recipient:address.recipient,p_phone:address.phone,p_details:address.details});
+ const {data,error}=await client.rpc(address.address_kind?'overback_replace_customer_address_v2':'overback_replace_customer_address',{p_address:idSchema.parse(id),p_area:address.area_id,p_recipient:address.recipient,p_phone:address.phone,p_details:address.details,...(address.address_kind?{p_kind:address.address_kind}:{})});
  if(error)throw error;return idSchema.parse(data);
 }
 export async function requestCheckoutQuote(client:SupabaseClient,addressId:string,regionId:string,currency:Currency,lines:CartLine[]){
