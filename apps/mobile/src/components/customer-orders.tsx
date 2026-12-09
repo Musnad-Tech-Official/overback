@@ -18,7 +18,7 @@ import {useShopping} from './shopping-provider';
 import {ConfirmDialog,BottomSheet} from './overlays';
 import type {CartLine} from '../lib/cart';
 import {formatCatalogPrice} from '../lib/catalog';
-import {Surface,SectionHeading} from './store-layout';
+import {useListNearEnd,Surface,SectionHeading} from './store-layout';
 import {EmptyState} from './storefront';
 import {OrderTimeline} from './order-timeline';
 import {codOrderStatusSchema} from '@overback/validation';
@@ -32,6 +32,7 @@ export function CustomerOrders({userId,orderId,onOpenOrder,onBack,onSupport,onCa
  const cancelLock=useRef(false);
  const groups={all:undefined,active:['pending_confirmation','confirmed','preparing','ready_for_dispatch','out_for_delivery','delivery_failed'],done:['delivered'],cancelled:['cancelled','returned_to_warehouse']} as const;
  const orderPages=useInfiniteQuery({initialPageParam:0,refetchInterval:orderId?15000:false,refetchIntervalInBackground:false,queryKey:[...orderKeys.own(userId),'pages',orderId??null,filter??null,group,reference],queryFn:async({signal,pageParam})=>{assertUser();const result=await loadOrders(getAuthClient(),{userId,page:orderId?0:pageParam,orderId,status:orderId?undefined:filter,customerStatuses:!orderId&&!filter&&groups[group]?codOrderStatusSchema.array().parse(groups[group]):undefined,customerReference:!orderId&&/^(?:[a-f0-9]{8}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i.test(reference)?reference:undefined,customerProduct:!orderId&&reference&&!/^(?:[a-f0-9]{8}|[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})$/i.test(reference)?reference:undefined},signal);assertUser();return result},getNextPageParam:(last,_pages,p)=>!orderId&&last.more&&p<10000?p+1:undefined,gcTime:0,staleTime:0});
+ useListNearEnd(()=>{if(orderPages.hasNextPage&&!orderPages.isFetching&&!orderPages.isFetchNextPageError)void orderPages.fetchNextPage({cancelRefetch:false})},!orderId);
  const orders={...orderPages,data:orderPages.data?{rows:[...new Map(orderPages.data.pages.flatMap(p=>p.rows).map(o=>[o.id,o])).values()],more:orderPages.hasNextPage}:undefined};
  const cancel=useMutation({mutationFn:async(id:string)=>{assertUser();const result=await changeOrder(getAuthClient(),id,'cancel');assertUser();return result},onSuccess:async()=>{setCancelId(null);await Promise.all([qc.invalidateQueries({queryKey:orderKeys.own(userId)}),qc.invalidateQueries({queryKey:['catalog']})]);},onSettled:()=>{cancelLock.current=false},gcTime:0});
  const [repeat,setRepeat]=useState<CartLine[]|null>(null),repeatLock=useRef(false),[repeatMessage,setRepeatMessage]=useState('');
