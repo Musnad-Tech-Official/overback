@@ -11,3 +11,10 @@ test('index waits for hydration, then directs only incomplete introductions to o
  assert.equal(shouldShowOnboarding(true,false),true);
  assert.equal(shouldShowOnboarding(true,true),false);
 });
+
+test('finished slides require a welcome decision before shopping',()=>{
+ const p=routePolicy(true,false,true,false,true);
+ assert.equal(p.onboarding,false);assert.equal(p.welcome,true);assert.equal(p.shop,false);
+ const q=routePolicy(true,true,true,false,true);
+ assert.equal(q.welcome,false);assert.equal(q.shop,true);
+});
