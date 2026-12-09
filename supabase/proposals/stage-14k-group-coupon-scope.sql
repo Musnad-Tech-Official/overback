@@ -15,6 +15,17 @@ revoke all on function overback_private.valid_promotion_group(jsonb) from public
 grant execute on function overback_private.valid_promotion_group(jsonb) to authenticated;
 alter table public.promotion_campaigns add column group_requirements jsonb not null default '[]'::jsonb check(overback_private.valid_promotion_group(group_requirements));
 grant insert(group_requirements),update(group_requirements) on public.promotion_campaigns to authenticated;
+-- Reject references to nonexistent variants even when the Data API is used directly.
+-- Existing archived/inactive variants remain valid historical references.
+create function overback_private.check_promotion_group_references()
+returns trigger language plpgsql security invoker set search_path='' as $fn$
+begin
+ if not overback_private.valid_promotion_group(new.group_requirements) then raise exception 'invalid_promotion_group' using errcode='22023';end if;
+ if exists(select 1 from jsonb_array_elements(new.group_requirements) g where not exists(select 1 from public.catalog_variants v where v.id=(g->>'variant_id')::uuid)) then raise exception 'promotion_group_variant_missing' using errcode='23503';end if;
+ return new;
+end $fn$;
+revoke all on function overback_private.check_promotion_group_references() from public,anon,authenticated;
+create trigger check_promotion_group_references before insert or update of group_requirements on public.promotion_campaigns for each row execute function overback_private.check_promotion_group_references();
 -- Preserve only approvals that matched before the additive schema upgrade.
 update overback_private.coupon_live_approvals a set campaign_snapshot=to_jsonb(c)
 from public.promotion_campaigns c where a.campaign_id=c.id and a.campaign_snapshot=to_jsonb(c)-'group_requirements';
