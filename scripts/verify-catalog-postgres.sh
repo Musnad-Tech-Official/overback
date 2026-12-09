@@ -80,10 +80,8 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/tests/stage-16c-support-tickets-rollback.sql \
  -f supabase/migrations/20261207223707_stage_17a_notification_inbox.sql \
  -f supabase/proposals/customer-notification-controls.sql \
- -f supabase/proposals/stage-17b-push-delivery.sql \
  -f supabase/migrations/20261207223710_stage_18a_order_operations_report.sql \
  -f supabase/tests/stage-17a-18a-operations-rollback.sql \
- -f supabase/tests/stage-17b-push-delivery-rollback.sql \
  -f supabase/tests/catalog-storage-local-bootstrap.sql \
  -f supabase/migrations/20261206004126_stage_15_public_media.sql \
  -f supabase/tests/stage-15-public-media-rollback.sql \
@@ -218,6 +216,7 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
 echo 'Clean accounting cutover contract passed; rolled back.'
 
 # Qualify the proposed commerce upgrade against the actual installed migration order.
+# Push delivery and its unchanged regression run there, after payment notifications and phone auth.
 bash scripts/verify-hosted-commerce-upgrade.sh
 
 bash scripts/verify-accounting-cutover-concurrency.sh

@@ -1,7 +1,7 @@
 -- Candidate; depends on catalog-search-relevance and home-discovery-signals proposals.
 -- Public ranking exposes only positions for qualifying sales, never quantities or customers.
 create function overback_private.browse_sales_rank(p_region uuid)
-returns table(product_id uuid,position bigint) language sql stable security definer set search_path='' as $fn$
+returns table(product_id uuid,sales_position bigint) language sql stable security definer set search_path='' as $fn$
  select v.product_id,row_number() over(order by sum(l.quantity) desc,v.product_id)
  from public.customer_orders o join overback_private.delivery_outcomes d on d.order_id=o.id and d.outcome='delivered'
  join public.customer_order_lines l on l.order_id=o.id join public.catalog_variants v on v.id=l.variant_id and v.active
@@ -41,12 +41,12 @@ returns jsonb language sql stable security invoker set search_path='' as $fn$
  reductions as materialized(select * from overback_private.browse_reductions(p_region) where p_signals and p_currency='YER'),
  summaries as materialized(select id,case when p_reviews then public.overback_product_review_summary(id) else '{}'::jsonb end as review from (select distinct product_id as id from eligible) q),
  variants as(
- select e.*,vc.variant_count,s.position,rd.previous_yer,rd.percent,(sm.review->>'average')::numeric as average_rating,(sm.review->>'count')::bigint as review_count,
+ select e.*,vc.variant_count,s.sales_position,rd.previous_yer,rd.percent,(sm.review->>'average')::numeric as average_rating,(sm.review->>'count')::bigint as review_count,
  row_number() over(partition by e.product_id order by e.in_stock desc,case when p_sort='discount' then rd.percent end desc nulls last,case when p_sort='high' then e.display_price::numeric end desc nulls last,e.display_price::numeric,e.variant_id) as representative
  from eligible e join variant_counts vc on vc.product_id=e.product_id left join sales s on s.product_id=e.product_id left join reductions rd on rd.variant_id=e.variant_id left join summaries sm on sm.id=e.product_id
  ), ranked as(
  select *,row_number() over(order by
- case when p_sort='popular' then position end asc nulls last,
+ case when p_sort='popular' then sales_position end asc nulls last,
  case when p_sort='rating' then average_rating end desc nulls last,
  case when p_sort='rating' then review_count end desc nulls last,
  case when p_sort='discount' then percent end desc nulls last,
@@ -72,7 +72,7 @@ returns jsonb language sql stable security invoker set search_path='' as $fn$
  'truncated',exists(select 1 from facet_ranked where n>50),
  'min_price',(select min(display_price::numeric)::text from base where relevance>0),
  'max_price',(select max(display_price::numeric)::text from base where relevance>0)),
- 'available_sorts',jsonb_build_object('popular',exists(select 1 from ranked where position is not null),'rating',exists(select 1 from ranked where review_count>0),'discount',exists(select 1 from ranked where percent>0)))
+ 'available_sorts',jsonb_build_object('popular',exists(select 1 from ranked where sales_position is not null),'rating',exists(select 1 from ranked where review_count>0),'discount',exists(select 1 from ranked where percent>0)))
 $fn$;
 revoke all on function public.overback_browse_catalog(uuid,text,text,uuid,boolean,numeric,numeric,text,text,text,text,text,text,integer,boolean,boolean) from public,anon,authenticated;
 grant execute on function public.overback_browse_catalog(uuid,text,text,uuid,boolean,numeric,numeric,text,text,text,text,text,text,integer,boolean,boolean) to anon,authenticated;

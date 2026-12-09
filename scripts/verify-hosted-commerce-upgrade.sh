@@ -114,6 +114,7 @@ args+=(
  -f supabase/tests/checkout-completion-rollback.sql
  -f supabase/tests/store-public-preferences-rollback.sql
  -c 'reset role; set constraints all immediate'
+ # Push depends on the preceding payment notification proposal and verified phone auth.
  -f supabase/proposals/stage-17b-push-delivery.sql
  -f supabase/tests/stage-17b-push-delivery-rollback.sql
  -c 'reset role; set constraints all immediate'
