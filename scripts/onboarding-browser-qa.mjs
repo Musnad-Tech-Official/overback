@@ -311,8 +311,9 @@ try{
    await visible(page,'لا تتوفر الخيارات المحفوظة هنا');
    await visible(page,'قد تختلف المنتجات والأسعار المتاحة حسب المنطقة والعملة. لم تُحذف خياراتك المحفوظة.');
    await button(page,'تغيير المنطقة');
-   await visible(page,'منطقة التسوق');
-   assert.deepEqual(state.shopping.favorites,before);
+   await visible(page,'اختر منطقة التسوق');
+    await page.getByTestId('region-selection-sheet').getByRole('radio',{name:'منطقة الاختبار',exact:true}).waitFor();
+    assert.deepEqual(state.shopping.favorites,before);
    assert.equal(state.shoppingWrites.length,0);
    await noOverflow(page);
  },true);
