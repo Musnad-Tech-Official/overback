@@ -24,4 +24,5 @@ type AuthState={ready:boolean;session:Session|null;receiveSession:(session:Sessi
 export const useAuthStore=create<AuthState>()(set=>({ready:false,session:null,receiveSession:session=>set({ready:true,session})}));
 
 // One-shot, memory-only return path. Never persist credentials or purchase intent.
-export const useAuthReturn=create<{to:'/'|'/cart'|'/my-shop'|'/delete-account';setTo:(to:'/'|'/cart'|'/my-shop'|'/delete-account')=>void;clear:()=>void}>()(set=>({to:'/my-shop',setTo:to=>set({to}),clear:()=>set({to:'/my-shop'})}));
+type AuthReturnPath='/'|'/cart'|'/my-shop'|'/delete-account';
+export const useAuthReturn=create<{to:AuthReturnPath;section?:string;status?:string;setTo:(to:AuthReturnPath,params?:{section?:string;status?:string})=>void;clear:()=>void}>()(set=>({to:'/my-shop',setTo:(to,params)=>set({to,section:params?.section,status:params?.status}),clear:()=>set({to:'/my-shop',section:undefined,status:undefined})}));
