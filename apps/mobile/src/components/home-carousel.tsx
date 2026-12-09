@@ -1,10 +1,9 @@
 import {useEffect,useRef,useState,type ComponentRef} from 'react';
-import {ScrollView,View,useWindowDimensions,type NativeScrollEvent,type NativeSyntheticEvent} from 'react-native';
+import {AppState,ScrollView,View,useWindowDimensions,type NativeScrollEvent,type NativeSyntheticEvent} from 'react-native';
 import type {HomeBanner} from '@overback/api';
 import {theme} from '@overback/theme';
 import {AppText} from '../theme/typography';
 import {useTheme} from '../theme/theme-provider';
-import {Icon} from './icons';
 import {AnimatedDot,MotionPressable} from './motion';
 import {ProductImage} from './commerce-primitives';
 import {useReducedMotion} from 'react-native-reanimated';
@@ -13,6 +12,8 @@ export function HomeCarousel({slides,onOpen,busy=false}:{slides:HomeBanner[];onO
  const {colors}=useTheme(),{width:windowWidth}=useWindowDimensions(),reduced=useReducedMotion();
  const [width,setWidth]=useState(Math.max(1,Math.min(1160,windowWidth-32))),[index,setIndex]=useState(0);
  const scroll=useRef<ComponentRef<typeof ScrollView>>(null),identity=slides.map(s=>s.id).join(':');
+ const [interacting,setInteracting]=useState(false),[appActive,setAppActive]=useState(AppState.currentState==='active');
+ useEffect(()=>{const sub=AppState.addEventListener('change',s=>setAppActive(s==='active'));return()=>sub.remove()},[]);
  // Button navigation owns the selected page until its scroll reaches the target.
  // Intermediate animation frames must not re-enable a boundary arrow.
  const requested=useRef<number|null>(null);
@@ -22,6 +23,7 @@ export function HomeCarousel({slides,onOpen,busy=false}:{slides:HomeBanner[];onO
   requested.current=next;setIndex(next);
   scroll.current?.scrollTo({x:next*width,animated:!reduced});
  };
+ useEffect(()=>{if(reduced||interacting||!appActive||busy||slides.length<2)return;const timer=setTimeout(()=>{const next=(index+1)%slides.length;requested.current=next;setIndex(next);scroll.current?.scrollTo({x:next*width,animated:true})},6500);return()=>clearTimeout(timer)},[index,width,identity,interacting,appActive,busy,reduced,slides.length]);
  const onScroll=(e:NativeSyntheticEvent<NativeScrollEvent>)=>{
   const x=e.nativeEvent.contentOffset.x,w=Math.max(width,1);
   if(requested.current!==null){
@@ -34,22 +36,19 @@ export function HomeCarousel({slides,onOpen,busy=false}:{slides:HomeBanner[];onO
  const wide=width>=700;
  return <View className="gap-1" testID="campaign-carousel" onLayout={e=>{const w=Math.floor(e.nativeEvent.layout.width);if(w>0)setWidth(w)}}>
  <View className="overflow-hidden rounded-2xl" style={{backgroundColor:theme.brand.ink}}>
- <ScrollView ref={scroll} horizontal pagingEnabled snapToInterval={width} decelerationRate="fast" showsHorizontalScrollIndicator={false} onScroll={onScroll} onScrollBeginDrag={()=>{requested.current=null}} onMomentumScrollEnd={onScroll} scrollEventThrottle={32} style={{direction:'ltr'}} contentContainerStyle={{direction:'ltr'}} accessibilityLabel="شرائح عروض المتجر">
- {slides.map((slide,i)=><View key={slide.id} accessibilityElementsHidden={i!==index} importantForAccessibility={i===index?'auto':'no-hide-descendants'} className="flex-row-reverse items-center gap-3 overflow-hidden" style={{width,minHeight:wide?220:160,padding:wide?28:14,backgroundColor:theme.brand.ink}}>
+ <ScrollView ref={scroll} horizontal pagingEnabled snapToInterval={width} decelerationRate="fast" showsHorizontalScrollIndicator={false} onScroll={onScroll} onScrollBeginDrag={()=>{requested.current=null;setInteracting(true)}} onScrollEndDrag={()=>setInteracting(false)} onMomentumScrollEnd={onScroll} scrollEventThrottle={32} style={{direction:'ltr'}} contentContainerStyle={{direction:'ltr'}} accessibilityLabel="شرائح عروض المتجر">
+ {slides.map((slide,i)=><View key={slide.id} accessibilityElementsHidden={i!==index} importantForAccessibility={i===index?'auto':'no-hide-descendants'} className="flex-row-reverse items-center gap-3 overflow-hidden" style={{width,minHeight:wide?220:148,padding:wide?24:12,backgroundColor:theme.brand.ink}}>
  <View className="flex-1 min-w-0 items-end gap-2">
- <AppText numberOfLines={2} style={{fontSize:wide?30:21,lineHeight:wide?38:27,fontWeight:'700',color:theme.brand.onPrimary,textAlign:'right'}}>{slide.title}</AppText>
- {!!slide.subtitle&&<AppText numberOfLines={3} style={{fontSize:13,lineHeight:19,color:'#E7E0F5',textAlign:'right'}}>{slide.subtitle}</AppText>}
- {slide.target_kind!=='none'&&<MotionPressable accessibilityRole="button" accessibilityLabel={slide.cta} disabled={busy} onPress={()=>onOpen(slide)} style={{minHeight:44,paddingHorizontal:14,borderRadius:12,backgroundColor:theme.brand.accent,justifyContent:'center',opacity:busy?.6:1}}><AppText style={{fontSize:13,fontWeight:'700',textAlign:'center',color:theme.brand.ink}}>{slide.cta}</AppText></MotionPressable>}
+ <AppText numberOfLines={2} style={{fontSize:wide?28:19,lineHeight:wide?36:25,fontWeight:'700',color:theme.brand.onPrimary,textAlign:'right'}}>{slide.title}</AppText>
+ {!!slide.subtitle&&<AppText numberOfLines={2} style={{fontSize:12,lineHeight:18,color:'#E7E0F5',textAlign:'right'}}>{slide.subtitle}</AppText>}
+ {slide.target_kind!=='none'&&<MotionPressable accessibilityRole="button" accessibilityLabel={slide.cta} disabled={busy} onPress={()=>onOpen(slide)} style={{minHeight:44,paddingHorizontal:12,borderRadius:10,backgroundColor:theme.brand.accent,justifyContent:'center',opacity:busy?.6:1}}><AppText style={{fontSize:13,fontWeight:'700',textAlign:'center',color:theme.brand.ink}}>{slide.cta}</AppText></MotionPressable>}
  </View>
- <View className="overflow-hidden rounded-xl" style={{width:Math.min(width*.36,wide?260:132),aspectRatio:1}}><ProductImage source={{uri:wide?(slide.desktop_image_url??slide.image_url):slide.image_url}} label={slide.title}/></View>
+ <View className="overflow-hidden rounded-xl" style={{width:Math.min(width*.42,wide?270:150),aspectRatio:1}}><ProductImage source={{uri:wide?(slide.desktop_image_url??slide.image_url):slide.image_url}} label={slide.title}/></View>
  </View>)}
  </ScrollView>
  </View>
- {slides.length>1&&<View className="flex-row-reverse items-center justify-center gap-2">
- <MotionPressable accessibilityRole="button" accessibilityLabel="الشريحة السابقة" disabled={index===0} onPress={()=>go(index-1)} style={{height:44,width:44,justifyContent:'center',alignItems:'center',opacity:index===0?.4:1}}><View style={{transform:[{rotate:'180deg'}]}}><Icon name="chevron" size={20} color={colors.text}/></View></MotionPressable>
- <View className="flex-row items-center justify-center gap-1" accessibilityLabel={'الشريحة '+(index+1)+' من '+slides.length}>{slides.map((slide,i)=><AnimatedDot key={slide.id} selected={i===index} active={colors.link} inactive={colors.border}/>)}</View>
- <AppText style={{color:colors.muted,fontSize:12}} accessibilityLiveRegion="polite">{index+1} / {slides.length}</AppText>
- <MotionPressable accessibilityRole="button" accessibilityLabel="الشريحة التالية" disabled={index===slides.length-1} onPress={()=>go(index+1)} style={{height:44,width:44,justifyContent:'center',alignItems:'center',opacity:index===slides.length-1?.4:1}}><Icon name="chevron" size={20} color={colors.text}/></MotionPressable>
+ {slides.length>1&&<View className="flex-row items-center justify-center" accessibilityLabel={'الشريحة '+(index+1)+' من '+slides.length}>
+ {slides.map((slide,i)=><MotionPressable key={slide.id} accessibilityRole="button" accessibilityLabel={'الشريحة '+(i+1)} accessibilityState={{selected:i===index}} onPress={()=>go(i)} className="min-w-11 min-h-11 items-center justify-center"><AnimatedDot selected={i===index} active={colors.link} inactive={colors.border}/></MotionPressable>)}
  </View>}
  </View>;
 }
