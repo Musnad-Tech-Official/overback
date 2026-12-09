@@ -34,3 +34,9 @@ export function inventoryExportParams(p:URLSearchParams){
  if(kind==='reconciliation'&&(mode==='all'||mode==='differences'))return {kind,mode,page,onlyDifferences:mode==='differences'} as const;
  return null;
 }
+
+export function reportPresets(now=Date.now()){
+ const today=adenReportDate(0,now),monthStart=today.slice(0,7)+'-01';
+ const previousEnd=new Date(Date.parse(monthStart+'T00:00:00Z')-86400000).toISOString().slice(0,10);
+ return [{key:'today',label:'اليوم',from:today,to:today},{key:'week',label:'آخر 7 أيام',from:adenReportDate(-6,now),to:today},{key:'30days',label:'آخر 30 يوماً',from:adenReportDate(-29,now),to:today},{key:'month',label:'هذا الشهر',from:monthStart,to:today},{key:'previous',label:'الشهر السابق',from:previousEnd.slice(0,7)+'-01',to:previousEnd}];
+}

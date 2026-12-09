@@ -23,3 +23,6 @@ test('inventory exports accept only explicit bounded pages and known modes',()=>
  assert.deepEqual(parse('kind=reconciliation&mode=all&page=10000'),{kind:'reconciliation',mode:'all',page:10000,onlyDifferences:false});
  for(const s of ['kind=alerts&mode=expiry&days=14&page=0','kind=alerts&mode=unknown&days=30&page=0','kind=reconciliation&mode=all&page=-1','kind=reconciliation&mode=all&page=10001','kind=reconciliation&mode=all','kind=reconciliation&mode=all&page=1.5','kind=other&mode=all&page=0'])assert.equal(parse(s),null);
 });
+
+import {reportPresets} from '../apps/dashboard/src/lib/report-export.ts';
+test('report presets obey Aden midnight, leap years and inclusive ranges',()=>{const p=reportPresets(Date.parse('2024-02-29T21:00:00Z'));assert.deepEqual(p.find(x=>x.key==='previous'),{key:'previous',label:'الشهر السابق',from:'2024-02-01',to:'2024-02-29'});assert.equal(p.find(x=>x.key==='today').from,'2024-03-01');assert.equal(p.find(x=>x.key==='week').from,'2024-02-24');assert.ok(p.every(x=>validReportRange(x.from,x.to,'2024-03-01')));const jan=reportPresets(Date.parse('2026-01-01T00:00:00Z'));assert.equal(jan.find(x=>x.key==='previous').from,'2025-12-01')});

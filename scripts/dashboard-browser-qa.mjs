@@ -332,6 +332,7 @@ try{
  await page.getByRole('link',{name:'إعداد مسودة',exact:true}).click();const draft=page.getByRole('dialog',{name:'إعداد تسوية افتتاحية'});await draft.waitFor();await draft.getByText('صندوق الاختبار (YER)',{exact:true}).waitFor();
  assert.equal(financeAccountRequests,beforeAccounts+1,'Draft account load on demand');assert.equal(await draft.getByRole('button',{name:'حفظ المسودة للمراجعة'}).count(),1);
  openingFixture=false;
+ await page.goto(base+'/payments/accounts?kind=cash',{waitUntil:'domcontentloaded'});const createAccountDialog=page.getByRole('dialog',{name:'إضافة صندوق نقدي'});await createAccountDialog.waitFor();assert.equal(await createAccountDialog.locator('input[name=identity_key]').count(),0);assert.match(await createAccountDialog.locator('input[name=id]').inputValue(),/^[a-f0-9-]{36}$/);await createAccountDialog.getByText('يُنشأ الرمز الداخلي للحساب تلقائياً عند الحفظ.',{exact:true}).waitFor();
  // Payment logo visibility and saved-path restoration on a real production Next build, isolated mock data only.
  await page.goto(base+'/payments',{waitUntil:'domcontentloaded'});
  const setupSteps=page.getByRole('list',{name:'خطوات إعداد التحويل'});await setupSteps.waitFor();
@@ -520,6 +521,7 @@ try{
  const period='&from=2026-12-01&to=2026-12-07';
  await page.goto(base+'/reports?from=2026-12-01&to=2026-12-07',{waitUntil:'domcontentloaded'});
  await page.getByRole('link',{name:'تصدير الطلبات CSV',exact:true}).waitFor();
+ const quickPeriods=page.getByRole('navigation',{name:'فترات التقرير السريعة'});assert.equal(await quickPeriods.getByRole('link').count(),5);assert.match(await quickPeriods.getByRole('link',{name:'اليوم',exact:true}).getAttribute('href'),/from=(\d{4}-\d{2}-\d{2})&to=\1$/);
  await page.getByRole('link',{name:'تصدير التقرير المالي CSV',exact:true}).waitFor();
  const orderExport=await page.request.get(base+'/reports/export?kind=orders'+period);
  assert.equal(orderExport.status(),200);assert.match(orderExport.headers()['cache-control'],/no-store/);assert.match(orderExport.headers()['content-disposition'],/overback-orders-2026-12-01-2026-12-07.csv/);

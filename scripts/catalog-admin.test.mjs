@@ -44,3 +44,6 @@ test('coupon creation proposes a secure code and Yemen-local seven-day window',(
 
 import {generateRecordCode,formatRecordCode} from '../apps/dashboard/src/lib/record-code.ts';
 test('generated record codes fit catalog validation and preserve distinct namespaces',()=>{for(const kind of ['sku','region']){const codes=Array.from({length:64},()=>generateRecordCode(kind));assert.equal(new Set(codes).size,codes.length);assert.ok(codes.every(code=>kind==='sku'?/^SKU-[A-F0-9]{12}$/.test(code):/^region-[a-f0-9]{12}$/.test(code)));}assert.equal(formatRecordCode('sku','abcdef123456'),'SKU-ABCDEF123456');assert.equal(formatRecordCode('region','ABCDEF123456'),'region-abcdef123456');assert.throws(()=>formatRecordCode('sku','invalid'));});
+
+import {financeIdentityFromId} from '../apps/dashboard/src/lib/record-code.ts';
+test('finance account code is deterministic for idempotent creation and has no user-supplied secret',()=>{const id='A107EB38-0000-4000-8000-000000000001',key=financeIdentityFromId(id);assert.equal(key,'account-a107eb38-0000-4000-8000-000000000001');assert.equal(financeIdentityFromId(id.toLowerCase()),key);assert.match(key,/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/);assert.equal(financeIdentityFromId('secret'),null)});
