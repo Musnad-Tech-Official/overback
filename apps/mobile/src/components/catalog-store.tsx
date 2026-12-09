@@ -121,7 +121,7 @@ export function CatalogStore({tab='home'}:{tab?:StoreTab}){
  const recentOffers=recentIds.flatMap(id=>{const item=recent.data?.find(o=>o.variant_id===id);return item?[item]:[]});
  const notifications=useQuery({queryKey:['notifications',session?.user.id,'badge'],enabled:tab==='home'&&!!session&&process.env.EXPO_PUBLIC_OVERBACK_NOTIFICATIONS_ENABLED==='true',queryFn:async({signal})=>{
   const id=session!.user.id,seen=new Set<string>();let count=0,more=false;
-  for(let page=0;page<5;page++){if(useAuthStore.getState().session?.user.id!==id)throw Error('session changed');const result=await loadNotificationInbox(getAuthClient(),page,signal);if(useAuthStore.getState().session?.user.id!==id)throw Error('session changed');for(const row of result.rows)if(!seen.has(row.event_key)){seen.add(row.event_key);if(!row.is_read)count++}more=result.more;if(!more)break}
+  for(let page=0;page<5;page++){if(useAuthStore.getState().session?.user.id!==id)throw Error('session changed');const result=await loadNotificationInbox(getAuthClient(),page,signal,process.env.EXPO_PUBLIC_OVERBACK_PAYMENT_NOTIFICATIONS_ENABLED==='true');if(useAuthStore.getState().session?.user.id!==id)throw Error('session changed');for(const row of result.rows)if(!seen.has(row.event_key)){seen.add(row.event_key);if(!row.is_read)count++}more=result.more;if(!more)break}
   return {count,more}
  },staleTime:30000,refetchInterval:60000,gcTime:0});
  const unread=notifications.isSuccess&&!notifications.isError&&notifications.data.count>0?notifications.data.count+(notifications.data.more?'+':''):undefined;
