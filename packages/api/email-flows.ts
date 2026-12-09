@@ -1,13 +1,14 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import {emailSchema,passwordSchema,otpSchema,accountPhoneSchema} from '@overback/validation';
+import {emailSchema,passwordSchema,otpSchema,accountPhoneSchema,displayNameSchema} from '@overback/validation';
 export const validEmail=(v:string)=>emailSchema.safeParse(v).success;
 export const validPassword=(v:string)=>passwordSchema.safeParse(v).success;
 export const validCode=(v:string)=>otpSchema.safeParse(v).success;
 
 // Only use a fresh, nonpersistent publishable client for these operations.
-export async function registerEmail(c:SupabaseClient,email:string,password:string) {
+export async function registerEmail(c:SupabaseClient,email:string,password:string,displayName?:string) {
   if(!validEmail(email)||!validPassword(password)) return 'invalid';
-  const {data,error}=await c.auth.signUp({email:email.trim(),password});
+  const name=displayName===undefined?null:displayNameSchema.safeParse(displayName);if(name&&!name.success)return 'invalid';
+  const {data,error}=await c.auth.signUp({email:email.trim(),password,...(name?.success?{options:{data:{full_name:name.data}}}:{})});
   if(data.session) {await c.auth.signOut({scope:'local'});return 'confirmation-required';}
   return error?'unavailable':'requested';
 }
@@ -159,9 +160,10 @@ export async function resetPhonePassword(c:SupabaseClient,phone:string,code:stri
 }
 
 // Phone signup follows the same nonpersistent, explicit confirmation boundary as email signup.
-export async function registerPhone(c:SupabaseClient,phone:string,password:string){
+export async function registerPhone(c:SupabaseClient,phone:string,password:string,displayName?:string){
  if(!validAccountPhone(phone)||!validPassword(password))return 'invalid';
- const {data,error}=await c.auth.signUp({phone:phone.trim(),password,options:{channel:'sms'}});
+ const name=displayName===undefined?null:displayNameSchema.safeParse(displayName);if(name&&!name.success)return 'invalid';
+ const {data,error}=await c.auth.signUp({phone:phone.trim(),password,options:{channel:'sms',...(name?.success?{data:{full_name:name.data}}:{})}});
  if(data.session){await c.auth.signOut({scope:'local'}).catch(()=>{});return 'confirmation-required';}
  return error?'unavailable':'requested';
 }
