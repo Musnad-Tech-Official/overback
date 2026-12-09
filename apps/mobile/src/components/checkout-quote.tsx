@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {checkoutTestEnabled} from '../lib/checkout-config';
 import {useCheckoutReadiness} from '../lib/use-checkout-readiness';
 import {useQuery,useMutation,useQueryClient} from '@tanstack/react-query';
@@ -16,14 +16,14 @@ import {useAuthStore} from '../state/app-state';
 import {formatCatalogPrice} from '../lib/catalog';
 import type {CartLine} from '../lib/cart';
 import type {Currency} from '../state/catalog-state';
-import {Surface,SectionHeading} from './store-layout';
+import {StoreLayout,Surface,SectionHeading} from './store-layout';
 import {Field,Button,Notice} from './ui';
 import {BottomSheet} from './overlays';
 const liveCouponEnabled=process.env.EXPO_PUBLIC_OVERBACK_LIVE_COUPONS_ENABLED==='true';
 const automaticEnabled=liveCouponEnabled&&process.env.EXPO_PUBLIC_OVERBACK_AUTOMATIC_COUPONS_ENABLED==='true';
 const couponPreviewEnabled=liveCouponEnabled||process.env.EXPO_PUBLIC_OVERBACK_COUPON_PREVIEW_ENABLED==='true';
 const minorAmount=(value:string,factor:number)=>factor===1?value:value.padStart(3,'0').slice(0,-2)+'.'+value.padStart(3,'0').slice(-2);
-export function CheckoutQuote({regionId,currency,lines}:{regionId:string;currency:Currency;lines:CartLine[]}){
+export function CheckoutQuote({regionId,currency,lines,header,leading}:{regionId:string;currency:Currency;lines:CartLine[];header:ReactNode;leading:ReactNode}){
  const user=useAuthStore(s=>s.session?.user.id),queryClient=useQueryClient(),{colors}=useTheme();
  const readiness=useCheckoutReadiness(user);
  const lock=useRef(false);
@@ -61,7 +61,8 @@ export function CheckoutQuote({regionId,currency,lines}:{regionId:string;currenc
  const autoKey=useRef('');
  useEffect(()=>{if(!validAddress||!validCode||adding||busy||addressesQuery.isFetching||addressesQuery.isError||hold.data||code||autoKey.current===key)return;autoKey.current=key;run(()=>quoteMutation.mutate())},[key,validAddress,validCode,adding,busy,addressesQuery.isFetching,addressesQuery.isError,hold.data,code]);
  if(hold.data)return null; // ActiveCheckout owns the payment step; never present a second checkout form.
- return <View className="gap-4">{readiness.enabled&&<CheckoutSteps phase={1}/>}<View className="rounded-2xl gap-3 p-4" style={{backgroundColor:colors.surface}}><View className="flex-row-reverse items-center gap-2"><Icon name="pin" size={22} color={colors.link}/><SectionHeading title={readiness.enabled?'عنوان التوصيل':'حساب السعر والتوصيل'}/></View>
+ const footer=(!code||liveCouponEnabled)&&availability.showReserve?<View className="px-4 py-2 gap-1" style={{borderTopWidth:1,borderColor:colors.border}}><AmountRow label="الإجمالي" value={formatCatalogPrice(preview&&liveCouponEnabled?minorAmount(preview.net_total_display_minor,preview.minor_factor):current!.total_display,currency)} total/><Button label="متابعة إلى الدفع" busy={busy} disabled={hold.isFetching||hold.fetchStatus==='paused'||hold.isError||hold.data!==null||adding} onPress={()=>run(()=>reservation.mutate())}/></View>:undefined;
+ return <StoreLayout header={header} footer={footer}>{leading}<View className="gap-3">{readiness.enabled&&<CheckoutSteps phase={1}/>}<View className="rounded-2xl gap-3 p-4" style={{backgroundColor:colors.surface}}><View className="flex-row-reverse items-center gap-2"><Icon name="pin" size={22} color={colors.link}/><SectionHeading title={readiness.enabled?'عنوان التوصيل':'حساب السعر والتوصيل'}/></View>
  {!!error&&<Notice tone="warning">{error}</Notice>}
  {addressSaved&&<Notice tone="success">تم حفظ العنوان واختياره للتوصيل.</Notice>}{defaultFailed&&<Notice tone="warning">تم حفظ العنوان، لكن تعذر تعيينه افتراضياً. يمكنك تحديث التفضيل من عناوينك.</Notice>}
  {addressesQuery.isPending?<><Skeleton style={{height:66}}/><Skeleton style={{height:66}}/></>:addressesQuery.isError?<Button label="تحديث مناطق التوصيل" variant="secondary" disabled={busy} onPress={()=>void addressesQuery.refetch()}/>:<>
@@ -80,8 +81,7 @@ export function CheckoutQuote({regionId,currency,lines}:{regionId:string;currenc
  </>}
  </>}
  </View>
- {(!code||liveCouponEnabled)&&availability.showReserve&&<Button label="متابعة إلى الدفع" busy={busy} disabled={hold.isFetching||hold.isError||hold.data!==null||adding} onPress={()=>run(()=>reservation.mutate())}/>}
  {checkoutTestEnabled&&hold.isError&&<Button label="إعادة التحقق من الحجز" variant="secondary" disabled={busy} onPress={()=>void hold.refetch()}/>}
  {(readiness.message??availability.message)&&<Notice>{readiness.message??availability.message}</Notice>}{checkoutTestEnabled&&readiness.state==='failed'&&<Button label="إعادة التحقق من توفر الشراء" variant="secondary" onPress={()=>void readiness.refetch()}/>}
- </View>;
+ </View></StoreLayout>;
 }
