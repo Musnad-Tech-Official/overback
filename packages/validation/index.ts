@@ -370,3 +370,5 @@ export const variantPresentationSchema=z.strictObject({id:idSchema,image_url:cat
 export const browseCatalogResultSchema=z.object({total:z.number().int().nonnegative(),rows:offerSchema.extend({variant_count:z.number().int().positive(),previous_yer:decimal.nullable(),review_average:decimal.nullable(),review_count:z.string().regex(/^\d+$/).nullable()}).array().max(24),facets:catalogAttributeChoicesSchema.extend({brand:z.string().min(1).max(100).array().max(50),min_price:decimal.nullable(),max_price:decimal.nullable()}),available_sorts:z.object({popular:z.boolean(),rating:z.boolean(),discount:z.boolean()})});
 
 export const storePublicPreferencesSchema=z.strictObject({revision:idSchema,page_order:z.array(storePageSlugSchema).length(5).refine(v=>new Set(v).size===5),contact_email:z.string().max(254).email().nullable(),contact_phone:z.string().regex(/^\+[1-9][0-9]{6,14}$/).nullable()});
+
+export const supportConversationSummarySchema=z.strictObject({ticket_id:idSchema,last_message:z.string().max(160).nullable(),last_sender:z.enum(['staff','customer']).nullable(),last_at:z.string().nullable(),unread_count:z.number().int().min(0).max(100)});
