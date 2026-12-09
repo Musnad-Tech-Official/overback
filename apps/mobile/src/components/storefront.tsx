@@ -1,5 +1,5 @@
 import {useEffect,useState,type ReactNode} from 'react';
-import {View,Pressable,Image,StyleSheet,type ImageSourcePropType} from 'react-native';
+import {View,Pressable,Image,StyleSheet,ActivityIndicator,type ImageSourcePropType} from 'react-native';
 import {theme} from '@overback/theme';
 import {AppText,AppTextInput} from '../theme/typography';
 import {useTheme} from '../theme/theme-provider';
@@ -16,8 +16,8 @@ export function SearchField({value,onChange,onSubmit,onFocus,autoFocus=false,pla
  const {colors}=useTheme();const [focused,setFocused]=useState(false);
  return <View style={[styles.search,{backgroundColor:colors.background,borderColor:focused?colors.link:colors.border}]}><Pressable accessibilityRole="button" accessibilityLabel="بحث" onPress={onSubmit} style={styles.iconButton}><Icon name="search" color={colors.muted}/></Pressable><AppTextInput autoFocus={autoFocus} accessibilityLabel="البحث" value={value} onChangeText={onChange} placeholder={placeholder} placeholderTextColor={colors.muted} onSubmitEditing={onSubmit} returnKeyType="search" onFocus={()=>{setFocused(true);onFocus?.()}} onBlur={()=>setFocused(false)} style={{flex:1,minWidth:0,minHeight:44,paddingVertical:10,color:colors.text,textAlign:'right',fontSize:16}}/>{!!value&&<Pressable accessibilityRole="button" accessibilityLabel="مسح البحث" onPress={()=>onChange('')} style={styles.iconButton}><Icon name="close" color={colors.muted} size={20}/></Pressable>}</View>;
 }
-export type ProductCardProps={name:string;priceLabel:string;previousPriceLabel?:string;image?:ImageSourcePropType;art?:ReactNode;offerLabel?:string;favorite:boolean;favoriteDisabled?:boolean;available:boolean;onOpen:()=>void;onFavorite:()=>void;onAdd?:()=>void;chooseOptions?:boolean;compact?:boolean;ratingLabel?:string};
-export function ProductCard({name,priceLabel,previousPriceLabel,image,art,offerLabel,favorite,favoriteDisabled=false,available,onOpen,onFavorite,onAdd,chooseOptions=false,compact=false,ratingLabel}:ProductCardProps){
+export type ProductCardProps={name:string;priceLabel:string;previousPriceLabel?:string;image?:ImageSourcePropType;art?:ReactNode;offerLabel?:string;favorite:boolean;favoriteDisabled?:boolean;available:boolean;onOpen:()=>void;onFavorite:()=>void;onAdd?:()=>void;chooseOptions?:boolean;compact?:boolean;ratingLabel?:string;addDisabled?:boolean;addBusy?:boolean};
+export function ProductCard({name,priceLabel,previousPriceLabel,image,art,offerLabel,favorite,favoriteDisabled=false,available,onOpen,onFavorite,onAdd,chooseOptions=false,compact=false,ratingLabel,addDisabled=false,addBusy=false}:ProductCardProps){
  const {colors}=useTheme(),[imageError,setImageError]=useState(false);
  const imageIdentity=typeof image==='object'&&image!==null&&!Array.isArray(image)&&'uri' in image?image.uri:image;
  useEffect(()=>setImageError(false),[imageIdentity]);
@@ -32,7 +32,7 @@ export function ProductCard({name,priceLabel,previousPriceLabel,image,art,offerL
   <AppText numberOfLines={2} style={{color:colors.link,fontSize:compact?15:16,fontWeight:'700',textAlign:'right'}}>{priceLabel}</AppText>
   {!!ratingLabel&&<View className="flex-row-reverse items-center gap-1"><AppText className="text-xs" style={{color:colors.link}}>★</AppText><AppText className="text-xs" style={{color:colors.muted}}>{ratingLabel}</AppText></View>}
   {!!previousPriceLabel&&<AppText style={{color:colors.muted,fontSize:12,textDecorationLine:'line-through',textAlign:'right'}}>{previousPriceLabel}</AppText>}
-  {onAdd&&<MotionPressable accessibilityRole="button" accessibilityLabel={chooseOptions?'عرض خيارات '+name:available?'إضافة '+name+' إلى السلة':'غير متوفر'} accessibilityState={{disabled:!available&&!chooseOptions}} disabled={!available&&!chooseOptions} onPress={onAdd} style={{minHeight:44,flexDirection:'row-reverse',alignItems:'center',justifyContent:'center',gap:5,borderTopWidth:compact?0:StyleSheet.hairlineWidth,borderColor:colors.border}}><Icon name={chooseOptions?'bag':'plus'} color={available||chooseOptions?colors.link:colors.muted} size={17}/><AppText style={{fontSize:12,fontWeight:'700',color:available||chooseOptions?colors.link:colors.muted,textAlign:'center'}}>{chooseOptions?(compact?'أضف للسلة':'عرض الخيارات'):available?'أضف للسلة':'غير متوفر'}</AppText></MotionPressable>}
+  {onAdd&&<MotionPressable accessibilityRole="button" accessibilityLabel={chooseOptions?'عرض خيارات '+name:available?'إضافة '+name+' إلى السلة':'غير متوفر'} accessibilityState={{disabled:addDisabled||!available&&!chooseOptions,busy:addBusy}} disabled={addDisabled||!available&&!chooseOptions} onPress={onAdd} style={{minHeight:44,flexDirection:'row-reverse',alignItems:'center',justifyContent:'center',gap:5,borderTopWidth:compact?0:StyleSheet.hairlineWidth,borderColor:colors.border,opacity:addDisabled&&!addBusy?.55:1}}>{addBusy?<ActivityIndicator size="small" color={colors.link}/>:<Icon name={chooseOptions?'bag':'plus'} color={available||chooseOptions?colors.link:colors.muted} size={17}/>}<AppText style={{fontSize:12,fontWeight:'700',color:available||chooseOptions?colors.link:colors.muted,textAlign:'center'}}>{addBusy?'جارٍ التحقق…':chooseOptions?(compact&&available?'أضف للسلة':'عرض الخيارات'):available?'أضف للسلة':'غير متوفر'}</AppText></MotionPressable>}
  </View>
  </View>;
 }
