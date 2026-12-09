@@ -91,3 +91,18 @@ test('default address query keys isolate both account and region',()=>{
  assert.notDeepEqual(addressPreferenceKeys.own(id,id),addressPreferenceKeys.own(other,id));
  assert.notDeepEqual(addressPreferenceKeys.own(id,id),addressPreferenceKeys.own(id,other));
 });
+
+import {rangeValues,priceAtRatio,nearestThumb,constrainedPrice} from '../apps/mobile/src/lib/price-range.ts';
+test('dual thumb price range preserves endpoints, currency precision and prevents crossing',()=>{
+ assert.deepEqual(rangeValues('','',100,1000),{min:100,max:1000});
+ assert.deepEqual(rangeValues('900','200',100,1000),{min:200,max:900});
+ assert.equal(priceAtRatio(0,0.15,11.29,2),0.15);
+ assert.equal(priceAtRatio(1,0.15,11.29,2),11.29);
+ assert.equal(priceAtRatio(.5,100,1000,0),550);
+ assert.equal(nearestThumb(600,200,800),'max');
+ assert.equal(nearestThumb(200,200,200,'max'),'max');
+ assert.equal(nearestThumb(100,200,200),'min');
+ assert.equal(nearestThumb(300,200,200),'max');
+ assert.equal(constrainedPrice('min',900,200,800,100,1000),800);
+ assert.equal(constrainedPrice('max',100,200,800,100,1000),200);
+});
