@@ -354,7 +354,7 @@ export const storePageBodySchema=z.string().trim().min(1).max(12000);
 export const publishedStorePageSchema=z.strictObject({slug:storePageSlugSchema,revision_id:idSchema,title:storePageTitleSchema,body:storePageBodySchema,published_at:z.string()});
 export const draftStorePageSchema=z.strictObject({slug:storePageSlugSchema,draft_revision:idSchema,title:storePageTitleSchema,body:storePageBodySchema,updated_at:z.string(),published_revision:idSchema.nullable(),published_at:z.string().nullable()});
 
-export const homeProductSectionInputSchema=z.strictObject({title:z.string().trim().min(1).max(100),category_id:idSchema,region_id:idSchema.nullable(),in_stock_only:z.boolean(),active:z.boolean(),starts_at:z.string().refine(v=>Number.isFinite(Date.parse(v))).nullable(),ends_at:z.string().refine(v=>Number.isFinite(Date.parse(v))).nullable()});
+export const homeProductSectionInputSchema=z.strictObject({title:z.string().trim().min(1).max(100),category_id:idSchema.nullable(),region_id:idSchema.nullable(),in_stock_only:z.boolean(),active:z.boolean(),starts_at:z.string().refine(v=>Number.isFinite(Date.parse(v))).nullable(),ends_at:z.string().refine(v=>Number.isFinite(Date.parse(v))).nullable(),source_kind:z.enum(['category','manual','new','bestsellers','discounts']).optional(),layout:z.enum(['grid','rail']).optional(),item_limit:z.number().int().min(1).max(6).optional(),subtitle:z.string().trim().max(140).nullable().optional(),product_ids:idSchema.array().max(12).optional()});
 export const homeProductSectionSchema=homeProductSectionInputSchema.extend({id:idSchema,slot:z.number().int().min(1).max(8),revision:idSchema});
 
 const sessionTimestampSchema=z.string().refine(v=>Number.isFinite(Date.parse(v))).nullable();
