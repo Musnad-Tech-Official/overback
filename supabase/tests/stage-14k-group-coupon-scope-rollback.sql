@@ -41,14 +41,14 @@ values('34050000-0000-4000-8000-000000000034','34050000-0000-4000-8000-000000000
 update public.staff_memberships set role='inventory' where user_id='34050000-0000-4000-8000-000000000090';
 select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
 set local role authenticated;
-do $begin
+do $$begin
  perform public.overback_post_inventory('receive',gen_random_uuid(),jsonb_build_object('supplier_id',current_setting('qa.cutover_supplier')::uuid,'supplier_reference','QA-GROUP-RECEIPT','lines',jsonb_build_array(jsonb_build_object('variant_id','34050000-0000-4000-8000-000000000034','lot_code','QA-GROUP','quantity','4','unit_cost_yer','120'))));
-end$;
+end$$;
 reset role;
 set constraints all immediate;
 set constraints all deferred;
 create temp table qa_group_inventory_baseline on commit drop as select variant_id,quantity,stock_value_yer from public.inventory_balances where variant_id in ('34050000-0000-4000-8000-000000000030','34050000-0000-4000-8000-000000000034');
-do $begin if (select count(*) from qa_group_inventory_baseline)<>2 then raise exception 'missing group stock';end if;end$;
+do $$begin if (select count(*) from qa_group_inventory_baseline)<>2 then raise exception 'missing group stock';end if;end$$;
 insert into public.promotion_campaigns(title,code,kind,amount,starts_at,ends_at,max_uses,max_per_customer,preview_enabled,preview_approved_by,preview_approved_at,automatic_apply,group_requirements)
 values('QA live group coupon','QAGROUPLIVE','percentage',10,now()-interval '1 day',now()+interval '1 hour',1,1,true,'11b40000-0000-4000-8000-000000000090',now(),true,'[{"variant_id":"34050000-0000-4000-8000-000000000030","quantity":1},{"variant_id":"34050000-0000-4000-8000-000000000034","quantity":1}]');
 select set_config('qa.group_live_campaign',(select id::text from public.promotion_campaigns where code='QAGROUPLIVE'),true);
