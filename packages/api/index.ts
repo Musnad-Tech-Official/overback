@@ -217,6 +217,9 @@ export async function placeTransferOrder(client:SupabaseClient,holdId:string,des
  const {data,error}=await client.rpc('overback_place_transfer_order',{p_hold:idSchema.parse(holdId),p_destination:idSchema.parse(destinationId)});if(error)throw error;return idSchema.parse(data);
 }
 const TRANSFER_FIELDS='order_id,destination_id,destination_snapshot,currency_code,expected_amount:expected_amount::text,status,proof_due_at,receipt_path,customer_reference,verified_reference,verified_amount:verified_amount::text,review_note';
+export async function findCustomerOrderByHold(client:SupabaseClient,userId:string,holdId:string,signal:AbortSignal){
+ const {data,error}=await client.from('customer_orders').select('id,customer_id').eq('customer_id',idSchema.parse(userId)).eq('hold_id',idSchema.parse(holdId)).abortSignal(signal).maybeSingle();if(error)throw error;if(!data)return null;if(data.customer_id!==userId)throw Error('order ownership mismatch');return idSchema.parse(data.id);
+}
 export async function loadPendingCustomerTransfers(client:SupabaseClient,userId:string,signal:AbortSignal){
  const {data,error}=await client.from('order_transfers').select('order_id,status,customer_orders!inner(customer_id,status)').eq('customer_orders.customer_id',idSchema.parse(userId)).eq('customer_orders.status','pending_confirmation').in('status',['awaiting_proof','submitted']).order('proof_due_at').limit(10).abortSignal(signal);
  if(error)throw error;return (data??[]).map(r=>({order_id:idSchema.parse(r.order_id),status:transferStatusSchema.parse(r.status)}));
