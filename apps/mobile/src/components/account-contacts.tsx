@@ -33,8 +33,8 @@ export function AccountContacts({client,userId}:{client:SupabaseClient;userId:st
  };
  const valid=kind==='email'?validEmail(target):validAccountPhone(target);
  return <View className="gap-3"><SectionHeading title="بيانات الاتصال"/>
- {!!user?.email&&<AppText style={{color:colors.text,textAlign:'right'}}>{user.email+' — '+(user.email_confirmed_at?'مؤكد':'غير مؤكد')}</AppText>}
- {!!user?.phone&&<AppText style={{color:colors.text,textAlign:'right'}}>{user.phone+' — '+(user.phone_confirmed_at?'مؤكد':'غير مؤكد')}</AppText>}
+ {!!user?.email&&<AppText className="text-right" style={{color:colors.text}}>{user.email+' — '+(user.email_confirmed_at?'مؤكد':'غير مؤكد')}</AppText>}
+ {!!user?.phone&&<AppText className="text-right" style={{color:colors.text}}>{user.phone+' — '+(user.phone_confirmed_at?'مؤكد':'غير مؤكد')}</AppText>}
  {emailEnabled?<Button label="تغيير البريد الإلكتروني" variant="outline" disabled={busy||!!kind} onPress={()=>start('email')}/>:<Notice>تغيير البريد الإلكتروني غير متاح حتى تأهيل خدمة التحقق.</Notice>}
  {phoneEnabled?<Button label={user?.phone?'تغيير رقم الهاتف':'إضافة رقم الهاتف'} variant="outline" disabled={busy||!!kind} onPress={()=>start('phone')}/>:<Notice>التحقق من رقم الهاتف غير مفعّل حالياً.</Notice>}
  {kind&&<><Field label={kind==='email'?'البريد الجديد':'الهاتف بصيغة دولية، مثال +967…'} value={target} onChangeText={setTarget} autoCapitalize="none" autoCorrect={false} keyboardType={kind==='email'?'email-address':'phone-pad'} maxLength={kind==='email'?254:16} editable={!busy&&!requested}/>

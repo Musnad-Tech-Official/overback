@@ -9,9 +9,11 @@ async function verifiedUserId(client:SupabaseClient,expectedUserId:string) {
   if(error||!user||user.id!==expectedUserId||user.is_anonymous||!(user.email_confirmed_at||user.phone_confirmed_at))throw new Error('Unverified identity');
   return user.id;
 }
-export async function readOwnProfile(client:SupabaseClient,expectedUserId:string) {
+export async function readOwnProfile(client:SupabaseClient,expectedUserId:string,signal?:AbortSignal) {
   const id=await verifiedUserId(client,expectedUserId);
-  const {data,error}=await client.from('customer_profiles').select('display_name').eq('user_id',id).maybeSingle();
+  signal?.throwIfAborted();
+  let query=client.from('customer_profiles').select('display_name').eq('user_id',id);if(signal)query=query.abortSignal(signal);
+  const {data,error}=await query.maybeSingle();
   if(error)throw new Error('Profile read failed');
   return typeof data?.display_name==='string'?data.display_name:null;
 }

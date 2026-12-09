@@ -489,8 +489,9 @@ export async function loadOrderTransferStates(client:SupabaseClient,ids:string[]
 }
 
 import {notificationKeySchema,notificationInboxRowSchema,reportDateSchema,orderOperationsReportSchema} from '@overback/validation';
-export async function loadNotificationInbox(client:SupabaseClient,page:number){
- const {data,error}=await client.rpc('overback_notification_inbox',{p_page:page});if(error)throw error;const rows=notificationInboxRowSchema.array().max(21).parse(data);return {rows:rows.slice(0,20),more:rows.length>20};
+export async function loadNotificationInbox(client:SupabaseClient,page:number,signal?:AbortSignal){
+ let query=client.rpc('overback_notification_inbox',{p_page:page});if(signal)query=query.abortSignal(signal);
+ const {data,error}=await query;if(error)throw error;const rows=notificationInboxRowSchema.array().max(21).parse(data);return {rows:rows.slice(0,20),more:rows.length>20};
 }
 export async function markNotificationRead(client:SupabaseClient,key:string){
  const {data,error}=await client.rpc('overback_read_notification',{p_key:notificationKeySchema.parse(key)});if(error||data!==true)throw Error('notification acknowledgement failed');return true;
