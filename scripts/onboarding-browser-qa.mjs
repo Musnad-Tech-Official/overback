@@ -325,7 +325,7 @@ try{
   await add.click();await visible(page,'اختر الخيار المناسب');
   assert.equal(state.shoppingWrites.length,1);
   await page.getByRole('radio',{name:/خيار إضافي/}).click();
-  await button(page,'إضافة إلى السلة');await page.waitForFunction(()=>document.body.textContent?.includes('أضيف المنتج إلى السلة'));
+  await button(page,'إضافة إلى السلة');await page.getByText('اختر الخيار المناسب',{exact:true}).waitFor({state:'hidden'});
   assert.ok(state.shopping.cart.some(l=>l.variantId===fid(299)&&l.quantity===1));
   assert.equal(state.shoppingWrites.length,2);await noOverflow(page);
   await grid.getByRole('button',{name:'منتج الاختبار 1',exact:true}).first().click();
