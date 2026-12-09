@@ -385,7 +385,7 @@ export async function receivePosPartialReturn(client:SupabaseClient,sale:string,
 import {reviewStatusSchema,reviewSubmissionSchema,publishedReviewSchema,moderationReviewSchema,reviewDecisionSchema} from '@overback/validation';
 function reviewPage(page:number){if(!Number.isInteger(page)||page<0||page>1000)throw Error('invalid review page');return page;}
 export async function submitProductReview(client:SupabaseClient,input:unknown){const p=reviewSubmissionSchema.parse(input);const {data,error}=await client.rpc('overback_submit_product_review',{p_order:p.order,p_product:p.product,p_rating:p.rating,p_body:p.body});if(error)throw error;return idSchema.parse(data);}
-export async function loadProductReviews(client:SupabaseClient,product:string,page:number){const {data,error}=await client.rpc('overback_product_review_page',{p_product:idSchema.parse(product),p_page:reviewPage(page)});if(error)throw error;const rows=publishedReviewSchema.array().max(21).parse(data);return {rows:rows.slice(0,20),more:rows.length>20};}
+export async function loadProductReviews(client:SupabaseClient,product:string,page:number,signal?:AbortSignal){let q=client.rpc('overback_product_review_page',{p_product:idSchema.parse(product),p_page:reviewPage(page)});if(signal)q=q.abortSignal(signal);const {data,error}=await q;if(error)throw error;const rows=publishedReviewSchema.array().max(21).parse(data);return {rows:rows.slice(0,20),more:rows.length>20};}
 export async function loadReviewModeration(client:SupabaseClient,status:unknown,page:number){const s=reviewStatusSchema.parse(status);const {data,error}=await client.rpc('overback_review_moderation_page',{p_status:s,p_page:reviewPage(page)});if(error)throw error;const rows=moderationReviewSchema.array().max(21).parse(data);if(rows.some(r=>r.status!==s))throw Error('review status mismatch');return {rows:rows.slice(0,20),more:rows.length>20};}
 export async function moderateProductReview(client:SupabaseClient,input:unknown){const p=reviewDecisionSchema.parse(input);const {data,error}=await client.rpc('overback_moderate_product_review',{p_review:p.id,p_decision:p.decision,p_note:p.note});if(error)throw error;if(data!==p.decision)throw Error('review decision mismatch');return data;}
 
@@ -672,3 +672,6 @@ export async function loadAccountErasurePreflight(client:SupabaseClient,actor:st
  const {data,error}=await client.rpc('overback_account_erasure_preflight',{p_actor:idSchema.parse(actor),p_request:idSchema.parse(requestId)});if(error)throw error;
  const r=accountErasurePreflightSchema.parse(data);if(r.request_id!==requestId)throw Error('privacy review identity mismatch');return r;
 }
+
+import {publicProductInformationSchema} from '@overback/validation';
+export async function loadPublicProductInformation(client:SupabaseClient,product:string,signal:AbortSignal){const {data,error}=await client.rpc('overback_product_public_information',{p_product:idSchema.parse(product)}).abortSignal(signal);if(error)throw error;return publicProductInformationSchema.nullable().parse(data);}
