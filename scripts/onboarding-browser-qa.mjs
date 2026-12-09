@@ -525,6 +525,24 @@ try{
   assert.equal(await page.getByText('النص المنشور للاختبار',{exact:true}).count(),0);await button(page,'كل صفحات المتجر');await visible(page,'معلومات المتجر غير متاحة حالياً');assert.equal(new URL(page.url()).searchParams.has('policy'),false);
   assert.equal(await page.getByText('النص المنشور للاختبار',{exact:true}).count(),0);await noOverflow(page);
  },true);
+ for(const width of [320,360,390])await run('compact-auth-'+width,{width,height:740},async page=>{
+  await page.goto(base+'/login?next=home');await visible(page,'مرحباً بعودتك');
+  const layout=page.getByTestId('auth-form-layout');await layout.waitFor();assert.equal(await page.getByTestId('auth-brand').count(),1);
+  const email=page.getByLabel('البريد الإلكتروني',{exact:true});await email.fill('invalid');await visible(page,'أدخل بريداً إلكترونياً صالحاً');
+  await email.fill('test@example.invalid');const pass=page.getByLabel('كلمة المرور',{exact:true});await pass.fill('ExamplePassword123');
+  await button(page,'إظهار كلمة المرور');assert.equal(await pass.getAttribute('type'),'text');await button(page,'إخفاء كلمة المرور');assert.equal(await pass.getAttribute('type'),'password');
+  await noOverflow(page);await page.screenshot({path:join(artifacts,'compact-login-'+width+'.png')});
+  await button(page,'إنشاء حساب');await visible(page,'إنشاء حساب');await page.getByLabel('الاسم الكامل',{exact:true}).fill('اسم الاختبار');
+  await page.getByLabel('البريد الإلكتروني',{exact:true}).fill('test@example.invalid');
+  await page.getByLabel('كلمة المرور',{exact:true}).fill('ExamplePassword123');
+  await page.getByLabel('تأكيد كلمة المرور',{exact:true}).fill('Mismatch123456');await visible(page,'كلمتا المرور غير متطابقتين.');
+  await page.getByLabel('تأكيد كلمة المرور',{exact:true}).fill('ExamplePassword123');
+  assert.equal(await page.getByRole('button',{name:'إنشاء حساب',exact:true}).isEnabled(),true);await noOverflow(page);
+  await page.screenshot({path:join(artifacts,'compact-signup-'+width+'.png'),fullPage:true});
+  await button(page,'لدي رمز تأكيد');await page.getByLabel('رمز التحقق',{exact:true}).waitFor();await noOverflow(page);
+  await button(page,'العودة إلى تسجيل الدخول');await button(page,'نسيت كلمة المرور؟');await visible(page,'استرداد كلمة المرور');
+  await button(page,'لدي رمز استرداد');await page.getByLabel('رمز التحقق',{exact:true}).waitFor();await noOverflow(page);
+ });
  await run('phone-auth-ui',{width:360,height:800},async page=>{
   await page.addInitScript(()=>localStorage.setItem('overback.onboarding.v1',JSON.stringify({state:{completed:true},version:0})));
   await page.goto(base+'/account-access');await button(page,'رقم الهاتف');

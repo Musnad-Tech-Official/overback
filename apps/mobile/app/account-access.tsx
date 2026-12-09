@@ -5,6 +5,7 @@ import { useState,useRef,useEffect } from 'react';
 import {AppText} from '../src/theme/typography';
 import {useTheme} from '../src/theme/theme-provider';
 import {Chip} from '../src/components/design-primitives';
+import {theme} from '@overback/theme';
 import {displayNameSchema} from '@overback/validation';
 import {OTPInput} from '../src/components/otp-input';
 import {Field,Button,Notice} from '../src/components/ui';
@@ -33,7 +34,7 @@ export default function AccountAccess(){
   if(!channelEnabled||locked.current)return;
   if(mode==='signup'&&!resend&&!displayNameSchema.safeParse(name).success){setMessage('أدخل اسماً صالحاً.');return;}
   if(!(channel==='phone'?validAccountPhone(email):validEmail(email))){setMessage(channel==='phone'?'أدخل رقم هاتف دولياً صالحاً.':'أدخل بريداً إلكترونياً صالحاً.');return;}
-  if(!resend&&(mode==='signup'||mode==='reset')&&(!validPassword(password)||password!==repeat)){setMessage('استخدم 12 حرفاً على الأقل و72 بايت كحد أقصى، وأعد كتابة كلمة المرور بشكل مطابق.');return;}
+  if(!resend&&(mode==='signup'||mode==='reset')&&(!validPassword(password)||password!==repeat)){setMessage('استخدم 12 حرفاً على الأقل ضمن الحد المسموح، وتأكد من تطابق كلمتي المرور.');return;}
   if(!resend&&(mode==='confirm'||mode==='reset')&&!validCode(code)){setMessage('أدخل رمز التحقق.');return;}
   if((resend||mode==='signup'||mode==='recover')&&Date.now()-lastSent.current<60000){setMessage('انتظر دقيقة بين طلبات إرسال الرمز.');return;}
   locked.current=true;setBusy(true);setMessage('');
@@ -62,19 +63,19 @@ export default function AccountAccess(){
   }catch{setMessage('تعذر إكمال الطلب. حاول مجدداً لاحقاً.');}
   finally{locked.current=false;setBusy(false);}
  }
- const descriptions:Record<Mode,string>={signup:'ابدأ تجربتك في أوفر باك باستخدام بريدك الإلكتروني.',confirm:'أدخل الرمز المرسل إلى بريدك لتأكيد الحساب.',recover:'أدخل بريد حسابك لإرسال رمز الاسترداد.',reset:'أدخل رمز الاسترداد وكلمة المرور الجديدة.'};
+ const descriptions:Record<Mode,string>={signup:'انضم إلى أوفر باك وابدأ التسوق.',confirm:'أدخل الرمز المرسل إلى بريدك لتأكيد الحساب.',recover:'أدخل بريد حسابك لإرسال رمز الاسترداد.',reset:resetStep==='code'?'أدخل رمز الاسترداد.':'اختر كلمة مرور جديدة.'};
  const action=(label:string,onPress:()=>void,disabled=false)=><AuthAction label={label} disabled={busy||disabled} onPress={onPress}/>;
  const validAddress=channel==='phone'?validAccountPhone(email):validEmail(email),needsPassword=mode==='signup'||mode==='reset'&&resetStep==='password',needsCode=mode==='confirm'||mode==='reset'&&resetStep==='code';
  const canSubmit=validAddress&&(mode!=='signup'||displayNameSchema.safeParse(name).success)&&(!needsPassword||validPassword(password)&&password===repeat)&&(!(mode==='confirm'||mode==='reset')||validCode(code))&&(!(mode==='signup'||mode==='recover')||remaining===0);
- return <AuthLayout title={channel==='phone'&&mode==='confirm'?'تأكيد رقم الهاتف':titles[mode]} description={channel==='phone'?(registration?'أنشئ حسابك وأكد رقم هاتفك برسالة نصية.':'استرداد حسابك برقم هاتف مؤكد مرتبط به.'):descriptions[mode]} footer={<AuthAction label="العودة إلى تسجيل الدخول" disabled={busy} onPress={()=>router.replace({pathname:'/login',params:params.next==='home'?{next:'home'}:params.next==='cart'?{next:'cart'}:params.next==='delete-account'?{next:'delete-account'}:accountReturnParams(params.section,params.status)})}/>}>
- {phoneOption&&!needsCode&&<View className="flex-row-reverse gap-2">{(['email','phone'] as const).map(value=><Chip key={value} label={value==='email'?'البريد الإلكتروني':'رقم الهاتف'} selected={channel===value} disabled={busy} onPress={()=>{if(value!==channel){setChannel(value);setEmail('');setPassword('');setRepeat('');setCode('');setMessage('')}}}/>)}</View>}
+ return <AuthLayout title={channel==='phone'&&mode==='confirm'?'تأكيد رقم الهاتف':titles[mode]} description={channel==='phone'?(registration?'أنشئ حسابك وأكد رقم هاتفك برسالة نصية.':'استرداد حسابك برقم هاتف مؤكد مرتبط به.'):descriptions[mode]} footer={<View className="flex-row-reverse flex-wrap items-center justify-center gap-1">{mode==='signup'&&<AppText className="text-sm" style={{color:colors.muted}}>لديك حساب بالفعل؟</AppText>}<AuthAction accent={mode==='signup'} label="العودة إلى تسجيل الدخول" disabled={busy} onPress={()=>router.replace({pathname:'/login',params:params.next==='home'?{next:'home'}:params.next==='cart'?{next:'cart'}:params.next==='delete-account'?{next:'delete-account'}:accountReturnParams(params.section,params.status)})}/></View>}>
+ {phoneOption&&!needsCode&&<View className="flex-row-reverse gap-2">{(['email','phone'] as const).map(value=><Chip key={value} label={value==='email'?'البريد الإلكتروني':'رقم الهاتف'} icon={value==='email'?'mail':'smartphone'} selected={channel===value} disabled={busy} onPress={()=>{if(value!==channel){setChannel(value);setEmail('');setPassword('');setRepeat('');setCode('');setMessage('')}}}/>)}</View>}
  {!channelEnabled?<Notice>خدمة التحقق المحددة غير متاحة حالياً.</Notice>:<>
- {mode==='signup'&&<Field label="الاسم الكامل" value={name} onChangeText={setName} placeholder="اسمك" error={name.length>0&&!displayNameSchema.safeParse(name).success?'أدخل اسماً صالحاً':undefined} maxLength={100} autoComplete="name" direction="rtl" editable={!busy}/>}
- <Field label={channel==='phone'?'رقم الهاتف الدولي (+967…)':'البريد الإلكتروني'} value={email} onChangeText={setEmail} error={email.length>0&&!validAddress?'تحقق من وسيلة الاتصال':undefined} placeholder={channel==='email'?'name@example.com':'+967…'} keyboardType={channel==='phone'?'phone-pad':'email-address'} autoCapitalize="none" autoCorrect={false} autoComplete={channel==='phone'?'tel':'email'} editable={!busy} maxLength={channel==='phone'?16:254}/>
+ {mode==='signup'&&<Field icon="account" valid={!!name&&displayNameSchema.safeParse(name).success} label="الاسم الكامل" value={name} onChangeText={setName} placeholder="أدخل اسمك الكامل" error={name.length>0&&!displayNameSchema.safeParse(name).success?'أدخل اسماً صالحاً':undefined} maxLength={100} autoComplete="name" direction="rtl" editable={!busy}/>}
+ <Field icon={channel==='phone'?'smartphone':'mail'} valid={!!email&&validAddress} label={channel==='phone'?'رقم الهاتف الدولي (+967…)':'البريد الإلكتروني'} value={email} onChangeText={setEmail} error={email.length>0&&!validAddress?'تحقق من وسيلة الاتصال':undefined} placeholder={channel==='email'?'name@example.com':'+967…'} keyboardType={channel==='phone'?'phone-pad':'email-address'} autoCapitalize="none" autoCorrect={false} autoComplete={channel==='phone'?'tel':'email'} editable={!busy} maxLength={channel==='phone'?16:254}/>
  {needsCode&&<OTPInput value={code} onChange={setCode} busy={busy}/>}
  {mode==='reset'&&resetStep==='password'&&<Notice>سيُتحقق من الرمز عند حفظ كلمة المرور الجديدة.</Notice>}
- {needsPassword&&<><Field label={mode==='reset'?'كلمة المرور الجديدة (مختلفة عن الحالية)':'كلمة المرور'} value={password} onChangeText={setPassword} hint="12 حرفاً على الأقل، وبحد أقصى 72 بايت." error={password.length>0&&!validPassword(password)?'كلمة المرور لا تحقق الشروط.':undefined} secureTextEntry autoComplete="new-password" editable={!busy} maxLength={72}/><Field label="تأكيد كلمة المرور" value={repeat} onChangeText={setRepeat} error={repeat.length>0&&repeat!==password?'كلمتا المرور غير متطابقتين.':undefined} secureTextEntry autoComplete="new-password" editable={!busy} maxLength={72}/></>}
- <Button label={busy?'جارٍ الاتصال…':mode==='recover'?'إرسال رمز الاسترداد':mode==='reset'&&resetStep==='code'?'متابعة':channel==='phone'&&mode==='confirm'?'تأكيد رقم الهاتف':titles[mode]} busy={busy} disabled={!canSubmit} onPress={()=>{if(mode==='reset'&&resetStep==='code'){setResetStep('password');setMessage('');return}void submit()}}/>
+ {needsPassword&&<><Field icon="lock" placeholder="أدخل كلمة المرور" label={mode==='reset'?'كلمة المرور الجديدة (مختلفة عن الحالية)':'كلمة المرور'} value={password} onChangeText={setPassword} hint="12 حرفاً على الأقل." error={password.length>0&&!validPassword(password)?password.length<12?'استخدم 12 حرفاً على الأقل.':'كلمة المرور أطول من الحد المسموح.':undefined} secureTextEntry autoComplete="new-password" editable={!busy} maxLength={72}/>{!!password&&<PasswordGuidance value={password}/>}<Field icon="lock" placeholder="أعد إدخال كلمة المرور" label="تأكيد كلمة المرور" value={repeat} onChangeText={setRepeat} error={repeat.length>0&&repeat!==password?'كلمتا المرور غير متطابقتين.':undefined} secureTextEntry autoComplete="new-password" editable={!busy} maxLength={72}/></>}
+ <Button icon={mode==='signup'?'user-plus':mode==='recover'?'send':mode==='confirm'?'check':resetStep==='code'?'arrow-right':'lock'} label={busy?'جارٍ الاتصال…':mode==='recover'?'إرسال رمز الاسترداد':mode==='reset'&&resetStep==='code'?'متابعة':channel==='phone'&&mode==='confirm'?'تأكيد رقم الهاتف':titles[mode]} busy={busy} disabled={!canSubmit} onPress={()=>{if(mode==='reset'&&resetStep==='code'){setResetStep('password');setMessage('');return}void submit()}}/>
  <View className="gap-1">
  {needsCode&&action(remaining>0?'إعادة إرسال الرمز ('+remaining+' ث)':'إعادة إرسال الرمز',()=>void submit(true),remaining>0||!validAddress)}
  {mode==='signup'&&action('لدي رمز تأكيد',()=>switchMode('confirm'))}
@@ -86,4 +87,12 @@ export default function AccountAccess(){
  </View></>}
  {!!message&&<Notice>{message}</Notice>}
  </AuthLayout>;
+}
+
+function PasswordGuidance({value}:{value:string}){
+ const {colors}=useTheme(),accepted=validPassword(value),length=Array.from(value).length;
+ const variety=Number(/[a-z]/i.test(value))+Number(/[0-9]/.test(value))+Number(/[^a-z0-9]/i.test(value));
+ const level=!accepted?1:length>=16&&variety>=2?3:2;
+ const tone=level===1?colors.warning:level===2?colors.link:colors.success;
+ return <View className="gap-1"><View className="flex-row-reverse gap-1">{[1,2,3].map(n=><View key={n} className="flex-1 h-1" style={{backgroundColor:n<=level?tone:colors.border,borderRadius:theme.radius.small}}/>)}</View><AppText className="text-right text-xs" style={{color:tone}}>{!accepted?'لم تستوفِ الشروط بعد':level===3?'طول وتنوع أفضل':'تستوفي شروط كلمة المرور'}</AppText></View>;
 }

@@ -19,15 +19,17 @@ export function Heading({children}:{children:ReactNode}){
  const {colors}=useTheme();
  return <AppText accessibilityRole="header" className="text-[22px] text-right" style={{color:colors.text,fontWeight:"700",writingDirection:"rtl"}}>{children}</AppText>;
 }
-export function Field({label,style,secureTextEntry=false,error,hint,direction,...props}:TextInputProps&{label:string;error?:string;hint?:string;direction?:'rtl'|'ltr'}){
+export function Field({label,style,secureTextEntry=false,error,hint,direction,icon,valid=false,...props}:TextInputProps&{label:string;error?:string;hint?:string;direction?:'rtl'|'ltr';icon?:IconName;valid?:boolean}){
  const {colors}=useTheme();
  const [visible,setVisible]=useState(false),[focused,setFocused]=useState(false);
  const ltr=direction==='ltr'||direction!=='rtl'&&(secureTextEntry||['email-address','phone-pad','number-pad','decimal-pad','numeric'].includes(props.keyboardType??''));
+ const fieldColor=error?colors.danger:focused?colors.link:valid?colors.success:colors.border;
  useEffect(()=>{if(!props.value||props.editable===false)setVisible(false);},[props.value,props.editable]);
- return <View className="gap-1.5"><AppText className="text-right text-sm" style={{color:colors.text}}>{label}</AppText>
- <View className="flex-row items-center rounded-xl border" style={{borderColor:error?colors.danger:focused?colors.link:colors.border,backgroundColor:colors.surface,opacity:props.editable===false?.65:1}}>
- <AppTextInput {...props} secureTextEntry={secureTextEntry&&!visible} accessibilityLabel={props.accessibilityLabel??label} placeholderTextColor={colors.muted} onFocus={e=>{setFocused(true);props.onFocus?.(e);}} onBlur={e=>{setFocused(false);props.onBlur?.(e);}} className={"flex-1 min-w-0 rounded-xl p-3 text-base "+(props.multiline?"min-h-24":"min-h-12")} style={[{color:colors.text,textAlign:ltr?'left':'right',writingDirection:ltr?'ltr':'rtl'},props.multiline?{textAlignVertical:'top'}:undefined,style]}/>
- {secureTextEntry&&<IconButton icon={visible?'eye-off':'eye'} label={visible?'إخفاء كلمة المرور':'إظهار كلمة المرور'} disabled={props.editable===false} onPress={()=>setVisible(v=>!v)}/>}
+ return <View className="gap-1"><AppText className="text-right text-sm" style={{color:colors.text}}>{label}</AppText>
+ <View className="flex-row-reverse items-center border" style={{borderRadius:theme.radius.medium,borderColor:fieldColor,backgroundColor:colors.surface,opacity:props.editable===false?.65:1}}>
+ {icon&&<View className="pr-3 shrink-0"><Icon name={icon} color={error?colors.danger:focused?colors.link:colors.muted} size={19}/></View>}
+ <AppTextInput {...props} secureTextEntry={secureTextEntry&&!visible} accessibilityLabel={props.accessibilityLabel??label} placeholderTextColor={colors.muted} onFocus={e=>{setFocused(true);props.onFocus?.(e);}} onBlur={e=>{setFocused(false);props.onBlur?.(e);}} className={"flex-1 min-w-0 px-3 py-2 text-base "+(props.multiline?"min-h-24":"min-h-11")} style={[{color:colors.text,textAlign:ltr?'left':'right',writingDirection:ltr?'ltr':'rtl'},props.multiline?{textAlignVertical:'top'}:undefined,style]}/>
+ {secureTextEntry?<IconButton icon={visible?'eye-off':'eye'} label={visible?'إخفاء كلمة المرور':'إظهار كلمة المرور'} disabled={props.editable===false} onPress={()=>setVisible(v=>!v)}/>:valid&&!error?<View className="pl-3 shrink-0"><Icon name="check" color={colors.success} size={18}/></View>:null}
  </View>{!!(error||hint)&&<AppText accessibilityLiveRegion="polite" className="text-right text-xs leading-[18px]" style={{color:error?colors.danger:colors.muted}}>{error||hint}</AppText>}</View>;
 }
 type ButtonProps=Omit<PressableProps,'children'|'style'>&{label:string;variant?:'primary'|'accent'|'secondary'|'outline'|'ghost'|'danger';size?:'default'|'compact';busy?:boolean;icon?:IconName};

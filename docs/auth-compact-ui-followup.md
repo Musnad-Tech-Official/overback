@@ -1,0 +1,3 @@
+# Compact authentication UI — candidate
+
+Approved from four user screenshots. One brand mark, direct mobile surface, official return icon, compact layout, responsive desktop art, centered title and concise description. Shared Field radius, icon slot, focus/error/valid states, password toggle opposite leading icon; no authentication policy or provider changes. Login, registration, confirmation, recovery and reset reuse AuthLayout. Existing navigation, 12-character/72-byte validation, code step, cooldown and flags preserved. Password guidance is a visual heuristic only. Added isolated browser checks at 320/360/390 widths; no live authentication submitted. Native keyboard and real provider verification remain separate.
