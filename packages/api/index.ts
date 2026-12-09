@@ -1,4 +1,4 @@
-import {homePriceReductionSchema} from '@overback/validation';
+import {browseCatalogResultSchema,homePriceReductionSchema} from '@overback/validation';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import type {Currency,CartLine} from '@overback/types';
 import {manualOrderQuoteInputSchema,manualOrderInputSchema,posSearchInputSchema,posSearchRowSchema,posQuoteInputSchema,posQuoteSchema,posSaleInputSchema,posCashOptionsSchema,posReceiptSchema,posReceiptRowSchema,posPageSchema} from '@overback/validation';
@@ -19,8 +19,13 @@ export async function loadRates(client:SupabaseClient,regionId:string,signal:Abo
  const {data,error}=await client.from('current_exchange_rates').select('currency_code').eq('region_id',regionId).abortSignal(signal);
  if(error)throw error;return (data??[]).map(r=>currencySchema.parse(r.currency_code));
 }
-type Options={regionId:string;currency:Currency;category:string|null;search:string;sort:'new'|'low'|'high';inStock?:boolean;min?:string;max?:string;color?:string;size?:string;capacity?:string;material?:string;favorites:string[]|null;enhancedSearch?:boolean};
+type Options={regionId:string;currency:Currency;category:string|null;search:string;sort:'new'|'low'|'high'|'latest'|'popular'|'rating'|'discount';brand?:string;browseV3?:boolean;signals?:boolean;reviews?:boolean;inStock?:boolean;min?:string;max?:string;color?:string;size?:string;capacity?:string;material?:string;favorites:string[]|null;enhancedSearch?:boolean};
 export async function loadOffers(client:SupabaseClient,o:Options,offset:number,signal:AbortSignal){
+ if(o.browseV3&&o.favorites===null){
+  if(!Number.isSafeInteger(offset)||offset<0||offset>2147483647)throw Error('invalid browse page');
+  const {data,error}=await client.rpc('overback_browse_catalog',{p_region:idSchema.parse(o.regionId),p_currency:currencySchema.parse(o.currency),p_search:o.search,p_category:o.category?idSchema.parse(o.category):null,p_in_stock:o.inStock??false,p_min:o.min??null,p_max:o.max??null,p_brand:o.brand??null,p_color:o.color??null,p_size:o.size??null,p_capacity:o.capacity??null,p_material:o.material??null,p_sort:o.sort,p_offset:offset,p_signals:o.signals??false,p_reviews:o.reviews??false}).abortSignal(signal);
+  if(error)throw error;const result=browseCatalogResultSchema.parse(data);return {...result,next:offset+result.rows.length<result.total&&result.rows.length>0?offset+result.rows.length:undefined};
+ }
  const attrs=[['color_ar',o.color],['size_ar',o.size],['capacity_ar',o.capacity],['material_ar',o.material]] as const;
  const filtered=attrs.some(([,v])=>v!==undefined);
  let q=client.from(filtered?'catalog_offers_with_attributes':'catalog_offers').select(OFFER_FIELDS).eq('region_id',o.regionId).eq('currency_code',o.currency);
@@ -38,7 +43,7 @@ export async function loadOffers(client:SupabaseClient,o:Options,offset:number,s
   if(error)throw error;const rows=offerSchema.array().max(PAGE_SIZE+1).parse(data);
   return {rows:rows.slice(0,PAGE_SIZE),next:rows.length>PAGE_SIZE?offset+PAGE_SIZE:undefined};
  }
- if(o.sort!=='new')q=q.order('price_sort',{ascending:o.sort==='low'});
+ if(o.sort==='low'||o.sort==='high')q=q.order('price_sort',{ascending:o.sort==='low'});
  const {data,error}=await q.order('variant_id').range(offset,offset+PAGE_SIZE).abortSignal(signal);
  if(error)throw error;const rows=offerSchema.array().parse(data??[]);
  return {rows:rows.slice(0,PAGE_SIZE),next:rows.length>PAGE_SIZE?offset+PAGE_SIZE:undefined};
