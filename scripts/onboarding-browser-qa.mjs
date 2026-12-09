@@ -331,7 +331,9 @@ try{
   await grid.getByRole('button',{name:'منتج الاختبار 1',exact:true}).first().click();
   await page.waitForURL(/\/product\?/);await visible(page,'تفاصيل المنتج');
   await button(page,'إغلاق تفاصيل المنتج');await page.waitForURL('**/');
-  await visible(page,'شاهدتها مؤخراً');await noOverflow(page);assert.deepEqual(state.violations,[]);
+  await visible(page,'شاهدتها مؤخراً');await noOverflow(page);
+  await page.waitForFunction(()=>JSON.parse(localStorage.getItem('overback.recently-viewed.v1')??'null')?.state?.items?.length===1);
+  await page.reload();await visible(page,'شاهدتها مؤخراً');await noOverflow(page);assert.deepEqual(state.violations,[]);
  },true);
  await run('campaign-navigation',{width:360,height:800},async page=>{
   await page.goto(base+'/');const carousel=page.getByTestId('campaign-carousel');await carousel.waitFor();
