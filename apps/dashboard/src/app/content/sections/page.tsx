@@ -20,7 +20,7 @@ export default async function HomeSectionsPage({searchParams}:{searchParams:Prom
  const extended=process.env.OVERBACK_HOME_SECTIONS_V2_ENABLED==='true';
  const p=await searchParams,slot=/^[1-8]$/.test(p.slot??'')?Number(p.slot):1;
  const [rows,categories,regions]=await Promise.all([manageHomeProductSections(client,access.userId,'list').catch(()=>null),client.from('catalog_categories').select('id,name_ar,active').order('name_ar').limit(1000),client.from('pricing_regions').select('id,name_ar,active').order('name_ar').limit(1000)]),row=rows?.find(r=>r.slot===slot);
- const productChoices=extended?await client.from('catalog_products').select('id,name_ar,active').order('name_ar').order('id').limit(1000):null;
+ const productChoices=extended&&row?.product_ids?.length?await client.from('catalog_products').select('id,name_ar,active').in('id',row.product_ids):null;
  const versions=<><input type="hidden" name="slot" value={slot}/><input type="hidden" name="revision" value={row?.revision??''}/></>;
  return <AdminShell title="أقسام منتجات الرئيسية" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog inventory orders active="content">
  <Button asChild variant="outline"><Link href="/content">العودة إلى المحتوى</Link></Button>
