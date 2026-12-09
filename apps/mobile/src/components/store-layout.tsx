@@ -1,4 +1,4 @@
-import {Children,isValidElement,useState,type ReactNode,type Ref,type ComponentRef} from 'react';
+import {Children,isValidElement,useState,useRef,useEffect,type ReactNode,type Ref,type ComponentRef} from 'react';
 import {View,ScrollView,Pressable,useWindowDimensions,StyleSheet,RefreshControl} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {theme,productGridLayout} from '@overback/theme';
@@ -9,9 +9,12 @@ import {Icon,type IconName} from './icons';
 import {IconButton} from './ui';
 export function StoreLayout({children,footer,header,scrollRef,onScrollPosition,onRefresh,refreshing=false,onNearEnd,tabbed=false}:{children:ReactNode;footer?:ReactNode;header?:ReactNode;scrollRef?:Ref<ComponentRef<typeof ScrollView>>;onScrollPosition?:(y:number)=>void;onRefresh?:()=>void;refreshing?:boolean;onNearEnd?:()=>void;tabbed?:boolean}){
  const {colors}=useTheme();
+ const scrollMetrics=useRef({height:0,viewport:0,y:0});
+ const checkNearEnd=()=>{const {height,viewport,y}=scrollMetrics.current;if(viewport>0&&height>0&&height-viewport-y<240)onNearEnd?.()};
+ useEffect(()=>{checkNearEnd()},[onNearEnd]);
  return <SafeAreaView edges={tabbed?['top','left','right']:['top','bottom','left','right']} style={{flex:1,backgroundColor:colors.background}}>
  {header&&<View style={{width:'100%',maxWidth:1160,alignSelf:'center'}}>{header}</View>}
- <ScrollView ref={scrollRef} refreshControl={onRefresh?<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.link} colors={[colors.link]}/>:undefined} onScroll={onScrollPosition||onNearEnd?e=>{const {contentOffset,layoutMeasurement,contentSize}=e.nativeEvent;onScrollPosition?.(contentOffset.y);if(contentSize.height>layoutMeasurement.height&&contentSize.height-layoutMeasurement.height-contentOffset.y<240)onNearEnd?.()}:undefined} scrollEventThrottle={32} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}><View style={styles.content}>{children}</View></ScrollView>
+ <ScrollView ref={scrollRef} refreshControl={onRefresh?<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.link} colors={[colors.link]}/>:undefined} onLayout={onNearEnd?e=>{scrollMetrics.current.viewport=e.nativeEvent.layout.height;checkNearEnd()}:undefined} onContentSizeChange={onNearEnd?(_,height)=>{scrollMetrics.current.height=height;checkNearEnd()}:undefined} onScroll={onScrollPosition||onNearEnd?e=>{const {contentOffset,layoutMeasurement,contentSize}=e.nativeEvent;scrollMetrics.current={height:contentSize.height,viewport:layoutMeasurement.height,y:contentOffset.y};onScrollPosition?.(contentOffset.y);checkNearEnd()}:undefined} scrollEventThrottle={32} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}><View style={styles.content}>{children}</View></ScrollView>
  {footer&&<View style={{backgroundColor:colors.surface}}><View style={{width:'100%',maxWidth:1160,alignSelf:'center'}}>{footer}</View></View>}
  </SafeAreaView>;
 }
