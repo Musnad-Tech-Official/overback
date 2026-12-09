@@ -6,10 +6,12 @@ import {AppText} from '../theme/typography';
 import {useTheme} from '../theme/theme-provider';
 type Attribute=ReturnType<typeof variantAttributeRowSchema.parse>;
 const fields=variantAttributeFields;
-export function ProductVariants({variants,attributes,selectedId,disabled,onSelect}:{variants:Offer[];attributes:Attribute[];selectedId:string;disabled:boolean;onSelect:(id:string)=>void}){
+export function ProductVariants({variants,attributes,presentation=[],selectedId,disabled,onSelect}:{variants:Offer[];attributes:Attribute[];presentation?:{id:string;color_hex:string|null;max_quantity:number}[];selectedId:string;disabled:boolean;onSelect:(id:string)=>void}){
  const [showAll,setShowAll]=useState(false);
  const {colors}=useTheme(),selected=attributes.find(a=>a.id===selectedId),rows=variants.map(offer=>({offer,attr:attributes.find(a=>a.id===offer.variant_id)}));
  if(variants.length<2)return null;
+ const available=(o:Offer)=>o.in_stock&&(presentation.length===0||presentation.some(v=>v.id===o.variant_id&&v.max_quantity>0));
+ const colorFor=(value:string)=>{const colorsFor=[...new Set(rows.filter(r=>r.attr?.color_ar===value).map(r=>presentation.find(v=>v.id===r.offer.variant_id)?.color_hex??null))];return colorsFor.length===1&&colorsFor[0]?colorsFor[0]:/^#[0-9a-f]{6}$/i.test(value)?value:undefined};
  const activeFields=fields.filter(key=>rows.some(r=>!!r.attr?.[key]));
  const complete=!!selected&&activeFields.length>0&&rows.every(r=>r.attr&&activeFields.every(key=>!!r.attr?.[key]));
  const unique=new Set(rows.map(r=>JSON.stringify(activeFields.map(key=>r.attr?.[key])))).size===rows.length;
@@ -22,12 +24,12 @@ export function ProductVariants({variants,attributes,selectedId,disabled,onSelec
  const values=[...new Set(rows.map(r=>r.attr?.[field]).filter((v):v is string=>!!v))];
  return <View key={field} className="gap-1.5"><AppText className="text-sm text-right" style={{color:colors.text,fontWeight:'700'}}>{variantAttributeLabels[field]+': '+(selected?.[field]??'')}</AppText>
  <View className="flex-row-reverse flex-wrap gap-2">{values.map(value=>{
- const match=rows.find(r=>r.offer.in_stock&&r.attr?.[field]===value&&activeFields.every(k=>k===field||r.attr?.[k]===selected?.[k]));
- return option(value,selected?.[field]===value,!match,()=>{if(match)onSelect(match.offer.variant_id)},field+':'+value,field==='color_ar'&&/^#[0-9a-f]{6}$/i.test(value)?value:undefined);
+ const match=rows.find(r=>available(r.offer)&&r.attr?.[field]===value&&activeFields.every(k=>k===field||r.attr?.[k]===selected?.[k]));
+ return option(value,selected?.[field]===value,!match,()=>{if(match)onSelect(match.offer.variant_id)},field+':'+value,field==='color_ar'?colorFor(value):undefined);
  })}</View></View>;
  }):null}
  {structured&&<Pressable accessibilityRole="button" accessibilityState={{expanded:showAll}} onPress={()=>setShowAll(v=>!v)} className="min-h-11 justify-center"><AppText className="text-xs text-right" style={{color:colors.link}}>{showAll?'إخفاء كل التركيبات':'عرض كل التركيبات'}</AppText></Pressable>}
- {(!structured||showAll||!variants.find(v=>v.variant_id===selectedId)?.in_stock)&&<View className="gap-1.5"><AppText className="text-sm text-right" style={{color:colors.text,fontWeight:'700'}}>{structured?'كل التركيبات المتاحة':'الخيارات المتاحة'}</AppText><View className="flex-row-reverse flex-wrap gap-2">{variants.map(v=>option(v.variant_name+(v.in_stock?'':' — غير متوفر'),v.variant_id===selectedId,!v.in_stock,()=>onSelect(v.variant_id),v.variant_id))}</View></View>}
+ {(!structured||showAll||!variants.some(v=>v.variant_id===selectedId&&available(v)))&&<View className="gap-1.5"><AppText className="text-sm text-right" style={{color:colors.text,fontWeight:'700'}}>{structured?'كل التركيبات المتاحة':'الخيارات المتاحة'}</AppText><View className="flex-row-reverse flex-wrap gap-2">{variants.map(v=>option(v.variant_name+(available(v)?'':' — غير متوفر'),v.variant_id===selectedId,!available(v),()=>onSelect(v.variant_id),v.variant_id,presentation.find(p=>p.id===v.variant_id)?.color_hex??undefined))}</View></View>}
  {structured&&<AppText className="text-xs text-right" style={{color:colors.muted}}>تظهر التركيبات غير المتوفرة باللون الباهت.</AppText>}
  </View>;
 }
