@@ -78,6 +78,9 @@ args+=(
  -f supabase/tests/stage-14j-automatic-coupon-selection-rollback.sql
  -c 'reset role; set constraints all immediate'
  -f supabase/tests/stage-14k-group-coupon-scope-rollback.sql
+ -f supabase/proposals/customer-concurrent-transfers.sql
+ -f supabase/proposals/customer-order-timeline.sql
+ -f supabase/tests/customer-concurrent-transfers-rollback.sql
  -c 'reset role; set constraints all immediate'
  -f supabase/tests/stage-03d-own-account-sessions-rollback.sql
  -c 'reset role; set constraints all immediate'
