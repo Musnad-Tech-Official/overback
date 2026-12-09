@@ -108,7 +108,11 @@ args+=(
  -f supabase/proposals/customer-transfer-correction.sql
  -f supabase/proposals/receipt-verification-hash.sql
  -f supabase/proposals/customer-payment-notifications.sql
+ -f supabase/proposals/customer-notification-filtered-inbox.sql
+ -f supabase/proposals/customer-order-display.sql
+ -f supabase/proposals/store-public-preferences.sql
  -f supabase/tests/checkout-completion-rollback.sql
+ -f supabase/tests/store-public-preferences-rollback.sql
  -c 'reset role; set constraints all immediate'
  -f supabase/proposals/stage-17b-push-delivery.sql
  -f supabase/tests/stage-17b-push-delivery-rollback.sql
