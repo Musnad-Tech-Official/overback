@@ -41,7 +41,7 @@ export async function loadOffers(client:SupabaseClient,o:Options,offset:number,s
  */
 export async function loadNewArrivalOffers(client:SupabaseClient,regionId:string,currency:Currency,signal:AbortSignal){
  const region=idSchema.parse(regionId),code=currencySchema.parse(currency);
- const {data,error}=await client.from('catalog_products').select('id').eq('active',true).order('created_at',{ascending:false}).order('id').limit(24).abortSignal(signal);
+ const {data,error}=await client.from('catalog_products').select('id').eq('active',true).gte('created_at',new Date(Date.now()-30*86400000).toISOString()).order('created_at',{ascending:false}).order('id').limit(24).abortSignal(signal);
  if(error)throw error;
  const ids=(data??[]).map(row=>idSchema.parse(row.id));
  if(!ids.length)return [];
