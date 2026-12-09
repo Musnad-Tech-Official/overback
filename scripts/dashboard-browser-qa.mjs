@@ -527,6 +527,7 @@ try{
  const orderExport=await page.request.get(base+'/reports/export?kind=orders'+period);
  assert.equal(orderExport.status(),200);assert.match(orderExport.headers()['cache-control'],/no-store/);assert.match(orderExport.headers()['content-disposition'],/overback-orders-2026-12-01-2026-12-07.csv/);
  const orderCsv=await orderExport.text();assert.match(orderCsv,/"YER".*,2,5000/);assert.match(orderCsv,/"SAR".*,1,94\.25/);
+ await page.getByRole('link',{name:'تصدير ملخص الطلبات CSV',exact:true}).waitFor();const summaryExport=await page.request.get(base+'/reports/export?kind=order-summary'+period);assert.equal(summaryExport.status(),200);assert.match(summaryExport.headers()['cache-control'],/no-store/);const summaryCsv=await summaryExport.text();assert.ok(summaryCsv.includes('"YER",2,2,0,0,2,0,5000.00,5000.00,0.00'));assert.ok(summaryCsv.includes('"SAR",1,1,0,0,0,1,94.25,94.25,0.00'));
  const financeExport=await page.request.get(base+'/reports/export?kind=finance'+period);assert.equal(financeExport.status(),200);const financeCsv=await financeExport.text();assert.ok(financeCsv.includes('"\'=QA formula"'));assert.ok(financeCsv.includes('5000.123456'));assert.ok(financeCsv.includes('-5000.123456'));
  reportUnbalanced=true;const invalidLedger=await page.request.get(base+'/reports/export?kind=finance'+period);assert.equal(invalidLedger.status(),409);reportUnbalanced=false;
  const previousReads=reportReads;
