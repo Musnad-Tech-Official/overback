@@ -55,7 +55,9 @@ export function parseCatalogMutation(form:FormData):Mutation|null{
   const hasAttributes=variantAttributeFields.some(key=>form.has(key));
   const attrs=variantAttributeInputSchema.safeParse(Object.fromEntries(variantAttributeFields.map(key=>[key,get(key)||null])));
   if(hasAttributes&&(!attrs.success||process.env.OVERBACK_VARIANT_ATTRIBUTES_ENABLED!=='true'||!variantAttributeFields.every(key=>form.has(key))))return null;
-  return {table,key:idKey,values:{name_ar:name,sku,barcode:barcode||null,active,...(!id?{product_id}:{}),...(hasAttributes&&attrs.success?attrs.data:{})}};
+  const hasMedia=form.has('variant_image_url')||form.has('color_hex');const image=get('variant_image_url'),hex=get('color_hex');
+  if(hasMedia&&(process.env.OVERBACK_VARIANT_PRESENTATION_ENABLED!=='true'||!form.has('variant_image_url')||!form.has('color_hex')||(image&&!catalogImageUrlSchema.safeParse(image).success)||(hex&&!/^#[0-9a-fA-F]{6}$/.test(hex))))return null;
+  return {table,key:idKey,values:{name_ar:name,sku,barcode:barcode||null,active,...(!id?{product_id}:{}),...(hasAttributes&&attrs.success?attrs.data:{}),...(hasMedia?{image_url:image||null,color_hex:hex||null}:{})}};
  }
  const variant_id=get('variant_id'),region_id=get('region_id'),price=get('price_yer');
  if(!validId(variant_id)||!validId(region_id)||!validActive||!wholeYER.safeParse(price).success)return null;
