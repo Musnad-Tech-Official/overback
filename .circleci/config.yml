@@ -47,7 +47,8 @@ jobs:
               run_stage "Save generated lockfile" cp pnpm-lock.yaml /tmp/overback-lockfile/pnpm-lock.yaml || return $?
               run_stage "Install locked dependencies" pnpm install --frozen-lockfile || return $?
               run_stage "Ensure lockfile remains unchanged" git diff --exit-code -- pnpm-lock.yaml || return $?
-              run_stage "Expo dependency compatibility" pnpm --filter @overback/app exec expo install --check || return $?
+              # Validate the pinned SDK against its shipped compatibility map, not rolling remote patch recommendations.
+              run_stage "Expo pinned SDK dependency compatibility" env EXPO_OFFLINE=1 pnpm --filter @overback/app exec expo install --check || return $?
               run_stage "TypeScript" pnpm typecheck || return $?
               run_stage "Email auth unit tests" node --test scripts/email-auth.test.mjs || return $?
               run_stage "Push worker protocol unit tests" node --test scripts/push-protocol.test.mjs || return $?
