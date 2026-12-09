@@ -106,6 +106,7 @@ async function installCommerceFixture(context){
   }
   if(endpoint==='home_product_sections'){state.sectionReads++;return respond(state.sections);}
   if(endpoint==='store_information_pages')return respond(state.information);
+  if(endpoint==='overback_own_account_sessions'){const p=JSON.parse(body??'{}');if(p.p_actor!==fixtureUser||p.p_page!==0)return fail('session list actor/page mismatch');return respond([{id:fid(191),current:true,platform:'android',created_at:'2026-12-08T10:00:00Z',updated_at:'2026-12-09T10:00:00Z'},{id:fid(192),current:false,platform:'windows',created_at:'2026-12-08T10:00:00Z',updated_at:null}]);}
   if(endpoint==='overback_account_deletion'){
    const p=JSON.parse(body??'{}');if(p.p_expected_actor!==fixtureUser)return fail('privacy actor mismatch');
    if(p.p_action==='state')return respond(state.deletion);
@@ -356,6 +357,7 @@ try{
   await button(page,'إلغاء طلب الحذف');await page.getByText(/تم إلغاء طلب الحذف السابق/).waitFor();assert.equal(state.deletionWrites.length,2);
   await noOverflow(page);assert.deepEqual(state.violations,[]);
  },true);
+ await run('account-session-inventory',{width:360,height:800},async(page,state)=>{await page.goto(base+'/my-shop?section=profile');await visible(page,'جلسات الحساب المسجلة');await visible(page,'الجلسة الحالية · Android');await visible(page,'Windows');await button(page,'تحديث الجلسات');await visible(page,'Windows');await noOverflow(page);assert.deepEqual(state.violations,[]);},true);
  await run('account-privacy-request',{width:320,height:800},async(page,state)=>{
   await page.goto(base+'/my-shop?section=profile');await visible(page,'حذف الحساب والبيانات');
   await button(page,'طلب حذف الحساب');assert.equal(state.deletionWrites.length,0);

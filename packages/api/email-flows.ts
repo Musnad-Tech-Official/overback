@@ -137,3 +137,23 @@ export async function confirmOwnContactChange(c:SupabaseClient,expectedId:string
   return checkOwnContactChange(c,expectedId,kind,value,stillOwn);
  }catch{return 'unavailable'}
 }
+
+// Recovery for an already-linked verified phone; never creates a new Auth identity.
+// Use a fresh, nonpersistent client, separate from the signed-in app session.
+export async function requestPhoneRecovery(c:SupabaseClient,phone:string){
+ if(!validAccountPhone(phone))return 'invalid';
+ try{await c.auth.signInWithOtp({phone:phone.trim(),options:{shouldCreateUser:false,channel:'sms'}});}catch{}
+ // Avoid revealing whether the number is registered; provider rate limits still apply.
+ return 'requested';
+}
+export async function resetPhonePassword(c:SupabaseClient,phone:string,code:string,password:string){
+ if(!validAccountPhone(phone)||!validCode(code)||!validPassword(password))return 'invalid';
+ const {data,error}=await c.auth.verifyOtp({phone:phone.trim(),token:code.trim(),type:'sms'});
+ if(error||!data.session||!data.user||data.user.is_anonymous||!contactMatches('phone',data.user,phone.trim())||!data.user.email_confirmed_at){if(data.session)await c.auth.signOut({scope:'local'}).catch(()=>{});return 'invalid-code';}
+ try{
+  const changed=await c.auth.updateUser({password});
+  if(changed.error){if(changed.error.code==='same_password')return 'same-password';if(changed.error.code==='weak_password')return 'weak-password';return 'update-failed';}
+  if(changed.data.user?.id!==data.user.id)return 'changed-revoke-failed';
+  try{const result=await c.auth.signOut({scope:'global'});return result.error?'changed-revoke-failed':'changed';}catch{return 'changed-revoke-failed';}
+ }finally{await c.auth.signOut({scope:'local'}).catch(()=>{});}
+}

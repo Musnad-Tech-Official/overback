@@ -23,7 +23,7 @@ export default function Login(){
  {phoneEnabled&&<Button label={mode==='email'?'الدخول برقم الهاتف':'الدخول بالبريد الإلكتروني'} variant="outline" disabled={busy} onPress={()=>{setMode(mode==='email'?'phone':'email');setEmail('');setPassword('');setMessage('')}}/>}
  <Field label={mode==='email'?'البريد الإلكتروني':'رقم الهاتف الدولي (+967…)'} value={email} onChangeText={setEmail} keyboardType={mode==='email'?'email-address':'phone-pad'} autoCapitalize="none" autoCorrect={false} autoComplete={mode==='email'?'email':'tel'} editable={!busy} maxLength={mode==='email'?254:16}/>
  <Field label="كلمة المرور" value={password} onChangeText={setPassword} secureTextEntry autoComplete="current-password" editable={!busy} maxLength={1024}/>
- <AuthAction label="نسيت كلمة المرور؟" disabled={busy} onPress={()=>router.push({pathname:'/account-access',params:{mode:'recover',...(next==='/cart'?{next:'cart'}:next==='/delete-account'?{next:'delete-account'}:{})}})}/>
+ <AuthAction label="نسيت كلمة المرور؟" disabled={busy} onPress={()=>router.push({pathname:'/account-access',params:{mode:'recover',...(mode==='phone'?{channel:'phone'}:{}),...(next==='/cart'?{next:'cart'}:next==='/delete-account'?{next:'delete-account'}:{})}})}/>
  <Button label={busy?'جارٍ الاتصال…':'تسجيل الدخول'} busy={busy} disabled={!valid||!password} onPress={()=>void submit()}/></>}
  {!!message&&<Notice>{message}</Notice>}</AuthLayout>;
 }
