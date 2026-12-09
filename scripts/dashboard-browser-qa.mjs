@@ -25,7 +25,8 @@ const qaCouriers=Array.from({length:6},(_,i)=>({user_id:fixtureId(40+i),label:'�
 let assigned=null,assignmentRequests=0;const orderQueries=[];
 const qaPayment={id:'507eb380-0000-4000-8000-000000000077',kind:'wallet',provider:'QA wallet',beneficiary:'QA owner',account_number:'QA-WALLET',currency_code:'YER',region_id:null,instructions:'QA only',active:false,logo_path:'payment-logos/507eb380-0000-4000-8000-000000000078.png'};
 let destinationDeleted=false,deleteCalls=0,deleteBlocked=true,qaPaymentAccountState=null;
-const qaCampaign={id:fixtureId(86),title:'QA archived campaign',code:'QARESTORE',kind:'percentage',amount:10,minimum_yer:0,region_id:null,starts_at:'2026-12-07T00:00:00Z',ends_at:'2026-12-31T00:00:00Z',max_uses:5,max_per_customer:1,archived:true,preview_enabled:false,preview_approved_by:null,preview_approved_at:null,created_at:'2026-12-07T00:00:00Z'};let restoreCalls=0,referralSummaryCalls=0,couponLive=false,couponLiveWrites=0;
+const qaCampaign={id:fixtureId(86),title:'QA archived campaign',code:'QARESTORE',kind:'percentage',amount:10,minimum_yer:0,region_id:null,starts_at:'2026-12-07T00:00:00Z',ends_at:'2026-12-31T00:00:00Z',max_uses:5,max_per_customer:1,archived:true,preview_enabled:false,preview_approved_by:null,preview_approved_at:null,created_at:'2026-12-07T00:00:00Z'};let restoreCalls=0,referralSummaryCalls=0,couponLive=false,couponLiveWrites=0,groupFixture=false,groupWrites=0,groupLookupReads=0;
+const groupOptions=[{id:fixtureId(201),name_ar:'متغير أ',sku:'QA-GROUP-A',catalog_products:{name_ar:'منتج مجموعة أ',active:true,catalog_categories:{active:true}}},{id:fixtureId(202),name_ar:'متغير ب',sku:'QA-GROUP-B',catalog_products:{name_ar:'منتج مجموعة ب',active:true,catalog_categories:{active:true}}}];
 const qaExchange={return_id:fixtureId(91),order_id:deliveredId,desired:'QA replacement',created_at:'2026-12-07T00:00:00Z',replacement_order_id:null,status:'awaiting_replacement'};let exchangeLinkCalls=0;
 const qaDeletion={id:fixtureId(96),user_id:fixtureId(97),state:'requested',requested_at:'2026-12-07T00:00:00Z',email:'privacy-qa@example.invalid',has_orders:true,has_holds:true,staff_account:false};let deletionReviews=0;
 let qaInformation=null,informationWrites=0;
@@ -107,6 +108,14 @@ const auth=createServer(async(req,res)=>{
   if(url.pathname==='/rest/v1/rpc/overback_courier_queue'||url.pathname==='/rest/v1/rpc/overback_courier_workspace_queue'){courierRequests++;if(holdCourier)await courierGate;json(res,200,[]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_courier_workspace_summary'){json(res,200,{tasks:'0',delivered:'0',custody:[]});return;}
   if(url.pathname==='/rest/v1/rpc/overback_referral_summary'){referralSummaryCalls++;json(res,200,{codes:9,claims:5,delivered_customers:3});return;}
+  if(groupFixture&&req.method==='GET'&&url.pathname==='/rest/v1/catalog_variants'){
+   groupLookupReads++;const q=url.searchParams;
+   if(q.has('id')){const ids=q.get('id').slice(4,-1).split(',');json(res,200,groupOptions.filter(v=>ids.includes(v.id)));return;}
+   assert.equal(q.get('active'),'eq.true');assert.equal(q.get('catalog_products.active'),'eq.true');assert.equal(q.get('catalog_products.catalog_categories.active'),'eq.true');assert.equal(q.get('limit'),'31');json(res,200,groupOptions);return;
+  }
+  if(groupFixture&&req.method==='PATCH'&&url.pathname==='/rest/v1/promotion_campaigns'){
+   let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(membershipRole,'owner');assert.equal(url.searchParams.get('id'),'eq.'+qaCampaign.id);assert.ok(Array.isArray(p.group_requirements));groupWrites++;Object.assign(qaCampaign,p,{preview_enabled:false,preview_approved_by:null,preview_approved_at:null});json(res,200,{id:qaCampaign.id});return;
+  }
   if(req.method==='GET'&&url.pathname==='/rest/v1/promotion_campaigns'){const state=url.searchParams.get('archived');json(res,200,!state||state==='eq.'+qaCampaign.archived?[qaCampaign]:[]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_coupon_live_ids'){json(res,200,couponLive?[qaCampaign.id]:[]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_set_coupon_live'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(membershipRole,'owner');assert.equal(p.p_campaign,qaCampaign.id);assert.deepEqual(p.p_expected,qaCampaign);assert.equal(qaCampaign.preview_enabled,true);assert.equal(p.p_enabled,!couponLive);couponLiveWrites++;couponLive=p.p_enabled;json(res,200,couponLive);return;}
@@ -158,7 +167,7 @@ await listen(auth);
 const reservation=createServer();await listen(reservation);const port=reservation.address().port;
 await new Promise(resolve=>reservation.close(resolve));
 const base='http://127.0.0.1:'+port;
-const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'true',OVERBACK_DISPATCH_TEST_ENABLED:'false',OVERBACK_PAYMENT_LOGOS_ENABLED:'true',OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED:'true',OVERBACK_SPECIALIST_ROLES_ENABLED:'true',OVERBACK_PROMOTIONS_DRAFTS_ENABLED:'true',OVERBACK_PROMOTION_RESTORE_ENABLED:'true',OVERBACK_LIVE_COUPONS_ENABLED:'true',OVERBACK_REFERRALS_ENABLED:'true',OVERBACK_RETURNS_ENABLED:'true',OVERBACK_EXCHANGES_ENABLED:'true',OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED:'true',OVERBACK_STORE_INFORMATION_ENABLED:'true',OVERBACK_HOME_SECTIONS_ENABLED:'true',OVERBACK_MANUAL_ORDERS_ENABLED:'true',OVERBACK_MANUAL_TRANSFERS_ENABLED:'true',OVERBACK_REPORTS_ENABLED:'true',OVERBACK_INVENTORY_ALERTS_ENABLED:'true',OVERBACK_INVENTORY_RECONCILIATION_ENABLED:'true',OVERBACK_PARTIAL_RETURNS_ENABLED:'true',OVERBACK_SUPPORT_ENABLED:'true',OVERBACK_REVIEWS_ENABLED:'true',OVERBACK_REVIEW_CONTROLS_ENABLED:'true',OVERBACK_FINANCE_SETUP_ENABLED:'true',OVERBACK_FINANCE_POSTING_ENABLED:'false',OVERBACK_ACCOUNTING_ACTIVATION_ENABLED:'false',NEXT_TELEMETRY_DISABLED:'1'};
+const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'true',OVERBACK_DISPATCH_TEST_ENABLED:'false',OVERBACK_PAYMENT_LOGOS_ENABLED:'true',OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED:'true',OVERBACK_SPECIALIST_ROLES_ENABLED:'true',OVERBACK_PROMOTIONS_DRAFTS_ENABLED:'true',OVERBACK_PROMOTION_RESTORE_ENABLED:'true',OVERBACK_GROUP_COUPONS_ENABLED:'true',OVERBACK_AUTOMATIC_COUPONS_ENABLED:'true',OVERBACK_LIVE_COUPONS_ENABLED:'true',OVERBACK_REFERRALS_ENABLED:'true',OVERBACK_RETURNS_ENABLED:'true',OVERBACK_EXCHANGES_ENABLED:'true',OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED:'true',OVERBACK_STORE_INFORMATION_ENABLED:'true',OVERBACK_HOME_SECTIONS_ENABLED:'true',OVERBACK_MANUAL_ORDERS_ENABLED:'true',OVERBACK_MANUAL_TRANSFERS_ENABLED:'true',OVERBACK_REPORTS_ENABLED:'true',OVERBACK_INVENTORY_ALERTS_ENABLED:'true',OVERBACK_INVENTORY_RECONCILIATION_ENABLED:'true',OVERBACK_PARTIAL_RETURNS_ENABLED:'true',OVERBACK_SUPPORT_ENABLED:'true',OVERBACK_REVIEWS_ENABLED:'true',OVERBACK_REVIEW_CONTROLS_ENABLED:'true',OVERBACK_FINANCE_SETUP_ENABLED:'true',OVERBACK_FINANCE_POSTING_ENABLED:'false',OVERBACK_ACCOUNTING_ACTIVATION_ENABLED:'false',NEXT_TELEMETRY_DISABLED:'1'};
 function start(args){return spawn('pnpm',['--filter','@overback/dashboard','exec','next',...args],{env,stdio:['ignore','pipe','pipe'],detached:true});}
 function capture(proc){for(const stream of [proc.stdout,proc.stderr])stream.on('data',chunk=>{logs=(logs+String(chunk)).slice(-200000)});}
 async function until(fn,label,timeout=30000){const end=Date.now()+timeout;while(Date.now()<end){if(await fn())return;await sleep(100)}throw Error(label+' timed out');}
@@ -383,6 +392,28 @@ try{
  await page.getByRole('checkbox',{name:/تأكيد إيقاف الكوبون الفعلي/}).check();
  await page.getByRole('button',{name:'إيقاف الكوبون',exact:true}).click();
  await page.getByRole('button',{name:'اعتماد الكوبون',exact:true}).waitFor();assert.equal(couponLiveWrites,2);assert.equal(couponLive,false);
+ groupFixture=true;
+ await page.goto(base+'/promotions?edit='+qaCampaign.id,{waitUntil:'domcontentloaded'});
+ const groupDialog=page.getByRole('dialog',{name:'تعديل الحملة'});await groupDialog.waitFor();
+ await groupDialog.getByLabel('بحث منتجات المجموعة',{exact:true}).fill('مجموعة');
+ await groupDialog.getByRole('button',{name:'بحث عن منتجات المجموعة',exact:true}).click();
+ await groupDialog.getByText('منتج مجموعة أ / متغير أ · QA-GROUP-A',{exact:true}).waitFor();
+ await groupDialog.getByRole('button',{name:'إضافة',exact:true}).nth(0).click();
+ assert.equal(await groupDialog.getByRole('button',{name:'إضافة',exact:true}).nth(0).isDisabled(),true);
+ await groupDialog.getByRole('button',{name:'إضافة',exact:true}).nth(1).click();
+ await groupDialog.getByLabel('الحد الأدنى للكمية 1',{exact:true}).fill('2');
+ await groupDialog.getByRole('button',{name:'حفظ المسودة',exact:true}).click();
+ await page.getByText('تم حفظ الحملة.',{exact:true}).waitFor();
+ assert.equal(groupWrites,1);assert.deepEqual(qaCampaign.group_requirements,[{variant_id:groupOptions[0].id,quantity:2},{variant_id:groupOptions[1].id,quantity:1}]);
+ await page.goto(base+'/promotions?edit='+qaCampaign.id,{waitUntil:'domcontentloaded'});await groupDialog.waitFor();
+ assert.equal(await groupDialog.getByLabel('الحد الأدنى للكمية 1',{exact:true}).inputValue(),'2');
+ await groupDialog.getByRole('button',{name:'إزالة العنصر 2',exact:true}).click();await groupDialog.getByRole('alert').getByText(/أضف متغيراً آخر/).waitFor();
+ await groupDialog.getByRole('button',{name:'إزالة العنصر 1',exact:true}).click();
+ await groupDialog.getByRole('button',{name:'حفظ المسودة',exact:true}).click();await page.getByText('تم حفظ الحملة.',{exact:true}).waitFor();
+ assert.equal(groupWrites,2);assert.deepEqual(qaCampaign.group_requirements,[]);
+ const readsBeforeGroupDenial=groupLookupReads;membershipRole='sales';
+ assert.equal((await page.request.get(base+'/promotions/group-lookup?kind=variant&field=product&q=&page=0')).status(),403);assert.equal(groupLookupReads,readsBeforeGroupDenial);
+ membershipRole='owner';groupFixture=false;
  await page.goto(base+'/returns?view=exchange',{waitUntil:'domcontentloaded'});
  await page.getByText('البديل المطلوب: QA replacement',{exact:true}).waitFor();
  await page.getByLabel('المعرف الكامل للطلب البديل',{exact:true}).fill(fixtureId(93));
