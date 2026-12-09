@@ -3,7 +3,8 @@ import {AppText} from '../theme/typography';
 import {useTheme} from '../theme/theme-provider';
 import {Icon} from './icons';
 import {MotionPressable} from './motion';
-import {ProductGrid} from './store-layout';
+import {ProductImage} from './commerce-primitives';
+import {SectionHeading} from './store-layout';
 import {theme} from '@overback/theme';
 type Category={id:string;name_ar:string;image_url?:string|null};
 type Tile={category_id:string;image_url?:string|null};
@@ -13,12 +14,16 @@ export function CategoryTiles({categories,offers,onSelect,compact=false}:{catego
  const list=compact?categories.slice(0,12):categories;
  const imageFor=(c:Category)=>c.image_url??offers.find(o=>o.category_id===c.id&&o.image_url)?.image_url;
  if(compact)return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{flexDirection:'row-reverse',gap:12,paddingVertical:4}}>{list.map(c=><Pressable key={c.id} accessibilityRole="button" accessibilityLabel={c.name_ar} onPress={()=>onSelect(c.id)} style={{width:72,alignItems:'center',gap:6}}><View style={{width:62,height:62,borderRadius:16,backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border,overflow:'hidden',alignItems:'center',justifyContent:'center'}}>{imageFor(c)?<Image source={{uri:imageFor(c)!}} resizeMode="contain" style={{width:'88%',height:'88%'}}/>:<Icon name="categories" size={26} color={colors.link}/>}</View><AppText numberOfLines={2} style={{color:colors.text,textAlign:'center',fontSize:12,lineHeight:17,fontWeight:'700'}}>{c.name_ar}</AppText></Pressable>)}</ScrollView>;
- return <ProductGrid testID="category-grid">{list.map(c=><Pressable key={c.id} accessibilityRole="button" accessibilityLabel={c.name_ar} onPress={()=>onSelect(c.id)} className="w-full rounded-2xl overflow-hidden" style={({pressed})=>({backgroundColor:colors.surface,borderColor:colors.border,borderWidth:1,opacity:pressed?.8:1})}>
- <View className="aspect-[4/3] items-center justify-center overflow-hidden p-3" style={{backgroundColor:colors.background}}>
- {imageFor(c)?<Image source={{uri:imageFor(c)!}} resizeMode="contain" style={{width:'100%',height:'100%'}}/>:<Icon name="categories" size={36} color={colors.link}/>}
- </View>
- <View className="flex-row-reverse items-center gap-2 px-3 py-2 min-h-12"><AppText numberOfLines={2} style={{flex:1,color:colors.text,fontWeight:'700',fontSize:14,lineHeight:20,textAlign:'right'}}>{c.name_ar}</AppText><Icon name="chevron" size={16} color={colors.muted}/></View>
- </Pressable>)}</ProductGrid>;
+ const columns=width<340?2:width<600?3:width<900?4:6;
+ const rows=Array.from({length:Math.ceil(list.length/columns)},(_,i)=>list.slice(i*columns,(i+1)*columns));
+ return <View testID="category-grid" className="gap-2">{rows.map((row,i)=><View key={i} className="flex-row-reverse gap-2">{Array.from({length:columns},(_,j)=>{const c=row[j];return <View key={c?.id??j} className="flex-1 min-w-0">{c&&<Pressable accessibilityRole="button" accessibilityLabel={c.name_ar} onPress={()=>onSelect(c.id)} className="items-center gap-2 rounded-2xl px-1.5 py-3" style={({pressed})=>({backgroundColor:colors.surface,opacity:pressed?.75:1})}>
+ <View testID="category-tile-image" className="size-[64px] rounded-full overflow-hidden items-center justify-center p-1.5" style={{backgroundColor:colors.background}}>{imageFor(c)?<ProductImage source={{uri:imageFor(c)!}}/>:<Icon name="categories" size={30} color={colors.link}/>}</View>
+ <AppText numberOfLines={2} className="w-full min-h-[36px] text-center text-xs leading-[18px]" style={{color:colors.text,fontWeight:'500'}}>{c.name_ar}</AppText>
+ </Pressable>}</View>})}</View>)}</View>;
+}
+export function BrowseAllCategories({onPress}:{onPress:()=>void}){
+ const {colors}=useTheme();
+ return <View className="gap-3"><Pressable accessibilityRole="button" accessibilityLabel="جميع المنتجات" onPress={onPress} className="flex-row-reverse items-center gap-3 rounded-2xl p-3 min-h-[68px]" style={{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border}}><View className="size-11 rounded-xl items-center justify-center" style={{backgroundColor:colors.background}}><Icon name="categories" color={colors.link} size={25}/></View><View className="flex-1 min-w-0 gap-0.5"><AppText className="text-right text-base" style={{color:colors.link,fontWeight:'700'}}>جميع المنتجات</AppText><AppText className="text-right text-xs" style={{color:colors.muted}}>تصفح كل منتجات المتجر</AppText></View><Icon name="chevron" color={colors.link} size={18}/></Pressable><SectionHeading title="تسوق حسب القسم"/></View>;
 }
 export function RegionChooser({regions,onSelect}:{regions:Category[];onSelect:(id:string)=>void}){
  const {colors}=useTheme();
