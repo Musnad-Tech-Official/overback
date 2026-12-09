@@ -40,7 +40,7 @@ export function HomeCarousel({slides,onOpen,busy=false}:{slides:HomeBanner[];onO
  const wide=width>=700;
  return <View className="gap-1" testID="campaign-carousel" onLayout={e=>{const w=Math.floor(e.nativeEvent.layout.width);if(w>0)setWidth(w)}}>
  <View className="overflow-hidden rounded-2xl" style={{backgroundColor:theme.brand.ink}}>
- <ScrollView ref={scroll} horizontal pagingEnabled snapToInterval={width} decelerationRate="fast" showsHorizontalScrollIndicator={false} onScroll={onScroll} onScrollBeginDrag={()=>{requested.current=null;setInteracting(true)}} onScrollEndDrag={()=>setInteracting(false)} onMomentumScrollEnd={onScroll} scrollEventThrottle={32} style={{direction:'ltr'}} contentContainerStyle={{direction:'ltr'}} accessibilityLabel="شرائح عروض المتجر">
+ <ScrollView testID="campaign-scroll" ref={scroll} horizontal pagingEnabled snapToInterval={width} decelerationRate="fast" showsHorizontalScrollIndicator={false} onScroll={onScroll} onScrollBeginDrag={()=>{requested.current=null;setInteracting(true)}} onScrollEndDrag={()=>setInteracting(false)} onMomentumScrollEnd={onScroll} scrollEventThrottle={32} style={{direction:'ltr'}} contentContainerStyle={{direction:'ltr'}} accessibilityLabel="شرائح عروض المتجر">
  {slides.map((slide,i)=>{const palette=treatments[slide.target_kind];return <View key={slide.id} testID={'campaign-'+slide.target_kind} accessibilityElementsHidden={i!==index} importantForAccessibility={i===index?'auto':'no-hide-descendants'} className="flex-row-reverse items-center gap-3 overflow-hidden" style={{width,minHeight:wide?220:148,padding:wide?24:12,backgroundColor:palette.background}}>
  <View className="flex-1 min-w-0 items-end gap-2">
  <AppText numberOfLines={2} style={{fontSize:wide?28:19,lineHeight:wide?36:25,fontWeight:'700',color:palette.text,textAlign:'right'}}>{slide.title}</AppText>
@@ -52,7 +52,7 @@ export function HomeCarousel({slides,onOpen,busy=false}:{slides:HomeBanner[];onO
  </ScrollView>
  </View>
  {slides.length>1&&<View className="flex-row items-center justify-center" accessibilityLabel={'الشريحة '+(index+1)+' من '+slides.length}>
- {slides.map((slide,i)=><MotionPressable key={slide.id} accessibilityRole="button" accessibilityLabel={'الشريحة '+(i+1)} accessibilityState={{selected:i===index}} onPress={()=>go(i)} className="min-w-11 min-h-11 items-center justify-center"><AnimatedDot selected={i===index} active={colors.link} inactive={colors.border}/></MotionPressable>)}
+ {slides.map((slide,i)=><MotionPressable key={slide.id} accessibilityRole="button" testID={'campaign-page-'+(i+1)} accessibilityLabel={'الشريحة '+(i+1)+(i===index?'، الحالية':'')} accessibilityState={{selected:i===index}} onPress={()=>go(i)} className="min-w-11 min-h-11 items-center justify-center"><AnimatedDot selected={i===index} active={colors.link} inactive={colors.border}/></MotionPressable>)}
  </View>}
  </View>;
 }
