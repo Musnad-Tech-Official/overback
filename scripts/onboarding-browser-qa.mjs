@@ -49,7 +49,7 @@ async function noOverflow(page){assert.ok(await page.evaluate(()=>document.docum
 async function run(name,viewport,fn,fixture=false){
  const context=await browser.newContext({viewport,locale:'ar-YE',isMobile:true,hasTouch:true,reducedMotion:viewport.width===320?'reduce':'no-preference'});
  // Guest and commerce fixtures never contact a live service.
- const state=fixture?await installCommerceFixture(context):null;
+ const state=fixture?await installCommerceFixture(context,fixture==='first-guest'):null;
  if(!fixture)await context.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.abort());
  const page=await context.newPage();const errors=[];
  page.on('pageerror',error=>errors.push(error.message));
@@ -63,7 +63,7 @@ const fixtureRegion=fid(1),fixtureUser=fid(2),fixtureArea=fid(3),fixtureAddress=
 const fixtureCategories=[1,2,3].map((n,i)=>({id:fid(10+n),name_ar:'قسم الاختبار '+n,sort_order:i,image_url:null}));
 const fixtureOffers=[1,2,3,4].map(n=>({variant_id:fid(20+n),product_id:fid(30+n),category_id:fixtureCategories[(n-1)%3].id,category_name:fixtureCategories[(n-1)%3].name_ar,product_name:'منتج الاختبار '+n,variant_name:'قياسي',description:'',image_url:null,region_id:fixtureRegion,currency_code:'YER',price_yer:'1000',display_price:'1000',rate_id:null,in_stock:true}));
 const fixtureBanners=[1,2].map(n=>({id:fid(60+n),title:'حملة الاختبار '+n,subtitle:'عرض تجريبي معزول',image_url:'https://overback-qa.invalid/qa-banner.png',desktop_image_url:null,cta:'استكشف القسم '+n,target_kind:'category',product_id:null,category_id:fixtureCategories[n-1].id,region_id:null,sort_order:n,active:true,starts_at:null,ends_at:null}));
-async function installCommerceFixture(context){
+async function installCommerceFixture(context,firstGuest=false){
  const expires_at=Math.floor(Date.now()/1000)+3600;
  const orderId=fid(50),holdId=fid(51),destinationId=fid(52);
  const quote={region_id:fixtureRegion,address_id:fixtureAddress,currency:'YER',rate_id:null,yer_per_unit:'1',lines:[{variant_id:fixtureOffers[0].variant_id,quantity:1,unit_yer:'1000',unit_display:'1000'}],products_yer:'1000',delivery_yer:'500',total_yer:'1500',products_display:'1000',delivery_display:'500',total_display:'1500',reserved:false};
@@ -75,7 +75,7 @@ async function installCommerceFixture(context){
  state.seedDelivered=()=>{state.order={id:orderId,customer_id:fixtureUser,status:'delivered',payment_method:'cash_on_delivery',currency_code:'YER',quote,address_snapshot:{address_id:fixtureAddress,recipient:'مستلم الاختبار',phone:'777000000',details:'عنوان الاختبار',area_id:fixtureArea,area_name:'حي الاختبار',region_id:fixtureRegion,region_name:'منطقة الاختبار'},created_at:new Date().toISOString(),customer_order_lines:[{variant_id:fixtureOffers[0].variant_id,product_name:fixtureOffers[0].product_name,variant_name:'قياسي',sku:'QA-1',quantity:1}]};};
  const user={id:fixtureUser,aud:'authenticated',role:'authenticated',email:'qa@example.invalid',email_confirmed_at:'2026-12-07T00:00:00Z',created_at:'2026-12-07T00:00:00Z',app_metadata:{provider:'email'},user_metadata:{}};
  const jwt=Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url')+'.'+Buffer.from(JSON.stringify({sub:fixtureUser,aud:'authenticated',role:'authenticated',exp:expires_at})).toString('base64url')+'.fixture';
- await context.addInitScript(({user,jwt,expires_at,region,offers})=>{
+ if(!firstGuest)await context.addInitScript(({user,jwt,expires_at,region,offers})=>{
   const set=(k,state)=>localStorage.setItem(k,JSON.stringify({state,version:0}));
   set('overback.onboarding.v1',{completed:true});set('overback.catalog.v1',{regionId:region,currency:'YER',favorites:[offers[3].variant_id]});set('overback.cart.v1',{lines:[{variantId:offers[3].variant_id,quantity:9}]});
   localStorage.setItem('sb-overback-qa-auth-token',JSON.stringify({access_token:jwt,refresh_token:'fixture-refresh',token_type:'bearer',expires_in:3600,expires_at,user}));
@@ -217,6 +217,9 @@ try{
    if(i<titles.length-1)await button(page,'التالي');
   }
   await button(page,'ابدأ التسوّق');
+  await page.getByTestId('welcome-screen').waitFor();assert.equal(new URL(page.url()).pathname,'/welcome');assert.equal(await completed(page),false);
+  assert.equal(await page.getByRole('tablist').count(),0);await noOverflow(page);await page.screenshot({path:join(artifacts,'welcome-390.png')});
+  await button(page,'المتابعة كضيف');
   await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)??'null')?.state?.completed===true,key);
   await visible(page,'أقسام التسوق');
   assert.equal(await page.getByLabel('البحث',{exact:true}).count(),0,'Home must not show an inline search field');await button(page,'فتح البحث');const search=page.getByTestId('home-search-modal').getByLabel('البحث',{exact:true});await search.waitFor();assert.ok((await search.boundingBox()).height>=44,'Search touch height');await noOverflow(page);await button(page,'إغلاق البحث');await page.getByTestId('home-search-modal').waitFor({state:'hidden'});
@@ -254,9 +257,32 @@ try{
   await page.screenshot({path:join(artifacts,'intro-compact-final.png')});
   await button(page,'إغلاق المعاينة');await visible(page,'معرض المكونات');assert.equal(await completed(page),false);
   await page.goto(base+'/');await visible(page,titles[0]);await button(page,'تخطي');
+  await page.getByTestId('welcome-screen').waitFor();await page.reload();await page.getByTestId('welcome-screen').waitFor();await noOverflow(page);
+  await page.screenshot({path:join(artifacts,'welcome-320.png')});await button(page,'المتابعة كضيف');
   await page.waitForFunction(k=>JSON.parse(localStorage.getItem(k)??'null')?.state?.completed===true,key);
   await visible(page,'أقسام التسوق');await page.reload();await visible(page,'أقسام التسوق');
  });
+ await run('welcome-login-choice',{width:360,height:800},async page=>{
+  await page.goto(base+'/');await visible(page,titles[0]);await button(page,'تخطي');
+  await page.getByTestId('welcome-screen').waitFor();await button(page,'تسجيل الدخول');
+  await page.waitForURL('**/login?next=home');await visible(page,'مرحباً بعودتك');
+  assert.equal(await completed(page),true);assert.equal(await page.getByRole('tablist').count(),0);
+  await button(page,'متابعة التسوق كضيف');await visible(page,'أقسام التسوق');await noOverflow(page);
+ });
+ await run('first-guest-region-sheet',{width:360,height:800},async(page,state)=>{
+  await page.goto(base+'/');await visible(page,titles[0]);await button(page,'تخطي');
+  await page.getByTestId('welcome-screen').waitFor();await button(page,'المتابعة كضيف');
+  const sheet=page.getByTestId('region-selection-sheet');await sheet.waitFor();
+  assert.equal(await page.getByText('أين تريد التسوق؟',{exact:true}).count(),0,'No inline region card');
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('overback.catalog.v1')??'null')?.state?.regionId??null),null,'Do not silently choose sole region');
+  await noOverflow(page);await page.screenshot({path:join(artifacts,'first-region-sheet.png')});
+  await sheet.getByRole('button',{name:'لاحقاً',exact:true}).click();await sheet.waitFor({state:'hidden'});
+  await page.getByRole('button',{name:'اختيار منطقة التسعير',exact:true}).click();await sheet.waitFor();
+  await sheet.getByRole('radio',{name:'منطقة الاختبار',exact:true}).click();await sheet.waitFor({state:'hidden'});
+  await page.waitForFunction(id=>JSON.parse(localStorage.getItem('overback.catalog.v1')??'null')?.state?.regionId===id,fixtureRegion);
+  await page.reload();await page.getByTestId('product-grid').first().waitFor();assert.equal(await sheet.count(),0,'Persisted region must not reopen');
+  assert.equal(state.shoppingWrites.length,0);await noOverflow(page);
+ },'first-guest');
  for(const width of [320,360,390]){
   await run('populated-commerce-'+width,{width,height:800},async page=>{
    await page.goto(base+'/browse');await sameRow(page.getByRole('button',{name:'قسم الاختبار 1',exact:true}),page.getByRole('button',{name:'قسم الاختبار 2',exact:true}),'categories '+width);await noOverflow(page);
