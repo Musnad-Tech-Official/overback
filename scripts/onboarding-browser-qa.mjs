@@ -319,6 +319,18 @@ try{
    assert.equal(state.shoppingWrites.length,0);
    await noOverflow(page);
  },true);
+ await run('category-product-toolbar',{width:360,height:800},async page=>{
+  await page.goto(base+'/browse?category='+fixtureCategories[0].id);
+  const toolbar=page.getByTestId('browse-toolbar');await toolbar.waitFor();await noOverflow(page);
+  assert.equal(await page.getByLabel('البحث',{exact:true}).count(),0);
+  assert.equal(await page.getByRole('button',{name:'اختيار منطقة التسعير',exact:true}).count(),0);
+  await toolbar.getByRole('button',{name:'الترتيب',exact:true}).click();
+  await page.getByRole('radio',{name:'الأقل سعراً',exact:true}).click();await page.waitForURL(/sort=low/);
+  await toolbar.getByRole('button',{name:'تصفية',exact:true}).click();await visible(page,'نطاق السعر (ر.ي)');
+  await page.getByRole('radio',{name:'المنتجات المتوفرة فقط',exact:true}).click();await button(page,'عرض النتائج');await page.waitForURL(/stock=1/);
+  await toolbar.getByRole('button',{name:'مسح الكل',exact:true}).click();await page.waitForFunction(()=>!new URL(location.href).searchParams.has('stock'));
+  await noOverflow(page);await page.screenshot({path:join(artifacts,'category-product-toolbar-360.png')});
+ },true);
  await run('catalog-search-and-history',{width:360,height:800},async page=>{
   await page.goto(base+'/');await visible(page,'أقسام التسوق');
   assert.equal(await page.getByTestId('search-home').count(),0);await button(page,'فتح البحث');const search=page.getByTestId('home-search-modal').getByLabel('البحث',{exact:true});await search.fill('منتج الاختبار');
