@@ -24,8 +24,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "يستخدم أوفر باك الصور التي تختارها لإرفاق لقطة شاشة إيصال التحويل.",
-          "cameraPermission": false,
+          "photosPermission": "يستخدم أوفر باك الصور التي تختارها لإرفاق إيصال التحويل أو صورة في محادثة الدعم.",
+          "cameraPermission": "يستخدم أوفر باك الكاميرا عند اختيار التقاط صورة لإرفاقها بطلب أو محادثة دعم.",
           "microphonePermission": false
         }
       ]
