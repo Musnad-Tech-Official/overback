@@ -41,6 +41,12 @@ type Status='loading'|'ready'|'saving'|'pending'|'conflict'|'error';
 type ShoppingController={
  data:ShoppingData;status:Status;canWrite:boolean;account:boolean;guest:ShoppingData;guestReady:boolean;
  setQuantity:(id:string,n:number)=>Promise<void>;addQuantity:(id:string,n:number)=>Promise<void>;
+ setCheckedQuantity:(id:string,expected:number,n:number,limit:number)=>Promise<void>;
+ replaceCartOption:(from:CartLine,to:string,limit:number)=>Promise<void>;
+ removeCartLines:(rows:CartLine[])=>Promise<void>;
+ moveCartToFavorite:(row:CartLine)=>Promise<void>;
+ addSavedOptions:(items:{id:string;limit:number}[])=>Promise<{added:number;skipped:number}>;
+ removeFavorites:(ids:string[])=>Promise<void>;restoreFavorites:(ids:string[])=>Promise<void>;
  clearCart:()=>Promise<void>;restoreMissing:(rows:CartLine[])=>Promise<void>;
  addAvailableOrder:(rows:CartLine[],offers:readonly OfferRef[])=>Promise<{added:number;skipped:number}>;
  toggleFavorite:(id:string)=>Promise<void>;clearFavorites:()=>Promise<void>;
@@ -57,6 +63,37 @@ function makeActions(change:<T>(fn:(data:ShoppingData)=>{data:ShoppingData;resul
  return {
   setQuantity:(id:string,n:number)=>update(data=>({...data,cart:changeQuantity(data.cart,id,n)})),
   addQuantity:(id:string,n:number)=>update(data=>{const before=data.cart.find(r=>r.variantId===id)?.quantity??0;if(!Number.isInteger(n)||n<1||before+n>MAX_QUANTITY||(!before&&data.cart.length>=MAX_LINES))throw Error('cart limit');return {...data,cart:changeQuantity(data.cart,id,before+n)}}),
+  setCheckedQuantity:(id:string,expected:number,n:number,limit:number)=>update(data=>{
+   const before=data.cart.find(r=>r.variantId===id)?.quantity;
+   if(before!==expected||!Number.isInteger(n)||n<1||n>MAX_QUANTITY||(n>expected&&n>limit))throw Error('quantity changed or stock limit');
+   return {...data,cart:changeQuantity(data.cart,id,n)};
+  }),
+  replaceCartOption:(from:CartLine,to:string,limit:number)=>update(data=>{
+   if(!data.cart.some(r=>r.variantId===from.variantId&&r.quantity===from.quantity)||to===from.variantId)throw Error('cart changed');
+   const n=(data.cart.find(r=>r.variantId===to)?.quantity??0)+from.quantity;
+   if(n>MAX_QUANTITY||n>limit)throw Error('stock limit');
+   return {...data,cart:changeQuantity(changeQuantity(data.cart,from.variantId,0),to,n)};
+  }),
+  removeCartLines:(rows:CartLine[])=>update(data=>{
+   if(rows.some(row=>!data.cart.some(r=>r.variantId===row.variantId&&r.quantity===row.quantity)))throw Error('cart changed');
+   return {...data,cart:data.cart.filter(r=>!rows.some(row=>row.variantId===r.variantId))};
+  }),
+  moveCartToFavorite:(row:CartLine)=>update(data=>{
+   if(!data.cart.some(r=>r.variantId===row.variantId&&r.quantity===row.quantity))throw Error('cart changed');
+   if(!data.favorites.includes(row.variantId)&&data.favorites.length>=100)throw Error('favorites limit');
+   return {...data,cart:data.cart.filter(r=>r.variantId!==row.variantId),favorites:data.favorites.includes(row.variantId)?data.favorites:[row.variantId,...data.favorites]};
+  }),
+  addSavedOptions:(items:{id:string;limit:number}[])=>change(data=>{
+   let cart=data.cart,added=0,skipped=0;
+   for(const {id,limit} of new Map(items.map(item=>[item.id,item])).values()){
+    const before=cart.find(r=>r.variantId===id)?.quantity??0;
+    if(!data.favorites.includes(id)||!Number.isFinite(limit)||before+1>Math.min(limit,MAX_QUANTITY)||(!before&&cart.length>=MAX_LINES)){skipped++;continue}
+    cart=changeQuantity(cart,id,before+1);added++;
+   }
+   return {data:{...data,cart},result:{added,skipped}};
+  }),
+  removeFavorites:(ids:string[])=>update(data=>({...data,favorites:data.favorites.filter(id=>!ids.includes(id))})),
+  restoreFavorites:(ids:string[])=>update(data=>{const favorites=[...new Set([...ids,...data.favorites])];if(favorites.length>100)throw Error('favorites limit');return {...data,favorites}}),
   clearCart:()=>update(data=>({...data,cart:[]})),
   restoreMissing:(rows:CartLine[])=>update(data=>{const missing=rows.filter(row=>!data.cart.some(r=>r.variantId===row.variantId));if(data.cart.length+missing.length>MAX_LINES)throw Error('cart limit');return {...data,cart:[...data.cart,...missing]}}),
   addAvailableOrder:(rows:CartLine[],offers:readonly OfferRef[])=>change(data=>{const result=mergeAvailableOrderLines(data.cart,rows,offers);return {data:{...data,cart:result.lines},result:{added:result.added,skipped:result.skipped}}}),
