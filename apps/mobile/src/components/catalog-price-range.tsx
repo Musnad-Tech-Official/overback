@@ -1,5 +1,5 @@
 import {useRef,useState} from 'react';
-import {View,Pressable,Platform,type GestureResponderEvent} from 'react-native';
+import {View,Pressable,Platform,type GestureResponderEvent,type ViewProps} from 'react-native';
 import {AppText} from '../theme/typography';
 import {useTheme} from '../theme/theme-provider';
 import {formatCatalogPrice} from '../lib/catalog';
@@ -23,7 +23,7 @@ function DualPriceTrack({min,max,lower,upper,onMin,onMax,currency}:{min:string;m
  const end=()=>{drag.current=null;setActive(null)};
  const adjust=(thumb:PriceThumb,delta:number)=>change(thumb,values[thumb]+delta);
  const thumbLabel=(t:PriceThumb)=>t==='min'?'الحد الأدنى':'الحد الأعلى';
- const keyboard=(t:PriceThumb)=>Platform.OS==='web'?{onKeyDown:(e:{key:string;preventDefault:()=>void})=>{const k=e.key;if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(k))return;e.preventDefault();if(k==='Home'||k==='End')change(t,k==='Home'?lower:upper);else adjust(t,k==='ArrowLeft'||k==='ArrowUp'?step:-step)}}:{};
+ const keyboard=(t:PriceThumb)=>Platform.OS==='web'?{onKeyDown:(e:Parameters<NonNullable<ViewProps['onKeyDown']>>[0])=>{const k=(e as unknown as {key?:string}).key??(e.nativeEvent as unknown as {key?:string})?.key;if(!k)return;if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(k))return;e.preventDefault();if(k==='Home'||k==='End')change(t,k==='Home'?lower:upper);else adjust(t,k==='ArrowLeft'||k==='ArrowUp'?step:-step)}}:{};
  return <View testID="dual-price-range" className="gap-2">
  <View className="flex-row-reverse justify-between"><AppText style={{color:colors.link}}>{price(values.min)}</AppText><AppText style={{color:colors.link}}>{price(values.max)}</AppText></View>
  <View testID="price-range-track" className="h-12 justify-center" onLayout={e=>setWidth(e.nativeEvent.layout.width)} onStartShouldSetResponder={()=>true} onResponderGrant={start} onResponderMove={move} onResponderRelease={end} onResponderTerminate={end} onResponderTerminationRequest={()=>false} style={Platform.OS==='web'?({touchAction:'none'} as never):undefined}>

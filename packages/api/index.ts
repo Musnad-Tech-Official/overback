@@ -720,7 +720,7 @@ export async function loadSupportImageIds(client:SupabaseClient,ticket:string,si
 export function supportImagePath(ticket:string,message:string){return idSchema.parse(ticket)+'/'+idSchema.parse(message)+'/image'}
 
 import {storePublicPreferencesSchema} from '@overback/validation';
-export async function loadStorePublicPreferences(client:SupabaseClient,signal?:AbortSignal){let query=client.from('store_public_preferences').select('revision,page_order,contact_email,contact_phone').eq('singleton',true).single();if(signal)query=query.abortSignal(signal);const {data,error}=await query;if(error)throw error;return storePublicPreferencesSchema.parse(data);}
+export async function loadStorePublicPreferences(client:SupabaseClient,signal?:AbortSignal){let query=client.from('store_public_preferences').select('revision,page_order,contact_email,contact_phone').eq('singleton',true);if(signal)query=query.abortSignal(signal);const {data,error}=await query.single();if(error)throw error;return storePublicPreferencesSchema.parse(data);}
 export async function saveStorePublicPreferences(client:SupabaseClient,actor:string,input:unknown){const v=storePublicPreferencesSchema.parse(input);const {data,error}=await client.rpc('overback_save_store_public_preferences',{p_actor:idSchema.parse(actor),p_revision:v.revision,p_order:v.page_order,p_email:v.contact_email,p_phone:v.contact_phone});if(error)throw error;return idSchema.parse(data);}
 
 import {supportConversationSummarySchema} from '@overback/validation';

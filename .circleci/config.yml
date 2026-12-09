@@ -25,7 +25,7 @@ jobs:
           command: |
             set -uo pipefail
             umask 077
-            mkdir -p /tmp/overback-ci-report /tmp/overback-lockfile
+            mkdir -p /tmp/overback-ci-report/browser-qa /tmp/overback-lockfile
             log=/tmp/overback-ci-report/raw.log
             : > "$log"
             stage=initialization
@@ -84,7 +84,12 @@ jobs:
       - persist_to_workspace:
           root: /tmp/overback-ci-report
           paths:
-            - .
+            - exit-code
+            - stage
+            - sha
+            - job-url
+            - log.txt
+            - browser-qa
       - store_artifacts:
           path: /tmp/overback-lockfile
           destination: foundation-lockfile
@@ -132,6 +137,9 @@ jobs:
             git rev-parse HEAD > "$root/sha"
             printf '%s\n' "${CIRCLE_BUILD_URL:-}" > "$root/job-url"
             exit 0
+      - store_artifacts:
+          path: /tmp/overback-ci-report/commerce-sql
+          destination: commerce-sql-qa
       - persist_to_workspace:
           root: /tmp/overback-ci-report
           paths:
