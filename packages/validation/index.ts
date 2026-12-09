@@ -304,8 +304,8 @@ export const supportThreadSchema=supportTicketSchema.extend({messages:z.strictOb
 
 export const draftFinanceSetupSchema=z.strictObject({cash_created:z.number().int().min(0).max(10),suppliers_created:z.number().int().min(0).max(150)});
 
-export const notificationKeySchema=z.string().regex(/^(order:[0-9]{1,19}|support:[0-9a-f-]{36})$/);
-export const notificationInboxRowSchema=z.strictObject({event_key:notificationKeySchema,kind:z.enum(['order','support']),target_id:idSchema,status:z.string().min(1).max(50),created_at:z.string(),is_read:z.boolean()});
+export const notificationKeySchema=z.string().regex(/^(order:[0-9]{1,19}|support:[0-9a-f-]{36}|payment:[0-9]{1,19})$/);
+export const notificationInboxRowSchema=z.strictObject({event_key:notificationKeySchema,kind:z.enum(['order','support','payment']),target_id:idSchema,status:z.string().min(1).max(50),created_at:z.string(),is_read:z.boolean()});
 export const reportDateSchema=z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 export const orderOperationsReportSchema=z.strictObject({from:reportDateSchema,to:reportDateSchema,rows:z.strictObject({currency_code:currencySchema,status:codOrderStatusSchema,payment_method:z.enum(['cash_on_delivery','manual_transfer']),order_count:z.string().regex(/^\d+$/),gross_order_value:z.string().regex(/^\d+(?:\.\d{1,2})?$/)}).array().max(54)});
 
