@@ -1,3 +1,4 @@
+import {accountReturnParams} from '../src/lib/shop-routes';
 import {AuthLayout,AuthAction} from '../src/components/auth-layout';
 import {View} from 'react-native';
 import { useState,useRef } from 'react';
@@ -12,7 +13,7 @@ const phoneRecoveryEnabled=process.env.EXPO_PUBLIC_OVERBACK_PHONE_RECOVERY_ENABL
 const enabled=process.env.EXPO_PUBLIC_EMAIL_OTP_ENABLED==='true';
 const titles:Record<Mode,string>={signup:'إنشاء حساب',confirm:'تأكيد البريد الإلكتروني',recover:'استرداد كلمة المرور',reset:'تعيين كلمة مرور جديدة'};
 export default function AccountAccess(){
- const router=useRouter(),params=useLocalSearchParams<{mode?:string;next?:string;channel?:string}>();
+ const router=useRouter(),params=useLocalSearchParams<{mode?:string;next?:string;channel?:string;section?:string;status?:string}>();
  const [mode,setMode]=useState<Mode>(()=>params.mode==='recover'?'recover':'signup');
  const [channel,setChannel]=useState<'email'|'phone'>(()=>phoneRecoveryEnabled&&params.mode==='recover'&&params.channel==='phone'?'phone':'email');
  const [email,setEmail]=useState(''),[password,setPassword]=useState(''),[repeat,setRepeat]=useState(''),[code,setCode]=useState('');
@@ -54,7 +55,7 @@ export default function AccountAccess(){
  }
  const descriptions:Record<Mode,string>={signup:'ابدأ تجربتك في أوفر باك باستخدام بريدك الإلكتروني.',confirm:'أدخل الرمز المرسل إلى بريدك لتأكيد الحساب.',recover:'أدخل بريد حسابك لإرسال رمز الاسترداد.',reset:'أدخل رمز الاسترداد وكلمة المرور الجديدة.'};
  const action=(label:string,onPress:()=>void)=><AuthAction label={label} disabled={busy} onPress={onPress}/>;
- return <AuthLayout title={channel==='phone'&&mode==='confirm'?'تأكيد رقم الهاتف':titles[mode]} description={channel==='phone'?(registration?'أنشئ حسابك وأكد رقم هاتفك برسالة نصية.':'استرداد حسابك برقم هاتف مؤكد مرتبط به.'):descriptions[mode]} footer={<AuthAction label="العودة إلى تسجيل الدخول" disabled={busy} onPress={()=>router.replace({pathname:'/login',params:params.next==='home'?{next:'home'}:params.next==='cart'?{next:'cart'}:params.next==='delete-account'?{next:'delete-account'}:{}})}/>}>
+ return <AuthLayout title={channel==='phone'&&mode==='confirm'?'تأكيد رقم الهاتف':titles[mode]} description={channel==='phone'?(registration?'أنشئ حسابك وأكد رقم هاتفك برسالة نصية.':'استرداد حسابك برقم هاتف مؤكد مرتبط به.'):descriptions[mode]} footer={<AuthAction label="العودة إلى تسجيل الدخول" disabled={busy} onPress={()=>router.replace({pathname:'/login',params:params.next==='home'?{next:'home'}:params.next==='cart'?{next:'cart'}:params.next==='delete-account'?{next:'delete-account'}:accountReturnParams(params.section,params.status)})}/>}>
  {phoneOption&&<Button label={registration?(channel==='email'?'التسجيل برقم الهاتف':'التسجيل بالبريد الإلكتروني'):(channel==='email'?'الاسترداد برقم الهاتف':'الاسترداد بالبريد الإلكتروني')} variant="outline" disabled={busy} onPress={()=>{setChannel(channel==='email'?'phone':'email');setMode(registration?'signup':'recover');setEmail('');setPassword('');setRepeat('');setCode('');setMessage('')}}/>}
  {!channelEnabled?<Notice>خدمة التحقق المحددة غير متاحة حالياً.</Notice>:<>
  <Field label={channel==='phone'?'رقم الهاتف الدولي (+967…)':'البريد الإلكتروني'} value={email} onChangeText={setEmail} keyboardType={channel==='phone'?'phone-pad':'email-address'} autoCapitalize="none" autoCorrect={false} autoComplete={channel==='phone'?'tel':'email'} editable={!busy} maxLength={channel==='phone'?16:254}/>
