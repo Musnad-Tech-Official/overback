@@ -96,7 +96,7 @@ const auth=createServer(async(req,res)=>{
   if(url.pathname==='/rest/v1/rpc/overback_account_deletion'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_expected_actor,qaUser.id);assert.equal(membershipRole,'owner');if(p.p_action==='list'){json(res,200,[qaDeletion]);return;}assert.equal(p.p_action,'review');assert.equal(p.p_request,qaDeletion.id);deletionReviews++;qaDeletion.state='reviewing';json(res,200,{state:'reviewing'});return;}
   if(url.pathname==='/rest/v1/rpc/overback_exchange_rows'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_actor,qaUser.id);assert.equal(p.p_staff,true);json(res,200,[qaExchange]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_link_exchange'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_return,qaExchange.return_id);exchangeLinkCalls++;if(p.p_replacement!==fixtureId(92)){json(res,400,{message:'exchange_replacement_ineligible',code:'22023'});return;}qaExchange.replacement_order_id=p.p_replacement;qaExchange.status='completed';json(res,200,true);return;}
-  if(req.method==='GET'&&url.pathname==='/rest/v1/customer_orders'){const q=url.searchParams;orderQueries.push(Object.fromEntries(q));let rows=qaOrders.slice();for(const [key,field] of [['address_snapshot->>recipient','recipient'],['address_snapshot->>phone','phone']]){const term=q.get(key);if(term)rows=rows.filter(o=>o.address_snapshot[field].includes(term.replace(/^ilike\./,'').replace(/[%*]/g,'')));}const status=q.get('status');if(status)rows=rows.filter(o=>o.status===status.slice(3));const ids=q.getAll('id');for(const id of ids){if(id.startsWith('eq.'))rows=rows.filter(o=>o.id===id.slice(3));if(id.startsWith('gte.'))rows=rows.filter(o=>o.id>=id.slice(4));if(id.startsWith('lte.'))rows=rows.filter(o=>o.id<=id.slice(4));}json(res,200,rows);return;}
+  if(req.method==='GET'&&url.pathname==='/rest/v1/customer_orders'){const q=url.searchParams;orderQueries.push(Object.fromEntries(q));let rows=qaOrders.slice();for(const [key,field] of [['address_snapshot->>recipient','recipient'],['address_snapshot->>phone','phone']]){const term=q.get(key);if(term)rows=rows.filter(o=>o.address_snapshot[field].includes(term.replace(/^ilike\./,'').replace(/[%*]/g,'')));}const status=q.get('status');if(status)rows=rows.filter(o=>o.status===status.slice(3));const customer=q.get('customer_id');if(customer)rows=rows.filter(o=>o.customer_id===customer.slice(3));const ids=q.getAll('id');for(const id of ids){if(id.startsWith('eq.'))rows=rows.filter(o=>o.id===id.slice(3));if(id.startsWith('gte.'))rows=rows.filter(o=>o.id>=id.slice(4));if(id.startsWith('lte.'))rows=rows.filter(o=>o.id<=id.slice(4));}json(res,200,rows);return;}
   if(url.pathname==='/rest/v1/rpc/overback_list_couriers'){json(res,200,qaCouriers);return;}
   if(url.pathname==='/rest/v1/delivery_assignments'){json(res,200,assigned?[{order_id:preparingId,courier_id:assigned,assigned_at:'2026-12-07T00:00:00Z'}]:[]);return;}
   if(['/rest/v1/rpc/overback_opening_preview','/rest/v1/rpc/overback_accounting_readiness'].includes(url.pathname)){readinessRequests++;if(openingFixture){json(res,200,url.pathname.endsWith('opening_preview')?{currency:'YER',inventory_value_yer:'0',inventory_rows:'0',purchase_receipt_count:'0',journal_count:'0',subaccount_count:'1',opening_posted:false}:{enabled:false,ready:false,opening_proposal_id:null,blockers:[]});return;}json(res,400,{message:'Intentional QA unavailable'});return;}
@@ -424,18 +424,19 @@ try{
  const readsBeforeGroupDenial=groupLookupReads;membershipRole='sales';
  assert.equal((await page.request.get(base+'/promotions/group-lookup?kind=variant&field=product&q=&page=0')).status(),403);assert.equal(groupLookupReads,readsBeforeGroupDenial);
  membershipRole='owner';groupFixture=false;
+ qaOrders.push(qaOrder(fixtureId(92),'delivered','QA valid replacement','777111222'),qaOrder(fixtureId(93),'delivered','QA rejected replacement','777111222'),{...qaOrder(fixtureId(94),'delivered','QA unrelated replacement','777999999'),customer_id:fixtureId(999)});
  await page.goto(base+'/returns?view=exchange',{waitUntil:'domcontentloaded'});
  await page.getByText('البديل المطلوب: QA replacement',{exact:true}).waitFor();
- await page.getByLabel('المعرف الكامل للطلب البديل',{exact:true}).fill(fixtureId(93));
+ await page.getByRole('link',{name:'اختيار الطلب البديل',exact:true}).click();await page.getByText('الطلبات المسلّمة لنفس العميل',{exact:true}).waitFor();assert.equal(await page.getByText(/QA unrelated replacement/).count(),0);await page.getByRole('radio',{name:/QA rejected replacement/}).check();
  await page.getByRole('checkbox',{name:'تأكيد مطابقة الطلب البديل'}).check();
  await page.getByRole('button',{name:'ربط الطلب وإكمال الاستبدال',exact:true}).click();
  await page.getByText('تعذر تنفيذ العملية. تحقق من الحالة والسياسة والصلاحيات والحساب الأصلي.',{exact:true}).waitFor();
  assert.equal(exchangeLinkCalls,1);assert.equal(qaExchange.status,'awaiting_replacement');
- await page.getByLabel('المعرف الكامل للطلب البديل',{exact:true}).fill(fixtureId(92));
+ await page.getByRole('link',{name:'اختيار الطلب البديل',exact:true}).click();await page.getByRole('radio',{name:/QA valid replacement/}).check();
  await page.getByRole('checkbox',{name:'تأكيد مطابقة الطلب البديل'}).check();
  await page.getByRole('button',{name:'ربط الطلب وإكمال الاستبدال',exact:true}).click();
  await page.getByRole('link',{name:'الطلب البديل',exact:true}).waitFor();
- assert.equal(exchangeLinkCalls,2);assert.equal(qaExchange.status,'completed');
+ assert.equal(exchangeLinkCalls,2);assert.equal(qaExchange.status,'completed');qaOrders.splice(2);
  await page.goto(base+'/account-requests',{waitUntil:'domcontentloaded'});
  await page.getByText(qaDeletion.email,{exact:true}).waitFor();
  await page.getByText(/توجد طلبات مرتبطة.*توجد حجوزات مرتبطة/).waitFor();

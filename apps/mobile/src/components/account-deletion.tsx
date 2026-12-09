@@ -12,7 +12,7 @@ export function AccountDeletion({client,userId}:{client:SupabaseClient;userId:st
  const lock=useRef(false);
  const key=['account-deletion',userId] as const;
  const guard=()=>{if(useAuthStore.getState().session?.user.id!==userId)throw Error('session changed')};
- const q=useQuery({queryKey:key,queryFn:async()=>{guard();const data=await ownAccountDeletion(client,userId,'state');guard();return data},staleTime:0,gcTime:0});
+ const q=useQuery({queryKey:key,queryFn:async({signal})=>{guard();const data=await ownAccountDeletion(client,userId,'state',undefined,signal);guard();return data},staleTime:0,gcTime:0});
  const mutation=useMutation({mutationFn:({action,id}:{action:'request'|'cancel';id?:string})=>{guard();return ownAccountDeletion(client,userId,action,id)},onSuccess:data=>{if(useAuthStore.getState().session?.user.id!==userId)return;qc.setQueryData(key,data);setConfirm(false);},onSettled:async()=>{if(useAuthStore.getState().session?.user.id===userId)await qc.invalidateQueries({queryKey:key,exact:true});lock.current=false},gcTime:0});
  function submit(action:'request'|'cancel',id?:string){if(lock.current||mutation.isPending||q.isFetching||q.isError||useAuthStore.getState().session?.user.id!==userId)return;lock.current=true;mutation.mutate({action,id})}
  const state=q.data?.state;

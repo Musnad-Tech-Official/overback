@@ -369,8 +369,9 @@ export async function loadCatalogAttributeChoices(client:SupabaseClient,o:Pick<O
 }
 
 import {accountDeletionStateSchema,accountDeletionQueueRowSchema} from '@overback/validation';
-export async function ownAccountDeletion(client:SupabaseClient,actor:string,action:'state'|'request'|'cancel',request?:string){
- const {data,error}=await client.rpc('overback_account_deletion',{p_action:action,p_expected_actor:idSchema.parse(actor),p_request:request?idSchema.parse(request):null});
+export async function ownAccountDeletion(client:SupabaseClient,actor:string,action:'state'|'request'|'cancel',request?:string,signal?:AbortSignal){
+ let q=client.rpc('overback_account_deletion',{p_action:action,p_expected_actor:idSchema.parse(actor),p_request:request?idSchema.parse(request):null});if(signal)q=q.abortSignal(signal);
+ const {data,error}=await q;
  if(error)throw error;return accountDeletionStateSchema.parse(data);
 }
 export async function accountDeletionQueue(client:SupabaseClient,actor:string,page:number){
