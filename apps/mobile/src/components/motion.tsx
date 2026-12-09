@@ -6,7 +6,7 @@ const timing={duration:140,reduceMotion:ReduceMotion.System};
 export const enterScreen=FadeIn.duration(180).reduceMotion(ReduceMotion.System);
 export const enterPanel=FadeInDown.duration(200).reduceMotion(ReduceMotion.System);
 export const exitPanel=FadeOut.duration(120).reduceMotion(ReduceMotion.System);
-export function MotionPressable({children,style,onPressIn,onPressOut,disabled,...props}:Omit<PressableProps,'style'|'children'>&{style?:StyleProp<ViewStyle>;children:ReactNode}){
+export function MotionPressable({children,style,onPressIn,onPressOut,disabled,...props}:Omit<PressableProps,'style'|'children'>&{style?:StyleProp<ViewStyle>;className?:string;children:ReactNode}){
  const scale=useSharedValue(1);
  useEffect(()=>{if(disabled)scale.value=1},[disabled,scale]);
  const animation=useAnimatedStyle(()=>({transform:[{scale:scale.value}]}));

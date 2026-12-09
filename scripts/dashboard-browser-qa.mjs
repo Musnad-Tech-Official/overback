@@ -395,6 +395,13 @@ try{
  await page.getByRole('checkbox',{name:/تأكيد إيقاف الكوبون الفعلي/}).check();
  await page.getByRole('button',{name:'إيقاف الكوبون',exact:true}).click();
  await page.getByRole('button',{name:'اعتماد الكوبون',exact:true}).waitFor();assert.equal(couponLiveWrites,2);assert.equal(couponLive,false);
+ await page.goto(base+'/promotions?new=1',{waitUntil:'domcontentloaded'});
+ const newCampaignDialog=page.getByRole('dialog',{name:'إضافة حملة'});await newCampaignDialog.waitFor();
+ const generatedCode=newCampaignDialog.locator('input[name=code]');const firstCode=await generatedCode.inputValue();assert.match(firstCode,/^OB-[A-F0-9]{12}$/);
+ await newCampaignDialog.getByRole('button',{name:'توليد رمز',exact:true}).click();await until(async()=>await generatedCode.inputValue()!==firstCode,'Regenerated coupon code');assert.match(await generatedCode.inputValue(),/^OB-[A-F0-9]{12}$/);
+ const startDate=await newCampaignDialog.locator('input[name=starts_at]').inputValue(),endDate=await newCampaignDialog.locator('input[name=ends_at]').inputValue();assert.equal(Date.parse(endDate+':00+03:00')-Date.parse(startDate+':00+03:00'),7*86400000);
+ await newCampaignDialog.locator('select[name=kind]').selectOption('free_delivery');assert.equal(await newCampaignDialog.locator('input[name=amount]').getAttribute('type'),'hidden');assert.equal(await newCampaignDialog.locator('input[name=amount]').inputValue(),'0');
+ await newCampaignDialog.locator('select[name=kind]').selectOption('percentage');assert.equal(await newCampaignDialog.locator('input[name=amount]').getAttribute('max'),'100');
  groupFixture=true;
  await page.goto(base+'/promotions?edit='+qaCampaign.id,{waitUntil:'domcontentloaded'});
  const groupDialog=page.getByRole('dialog',{name:'تعديل الحملة'});await groupDialog.waitFor();

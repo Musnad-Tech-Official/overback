@@ -15,6 +15,8 @@ import {loadReferralSummary} from '@overback/api';
 import {saveCampaign,archiveCampaign,changeCouponPreview,changeLiveCoupon,restoreCampaign} from './actions';
 import {PromotionSimulator} from './promotion-simulator';
 import {GroupEditor} from './group-editor';
+import {CouponFields,DiscountFields} from './campaign-fields';
+import {generateCouponCode,campaignDateDefaults} from '../../lib/campaign-defaults';
 import {parseGroupRequirements,type GroupOption} from '../../lib/promotion-group';
 import {campaignTiming,campaignTimingFilter,campaignTimingLabels} from '../../lib/promotion-simulation';
 export const dynamic='force-dynamic';
@@ -44,6 +46,7 @@ export default async function PromotionsPage({searchParams}:{searchParams:Promis
  const referrals=referralsOpen?await loadReferralSummary(client).catch(()=>null):null;
  const live=liveCouponEnabled&&!list.error?await client.rpc('overback_coupon_live_ids',{p_ids:(list.data??[]).map(r=>r.id)}):{data:[],error:null};
  const liveIds=new Set(Array.isArray(live.data)?live.data:[]);
+ const defaults=campaignDateDefaults(now);
  const item=editing.data,group=groupEnabled?parseGroupRequirements(JSON.stringify(item?.group_requirements??[])):[];
  let groupLabels:GroupOption[]=[],groupLoadError=group===null;
  if(groupEnabled&&group?.length){
@@ -56,20 +59,19 @@ export default async function PromotionsPage({searchParams}:{searchParams:Promis
  <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl font-bold">الحملات التسويقية</h2><p>إدارة مسودات الخصومات والكوبونات حسب المنطقة والفترة.</p></div><div className="flex gap-2"><Button asChild variant="outline"><Link href="/content">المحتوى</Link></Button><Button asChild><Link href="/promotions?new=1">إضافة حملة</Link></Button></div></div>
  {referralsEnabled&&<Card className="grid gap-3"><div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-bold">إحالات العملاء</h3><p className="text-sm">متابعة رموز الدعوة والعملاء الذين استلموا طلباً، دون مكافآت مالية.</p></div><Button asChild variant="outline"><Link href={href(n)+(referralsOpen?'':'&referrals=1')}>{referralsOpen?'إغلاق التقرير':'عرض تقرير الإحالات'}</Link></Button></div>{referralsOpen&&(referrals?<div className="grid gap-3 sm:grid-cols-3">{[['الرموز المنشأة',referrals.codes],['الإحالات المسجلة',referrals.claims],['عملاء استلموا طلباً',referrals.delivered_customers]].map(([label,value])=><div className="rounded-lg border p-3" key={label}><p>{label}</p><strong className="text-xl">{value}</strong></div>)}</div>:<Notice error>تعذر تحميل تقرير الإحالات.</Notice>)}</Card>}
  <Notice>{liveCouponEnabled?'تفعيل الكوبون الفعلي يتطلب اعتماد المعاينة والحسابات. تعديل الحملة يوقف قبول الحجوزات الجديدة حتى إعادة الاعتماد؛ الحجوزات السابقة تحفظ سعرها.':'الحملات مسودات فقط؛ لا تطبق على الأسعار أو الطلبات حتى اكتمال الربط المالي.'}</Notice><PromotionSimulator/>
- {p.status==='saved'?<Notice>تم حفظ الحملة.</Notice>:p.status==='restored'?<Notice>تمت استعادة الحملة كمسودة. راجعها واعتمدها من جديد قبل تطبيق الخصم.</Notice>:p.status==='stale'||p.status==='missing'?<Notice error>تغيرت الحملة أو لم تعد متاحة. حدّث القائمة قبل المحاولة.</Notice>:p.status==='group-unavailable'?<Notice error>بعض عناصر المجموعة غير نشطة أو غير متاحة. راجع المنتجات المختارة.</Notice>:p.status==='failed'||p.status==='invalid'?<Notice error>تعذر الحفظ. تحقق من القيم والرمز والتواريخ.</Notice>:null}
+ {p.status==='saved'?<Notice>تم حفظ الحملة.</Notice>:p.status==='restored'?<Notice>تمت استعادة الحملة كمسودة. راجعها واعتمدها من جديد قبل تطبيق الخصم.</Notice>:p.status==='stale'||p.status==='missing'?<Notice error>تغيرت الحملة أو لم تعد متاحة. حدّث القائمة قبل المحاولة.</Notice>:p.status==='duplicate-code'?<Notice error>رمز الكوبون مستخدم بالفعل. اختر رمزاً آخر أو ولّد رمزاً جديداً.</Notice>:p.status==='group-unavailable'?<Notice error>بعض عناصر المجموعة غير نشطة أو غير متاحة. راجع المنتجات المختارة.</Notice>:p.status==='failed'||p.status==='invalid'?<Notice error>تعذر الحفظ. تحقق من القيم والرمز والتواريخ.</Notice>:null}
  {failed?<Notice error>تعذر تحميل الحملات. تحقق من جاهزية قاعدة البيانات.</Notice>:<>
  {open&&<RouteDialog title={item?'تعديل الحملة':'إضافة حملة'} closeHref={href(n)}>
  <form action={saveCampaign} className="grid gap-4 sm:grid-cols-2">
  <input type="hidden" name="id" value={item?.id??''}/>
  <label>اسم الحملة<Input name="title" required maxLength={100} defaultValue={item?.title??''}/></label>
- <label>رمز الكوبون (مطلوب للاعتماد الفعلي)<Input name="code" dir="ltr" maxLength={32} defaultValue={item?.code??''}/></label>
+ <CouponFields key={item?.id??"new"} initial={item?item.code??"":generateCouponCode()}/>
  {automaticEnabled&&<label>تطبيق الكوبون<Select name="automatic_apply" defaultValue={String(item?.automatic_apply===true)}><option value="false">إدخال الرمز يدوياً</option><option value="true">اختيار تلقائي عند الأهلية</option></Select><span className="text-xs text-[var(--muted)]">يتطلب رمزاً واعتماداً فعلياً. لا يجمع مع كوبون آخر؛ يمكن للعميل إدخال رمز بديل.</span></label>}
- <label>نوع الخصم<Select name="kind" defaultValue={item?.kind??'percentage'}>{Object.entries(kinds).map(([k,v])=><option key={k} value={k}>{v}</option>)}</Select></label>
- <label>القيمة (نسبة أو ريال يمني؛ صفر للتوصيل المجاني)<Input name="amount" type="number" min={0} max={999999999999} step={1} required defaultValue={item?.amount??10}/></label>
+ <DiscountFields key={item?.id??"new"} initialKind={item?.kind??"percentage"} initialAmount={Number(item?.amount??10)}/>
  <label>الحد الأدنى للمنتجات بالريال اليمني<Input name="minimum_yer" type="number" min={0} max={999999999999} step={1} required defaultValue={item?.minimum_yer??0}/></label>
  <label>المنطقة<Select name="region_id" defaultValue={item?.region_id??''}><option value="">كل المناطق</option>{(regions.data??[]).map(r=><option key={r.id} value={r.id}>{r.name_ar}{r.active?'':' (غير نشطة)'}</option>)}</Select></label>
- <label>البداية — توقيت اليمن<Input name="starts_at" type="datetime-local" required defaultValue={local(item?.starts_at)}/></label>
- <label>النهاية — توقيت اليمن<Input name="ends_at" type="datetime-local" required defaultValue={local(item?.ends_at)}/></label>
+ <label>البداية — توقيت اليمن<Input name="starts_at" type="datetime-local" required defaultValue={item?local(item.starts_at):defaults.start}/></label>
+ <label>النهاية — توقيت اليمن<Input name="ends_at" type="datetime-local" required defaultValue={item?local(item.ends_at):defaults.end}/></label>
  <label>الحد الكلي للاستخدام (اختياري)<Input name="max_uses" type="number" min={1} max={1000000} step={1} defaultValue={item?.max_uses??''}/></label>
  <label>الحد لكل عميل (اختياري)<Input name="max_per_customer" type="number" min={1} max={1000} step={1} defaultValue={item?.max_per_customer??''}/></label>
  {groupEnabled&&group&&<GroupEditor key={item?.id??'new'} initial={group} labels={groupLabels}/>}

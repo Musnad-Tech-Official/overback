@@ -38,3 +38,6 @@ test('group editor accepts only distinct bounded variant requirements and explic
  for(const x of [[rows[0]],[rows[0],rows[0]],[rows[0],{variant_id:a,quantity:0}],[rows[0],{variant_id:a,quantity:100}],[rows[0],{variant_id:a,quantity:'1'}],[rows[0],{variant_id:'invalid',quantity:1}],[rows[0],{...rows[1],extra:true}],null])assert.equal(parse(x),null);
  assert.equal(parseGroupRequirements('bad json'),null);
 });
+
+import {generateCouponCode,campaignDateDefaults,campaignAmount} from '../apps/dashboard/src/lib/campaign-defaults.ts';
+test('coupon creation proposes a secure code and Yemen-local seven-day window',()=>{const codes=Array.from({length:128},()=>generateCouponCode());assert.ok(codes.every(x=>/^OB-[A-F0-9]{12}$/.test(x)));assert.equal(new Set(codes).size,codes.length);assert.deepEqual(campaignDateDefaults(Date.parse('2026-12-09T22:15:40Z')),{start:'2026-12-10T01:15',end:'2026-12-17T01:15'});assert.equal(campaignAmount('free_delivery','99'),0);assert.equal(campaignAmount('percentage','10'),10);assert.equal(Number.isNaN(campaignAmount('fixed_yer','')),true)});
