@@ -79,7 +79,8 @@ const contracts=[
  ['overback_archive_own_support_ticket',{p_user:uid,p_ticket:uid,p_archive:true}],
  ['overback_receipt_draft',{p_user:uid,p_order:uid}],
  ['overback_reserve_receipt_replacement',{p_user:uid,p_order:uid,p_expected:uid+'/receipt',p_operation:uid}],
- ['overback_submit_transfer_receipt',{p_user:uid,p_order:uid,p_reference:'QA',p_path:uid+'/receipt'}]
+ ['overback_submit_transfer_receipt',{p_user:uid,p_order:uid,p_reference:'QA',p_path:uid+'/receipt'}],
+ ['overback_own_account_sessions',{p_actor:uid,p_page:0}]
 ];
 for(const [fn,body] of contracts){
  if(process.env.OVERBACK_DEPLOY_STAGE_FILE){const {writeFileSync}=await import('node:fs');writeFileSync(process.env.OVERBACK_DEPLOY_STAGE_FILE,'Verify contract '+fn+'\n');}
@@ -89,7 +90,7 @@ for(const [fn,body] of contracts){
 }
 console.log('Verified required preview backend contracts reject anonymous callers');
 NODE
-      export EXPO_PUBLIC_OVERBACK_ADDRESS_EDIT_ENABLED=true EXPO_PUBLIC_OVERBACK_ADDRESS_DEFAULT_ENABLED=true EXPO_PUBLIC_OVERBACK_NOTIFICATION_CONTROLS_ENABLED=true EXPO_PUBLIC_OVERBACK_REVIEW_CONTROLS_ENABLED=true EXPO_PUBLIC_OVERBACK_SUPPORT_ARCHIVE_ENABLED=true EXPO_PUBLIC_OVERBACK_RECEIPT_REPLACEMENTS_ENABLED=true
+      export EXPO_PUBLIC_OVERBACK_ADDRESS_EDIT_ENABLED=true EXPO_PUBLIC_OVERBACK_ADDRESS_DEFAULT_ENABLED=true EXPO_PUBLIC_OVERBACK_NOTIFICATION_CONTROLS_ENABLED=true EXPO_PUBLIC_OVERBACK_REVIEW_CONTROLS_ENABLED=true EXPO_PUBLIC_OVERBACK_SUPPORT_ARCHIVE_ENABLED=true EXPO_PUBLIC_OVERBACK_RECEIPT_REPLACEMENTS_ENABLED=true EXPO_PUBLIC_OVERBACK_SESSION_LIST_ENABLED=true
     fi
     if [[ "$name" == "overback-dashboard" ]]; then
       mark "Verify qualified dashboard backend contracts"
@@ -100,7 +101,9 @@ const uid='00000000-0000-4000-8000-000000000000';
 for(const [fn,body] of [
  ['overback_delete_unused_payment_destination',{p_destination:uid}],
  ['overback_restore_promotion_draft',{p_campaign:uid,p_expected:{}}],
- ['overback_support_ticket_page',{p_staff:true,p_state:null,p_page:0}]
+ ['overback_support_ticket_page',{p_staff:true,p_state:null,p_page:0}],
+ ['overback_own_account_sessions',{p_actor:uid,p_page:0}],
+ ['overback_account_erasure_preflight',{p_actor:uid,p_request:uid}]
 ]){
  const response=await fetch(new URL('/rest/v1/rpc/'+fn,url),{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
  const result=await response.json().catch(()=>null);
@@ -108,7 +111,7 @@ for(const [fn,body] of [
 }
 console.log('Verified dashboard RPC existence and anonymous denial');
 NODE
-      export OVERBACK_REVIEW_CONTROLS_ENABLED=true OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED=true OVERBACK_SPECIALIST_ROLES_ENABLED=true OVERBACK_PROMOTION_RESTORE_ENABLED=true
+      export OVERBACK_REVIEW_CONTROLS_ENABLED=true OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED=true OVERBACK_SPECIALIST_ROLES_ENABLED=true OVERBACK_PROMOTION_RESTORE_ENABLED=true OVERBACK_SESSION_LIST_ENABLED=true OVERBACK_ERASURE_PREFLIGHT_ENABLED=true
     fi
     # Preview configuration must be supplied in Vercel, not as secret-bearing build context.
     mark "Build $name"

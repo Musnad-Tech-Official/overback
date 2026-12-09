@@ -12,6 +12,7 @@ cmp supabase/proposals/stage-13j-customer-exchanges.sql supabase/migrations/2026
 { cat supabase/proposals/stage-03c-account-deletion-requests.sql; printf '\n\n'; cat supabase/proposals/stage-15b-store-information.sql; } | cmp - supabase/migrations/20261208195420_qualified_privacy_requests_store_information.sql
 cmp supabase/proposals/stage-15c-home-product-sections.sql supabase/migrations/20261208202514_qualified_home_product_sections.sql
 cmp supabase/proposals/catalog-category-comparison.sql supabase/migrations/20261208223811_qualified_catalog_category_comparison.sql
+{ cat supabase/proposals/stage-03d-own-account-sessions.sql; printf '\n'; cat supabase/proposals/stage-03f-account-erasure-preflight.sql; } | cmp - supabase/migrations/20261209111937_qualified_account_session_inventory_and_privacy_review.sql
 args=(-X -v ON_ERROR_STOP=1 -c begin
  -f supabase/tests/catalog-local-bootstrap.sql
  -f supabase/tests/catalog-storage-local-bootstrap.sql)
@@ -21,6 +22,7 @@ for migration in supabase/migrations/*.sql; do
  [[ "$migration" == "supabase/migrations/20261208195420_qualified_privacy_requests_store_information.sql" ]] && continue
  [[ "$migration" == "supabase/migrations/20261208202514_qualified_home_product_sections.sql" ]] && continue
  [[ "$migration" == "supabase/migrations/20261208223811_qualified_catalog_category_comparison.sql" ]] && continue
+ [[ "$migration" == "supabase/migrations/20261209111937_qualified_account_session_inventory_and_privacy_review.sql" ]] && continue
  args+=(-f "$migration")
 done
 # Seed only after the full installed schema exists: the catalog fixture uses
@@ -67,19 +69,19 @@ args+=(
  -f supabase/migrations/20261208223811_qualified_catalog_category_comparison.sql
  -f supabase/tests/catalog-category-comparison-rollback.sql
  -c 'reset role; set constraints all immediate'
+ -f supabase/migrations/20261209111937_qualified_account_session_inventory_and_privacy_review.sql
+ -c 'reset role; set constraints all immediate'
  -f supabase/proposals/stage-14j-automatic-coupon-selection.sql
  -f supabase/tests/stage-14j-automatic-coupon-selection-rollback.sql
  -c 'reset role; set constraints all immediate'
  -f supabase/proposals/stage-14k-group-coupon-scope.sql
  -f supabase/tests/stage-14k-group-coupon-scope-rollback.sql
  -c 'reset role; set constraints all immediate'
- -f supabase/proposals/stage-03d-own-account-sessions.sql
  -f supabase/tests/stage-03d-own-account-sessions-rollback.sql
  -c 'reset role; set constraints all immediate'
  -f supabase/proposals/stage-03e-verified-phone-customers.sql
  -f supabase/tests/stage-03e-verified-phone-customers-rollback.sql
  -c 'reset role; set constraints all immediate'
- -f supabase/proposals/stage-03f-account-erasure-preflight.sql
  -f supabase/tests/stage-03f-account-erasure-preflight-rollback.sql
  -c 'reset role; set constraints all immediate'
  -c rollback)
