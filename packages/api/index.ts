@@ -52,6 +52,14 @@ export async function loadNewArrivalOffers(client:SupabaseClient,regionId:string
  return ids.flatMap(id=>{const first=rows.find(row=>row.product_id===id);return first?[first]:[]}).slice(0,6);
 }
 
+export async function loadHomeManualOffers(client:SupabaseClient,regionId:string,currency:Currency,productIds:string[],inStock:boolean,signal:AbortSignal){
+ const ids=idSchema.array().max(12).parse(productIds);if(!ids.length)return [];
+ let q=client.from('catalog_offers').select(OFFER_FIELDS).eq('region_id',idSchema.parse(regionId)).eq('currency_code',currencySchema.parse(currency)).in('product_id',ids);
+ if(inStock)q=q.eq('in_stock',true);
+ const {data,error}=await q.order('product_id').order('in_stock',{ascending:false,nullsFirst:false}).order('price_sort').order('variant_id').limit(200).abortSignal(signal);
+ if(error)throw error;const rows=offerSchema.array().parse(data??[]);
+ return ids.flatMap(id=>{const row=rows.find(o=>o.product_id===id);return row?[row]:[]});
+}
 export async function loadHomeBestsellers(client:SupabaseClient,regionId:string,currency:Currency,signal:AbortSignal){
  const region=idSchema.parse(regionId),code=currencySchema.parse(currency);
  const response=await client.rpc('overback_home_bestsellers',{p_region:region}).abortSignal(signal);
