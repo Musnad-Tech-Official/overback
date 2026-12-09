@@ -237,15 +237,15 @@ try{
   await page.getByRole('tab',{name:'الأقسام',exact:true}).click();await page.waitForURL('**/browse');
   await button(page,'فتح البحث');assert.equal(await page.getByLabel('البحث',{exact:true}).inputValue(),'بحث تجريبي','tab retains local search input');await button(page,'إغلاق البحث');
   await page.goto(base+'/product?id=invalid');await visible(page,'رابط المنتج غير صالح');assert.equal(await page.getByRole('tablist').count(),0,'standalone product has no shop tabs');
-  await page.goto(base+'/my-shop');await visible(page,'حسابي وطلباتي');await noOverflow(page);
+  await page.goto(base+'/my-shop');await visible(page,'طلباتي');await noOverflow(page);
   // Screenshot-driven mobile UX: choose appearance without leaving account, with a compact RTL sheet.
   const appearance=page.getByRole('button',{name:/مظهر التطبيق/});await appearance.click();
-  await page.getByRole('button',{name:'داكن',exact:true}).waitFor();await noOverflow(page);
+  await page.getByRole('radio',{name:'داكن',exact:true}).waitFor();await noOverflow(page);
   await page.screenshot({path:join(artifacts,'account-appearance-sheet.png')});
-  await button(page,'داكن');await page.getByRole('button',{name:/مظهر التطبيق/}).waitFor();assert.equal(new URL(page.url()).pathname,'/my-shop');
+  await page.getByRole('radio',{name:'داكن',exact:true}).click();await page.getByRole('button',{name:/مظهر التطبيق/}).waitFor();assert.equal(new URL(page.url()).pathname,'/my-shop');
   await noOverflow(page);await page.screenshot({path:join(artifacts,'account-dark.png')});
-  await page.getByRole('button',{name:/مظهر التطبيق/}).click();await button(page,'فاتح');await noOverflow(page);
-  await page.getByRole('button',{name:/مظهر التطبيق/}).click();await button(page,'النظام');await noOverflow(page);
+  await page.getByRole('button',{name:/مظهر التطبيق/}).click();await page.getByRole('radio',{name:'فاتح',exact:true}).click();await noOverflow(page);
+  await page.getByRole('button',{name:/مظهر التطبيق/}).click();await page.getByRole('radio',{name:'النظام',exact:true}).click();await noOverflow(page);
   await page.goto(base+'/login?next=cart');await visible(page,'مرحباً بعودتك');await button(page,'متابعة التسوق كضيف');await page.waitForURL('**/cart');await visible(page,'سلتك فارغة');
   await page.goto(base+'/onboarding-preview');await visible(page,titles[0]);await button(page,'إغلاق المعاينة');
   await visible(page,'معرض المكونات');assert.equal(await completed(page),true);
@@ -333,13 +333,13 @@ try{
   await toolbar.getByRole('button',{name:'مسح الكل',exact:true}).click();await page.waitForFunction(()=>!new URL(location.href).searchParams.has('stock'));
   await noOverflow(page);const cards=page.getByTestId('product-grid-row').first().getByTestId('store-product-card');await cards.first().waitFor();if(await cards.count()>1){const heights=await cards.evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().height));assert.ok(Math.max(...heights)-Math.min(...heights)<=1,'Aligned product cards');}await page.screenshot({path:join(artifacts,'category-product-toolbar-360.png')});
   const lightColor=await cards.first().evaluate(el=>getComputedStyle(el).backgroundColor);
-  await page.goto(base+'/my-shop');await page.getByRole('button',{name:/مظهر التطبيق/}).click();await button(page,'داكن');
+  await page.goto(base+'/my-shop');await page.getByRole('button',{name:/مظهر التطبيق/}).click();await page.getByRole('radio',{name:'داكن',exact:true}).click();
   await page.goto(base+'/browse?category='+fixtureCategories[0].id);await page.getByTestId('browse-toolbar').waitFor();
   const darkCards=page.getByTestId('product-grid-row').first().getByTestId('store-product-card');await darkCards.first().waitFor();
   assert.notEqual(await darkCards.first().evaluate(el=>getComputedStyle(el).backgroundColor),lightColor,'Dark theme changes card surface');
   if(await darkCards.count()>1){const boxes=await darkCards.evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,h:r.height}}));assert.ok(boxes[0].x>boxes[1].x,'RTL first product on the right');assert.ok(Math.abs(boxes[0].h-boxes[1].h)<=1,'Dark cards equal heights');}
   await noOverflow(page);await page.screenshot({path:join(artifacts,'category-product-dark-360.png')});
-  await page.goto(base+'/my-shop');await page.getByRole('button',{name:/مظهر التطبيق/}).click();await button(page,'فاتح');
+  await page.goto(base+'/my-shop');await page.getByRole('button',{name:/مظهر التطبيق/}).click();await page.getByRole('radio',{name:'فاتح',exact:true}).click();
  },true);
  await run('catalog-search-and-history',{width:360,height:800},async page=>{
   await page.goto(base+'/');await visible(page,'أقسام التسوق');
@@ -508,7 +508,7 @@ try{
   await page.getByLabel('كلمة المرور',{exact:true}).waitFor();await noOverflow(page);
   await page.goto(base+'/account-access?mode=recover&channel=phone');await visible(page,'إرسال رمز الاسترداد');
   await page.getByLabel('رقم الهاتف الدولي (+967…)',{exact:true}).waitFor();
-  await button(page,'الاسترداد بالبريد الإلكتروني');await visible(page,'الاسترداد برقم الهاتف');await noOverflow(page);
+  await button(page,'البريد الإلكتروني');await visible(page,'رقم الهاتف');await noOverflow(page);
  });
  await run('public-deletion-guest',{width:320,height:800},async page=>{
   await page.goto(base+'/delete-account');await visible(page,'طلب حذف حساب أوفر باك');
