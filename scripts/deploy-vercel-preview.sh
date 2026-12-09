@@ -79,7 +79,17 @@ const contracts=[
  ['overback_archive_own_support_ticket',{p_user:uid,p_ticket:uid,p_archive:true}],
  ['overback_receipt_draft',{p_user:uid,p_order:uid}],
  ['overback_reserve_receipt_replacement',{p_user:uid,p_order:uid,p_expected:uid+'/receipt',p_operation:uid}],
- ['overback_submit_transfer_receipt',{p_user:uid,p_order:uid,p_reference:'QA',p_path:uid+'/receipt'}]
+ ['overback_submit_transfer_receipt',{p_user:uid,p_order:uid,p_reference:'QA',p_path:uid+'/receipt'}],
+ ['overback_account_deletion',{p_action:'state',p_expected_actor:uid,p_request:null,p_page:0}],
+ ['overback_own_account_sessions',{p_actor:uid,p_page:0}],
+ ['overback_automatic_coupon_quote',{p_user:uid,p_address:uid,p_currency:'YER',p_lines:[]}],
+ ['overback_live_coupon_quote',{p_user:uid,p_address:uid,p_currency:'YER',p_lines:[],p_code:'QAPROBE'}],
+ ['overback_reserve_live_coupon',{p_user:uid,p_request:uid,p_address:uid,p_currency:'YER',p_lines:[],p_base:{},p_code:'QAPROBE',p_preview:{}}],
+ ['overback_active_checkout_v2',{p_user:uid}],
+ ['overback_place_live_coupon_order',{p_user:uid,p_hold:uid,p_destination:null,p_expected_net:{}}],
+ ['overback_customer_referral',{p_actor:uid,p_action:'state',p_code:null}],
+ ['overback_exchange_rows',{p_actor:uid,p_order:null,p_page:0,p_staff:false}],
+ ['overback_request_exchange',{p_actor:uid,p_order:uid,p_reason:'QA',p_desired:'QA'}]
 ];
 for(const [fn,body] of contracts){
  if(process.env.OVERBACK_DEPLOY_STAGE_FILE){const {writeFileSync}=await import('node:fs');writeFileSync(process.env.OVERBACK_DEPLOY_STAGE_FILE,'Verify contract '+fn+'\n');}
@@ -87,9 +97,16 @@ for(const [fn,body] of contracts){
  const result=await response.json().catch(()=>null);
  if(![401,403].includes(response.status)||result?.code!=='42501')throw Error('Preview backend contract missing or anonymous access not denied: '+fn);
 }
-console.log('Verified required preview backend contracts reject anonymous callers');
+for(const table of ['store_information_pages','home_product_sections','catalog_categories?select=comparison_enabled']){
+ const path='/rest/v1/'+table+(table.includes('?')?'&':'?')+'limit=0';
+ const response=await fetch(new URL(path,url),{headers:{apikey:key},signal:AbortSignal.timeout(15000)});
+ if(!response.ok||!Array.isArray(await response.json()))throw Error('Preview public read contract missing: '+table);
+}
+console.log('Verified required preview backend contracts reject anonymous callers and public reads are available');
 NODE
       export EXPO_PUBLIC_OVERBACK_ADDRESS_EDIT_ENABLED=true EXPO_PUBLIC_OVERBACK_ADDRESS_DEFAULT_ENABLED=true EXPO_PUBLIC_OVERBACK_NOTIFICATION_CONTROLS_ENABLED=true EXPO_PUBLIC_OVERBACK_REVIEW_CONTROLS_ENABLED=true EXPO_PUBLIC_OVERBACK_SUPPORT_ARCHIVE_ENABLED=true EXPO_PUBLIC_OVERBACK_RECEIPT_REPLACEMENTS_ENABLED=true
+      export EXPO_PUBLIC_OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED=true EXPO_PUBLIC_OVERBACK_SESSION_LIST_ENABLED=true EXPO_PUBLIC_OVERBACK_LIVE_COUPONS_ENABLED=true EXPO_PUBLIC_OVERBACK_AUTOMATIC_COUPONS_ENABLED=true EXPO_PUBLIC_OVERBACK_REFERRALS_ENABLED=true EXPO_PUBLIC_OVERBACK_EXCHANGES_ENABLED=true EXPO_PUBLIC_OVERBACK_STORE_INFORMATION_ENABLED=true EXPO_PUBLIC_OVERBACK_HOME_SECTIONS_ENABLED=true
+      # No SMS, native push or erasure execution activation; no campaign approval or money mutation.
     fi
     if [[ "$name" == "overback-dashboard" ]]; then
       mark "Verify qualified dashboard backend contracts"
@@ -100,7 +117,16 @@ const uid='00000000-0000-4000-8000-000000000000';
 for(const [fn,body] of [
  ['overback_delete_unused_payment_destination',{p_destination:uid}],
  ['overback_restore_promotion_draft',{p_campaign:uid,p_expected:{}}],
- ['overback_support_ticket_page',{p_staff:true,p_state:null,p_page:0}]
+ ['overback_support_ticket_page',{p_staff:true,p_state:null,p_page:0}],
+ ['overback_account_erasure_preflight',{p_actor:uid,p_request:uid}],
+ ['overback_account_deletion',{p_action:'list',p_expected_actor:uid,p_request:null,p_page:0}],
+ ['overback_coupon_live_ids',{p_ids:[]}],
+ ['overback_set_coupon_live',{p_campaign:uid,p_enabled:false,p_expected:{}}],
+ ['overback_set_coupon_preview',{p_campaign:uid,p_enabled:false,p_expected:{}}],
+ ['overback_referral_summary',{}],
+ ['overback_link_exchange',{p_return:uid,p_replacement:uid}],
+ ['overback_manage_store_information',{p_actor:uid,p_action:'list',p_slug:null,p_draft:null,p_public:null,p_title:null,p_body:null}],
+ ['overback_manage_home_product_sections',{p_actor:uid,p_action:'list',p_slot:null,p_expected:null,p_data:null}]
 ]){
  const response=await fetch(new URL('/rest/v1/rpc/'+fn,url),{method:'POST',headers:{apikey:key,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(15000)});
  const result=await response.json().catch(()=>null);
@@ -109,6 +135,7 @@ for(const [fn,body] of [
 console.log('Verified dashboard RPC existence and anonymous denial');
 NODE
       export OVERBACK_REVIEW_CONTROLS_ENABLED=true OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED=true OVERBACK_SPECIALIST_ROLES_ENABLED=true OVERBACK_PROMOTION_RESTORE_ENABLED=true
+      export OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED=true OVERBACK_ERASURE_PREFLIGHT_ENABLED=true OVERBACK_PROMOTIONS_DRAFTS_ENABLED=true OVERBACK_COUPON_PREVIEW_ENABLED=true OVERBACK_LIVE_COUPONS_ENABLED=true OVERBACK_AUTOMATIC_COUPONS_ENABLED=true OVERBACK_GROUP_COUPONS_ENABLED=true OVERBACK_REFERRALS_ENABLED=true OVERBACK_EXCHANGES_ENABLED=true OVERBACK_STORE_INFORMATION_ENABLED=true OVERBACK_HOME_SECTIONS_ENABLED=true OVERBACK_COMPARISON_ENABLED=true
     fi
     # Preview configuration must be supplied in Vercel, not as secret-bearing build context.
     mark "Build $name"
