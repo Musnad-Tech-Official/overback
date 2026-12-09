@@ -5,7 +5,7 @@ import {useTheme} from '../theme/theme-provider';
 import {AppText} from '../theme/typography';
 import {BrandMark} from './brand';
 import {Icon} from './icons';
-import {IconButton,Button} from './ui';
+import {IconButton} from './ui';
 import {HomeCarousel} from './home-carousel';
 import {ProductImage} from './commerce-primitives';
 import {Skeleton} from './design-primitives';
@@ -45,12 +45,12 @@ export function HomeProductRail({children}:{children:ReactNode[]}){
  {children.map((child,i)=><View key={isValidElement(child)?child.key??i:i} className="w-[148px] shrink-0">{child}</View>)}
  </ScrollView>;
 }
-export function HomeDiscovery({categories,offers,banners,bannersLoading,metaLoading,metaError,onRetry,onSelect,onAll,onAllCategories,onBanner,shelves,products,regionControl,currencyControl}:{categories:Category[];offers:Tile[];banners:HomeBanner[];bannersLoading:boolean;metaLoading:boolean;metaError:boolean;onRetry:()=>void;onSelect:(id:string)=>void;onAll:()=>void;onAllCategories:()=>void;onBanner:(b:HomeBanner)=>void;shelves?:ReactNode;products:ReactNode;regionControl:ReactNode;currencyControl:ReactNode}){
+export function HomeDiscovery({categories,offers,banners,bannersLoading,metaLoading,metaError,onRetry,onSelect,onAllCategories,onBanner,shelves,products,regionControl,currencyControl}:{categories:Category[];offers:Tile[];banners:HomeBanner[];bannersLoading:boolean;metaLoading:boolean;metaError:boolean;onRetry:()=>void;onSelect:(id:string)=>void;onAllCategories:()=>void;onBanner:(b:HomeBanner)=>void;shelves?:ReactNode;products:ReactNode;regionControl:ReactNode;currencyControl:ReactNode}){
  return <View className="gap-4" testID="home-discovery">
  {bannersLoading?<Skeleton style={{height:164,borderRadius:16}}/>:banners.length>0?<HomeCarousel slides={banners} onOpen={onBanner}/>:null}
  {metaLoading?<View className="gap-2"><SectionHeading title="أقسام التسوق"/><View className="flex-row-reverse gap-3 overflow-hidden">{[0,1,2,3,4].map(i=><View key={i} className="w-[68px] shrink-0 items-center gap-1.5"><Skeleton style={{width:60,height:60,borderRadius:30}}/><Skeleton style={{width:48,height:12}}/></View>)}</View></View>:metaError?<><SectionHeading title="أقسام التسوق"/><EmptyState title="تعذر تحميل الكتالوج" description="تحقق من اتصالك وأعد المحاولة." action={{label:'إعادة المحاولة',onPress:onRetry}}/></>:<>
  {categories.length?<HomeCategoryGrid categories={categories} offers={offers} onSelect={onSelect} onAll={onAllCategories}/>:<><SectionHeading title="أقسام التسوق"/><EmptyState title="لا توجد أقسام متاحة" description="ستظهر أقسام المتجر عند توفرها."/></>}
- {regionControl??currencyControl??<>{shelves}<View className="gap-2"><SectionHeading title="تصفح المنتجات" action={{label:'عرض الكل',onPress:onAll}}/>{products}<Button label="عرض جميع المنتجات" variant="outline" onPress={onAll}/></View></>}
+ {regionControl??currencyControl??<>{shelves}<View className="gap-2"><SectionHeading title="تصفح المنتجات"/>{products}</View></>}
  </>}
  </View>;
 }
