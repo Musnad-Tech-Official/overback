@@ -182,6 +182,7 @@ async function installCommerceFixture(context,firstGuest=false){
   }
   if(state.hideOffers&&(endpoint==='catalog_offers'||endpoint==='catalog_offers_with_attributes'))return respond([]);
    if(state.pageFeed&&endpoint==='catalog_offers'&&!url.searchParams.has('product_id')&&url.searchParams.has('offset')){const offset=Number(url.searchParams.get('offset')),limit=Number(url.searchParams.get('limit')??25);state.feedOffsets.push(offset);return respond(state.pageFeed.slice(offset,offset+limit));}
+   if(endpoint==='catalog_offers'&&url.searchParams.has('variant_id')){const filter=url.searchParams.get('variant_id');const rows=state.extraVariant?[...fixtureOffers,{...fixtureOffers[0],variant_id:fid(299),variant_name:'خيار إضافي'}]:fixtureOffers;return respond(rows.filter(o=>filter.includes(o.variant_id)));}
    if(endpoint==='catalog_offers'&&url.searchParams.has('product_id')){
     const filter=url.searchParams.get('product_id');
     if(filter.startsWith('in.'))return respond(fixtureOffers.filter(o=>filter.includes(o.product_id)));
@@ -310,11 +311,10 @@ try{
    state.hideOffers=true;
    const before=[...state.shopping.favorites];
    await page.goto(base+'/favorites');
-   await visible(page,'لا تتوفر الخيارات المحفوظة هنا');
-   await visible(page,'قد تختلف المنتجات والأسعار المتاحة حسب المنطقة والعملة. لم تُحذف خياراتك المحفوظة.');
+   await visible(page,before.length+' عناصر محفوظة غير متاحة في المنطقة أو العملة الحالية. لم تُحذف من المفضلة.');
    await button(page,'تغيير المنطقة');
-   await visible(page,'اختر منطقة التسوق');
-    await page.getByTestId('region-selection-sheet').getByRole('radio',{name:'منطقة الاختبار',exact:true}).waitFor();
+   await visible(page,'منطقة التسوق');
+   await page.getByRole('radio',{name:'منطقة الاختبار',exact:true}).waitFor();
     assert.deepEqual(state.shopping.favorites,before);
    assert.equal(state.shoppingWrites.length,0);
    await noOverflow(page);
@@ -442,6 +442,21 @@ try{
   await page.screenshot({path:join(artifacts,'cart-redesign-320.png')});
   assert.equal(state.shoppingWrites.length,3);await page.reload();await visible(page,'2 قطعة في السلة');assert.equal(state.shopping.cart[0]?.quantity,2);
  },true);
+ await run('favorites-exact-option-and-bulk-actions',{width:360,height:800},async(page,state)=>{
+  await page.goto(base+'/favorites');const card=page.getByTestId('store-product-card').filter({hasText:'منتج الاختبار 2'}).first();await card.waitFor();
+  await card.getByRole('button',{name:'إضافة منتج الاختبار 2 إلى السلة',exact:true}).click();
+  await page.waitForFunction(()=>document.body.textContent?.includes('أضيف 1 إلى السلة'));assert.ok(state.shopping.cart.some(l=>l.variantId===fixtureOffers[1].variant_id&&l.quantity===1));assert.equal(state.shopping.favorites.length,fixtureOffers.length);
+  await button(page,'تحديد');await page.getByRole('checkbox',{name:'تحديد منتج الاختبار 1',exact:true}).click();await page.getByRole('checkbox',{name:'تحديد منتج الاختبار 2',exact:true}).click();
+  await button(page,'حذف المحدد');await button(page,'إزالة');await page.waitForFunction(()=>document.body.textContent?.includes('تمت إزالة العناصر المحددة'));assert.equal(state.shopping.favorites.length,fixtureOffers.length-2);
+  await button(page,'تراجع');await page.waitForFunction(()=>document.body.textContent?.includes('4 عناصر محفوظة'));assert.equal(state.shopping.favorites.length,fixtureOffers.length);await noOverflow(page);
+ },true);
+ await run('cart-edit-variant-and-save-for-later',{width:360,height:800},async(page,state)=>{
+  state.extraVariant=true;await page.goto(base+'/cart');await visible(page,'منتج الاختبار 1');
+  await button(page,'تعديل الخيار');await page.getByRole('radio',{name:/خيار إضافي/}).click();await button(page,'حفظ التعديل');
+  await page.waitForFunction(()=>document.body.textContent?.includes('تم تعديل الخيار'));assert.deepEqual(state.shopping.cart,[{variantId:fid(299),quantity:1}]);
+  await page.getByRole('button',{name:'نقل إلى المفضلة',exact:true}).click();await visible(page,'سلتك فارغة');assert.ok(state.shopping.favorites.includes(fid(299)));assert.deepEqual(state.shopping.cart,[]);
+  await button(page,'تراجع');await visible(page,'منتج الاختبار 1');assert.deepEqual(state.shopping.cart,[{variantId:fid(299),quantity:1}]);await noOverflow(page);
+ },true);
  await run('account-exchange-attribution',{width:320,height:800},async(page,state)=>{
   state.seedDelivered();
   await page.goto(base+'/my-shop?section=orders');
@@ -522,9 +537,9 @@ try{
   state.forceConflict=true;await page.getByRole('button',{name:'زيادة الكمية',exact:true}).click();
   await visible(page,'تغيرت بيانات الحساب على جهاز آخر. اختر الاحتفاظ بنسخة الخادم ثم أعد التعديلات التي تريدها.');
   assert.equal(state.shopping.cart[0].quantity,4);
-  assert.equal(await page.getByRole('button',{name:'متابعة إتمام الطلب',exact:true}).isEnabled(),false);
+  assert.equal(await page.getByRole('button',{name:'إتمام الطلب',exact:true}).isEnabled(),false);
   await button(page,'الاحتفاظ بنسخة الخادم');await button(page,'تأكيد');
-  await page.getByRole('button',{name:'متابعة إتمام الطلب',exact:true}).waitFor({state:'visible'});
+  await page.getByRole('button',{name:'إتمام الطلب',exact:true}).waitFor({state:'visible'});
   await visible(page,'4 قطعة في السلة');assert.equal(state.shoppingWrites.length,1);
   assert.deepEqual(state.violations,[]);
  },true);
@@ -539,7 +554,7 @@ try{
   assert.equal(state.shopping.cart[0].quantity,2);assert.deepEqual(state.violations,[]);
  },true);
  await run('checkout-transfer-receipt-from-cart',{width:360,height:800},async(page,state)=>{
-  await page.goto(base+'/cart');await button(page,'متابعة إتمام الطلب');await page.waitForURL('**/checkout');
+  await page.goto(base+'/cart');await button(page,'إتمام الطلب');await page.waitForURL('**/checkout');
   await visible(page,'عنوان التوصيل');await page.getByRole('radio',{name:/مستلم الاختبار/}).click();
   await button(page,'حساب الإجمالي والتوصيل');await visible(page,'مراجعة المبلغ');await noOverflow(page);
   await page.screenshot({path:join(artifacts,'checkout-price-review-360.png')});
@@ -575,7 +590,7 @@ try{
  },true);
  await run('checkout-pending-transfer-recovery',{width:390,height:844},async(page,state)=>{
    state.placeFailure='pending_transfer_exists';
-   await page.goto(base+'/cart');await button(page,'متابعة إتمام الطلب');await page.waitForURL('**/checkout');
+   await page.goto(base+'/cart');await button(page,'إتمام الطلب');await page.waitForURL('**/checkout');
    await visible(page,'عنوان التوصيل');await page.getByRole('radio',{name:/مستلم الاختبار/}).click();
    await button(page,'حساب الإجمالي والتوصيل');await button(page,'متابعة إلى الدفع');
    await page.getByRole('radio',{name:/الدفع عند الاستلام/}).click();await button(page,'إرسال الطلب');
@@ -586,7 +601,7 @@ try{
    await button(page,'مراجعة طلباتي');await page.waitForURL(/\/my-shop\?section=orders/);assert.deepEqual(state.violations,[]);
  },true);
  await run('checkout-live-coupon-cod',{width:390,height:844},async(page,state)=>{
-  await page.goto(base+'/cart');await button(page,'متابعة إتمام الطلب');await page.waitForURL('**/checkout');
+  await page.goto(base+'/cart');await button(page,'إتمام الطلب');await page.waitForURL('**/checkout');
   await visible(page,'عنوان التوصيل');await page.getByRole('radio',{name:/مستلم الاختبار/}).click();
   await button(page,'لدي كوبون خصم');await page.getByLabel('رمز الكوبون (اختياري)',{exact:true}).fill('BADCODE');
   await button(page,'حساب الإجمالي والتوصيل');await visible(page,'تعذر حساب المعاينة. تحقق من الكوبون والعنوان وتوفر المنتجات.');
@@ -601,7 +616,7 @@ try{
  },true);
  await run('checkout-automatic-coupon-cod',{width:390,height:844},async(page,state)=>{
   state.automaticCoupon=true;
-  await page.goto(base+'/cart');await button(page,'متابعة إتمام الطلب');await page.waitForURL('**/checkout');
+  await page.goto(base+'/cart');await button(page,'إتمام الطلب');await page.waitForURL('**/checkout');
   await visible(page,'عنوان التوصيل');await page.getByRole('radio',{name:/مستلم الاختبار/}).click();
   await button(page,'حساب الإجمالي والتوصيل');await visible(page,'تم اختيار أفضل كوبون مؤهل تلقائياً لهذه السلة. يمكنك إدخال كوبون آخر بدلاً منه وإعادة حساب الإجمالي.');
   await visible(page,'الإجمالي بعد الخصم');
@@ -612,7 +627,7 @@ try{
   assert.deepEqual(state.calls,['automatic-quote','coupon-reserve','coupon-place-cod']);assert.equal(state.order.quote.total_yer,'1400');assert.deepEqual(state.shopping.cart,[]);assert.deepEqual(state.violations,[]);await noOverflow(page);
  },true);
  await run('checkout-cod-from-cart',{width:390,height:844},async(page,state)=>{
-  await page.goto(base+'/cart');await button(page,'متابعة إتمام الطلب');await page.waitForURL('**/checkout');
+  await page.goto(base+'/cart');await button(page,'إتمام الطلب');await page.waitForURL('**/checkout');
   await visible(page,'عنوان التوصيل');await page.getByRole('radio',{name:/مستلم الاختبار/}).click();
   await button(page,'حساب الإجمالي والتوصيل');await button(page,'متابعة إلى الدفع');
   await page.getByRole('radio',{name:/الدفع عند الاستلام/}).click();await button(page,'إرسال الطلب');
