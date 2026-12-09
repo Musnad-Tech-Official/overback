@@ -167,14 +167,14 @@ async function installCommerceFixture(context,firstGuest=false){
     state.placeAttempts++;
     if(state.placeFailure)return respond({message:state.placeFailure,code:'P0001',details:null,hint:null},400);
    state.order={id:orderId,customer_id:fixtureUser,status:'pending_confirmation',payment_method:transfer?'manual_transfer':'cash_on_delivery',currency_code:'YER',quote,address_snapshot:{address_id:fixtureAddress,recipient:'مستلم الاختبار',phone:'777000000',details:'عنوان الاختبار',area_id:fixtureArea,area_name:'حي الاختبار',region_id:fixtureRegion,region_name:'منطقة الاختبار'},created_at:new Date().toISOString(),customer_order_lines:[{variant_id:fixtureOffers[0].variant_id,product_name:fixtureOffers[0].product_name,variant_name:'قياسي',sku:'QA-1',quantity:1}]};
-   state.hold=null;state.calls.push(transfer?'place-transfer':'place-cod');return respond(orderId);
+   state.hold=null;state.calls.push(transfer?'place-transfer':'place-cod');if(state.dropOrderReply){state.dropOrderReply=false;return route.abort('failed')}return respond(orderId);
   }
   if(endpoint==='overback_submit_transfer'){
    const p=JSON.parse(body??'{}');
    if(!state.proof||state.status!=='awaiting_proof'||p.p_order!==orderId||p.p_reference!=='QA-123')return fail('invalid or duplicate proof submission');
    state.reference=p.p_reference;state.status='submitted';state.calls.push('submit');return respond(state.status);
   }
-  if(endpoint==='customer_orders')return respond(state.order&&url.searchParams.get('customer_id')==='eq.'+fixtureUser&&(!url.searchParams.has('id')||url.searchParams.get('id')==='eq.'+orderId)?[state.order]:[]);
+  if(endpoint==='customer_orders'){if(url.searchParams.has('hold_id'))return respond(state.order&&url.searchParams.get('customer_id')==='eq.'+fixtureUser&&url.searchParams.get('hold_id')==='eq.'+holdId?{id:state.order.id,customer_id:fixtureUser}:null);return respond(state.order&&url.searchParams.get('customer_id')==='eq.'+fixtureUser&&(!url.searchParams.has('id')||url.searchParams.get('id')==='eq.'+orderId)?[state.order]:[]);}
   if(endpoint==='order_transfers'){
    if(url.searchParams.get('select')?.includes('customer_orders!inner'))return respond(state.previousTransfers??[]);
    const {kind,provider,beneficiary,account_number,instructions,currency_code,logo_path}=destination;
@@ -650,6 +650,14 @@ try{
   await page.getByRole('radio',{name:/الدفع عند الاستلام/}).click();await button(page,'تأكيد الطلب');
   await page.waitForURL(/\/checkout-result\?order=/);await visible(page,'تم تسجيل طلبك!');
   assert.deepEqual(state.calls,['automatic-quote','coupon-reserve','coupon-place-cod']);assert.equal(state.order.quote.total_yer,'1400');assert.deepEqual(state.shopping.cart,[]);assert.deepEqual(state.violations,[]);await noOverflow(page);
+ },true);
+ await run('checkout-lost-order-reply',{width:390,height:844},async(page,state)=>{
+  state.dropOrderReply=true;
+  await page.goto(base+'/checkout');await visible(page,'مراجعة المبلغ');await button(page,'متابعة إلى الدفع');
+  await page.getByRole('radio',{name:/الدفع عند الاستلام/}).click();await button(page,'تأكيد الطلب');await page.waitForURL(/\/checkout-result\?order=/);
+  assert.equal(new URL(page.url()).searchParams.get('order'),state.orderId);await visible(page,'تم تسجيل طلبك!');
+  assert.equal(state.placeAttempts,1,'Lost conversion reply must reconcile the order, not place twice');
+  await page.goto(base+'/cart');await visible(page,'سلتك فارغة');assert.deepEqual(state.shopping.cart,[]);assert.deepEqual(state.violations,[]);
  },true);
  await run('checkout-cod-from-cart',{width:390,height:844},async(page,state)=>{
   await page.goto(base+'/cart');await button(page,'إتمام الطلب');await page.waitForURL('**/checkout');
