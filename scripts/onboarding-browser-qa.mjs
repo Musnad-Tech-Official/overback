@@ -199,13 +199,13 @@ async function installCommerceFixture(context,firstGuest=false){
  });
  return state;
 }
-async function sameRow(a,b,label){
+async function sameRow(a,b,label,minWidth=100){
  await a.waitFor();await b.waitFor();
  const x=await a.boundingBox(),y=await b.boundingBox();
  assert.ok(x&&y,label+' bounds');
  assert.ok(Math.abs(x.y-y.y)<3,label+' must share a row');
  assert.ok(x.x>=y.x+y.width-2||y.x>=x.x+x.width-2,label+' must not overlap');
- assert.ok(x.width>100&&y.width>100&&Math.abs(x.width-y.width)<3,label+' balanced columns');
+ assert.ok(x.width>minWidth&&y.width>minWidth&&Math.abs(x.width-y.width)<3,label+' balanced columns');
 }
 try{
  browser=await chromium.launch({headless:true,args:['--disable-dev-shm-usage']});
@@ -227,12 +227,12 @@ try{
   await page.goto(base+'/');await visible(page,'أقسام التسوق');assert.equal(await completed(page),true);
   await page.getByRole('tab',{name:'السلة',exact:true}).click();await page.waitForURL('**/cart');await visible(page,'سلتك فارغة');await noOverflow(page);
   await page.getByRole('tab',{name:'المفضلة',exact:true}).click();await page.waitForURL('**/favorites');await noOverflow(page);assert.equal(await page.getByRole('tablist').count(),1,'single persistent tab bar');
-  await page.goto(base+'/browse?q=phone');await visible(page,'نتائج البحث');assert.equal(await page.getByLabel('البحث',{exact:true}).inputValue(),'phone');await noOverflow(page);
+  await page.goto(base+'/browse?q=phone');await visible(page,'نتائج البحث');await button(page,'فتح البحث');assert.equal(await page.getByLabel('البحث',{exact:true}).inputValue(),'phone');await noOverflow(page);await button(page,'إغلاق البحث');
   await page.getByRole('tab',{name:'الأقسام',exact:true}).click();await page.waitForURL('**/browse');
-  await page.getByLabel('البحث',{exact:true}).fill('بحث تجريبي');
+  await button(page,'فتح البحث');await page.getByLabel('البحث',{exact:true}).fill('بحث تجريبي');await button(page,'إغلاق البحث');
   await page.getByRole('tab',{name:'المفضلة',exact:true}).click();await page.waitForURL('**/favorites');
   await page.getByRole('tab',{name:'الأقسام',exact:true}).click();await page.waitForURL('**/browse');
-  assert.equal(await page.getByLabel('البحث',{exact:true}).inputValue(),'بحث تجريبي','tab retains local search input');
+  await button(page,'فتح البحث');assert.equal(await page.getByLabel('البحث',{exact:true}).inputValue(),'بحث تجريبي','tab retains local search input');await button(page,'إغلاق البحث');
   await page.goto(base+'/product?id=invalid');await visible(page,'رابط المنتج غير صالح');assert.equal(await page.getByRole('tablist').count(),0,'standalone product has no shop tabs');
   await page.goto(base+'/my-shop');await visible(page,'حسابي وطلباتي');await noOverflow(page);
   // Screenshot-driven mobile UX: choose appearance without leaving account, with a compact RTL sheet.
@@ -286,7 +286,8 @@ try{
  },'first-guest');
  for(const width of [320,360,390]){
   await run('populated-commerce-'+width,{width,height:800},async page=>{
-   await page.goto(base+'/browse');await sameRow(page.getByRole('button',{name:'قسم الاختبار 1',exact:true}),page.getByRole('button',{name:'قسم الاختبار 2',exact:true}),'categories '+width);await noOverflow(page);
+   await page.goto(base+'/browse');await sameRow(page.getByRole('button',{name:'قسم الاختبار 1',exact:true}),page.getByRole('button',{name:'قسم الاختبار 2',exact:true}),'categories '+width,width>=340?80:100);await noOverflow(page);
+   const tiles=page.getByTestId('category-tile-image');assert.equal(await tiles.count(),3);await button(page,'جميع المنتجات');await page.waitForURL(/\/browse\?all=1/);await page.getByTestId('product-grid').waitFor();
    await page.screenshot({path:join(artifacts,'categories-'+width+'.png')});
    await page.goto(base+'/favorites');const grid=page.getByTestId('product-grid');
    await sameRow(grid.getByRole('button',{name:/^منتج الاختبار 1/}).first(),grid.getByRole('button',{name:/^منتج الاختبار 2/}).first(),'favorites '+width);await noOverflow(page);
@@ -321,16 +322,17 @@ try{
  await run('catalog-search-and-history',{width:360,height:800},async page=>{
   await page.goto(base+'/');await visible(page,'أقسام التسوق');
   assert.equal(await page.getByTestId('search-home').count(),0);await button(page,'فتح البحث');const search=page.getByTestId('home-search-modal').getByLabel('البحث',{exact:true});await search.fill('منتج الاختبار');
-  await visible(page,'اقتراحات البحث');await visible(page,'البحث عن منتج الاختبار');await noOverflow(page);
-  await page.getByRole('button',{name:'البحث عن منتج الاختبار',exact:true}).click();
+  await visible(page,'اقتراحات البحث');await visible(page,'المنتجات المطابقة');await page.getByRole('button',{name:'فتح منتج الاختبار 1',exact:true}).waitFor();await noOverflow(page);
+  await button(page,'عرض جميع النتائج');
   await page.waitForURL(/\/browse\?/);await visible(page,'نتائج البحث');await page.getByTestId('home-search-modal').waitFor({state:'hidden'});
   assert.equal(new URL(page.url()).searchParams.get('q'),'منتج الاختبار');
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('overback.catalog.v1')??'null')?.state?.searchHistory?.[0]==='منتج الاختبار');
-  await page.getByTestId('search-categories').getByLabel('البحث',{exact:true}).fill('');
-  await page.getByTestId('search-categories').getByText('عمليات البحث الأخيرة',{exact:true}).waitFor({state:'visible'});await noOverflow(page);
+  await button(page,'فتح البحث');await page.getByTestId('home-search-modal').getByLabel('البحث',{exact:true}).fill('');
+  await page.getByTestId('search-history').getByText('عمليات البحث الأخيرة',{exact:true}).waitFor({state:'visible'});await visible(page,'تصفح حسب القسم');await noOverflow(page);
   await page.screenshot({path:join(artifacts,'search-history-360.png')});
-  await page.getByTestId('search-categories').getByRole('button',{name:'مسح',exact:true}).click();
+  await page.getByTestId('search-history').getByRole('button',{name:'مسح الكل',exact:true}).click();
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('overback.catalog.v1')??'null')?.state?.searchHistory?.length===0);
+  await button(page,'إغلاق البحث');await page.goto(base+'/browse?category='+fixtureCategories[0].id);await button(page,'فتح البحث');await visible(page,'هذا القسم');await visible(page,'كل المتجر');await page.getByLabel('البحث',{exact:true}).fill('منتج الاختبار');await button(page,'عرض جميع النتائج');await page.waitForURL(/q=/);assert.equal(new URL(page.url()).searchParams.get('category'),fixtureCategories[0].id);
  },true);
  await run('home-redesign-populated',{width:360,height:800},async(page)=>{
   await page.goto(base+'/');await visible(page,'أقسام التسوق');
