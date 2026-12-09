@@ -16,4 +16,20 @@ begin
  end if;
 end $test$;
 reset role;
+savepoint qa_brand_search;
+do $test$ declare p uuid;begin
+ select product_id into p from public.catalog_search_offers order by variant_id limit 1;
+ if p is null then raise exception 'missing public offer fixture for brand test';end if;
+ update public.catalog_products set brand_name='QABrandUnique472' where id=p;
+end $test$;
+set local role anon;
+do $test$ declare r record;matches jsonb;begin
+ select product_id,region_id,currency_code,category_id into strict r from public.catalog_search_offers where brand_name='QABrandUnique472' limit 1;
+ matches:=public.overback_search_catalog_offers(r.region_id,r.currency_code,'qabrandunique472',r.category_id);
+ if not exists(select 1 from jsonb_array_elements(matches) x where x->>'product_id'=r.product_id::text and x->>'brand_name'='QABrandUnique472') then raise exception 'brand search failed';end if;
+ begin update public.catalog_products set brand_name='unauthorized' where id=r.product_id;raise exception 'guest brand write succeeded';exception when insufficient_privilege then null;end;
+end $test$;
+reset role;
+rollback to savepoint qa_brand_search;
+release savepoint qa_brand_search;
 \echo 'Arabic search normalization, bounded typo matching, relevance and public regional scope checked'
