@@ -7,20 +7,20 @@ export function normalizeDisplayName(value:string):string|null {
 async function verifiedUserId(client:SupabaseClient,expectedUserId:string) {
   const {data:{user},error}=await client.auth.getUser();
   if(error||!user||user.id!==expectedUserId||user.is_anonymous||!(user.email_confirmed_at||user.phone_confirmed_at))throw new Error('Unverified identity');
-  return user.id;
+  return user;
 }
 export async function readOwnProfile(client:SupabaseClient,expectedUserId:string,signal?:AbortSignal) {
-  const id=await verifiedUserId(client,expectedUserId);
+  const user=await verifiedUserId(client,expectedUserId),id=user.id;
   signal?.throwIfAborted();
   let query=client.from('customer_profiles').select('display_name').eq('user_id',id);if(signal)query=query.abortSignal(signal);
   const {data,error}=await query.maybeSingle();
   if(error)throw new Error('Profile read failed');
-  return typeof data?.display_name==='string'?data.display_name:null;
+  return typeof data?.display_name==='string'?data.display_name:typeof user.user_metadata?.full_name==='string'?normalizeDisplayName(user.user_metadata.full_name):null;
 }
 export async function saveOwnProfile(client:SupabaseClient,expectedUserId:string,value:string) {
   const name=normalizeDisplayName(value);
   if(name===null)throw new Error('Invalid display name');
-  const id=await verifiedUserId(client,expectedUserId);
+  const id=(await verifiedUserId(client,expectedUserId)).id;
   const existing=await client.from('customer_profiles').select('user_id').eq('user_id',id).maybeSingle();
   if(existing.error)throw new Error('Profile lookup failed');
   // Do not upsert user_id: RLS grants only UPDATE(display_name).
