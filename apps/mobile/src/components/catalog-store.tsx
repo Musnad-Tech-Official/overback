@@ -9,7 +9,7 @@ import {currencyLabels,stockLabel,formatCatalogPrice,normalizeCatalogSearch,type
 import {hydrateCatalog,useCatalogState,type Currency} from '../state/catalog-state';
 import {useShopping} from './shopping-provider';
 import {MAX_LINES,MAX_QUANTITY} from '../lib/cart';
-import {useRecentlyViewed} from '../state/recently-viewed';
+import {hydrateRecentlyViewed,useRecentlyViewed} from '../state/recently-viewed';
 import {HomeQuickShop} from './home-quick-shop';
 import {ShoppingStatusPanel} from './shopping-status-panel';
 import {CartView} from './cart-view';
@@ -93,7 +93,9 @@ export function CatalogStore({tab='home'}:{tab?:StoreTab}){
  const refreshHome=async()=>{if(refreshing)return;setRefreshing(true);try{await Promise.all([queryClient.invalidateQueries({queryKey:['catalog']}),queryClient.invalidateQueries({queryKey:['product-reviews']}),session?queryClient.invalidateQueries({queryKey:['notifications',session.user.id]}):Promise.resolve()])}finally{setRefreshing(false)}};
  const fetchMore=()=>{if(!more||loading||pagingLock.current||tab!=='home'||(products.data?.pages.length??0)>=5)return;pagingLock.current=true;void products.fetchNextPage().finally(()=>{pagingLock.current=false})};
  const actor=useAuthStore(s=>s.ready?s.session?.user.id??'guest':null);
- const viewed=useRecentlyViewed(),recentIds=actor&&viewed.actor===actor?viewed.items.map(i=>i.variantId):[];
+ const viewed=useRecentlyViewed();
+ useEffect(()=>{void hydrateRecentlyViewed()},[]);
+ const recentIds=actor&&viewed.hydrated&&viewed.actor===actor?viewed.items.map(i=>i.variantId):[];
  const recent=useQuery({queryKey:['catalog','recently-viewed',actor,regionId,currency,recentIds],enabled:tab==='home'&&!!client&&!!region&&currencyAvailable&&recentIds.length>0,queryFn:({signal})=>loadCartOffers(client!,regionId!,currency,recentIds,signal),staleTime:30000});
  const arrivals=useQuery({queryKey:['catalog','new-arrivals',regionId,currency],enabled:tab==='home'&&!!client&&!!region&&currencyAvailable,queryFn:({signal})=>loadNewArrivalOffers(client!,regionId!,currency,signal),staleTime:60000});
  const recentOffers=recentIds.flatMap(id=>{const item=recent.data?.find(o=>o.variant_id===id);return item?[item]:[]});
