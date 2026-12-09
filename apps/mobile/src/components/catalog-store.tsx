@@ -1,13 +1,14 @@
-import {useEffect,useState,useMemo,useRef,type ComponentRef} from 'react';
+import {useCallback,useEffect,useState,useMemo,useRef,type ComponentRef} from 'react';
 import {useQuery,useInfiniteQuery,useQueryClient,useQueries} from '@tanstack/react-query';
-import {catalogKeys,loadCatalogMeta,loadRates,loadOffers,loadNewArrivalOffers,loadNotificationInbox,loadCartOffers,loadProductReviewSummary,loadCatalogAttributeChoices,homeBannerKeys,loadHomeBanners,type HomeBanner} from '@overback/api';
+import {catalogKeys,loadCatalogMeta,loadRates,loadOffers,loadProductDetail,productDetailKeys,loadNewArrivalOffers,loadNotificationInbox,loadCartOffers,loadProductReviewSummary,loadCatalogAttributeChoices,homeBannerKeys,loadHomeBanners,type HomeBanner} from '@overback/api';
 import {ActivityIndicator,Pressable,ScrollView,View} from 'react-native';
-import {useRouter,useLocalSearchParams} from 'expo-router';
+import {useRouter,useLocalSearchParams,useFocusEffect} from 'expo-router';
 import {shopId,browseParams,browseHref,priceBound,attributeBound,accountParam,shopPaths,type AccountPage,type BrowseSort} from '../lib/shop-routes';
 import {createPublicClient} from '../lib/supabase';
 import {currencyLabels,stockLabel,formatCatalogPrice,normalizeCatalogSearch,type Offer} from '../lib/catalog';
 import {hydrateCatalog,useCatalogState,type Currency} from '../state/catalog-state';
 import {useShopping} from './shopping-provider';
+import {MAX_LINES,MAX_QUANTITY} from '../lib/cart';
 import {useRecentlyViewed} from '../state/recently-viewed';
 import {HomeQuickShop} from './home-quick-shop';
 import {ShoppingStatusPanel} from './shopping-status-panel';
@@ -51,8 +52,10 @@ export function CatalogStore({tab='home'}:{tab?:StoreTab}){
  const [signOutBusy,setSignOutBusy]=useState(false),[signOutError,setSignOutError]=useState(false);
  const [search,setSearch]=useState(query),[searchOpen,setSearchOpen]=useState(false);
  const [quickOffer,setQuickOffer]=useState<Offer|null>(null),[refreshing,setRefreshing]=useState(false);
- const pagingLock=useRef(false);
- useEffect(()=>setQuickOffer(null),[session?.user.id,regionId,currency]);
+ const pagingLock=useRef(false),quickLock=useRef(false),homeScrollY=useRef(0),returnScrollY=useRef<number|null>(null);
+ const [quickPending,setQuickPending]=useState<string|null>(null);
+ useFocusEffect(useCallback(()=>{if(tab!=='home'||returnScrollY.current===null)return;const y=returnScrollY.current;returnScrollY.current=null;const frame=requestAnimationFrame(()=>scrollRef.current?.scrollTo({y,animated:false}));return()=>cancelAnimationFrame(frame)},[tab]));
+ useEffect(()=>{setQuickOffer(null);returnScrollY.current=null},[session?.user.id,regionId,currency]);
  useEffect(()=>setSearch(query),[query]);
  const target=shopId(params.target)??undefined,supportOrder=accountPage==='support'?shopId(params.order)??undefined:undefined;
  const setAccountPage=(section:AccountPage,targetId?:string)=>router.push({pathname:'/my-shop',params:section==='menu'?{}:{section,...(targetId?{target:targetId}:{})}});
@@ -103,7 +106,26 @@ export function CatalogStore({tab='home'}:{tab?:StoreTab}){
  function changeTab(next:StoreTab){scrollRef.current?.scrollTo({y:0,animated:false});setPicker(null);setSortOpen(false);setSearchOpen(false);if(next===tab){if(next==='categories'&&(category||query||allProducts||inStock||sort!=='new'))router.push('/browse');else if(next==='account'&&accountPage!=='menu')router.push('/my-shop');return;}router.navigate(shopPaths[next]);}
  function chooseCategory(id:string|null){router.push(browseHref({category:id,query:'',sort:'new',inStock:false,allProducts:id===null}));}
  function submitSearch(value:string){const q=normalizeCatalogSearch(value);if(q)preferences.rememberSearch(q);setSearch(q);const href=browseHref({category:null,query:q,sort:'new',inStock:false,allProducts:true});if(tab==='categories')router.replace(href);else router.navigate(href);}
- function openProduct(o:Offer){router.push({pathname:'/product',params:{id:o.product_id,variant:o.variant_id}});}
+ function openProduct(o:Offer){if(tab==='home')returnScrollY.current=homeScrollY.current;router.push({pathname:'/product',params:{id:o.product_id,variant:o.variant_id}});}
+ async function quickShop(o:Offer){
+  if(tab!=='home'||!client){openProduct(o);return}
+  if(quickLock.current||!shopping.canWrite){if(!shopping.canWrite)toast({message:'تحقق من مزامنة السلة أولاً.',tone:'warning'});return}
+  const identity=useAuthStore.getState().session?.user.id,context=()=>{const current=useCatalogState.getState();return useAuthStore.getState().session?.user.id===identity&&current.regionId===o.region_id&&current.currency===o.currency_code};
+  if(!context())return;
+  quickLock.current=true;setQuickPending(o.product_id);
+  try{
+   const detail=await queryClient.fetchQuery({queryKey:productDetailKeys.detail(o.product_id,o.region_id,o.currency_code),queryFn:({signal})=>loadProductDetail(client,o.product_id,o.region_id,o.currency_code,signal,attributesEnabled),staleTime:0});
+   if(!context())return;
+   const selected=detail.variants.length===1?detail.variants[0]:undefined;
+   // A direct add is permitted only when the current sole variant still matches the card price and stock.
+   if(selected&&selected.variant_id===o.variant_id&&selected.in_stock===true&&selected.display_price===o.display_price){
+    const existing=shopping.data.cart.find(l=>l.variantId===selected.variant_id)?.quantity??0;
+    if(existing>=MAX_QUANTITY||(!existing&&shopping.data.cart.length>=MAX_LINES)){toast({message:'بلغت الحد المسموح للسلة.',tone:'warning'});return}
+    await shopping.addQuantity(selected.variant_id,1);if(context())toast({message:'أضيف المنتج إلى السلة',tone:'success'});
+   }else setQuickOffer(o);
+  }catch{if(context())toast({message:'تعذر تأكيد الإضافة. راجع السعر والسلة ثم أعد المحاولة.',tone:'warning'})}
+  finally{quickLock.current=false;setQuickPending(null)}
+ }
  const label=(value:string)=> <AppText style={{color:colors.muted,textAlign:'right',fontSize:14,lineHeight:22}}>{value}</AppText>;
  const setSelectedRegion=(id:string)=>{setRegion(id);setPicker(null)};
  function openBanner(b:HomeBanner){if(b.target_kind==='catalog')chooseCategory(null);else if(b.target_kind==='category'&&b.category_id)chooseCategory(b.category_id);else if(b.target_kind==='product'&&b.product_id){if(!region){setPicker('region');return}router.push({pathname:'/product',params:{id:b.product_id}})}}
@@ -122,7 +144,7 @@ export function CatalogStore({tab='home'}:{tab?:StoreTab}){
  const ratingIds=tab==='home'&&process.env.EXPO_PUBLIC_OVERBACK_REVIEWS_ENABLED==='true'?[...new Set([...(arrivals.data??[]),...recentOffers,...visibleOffers].map(o=>o.product_id))].slice(0,12):[];
  const ratingQueries=useQueries({queries:ratingIds.map(id=>({queryKey:['product-reviews',id,'summary'],enabled:!!client,queryFn:({signal}:{signal:AbortSignal})=>loadProductReviewSummary(client!,id,signal),staleTime:300000}))});
  const ratingFor=(id:string)=>{const q=ratingQueries[ratingIds.indexOf(id)];return q?.isSuccess&&q.data.count!=='0'?q.data.average+' · '+q.data.count:undefined};
- const renderProduct=(o:Offer)=><ProductCard key={tab==='favorites'?o.variant_id:o.product_id} name={o.product_name+(tab==='favorites'&&o.variant_name?' · '+o.variant_name:'')} priceLabel={formatCatalogPrice(o.display_price,currency)} image={o.image_url?{uri:o.image_url}:undefined} favorite={favorites.includes(o.variant_id)} favoriteDisabled={!shopping.canWrite} onFavorite={()=>void toggleFavorite(o.variant_id)} available={o.in_stock===true} onAdd={()=>tab==='home'&&client?setQuickOffer(o):openProduct(o)} compact={tab==='home'} ratingLabel={ratingFor(o.product_id)} chooseOptions offerLabel={o.in_stock===true?undefined:stockLabel(o.in_stock)} onOpen={()=>openProduct(o)}/>;
+ const renderProduct=(o:Offer)=><ProductCard key={tab==='favorites'?o.variant_id:o.product_id} name={o.product_name+(tab==='favorites'&&o.variant_name?' · '+o.variant_name:'')} priceLabel={formatCatalogPrice(o.display_price,currency)} image={o.image_url?{uri:o.image_url}:undefined} favorite={favorites.includes(o.variant_id)} favoriteDisabled={!shopping.canWrite} onFavorite={()=>void toggleFavorite(o.variant_id)} available={o.in_stock===true} onAdd={()=>void quickShop(o)} addDisabled={tab==='home'&&(!shopping.canWrite||!!quickPending)} addBusy={quickPending===o.product_id} compact={tab==='home'} ratingLabel={ratingFor(o.product_id)} chooseOptions offerLabel={o.in_stock===true?undefined:stockLabel(o.in_stock)} onOpen={()=>openProduct(o)}/>;
  const regionControl=!region?(regions.length?<><RegionChooser regions={regions} onSelect={setSelectedRegion}/>{tab==='favorites'&&favorites.length>0&&<Notice>خياراتك محفوظة. اختر منطقة لعرض المنتجات وأسعارها، ولن تُحذف المفضلة عند تغيير المنطقة.</Notice>}{tab==='categories'&&query&&<Notice>{'بحثك عن «'+query+'» محفوظ في هذه الصفحة. اختر منطقة لعرض النتائج والأسعار المتاحة.'}</Notice>}</>:<EmptyState title="المناطق قيد التجهيز" description="ستظهر المنتجات عند تفعيل منطقة التسعير." icon="pin"/>):null;
  const missingFavorites=tab==='favorites'&&!!region&&currencyAvailable&&products.isSuccess&&!loading&&!more?favorites.filter(id=>!offers.some(o=>o.variant_id===id)).length:0;
  const currencyControl=region&&!currencyAvailable&&rates.isPending&&currency!=='YER'?<Skeleton style={{height:56}}/>:region&&!currencyAvailable?<EmptyState title="العملة غير متاحة" description={rateError?'تعذر تحميل أسعار الصرف.':'اختر عملة متاحة لمنطقتك.'} action={{label:'اختيار الريال اليمني',onPress:()=>setCurrency('YER')}}/>:null;
@@ -131,7 +153,7 @@ export function CatalogStore({tab='home'}:{tab?:StoreTab}){
  {missingFavorites>0&&visibleOffers.length>0&&<Surface><Notice>{missingFavorites+' من خياراتك المحفوظة لا تظهر في المنطقة والعملة الحالية. لم تُحذف من المفضلة.'}</Notice><Button label="تغيير المنطقة" variant="outline" onPress={()=>setPicker('region')}/></Surface>}
  {more&&!loading&&(tab!=='home'||(products.data?.pages.length??0)<5)&&<Button label="عرض المزيد" variant="secondary" onPress={()=>void products.fetchNextPage()}/>}</>;
  if(tab==='cart')return <CartView key={session?.user.id??'guest'} client={client} regionId={region?.id??null} regionName={region?.name_ar} currency={currency} chooseRegion={()=>setPicker('region')} continueShopping={()=>changeTab('home')} signedIn={!!session} signIn={()=>router.push({pathname:'/login',params:{next:'cart'}})} onOpenProduct={openProduct} header={header} overlays={<BottomSheet open={picker==='region'} title="منطقة التسوق" onClose={()=>setPicker(null)}>{regions.map(r=><ChoiceCard key={r.id} title={r.name_ar} selected={r.id===regionId} onPress={()=>setSelectedRegion(r.id)}/>)}{!regions.length&&label('لا توجد مناطق مفعّلة حالياً.')}</BottomSheet>}/>;
- return <StoreLayout scrollRef={scrollRef} onRefresh={tab==='home'?()=>void refreshHome():undefined} refreshing={refreshing} onNearEnd={tab==='home'?fetchMore:undefined} key={tab+':'+(tab==='categories'?(category??'')+':'+query+':'+allProducts+':'+inStock +':'+sort+':'+(min??'')+':'+(max??'')+':'+JSON.stringify([color,size,capacity,material]):tab==='account'?accountPage:'')} header={header} tabbed>
+ return <StoreLayout scrollRef={scrollRef} onScrollPosition={tab==='home'?y=>{homeScrollY.current=y}:undefined} onRefresh={tab==='home'?()=>void refreshHome():undefined} refreshing={refreshing} onNearEnd={tab==='home'?fetchMore:undefined} key={tab+':'+(tab==='categories'?(category??'')+':'+query+':'+allProducts+':'+inStock +':'+sort+':'+(min??'')+':'+(max??'')+':'+JSON.stringify([color,size,capacity,material]):tab==='account'?accountPage:'')} header={header} tabbed>
  {tab==='favorites'&&<ShoppingStatusPanel key={session?.user.id??'guest'} allowGuestImport/>}
  {tab==='account'?<>
  {accountPage==='menu'?<><View className="gap-3 rounded-2xl p-4" style={{backgroundColor:colors.surface}}><View className="flex-row-reverse items-center gap-3"><View style={{width:44,height:44,borderRadius:12,backgroundColor:theme.brand.accent,alignItems:'center',justifyContent:'center'}}><Icon name="account" size={28} color={theme.brand.ink}/></View><View style={{flex:1,gap:4}}><AppText style={{color:colors.text,fontSize:20,fontWeight:'700',textAlign:'right'}}>{session?'أهلاً بعودتك':'أهلاً بك في أوفر باك'}</AppText><AppText numberOfLines={1} style={{color:colors.muted,fontSize:13,textAlign:'right'}}>{session?'حسابك الشخصي':'سجّل الدخول لإدارة طلباتك وعناوينك.'}</AppText></View></View>{!session&&<Button label="تسجيل الدخول" onPress={()=>router.push('/login')}/>}</View>
