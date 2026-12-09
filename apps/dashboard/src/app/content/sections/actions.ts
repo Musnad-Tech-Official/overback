@@ -15,7 +15,11 @@ export async function saveHomeSection(form:FormData){
   const expected=form.get('revision')===''?null:idSchema.parse(form.get('revision'));
   const date=(name:string)=>{const v=String(form.get(name)??'');if(!v)return null;if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(v))throw Error('invalid date');return v+':00+03:00';};
   const active=form.get('active'),stock=form.get('stock');if(action==='save'&&(!['true','false'].includes(String(active))||!['true','false'].includes(String(stock))))throw Error('invalid choice');
-  const rows=await manageHomeProductSections(client,access.userId,action,slot,expected,action==='save'?{title:String(form.get('title')??''),category_id:form.get('category'),region_id:form.get('region')||null,in_stock_only:stock==='true',active:active==='true',starts_at:date('starts'),ends_at:date('ends')}:undefined);
+  const extended=process.env.OVERBACK_HOME_SECTIONS_V2_ENABLED==='true';
+  const source=extended?String(form.get('source_kind')??'category'):'category';
+  const selected=extended&&source==='manual'?form.getAll('product_ids').map(v=>idSchema.parse(v)):[];
+  if(action==='save'&&extended&&(!['category','manual','new','bestsellers','discounts'].includes(source)||(source==='manual'&&(!selected.length||selected.length>12||new Set(selected).size!==selected.length))))throw Error('invalid source');
+  const rows=await manageHomeProductSections(client,access.userId,action,slot,expected,action==='save'?{title:String(form.get('title')??''),category_id:source==='category'?form.get('category'):null,region_id:form.get('region')||null,in_stock_only:stock==='true',active:active==='true',starts_at:date('starts'),ends_at:date('ends'),...(extended?{source_kind:source,layout:form.get('layout'),item_limit:Number(form.get('item_limit')),subtitle:String(form.get('subtitle')??'').trim()||null,product_ids:selected}:{})}:undefined);
   ok=action==='remove'?!rows.some(x=>x.slot===slot):rows.some(x=>x.slot===slot&&x.revision!==expected);
  }catch{}
  redirect('/content/sections?slot='+Math.max(1,Math.min(8,Number.isInteger(slot)?slot:1))+'&result='+(ok?'saved':'failed'));
