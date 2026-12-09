@@ -330,6 +330,14 @@ try{
   await page.getByRole('radio',{name:'المنتجات المتوفرة فقط',exact:true}).click();await button(page,'عرض النتائج');await page.waitForURL(/stock=1/);
   await toolbar.getByRole('button',{name:'مسح الكل',exact:true}).click();await page.waitForFunction(()=>!new URL(location.href).searchParams.has('stock'));
   await noOverflow(page);const cards=page.getByTestId('product-grid-row').first().getByTestId('store-product-card');await cards.first().waitFor();if(await cards.count()>1){const heights=await cards.evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().height));assert.ok(Math.max(...heights)-Math.min(...heights)<=1,'Aligned product cards');}await page.screenshot({path:join(artifacts,'category-product-toolbar-360.png')});
+  const lightColor=await cards.first().evaluate(el=>getComputedStyle(el).backgroundColor);
+  await page.goto(base+'/my-shop');await page.getByRole('button',{name:/مظهر التطبيق/}).click();await button(page,'داكن');
+  await page.goto(base+'/browse?category='+fixtureCategories[0].id);await page.getByTestId('browse-toolbar').waitFor();
+  const darkCards=page.getByTestId('product-grid-row').first().getByTestId('store-product-card');await darkCards.first().waitFor();
+  assert.notEqual(await darkCards.first().evaluate(el=>getComputedStyle(el).backgroundColor),lightColor,'Dark theme changes card surface');
+  if(await darkCards.count()>1){const boxes=await darkCards.evaluateAll(nodes=>nodes.map(n=>{const r=n.getBoundingClientRect();return {x:r.x,y:r.y,h:r.height}}));assert.ok(boxes[0].x>boxes[1].x,'RTL first product on the right');assert.ok(Math.abs(boxes[0].h-boxes[1].h)<=1,'Dark cards equal heights');}
+  await noOverflow(page);await page.screenshot({path:join(artifacts,'category-product-dark-360.png')});
+  await page.goto(base+'/my-shop');await page.getByRole('button',{name:/مظهر التطبيق/}).click();await button(page,'فاتح');
  },true);
  await run('catalog-search-and-history',{width:360,height:800},async page=>{
   await page.goto(base+'/');await visible(page,'أقسام التسوق');
