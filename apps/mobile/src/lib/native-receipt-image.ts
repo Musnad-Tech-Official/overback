@@ -1,4 +1,5 @@
 import {File} from 'expo-file-system';
+export const nativeReceiptCompressionAvailable=false;
 export type PreparedNativeReceipt={uri:string;bytes:ArrayBuffer;compressed:boolean;temporary:boolean};
 export async function prepareNativeReceipt(asset:{uri:string;width:number;height:number}):Promise<PreparedNativeReceipt>{
  const file=new File(asset.uri);
