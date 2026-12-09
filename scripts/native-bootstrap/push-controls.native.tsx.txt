@@ -61,7 +61,7 @@ export function PushRuntime(){
  const user=useAuthStore(s=>s.session?.user.id),ready=useAuthStore(s=>s.ready),intro=useIntroStore(s=>s.hydrated&&s.completed),router=useRouter(),qc=useQueryClient();
  const handled=useRef<string|null>(null);
  useEffect(()=>{
-  if(!enabled||!user||!ready||!intro)return;
+  if(!enabled||!projectId||!uuid.test(projectId)||!user||!ready||!intro)return;
   const refresh=()=>{void exclusive(()=>register(user,false)).catch(()=>{})};
   refresh();
   const sub=AppState.addEventListener('change',s=>{if(s==='active')refresh()});
@@ -84,6 +84,7 @@ export function PushControls({userId}:{userId:string}){
  const lock=useRef(false);
  useEffect(()=>{let alive=true;void readDevice(userId).then(v=>{if(alive)setRegistered(!!v)}).catch(()=>{});return()=>{alive=false}},[userId]);
  if(!enabled)return null;
+ if(!projectId||!uuid.test(projectId))return <Notice>إشعارات الجهاز غير مهيأة على هذه النسخة.</Notice>;
  const run=async()=>{
   if(lock.current||!own(userId))return;lock.current=true;setBusy(true);setMessage('');
   try{if(registered){await exclusive(()=>unregister(userId));setRegistered(false);setMessage('تم إيقاف إشعارات هذا الجهاز.')}
