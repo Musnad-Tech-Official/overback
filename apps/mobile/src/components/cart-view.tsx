@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState,type ReactNode} from 'react';
+import {useCallback,useEffect,useRef,useState,type ReactNode} from 'react';
 import {useAuthStore} from '../state/app-state';
 import {useQuery,useQueryClient} from '@tanstack/react-query';
 import {catalogKeys,loadCartOffers,loadActiveCheckout,orderKeys} from '@overback/api';
@@ -21,7 +21,7 @@ import {useToast,ConfirmDialog,BottomSheet} from './overlays';
 import {loadQuantityLimits,verifySavedOptions,shoppingContext,quantityContractEnabled} from '../lib/shopping-stock';
 import {CartVariantSheet} from './cart-variant-sheet';
 import {getAuthClient} from '../lib/auth-client';
-import {useRouter} from 'expo-router';
+import {useRouter,useFocusEffect} from 'expo-router';
 import {AmountRow,ProductImage} from './commerce-primitives';
 import {Skeleton} from './design-primitives';
 export function CartView({client,regionId,currency,regionName,chooseRegion,chooseCurrency,continueShopping,signIn,signedIn,onOpenProduct,header,overlays}:{header?:ReactNode;overlays?:ReactNode;client:SupabaseClient|null;regionId:string|null;currency:Currency;regionName?:string;chooseRegion:()=>void;chooseCurrency:()=>void;continueShopping:()=>void;signIn:()=>void;signedIn:boolean;onOpenProduct?:(offer:Offer)=>void}){
@@ -31,7 +31,9 @@ export function CartView({client,regionId,currency,regionName,chooseRegion,choos
  const fail=()=>toast({message:'لم يتم تأكيد تعديل السلة. راجع حالة المزامنة وأعد المحاولة.',tone:'warning'});
  const run=async(fn:()=>Promise<void>)=>{if(lock.current||!shopping.canWrite)return;lock.current=true;setBusy(true);try{await fn()}catch{fail()}finally{lock.current=false;setBusy(false)}};
  const hold=useQuery({queryKey:orderKeys.hold(userId??''),enabled:!!userId,queryFn:({signal})=>loadActiveCheckout(getAuthClient(),signal),staleTime:0,gcTime:0});
- const resume=()=>router.push('/checkout');
+ const navigationLock=useRef(false);
+ const resume=()=>{if(navigationLock.current)return;navigationLock.current=true;router.push('/checkout')};
+ useFocusEffect(useCallback(()=>{navigationLock.current=false},[]));
  const resumePanel=userId&&hold.data?<Surface><SectionHeading title="أكمل عملية الشراء"/><Notice>لديك حجز شراء قائم. تابع الدفع أو ألغ الحجز من صفحة إتمام الطلب قبل إنشاء طلب جديد.</Notice><Button label="متابعة الدفع" onPress={resume}/></Surface>:userId&&hold.isError?<Surface><Notice>تعذر التحقق من عملية الشراء السابقة.</Notice><Button label="إعادة المحاولة" variant="secondary" onPress={()=>void hold.refetch()}/></Surface>:null;
  const ids=lines.map(l=>l.variantId).sort();
  const quote=useQuery({queryKey:catalogKeys.cart(regionId,currency,ids),enabled:hydrated&&!!regionId&&!!ids.length,staleTime:0,queryFn:({signal})=>{if(!client)throw Error('configuration');return loadCartOffers(client,regionId!,currency,ids,signal)}});
@@ -50,7 +52,7 @@ export function CartView({client,regionId,currency,regionName,chooseRegion,choos
  const setQuantity=(line:CartLine,n:number,offer?:Offer)=>run(async()=>{
   if(n<line.quantity){await shopping.setCheckedQuantity(line.variantId,line.quantity,n,MAX_QUANTITY);return}
   if(!offer||!regionId||!client)return;
-  const context=shoppingContext(regionId,currency),fresh=await qc.fetchQuery({queryKey:['catalog','verify-cart-option',regionId,currency,line.variantId],queryFn:({signal})=>verifySavedOptions(client,regionId,currency,[line.variantId],signal),staleTime:0});
+  const context=shoppingContext(regionId,currency),fresh=await qc.fetchQuery({queryKey:['catalog','verify-cart-option',regionId,currency,line.variantId],queryFn:({signal})=>verifySavedOptions(client,regionId,currency,[line.variantId],signal),staleTime:0,networkMode:'always'});
   const current=fresh.offers.find(o=>o.variant_id===line.variantId);
   if(!context())throw Error('context changed');
   if(!current?.in_stock||current.display_price!==offer.display_price||n>(fresh.limits[line.variantId]??0)){toast({message:'تغيّر السعر أو الكمية المتاحة. راجع السلة.',tone:'warning',placement:'top'});await quote.refetch();return}
@@ -71,7 +73,7 @@ export function CartView({client,regionId,currency,regionName,chooseRegion,choos
  {!hydrated?<ActivityIndicator color={colors.link}/>:<>
  {undoPanel}{resumePanel}
  {!lines.length?shopping.status==='ready'?<EmptyState title="سلتك فارغة" description="أضف المنتجات التي ترغب في شرائها." icon="cart" action={{label:'متابعة التسوق',onPress:continueShopping}}/>:null:<>
- <View className="flex-row-reverse items-center justify-between gap-1"><AppText accessibilityRole="header" style={{fontSize:15,fontWeight:'700',color:colors.text,textAlign:'right'}}>{lines.reduce((n,l)=>n+l.quantity,0)+' قطعة'}</AppText><Button label={selecting?'إلغاء التحديد':'تحديد'} variant="ghost" size="compact" onPress={()=>{setSelecting(v=>!v);setSelected([])}}/><Button label="إجراءات" variant="ghost" size="compact" onPress={()=>setMenu(true)}/></View>
+ <View className="flex-row-reverse items-center justify-between gap-1"><AppText accessibilityRole="header" style={{fontSize:15,fontWeight:'700',color:colors.text,textAlign:'right'}}>{lines.reduce((n,l)=>n+l.quantity,0)+' قطعة في السلة'}</AppText><Button label={selecting?'إلغاء التحديد':'تحديد'} variant="ghost" size="compact" onPress={()=>{setSelecting(v=>!v);setSelected([])}}/><Button label="إجراءات" variant="ghost" size="compact" onPress={()=>setMenu(true)}/></View>
  {selecting&&<Surface><AppText className="text-right" style={{color:colors.text}}>{chosen.length+' محدد'}</AppText><Button label="تحديد الكل" variant="ghost" size="compact" onPress={()=>setSelected(ids)}/><Button label="حذف المحدد" variant="outline" disabled={disabled||!chosen.length} onPress={()=>setConfirmRows(chosen)}/></Surface>}
  {priceChanged&&<Surface><Notice tone="warning">تغير سعر بعض المنتجات. راجع المجموع الجديد قبل المتابعة.</Notice><Button label="اعتماد الأسعار المحدثة" onPress={()=>setPriceChanged(false)}/></Surface>}
  {quantityContractEnabled&&stock.isError&&<Surface><Notice tone="warning">تعذر التحقق من الكميات.</Notice><Button label="إعادة التحقق" onPress={()=>void stock.refetch()}/></Surface>}
@@ -82,7 +84,7 @@ export function CartView({client,regionId,currency,regionName,chooseRegion,choos
  {totals.rows.map(({line,offer,subtotal})=><View key={line.variantId} testID="cart-item-card" className="rounded-xl p-2.5 gap-1" style={{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border}}>
  <View className="flex-row-reverse items-start gap-2">
  <Pressable accessibilityRole="button" accessibilityLabel={offer?'عرض '+offer.product_name:'منتج محفوظ'} disabled={!offer||!onOpenProduct} onPress={()=>offer&&onOpenProduct?.(offer)} className="w-[76px] h-[76px] rounded-xl overflow-hidden items-center justify-center" style={{backgroundColor:colors.background}}><ProductImage source={offer?.image_url?{uri:offer.image_url}:undefined} label={offer?.product_name}/></Pressable>
- <View className="flex-1 min-w-0 gap-1"><AppText numberOfLines={2} style={{fontSize:15,fontWeight:'700',color:colors.text,textAlign:'right'}}>{offer?.product_name??(regionId&&current&&!current.error?'منتج غير متاح في المنطقة':'منتج محفوظ في السلة')}</AppText>{offer&&<><AppText style={{fontSize:12,color:colors.muted,textAlign:'right'}}>{offer.variant_name}</AppText>{line.quantity>1&&<AppText style={{fontSize:12,color:colors.muted,textAlign:'right'}}>{formatCatalogPrice(offer.display_price,currency)+' للقطعة'}</AppText>}<Button label="تعديل الخيار" variant="ghost" size="compact" disabled={disabled||!client} onPress={()=>setEdit({line,offer})}/></>}</View>
+ <View className="flex-1 min-w-0 gap-1"><AppText numberOfLines={2} style={{fontSize:15,fontWeight:'700',color:colors.text,textAlign:'right'}}>{offer?.product_name??(regionId&&current&&!current.error?'منتج غير متاح في المنطقة':'منتج محفوظ في السلة')}</AppText>{offer&&<><AppText style={{fontSize:12,color:colors.muted,textAlign:'right'}}>{offer.variant_name}</AppText>{line.quantity>1&&<AppText style={{fontSize:12,color:colors.muted,textAlign:'right'}}>{formatCatalogPrice(offer.display_price,currency)+' للقطعة'}</AppText>}<Button label="تعديل الخيار" variant="ghost" size="compact" disabled={disabled||!client||selecting} onPress={()=>setEdit({line,offer})}/></>}</View>
  {selecting?<Pressable accessibilityRole="checkbox" accessibilityLabel={'تحديد '+(offer?.product_name??'المنتج')} accessibilityState={{checked:selected.includes(line.variantId)}} className="size-11 items-center justify-center" onPress={()=>setSelected(old=>old.includes(line.variantId)?old.filter(id=>id!==line.variantId):[...old,line.variantId])}><Icon name={selected.includes(line.variantId)?'check':'close'} size={18} color={colors.link}/></Pressable>:<View><Pressable accessibilityRole="button" accessibilityLabel="إزالة المنتج" disabled={disabled} onPress={()=>void remove(line)} className="size-11 items-center justify-center"><Icon name="trash" size={18} color={colors.danger}/></Pressable><Pressable accessibilityRole="button" accessibilityLabel="نقل إلى المفضلة" disabled={disabled} onPress={()=>void move(line)} className="size-11 items-center justify-center"><Icon name="heart" size={18} color={colors.link}/></Pressable></View>}
  </View>
  <View className="flex-row-reverse items-center justify-between gap-2"><QuantityStepper compact value={line.quantity} max={Math.max(line.quantity,limitFor(offer))} disabled={disabled||selecting} onChange={q=>{if(!disabled)void setQuantity(line,q,offer)}}/><AppText style={{fontWeight:'700',fontSize:17,color:colors.link,textAlign:'left'}}>{subtotal!==null?formatCatalogPrice(subtotal,currency):'—'}</AppText></View>
