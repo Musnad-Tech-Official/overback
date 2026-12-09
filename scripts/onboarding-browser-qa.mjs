@@ -519,17 +519,18 @@ try{
  await run('store-information-published',{width:320,height:800},async(page,state)=>{
   await page.goto(base+'/my-shop?section=information');await button(page,'خصوصية الاختبار');await visible(page,'النص المنشور للاختبار');
   await page.goto(base+'/my-shop?section=information&policy=privacy');await visible(page,'النص المنشور للاختبار');
-  state.information=[];await button(page,'تحديث معلومات المتجر');await visible(page,'لا توجد صفحات منشورة حالياً.');
+  state.information=[];await button(page,'تحديث معلومات المتجر');await visible(page,'هذه الصفحة غير منشورة حالياً.');
+  assert.equal(await page.getByText('النص المنشور للاختبار',{exact:true}).count(),0);await button(page,'كل صفحات المتجر');await visible(page,'معلومات المتجر غير متاحة حالياً');assert.equal(new URL(page.url()).searchParams.has('policy'),false);
   assert.equal(await page.getByText('النص المنشور للاختبار',{exact:true}).count(),0);await noOverflow(page);
  },true);
  await run('phone-auth-ui',{width:360,height:800},async page=>{
   await page.addInitScript(()=>localStorage.setItem('overback.onboarding.v1',JSON.stringify({state:{completed:true},version:0})));
-  await page.goto(base+'/account-access');await button(page,'التسجيل برقم الهاتف');
+  await page.goto(base+'/account-access');await button(page,'رقم الهاتف');
   await page.getByLabel('رقم الهاتف الدولي (+967…)',{exact:true}).waitFor();
   await page.getByLabel('كلمة المرور',{exact:true}).waitFor();await noOverflow(page);
   await page.goto(base+'/account-access?mode=recover&channel=phone');await visible(page,'إرسال رمز الاسترداد');
   await page.getByLabel('رقم الهاتف الدولي (+967…)',{exact:true}).waitFor();
-  await button(page,'البريد الإلكتروني');await visible(page,'رقم الهاتف');await noOverflow(page);
+  await button(page,'البريد الإلكتروني');await page.getByLabel('البريد الإلكتروني',{exact:true}).waitFor();assert.equal(await page.getByLabel('رقم الهاتف الدولي (+967…)',{exact:true}).count(),0);await noOverflow(page);
  });
  await run('public-deletion-guest',{width:320,height:800},async page=>{
   await page.goto(base+'/delete-account');await visible(page,'طلب حذف حساب أوفر باك');
@@ -625,7 +626,7 @@ try{
   await page.goto(base+'/my-shop?section=orders');await visible(page,'متابعة حالة التحويل والإيصال');
   await page.getByRole('button',{name:'عرض تفاصيل طلب '+state.orderId.slice(0,8),exact:true}).click();
   await visible(page,'متابعة الدفع');await visible(page,'بانتظار مراجعة التحويل');
-  const payment=await page.getByText('متابعة الدفع',{exact:true}).boundingBox();const status=await page.getByText('مراحل تجهيز وتوصيل الطلب',{exact:true}).boundingBox();assert.ok(payment&&status&&payment.y<status.y,'Pending transfer action precedes delivery timeline');
+  const payment=await page.getByText('متابعة الدفع',{exact:true}).boundingBox();const status=await page.getByText('تتبع الطلب',{exact:true}).boundingBox();assert.ok(payment&&status&&payment.y<status.y,'Pending transfer action precedes delivery timeline');
   await noOverflow(page);assert.deepEqual(state.calls,['quote','reserve','place-transfer','upload','submit']);
  },true);
  await run('account-support-inbox-queries',{width:320,height:800},async(page,state)=>{
