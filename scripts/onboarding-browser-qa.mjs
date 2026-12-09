@@ -355,7 +355,7 @@ try{
   await toolbar.getByRole('button',{name:'مسح الكل',exact:true}).click();await page.waitForFunction(()=>!new URL(location.href).searchParams.has('stock'));
   await noOverflow(page);const cards=page.getByTestId('product-grid-row').first().getByTestId('store-product-card');await cards.first().waitFor();if(await cards.count()>1){const heights=await cards.evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().height));assert.ok(Math.max(...heights)-Math.min(...heights)<=1,'Aligned product cards');}await page.screenshot({path:join(artifacts,'category-product-toolbar-360.png')});
   const lightColor=await cards.first().evaluate(el=>getComputedStyle(el).backgroundColor);
-  await page.goto(base+'/my-shop');await page.getByRole('button',{name:/مظهر التطبيق/}).click();await page.getByRole('radio',{name:'داكن',exact:true}).click();
+  await page.goto(base+'/my-shop');await page.getByRole('button',{name:/مظهر التطبيق/}).waitFor();assert.equal(await page.getByRole('button',{name:'اختيار منطقة التسعير',exact:true}).count(),0,'No region action in account header');await page.getByRole('button',{name:/مظهر التطبيق/}).click();await page.getByRole('radio',{name:'داكن',exact:true}).click();
   await page.goto(base+'/browse?category='+fixtureCategories[0].id);await page.getByTestId('browse-toolbar').waitFor();
   const darkCards=page.getByTestId('product-grid-row').first().getByTestId('store-product-card');await darkCards.first().waitFor();
   assert.notEqual(await darkCards.first().evaluate(el=>getComputedStyle(el).backgroundColor),lightColor,'Dark theme changes card surface');
@@ -571,7 +571,7 @@ try{
  await run('account-referral-attribution',{width:320,height:800},async(page,state)=>{
   await page.goto(base+'/my-shop?section=referrals');await visible(page,'دعوة الأصدقاء');
   await button(page,'إنشاء رمز دعوة');
-  await visible(page,'A'.repeat(32));
+  await visible(page,'A'.repeat(32));await noOverflow(page);const referralCode=page.getByText('A'.repeat(32),{exact:true});assert.ok(await referralCode.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Referral code fits its container');
   const field=page.getByLabel('رمز دعوة صديق',{exact:true});await field.fill('B'.repeat(32));
   await button(page,'تسجيل رمز الدعوة');assert.equal(state.referralWrites.length,1);
   await button(page,'تراجع');await button(page,'تسجيل رمز الدعوة');await button(page,'تأكيد تسجيل الدعوة');

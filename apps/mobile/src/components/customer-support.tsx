@@ -11,7 +11,7 @@ import {getAuthClient} from '../lib/auth-client';
 import {useAuthStore} from '../state/app-state';
 import {useTheme} from '../theme/theme-provider';
 import {AppText,AppTextInput} from '../theme/typography';
-import {useStoreFooter,useListNearEnd,Surface,SectionHeading} from './store-layout';
+import {useStoreFooter,useListNearEnd,SectionHeading} from './store-layout';
 import {Button,Field,Notice} from './ui';
 import {EmptyState} from './storefront';
 import {Skeleton,StatusBadge} from './design-primitives';
