@@ -13,19 +13,19 @@ export function AuthLayout({title,description,children,footer,backLabel='الم�
  const {colors,mode}=useTheme(),{width}=useWindowDimensions(),wide=width>=900;
  return <SafeAreaView className="flex-1" style={{backgroundColor:colors.background}}>
  <KeyboardAvoidingView className="flex-1" behavior={Platform.OS==='ios'?'padding':undefined}>
- <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName={"grow justify-center "+(wide?"p-8":"p-4")}>
+ <ScrollView keyboardShouldPersistTaps="handled" contentContainerClassName={"grow "+(wide?"justify-center p-8":"justify-start p-3")}>
  <View className={"w-full max-w-[980px] self-center "+(wide?"flex-row-reverse gap-6 items-center":"flex-col items-stretch")}>
  {wide&&<View className="flex-1 min-h-[490px] rounded-3xl p-6 justify-center gap-3" style={{backgroundColor:theme.brand.primary}}>
  <View className="h-[270px]"><OnboardingArt kind="discover"/></View>
  <AppText style={{fontSize:28,lineHeight:36,fontWeight:'700',color:'#FFFFFF',textAlign:'center'}}>تسوّق بطريقتك</AppText>
  <AppText style={{fontSize:16,lineHeight:24,color:'#FFFFFF',textAlign:'center'}}>كل ما تحتاجه، في مكان واحد.</AppText>
  </View>}
- <View className={"self-center gap-4 rounded-3xl max-w-[480px] "+(wide?"flex-1 p-7":"w-full p-5")} style={{backgroundColor:colors.surface}}>
+ <View className={"self-center gap-4 rounded-2xl max-w-[480px] "+(wide?"flex-1 p-7":"w-full p-4")} style={{backgroundColor:colors.surface}}>
  <View className="flex-row-reverse items-center justify-between gap-2">
- <View className="flex-row-reverse items-center gap-1.5"><BrandMark size={38} inverse={mode==='dark'}/><AppText style={{fontSize:22,fontWeight:'700',color:colors.text}}>overback</AppText></View>
+ <View className="flex-row-reverse items-center gap-1.5"><BrandMark size={34} inverse={mode==='dark'}/><AppText className="text-lg" style={{fontWeight:'700',color:colors.text}}>overback</AppText></View>
  <Link href="/" asChild><Pressable accessibilityRole="link" className="min-h-11 flex-row-reverse items-center gap-1 px-1.5"><AppText style={{fontSize:13,color:colors.link,fontWeight:'700'}}>{backLabel}</AppText><Icon name="chevron" size={17} color={colors.link}/></Pressable></Link>
  </View>
- <View className="gap-1.5 pt-2.5"><AppText accessibilityRole="header" style={{color:colors.text,fontSize:24,lineHeight:32,fontWeight:'700',textAlign:'right'}}>{title}</AppText>{description&&<AppText style={{fontSize:14,lineHeight:21,color:colors.muted,textAlign:'right'}}>{description}</AppText>}</View>
+ <View className="items-center pt-1"><BrandMark size={72} inverse={mode==='dark'}/></View><View className="gap-1.5"><AppText accessibilityRole="header" style={{color:colors.text,fontSize:24,lineHeight:32,fontWeight:'700',textAlign:'right'}}>{title}</AppText>{description&&<AppText style={{fontSize:14,lineHeight:21,color:colors.muted,textAlign:'right'}}>{description}</AppText>}</View>
  <View className="gap-3">{children}</View>
  {footer&&<View className="border-t pt-2.5 gap-1.5" style={{borderColor:colors.border}}>{footer}</View>}
  </View></View>
