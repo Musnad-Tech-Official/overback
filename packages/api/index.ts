@@ -722,3 +722,13 @@ export function supportImagePath(ticket:string,message:string){return idSchema.p
 import {storePublicPreferencesSchema} from '@overback/validation';
 export async function loadStorePublicPreferences(client:SupabaseClient,signal?:AbortSignal){let query=client.from('store_public_preferences').select('revision,page_order,contact_email,contact_phone').eq('singleton',true).single();if(signal)query=query.abortSignal(signal);const {data,error}=await query;if(error)throw error;return storePublicPreferencesSchema.parse(data);}
 export async function saveStorePublicPreferences(client:SupabaseClient,actor:string,input:unknown){const v=storePublicPreferencesSchema.parse(input);const {data,error}=await client.rpc('overback_save_store_public_preferences',{p_actor:idSchema.parse(actor),p_revision:v.revision,p_order:v.page_order,p_email:v.contact_email,p_phone:v.contact_phone});if(error)throw error;return idSchema.parse(data);}
+
+import {supportConversationSummarySchema} from '@overback/validation';
+export async function loadSupportConversationSummaries(client:SupabaseClient,ids:string[],signal?:AbortSignal){
+ const list=idSchema.array().max(20).parse(ids);if(!list.length)return [];
+ let q=client.rpc('overback_own_support_conversation_summaries',{p_ids:list});if(signal)q=q.abortSignal(signal);
+ const {data,error}=await q;if(error)throw error;const rows=supportConversationSummarySchema.array().max(20).parse(data);if(rows.length!==new Set(list).size||new Set(rows.map(r=>r.ticket_id)).size!==rows.length||rows.some(r=>!list.includes(r.ticket_id)))throw Error('support summary mismatch');return rows;
+}
+export async function acknowledgeSupportReplies(client:SupabaseClient,ticket:string,messages:string[]){
+ const {data,error}=await client.rpc('overback_acknowledge_support_replies',{p_ticket:idSchema.parse(ticket),p_messages:idSchema.array().max(100).parse(messages)});if(error||data!==true)throw Error('acknowledgement unavailable');
+}
