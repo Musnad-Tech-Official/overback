@@ -9,6 +9,7 @@ import {useAuthStore} from '../state/app-state';
 import {useTheme} from '../theme/theme-provider';
 import {AppText} from '../theme/typography';
 import {Button,Field,Notice} from './ui';
+import {Icon} from './icons';
 
 export function CustomerReferrals({client,userId}:{client:SupabaseClient;userId:string}){
  const {colors}=useTheme(),qc=useQueryClient(),lock=useRef(false);
@@ -26,16 +27,16 @@ export function CustomerReferrals({client,userId}:{client:SupabaseClient;userId:
  }
  const data=q.data,valid=referralCodeSchema.safeParse(draft).success;
  return <View className="gap-3">
-  <View className="rounded-xl p-4 items-center gap-2" style={{backgroundColor:colors.infoSurface}}><AppText className="text-center text-lg" style={{color:colors.link,fontWeight:'700'}}>التسوق أجمل مع الأصدقاء</AppText><AppText className="text-center text-sm" style={{color:colors.text}}>شارك رمز دعوتك مع أصدقائك. الدعوات للتتبع فقط ولا تمنح مكافآت تلقائية.</AppText></View>
+  <View className="rounded-xl p-3 items-center gap-2" style={{backgroundColor:colors.surface,borderWidth:1,borderColor:colors.border}}><Icon name="gift" size={28} color={colors.link}/><AppText className="text-center text-lg" style={{color:colors.link,fontWeight:'700'}}>التسوق أجمل مع الأصدقاء</AppText><AppText className="text-center text-sm" style={{color:colors.text}}>شارك رمز دعوتك مع أصدقائك. الدعوات للتتبع فقط ولا تمنح مكافآت تلقائية.</AppText></View>
   {q.isPending?<Notice>جارٍ تحميل الإحالات…</Notice>:q.isError?<><Notice tone="danger">تعذر تحميل الإحالات.</Notice><Button label="إعادة المحاولة" variant="outline" onPress={()=>void q.refetch()}/></>:data&&<>
    <View className="flex-row-reverse flex-wrap gap-3">
     <View className="flex-1 min-w-24 rounded-xl p-3" style={{backgroundColor:colors.background}}><AppText style={{color:colors.muted,textAlign:'right'}}>الدعوات المسجلة</AppText><AppText style={{color:colors.text,fontSize:24,fontWeight:'700',textAlign:'right'}}>{data.invited_count}</AppText></View>
     <View className="flex-1 min-w-24 rounded-xl p-3" style={{backgroundColor:colors.background}}><AppText style={{color:colors.muted,textAlign:'right'}}>أصدقاء استلموا طلباً</AppText><AppText style={{color:colors.text,fontSize:24,fontWeight:'700',textAlign:'right'}}>{data.delivered_count}</AppText></View>
    </View>
-   {data.code?<><View className="rounded-xl p-3 items-center gap-2 border" style={{borderColor:colors.border}}><AppText style={{color:colors.muted}}>رمز دعوتك</AppText><AppText selectable className="text-2xl" style={{color:colors.link,writingDirection:'ltr',fontWeight:'700'}}>{data.code}</AppText>{transferClipboardAvailable&&<Button label="نسخ رمز الدعوة" variant="ghost" onPress={async()=>setCopyMessage(await copyTransferText(data.code!)?'تم النسخ':'تعذر النسخ. حدد الرمز لنسخه.')}/>}{!!copyMessage&&<AppText style={{color:colors.muted}}>{copyMessage}</AppText>}</View>
-    {(Platform.OS!=='web'||typeof navigator!=='undefined'&&typeof navigator.share==='function')&&<Button label="مشاركة رمز الدعوة" onPress={()=>{setShareError(false);const message='رمز دعوتي في أوفر باك: '+data.code;void (Platform.OS==='web'?navigator.share({text:message}):Share.share({message})).catch(()=>setShareError(true))}}/>}
+   {data.code?<><View className="rounded-xl p-3 items-center gap-2 border" style={{borderColor:colors.border}}><AppText style={{color:colors.muted}}>رمز دعوتك</AppText><AppText selectable className="w-full min-w-0 text-base text-center" style={{color:colors.link,writingDirection:'ltr',fontWeight:'700'}}>{data.code.match(/.{1,8}/g)?.join("\n")??data.code}</AppText>{transferClipboardAvailable&&<Button label="نسخ رمز الدعوة" icon="receipt" size="compact" variant="ghost" onPress={async()=>setCopyMessage(await copyTransferText(data.code!)?'تم النسخ':'تعذر النسخ. حدد الرمز لنسخه.')}/>}{!!copyMessage&&<AppText style={{color:colors.muted}}>{copyMessage}</AppText>}</View>
+    {(Platform.OS!=='web'||typeof navigator!=='undefined'&&typeof navigator.share==='function')&&<Button label="مشاركة رمز الدعوة" icon="share" variant="accent" onPress={()=>{setShareError(false);const message='رمز دعوتي في أوفر باك: '+data.code;void (Platform.OS==='web'?navigator.share({text:message}):Share.share({message})).catch(()=>setShareError(true))}}/>}
     {shareError&&<Notice>تعذر فتح المشاركة. يمكنك تحديد الرمز ونسخه.</Notice>}
-   </>:<Button label="إنشاء رمز دعوة" busy={action.isPending} onPress={()=>submit('create')}/>}
+   </>:<Button label="إنشاء رمز دعوة" icon="plus" busy={action.isPending} onPress={()=>submit('create')}/>}
    {data.referred?<Notice tone="success">تم تسجيل رمز الدعوة لحسابك.</Notice>:data.can_claim?<><Field label="رمز دعوة صديق" direction="ltr" value={draft} maxLength={32} autoCapitalize="characters" autoCorrect={false} editable={!action.isPending&&!confirm} onChangeText={v=>{action.reset();setDraft(v.toUpperCase())}}/>
     {confirm?<><Notice tone="warning">سيتم ربط الدعوة بحسابك مرة واحدة، ولا يمكن تغييرها لاحقاً.</Notice><Button label="تأكيد تسجيل الدعوة" busy={action.isPending} disabled={!valid} onPress={()=>submit('claim')}/><Button label="تراجع" variant="outline" disabled={action.isPending} onPress={()=>setConfirm(false)}/></>:<Button label="تسجيل رمز الدعوة" variant="outline" disabled={!valid||action.isPending} onPress={()=>setConfirm(true)}/>}</>:<Notice>يمكن إدخال رمز دعوة قبل أول طلب فقط.</Notice>}
    {action.isError&&<Notice tone="danger">تعذر تسجيل العملية. تحقق من الرمز وحالة حسابك ثم أعد المحاولة.</Notice>}
