@@ -37,13 +37,13 @@ returns jsonb language sql stable security invoker set search_path='' as $fn$
  and (p_min is null or display_price::numeric>=p_min) and (p_max is null or display_price::numeric<=p_max)
  and (p_brand is null or brand_name=p_brand) and (p_color is null or color_ar=p_color)
  and (p_size is null or size_ar=p_size) and (p_capacity is null or capacity_ar=p_capacity) and (p_material is null or material_ar=p_material)
- ), sales as materialized(select * from overback_private.browse_sales_rank(p_region) where p_signals),
+ ), variant_counts as materialized(select o.product_id,count(*) as variant_count from public.catalog_search_offers o where o.region_id=p_region and o.currency_code=p_currency and o.product_id in(select product_id from eligible) group by o.product_id), sales as materialized(select * from overback_private.browse_sales_rank(p_region) where p_signals),
  reductions as materialized(select * from overback_private.browse_reductions(p_region) where p_signals and p_currency='YER'),
  summaries as materialized(select id,case when p_reviews then public.overback_product_review_summary(id) else '{}'::jsonb end as review from (select distinct product_id as id from eligible) q),
  variants as(
- select e.*,s.position,rd.previous_yer,rd.percent,(sm.review->>'average')::numeric as average_rating,(sm.review->>'count')::bigint as review_count,
+ select e.*,vc.variant_count,s.position,rd.previous_yer,rd.percent,(sm.review->>'average')::numeric as average_rating,(sm.review->>'count')::bigint as review_count,
  row_number() over(partition by e.product_id order by e.in_stock desc,case when p_sort='discount' then rd.percent end desc nulls last,case when p_sort='high' then e.display_price::numeric end desc nulls last,e.display_price::numeric,e.variant_id) as representative
- from eligible e left join sales s on s.product_id=e.product_id left join reductions rd on rd.variant_id=e.variant_id left join summaries sm on sm.id=e.product_id
+ from eligible e join variant_counts vc on vc.product_id=e.product_id left join sales s on s.product_id=e.product_id left join reductions rd on rd.variant_id=e.variant_id left join summaries sm on sm.id=e.product_id
  ), ranked as(
  select *,row_number() over(order by
  case when p_sort='popular' then position end asc nulls last,
@@ -62,7 +62,7 @@ returns jsonb language sql stable security invoker set search_path='' as $fn$
  ), facet_ranked as(select field,value,row_number() over(partition by field order by value collate "C") n from facet_values)
  select jsonb_build_object(
  'total',(select count(*) from ranked),
- 'rows',coalesce((select jsonb_agg(jsonb_build_object('variant_id',variant_id,'product_id',product_id,'category_id',category_id,'category_name',category_name,'product_name',product_name,'variant_name',variant_name,'brand_name',brand_name,'description',description,'image_url',image_url,'region_id',region_id,'currency_code',currency_code,'price_yer',price_yer,'display_price',display_price,'rate_id',rate_id,'in_stock',in_stock,'previous_yer',previous_yer::text,'review_average',average_rating::text,'review_count',review_count::text) order by page_order) from page),'[]'::jsonb),
+ 'rows',coalesce((select jsonb_agg(jsonb_build_object('variant_id',variant_id,'product_id',product_id,'category_id',category_id,'category_name',category_name,'product_name',product_name,'variant_name',variant_name,'brand_name',brand_name,'description',description,'image_url',image_url,'region_id',region_id,'currency_code',currency_code,'price_yer',price_yer,'display_price',display_price,'rate_id',rate_id,'in_stock',in_stock,'variant_count',variant_count,'previous_yer',previous_yer::text,'review_average',average_rating::text,'review_count',review_count::text) order by page_order) from page),'[]'::jsonb),
  'facets',jsonb_build_object(
  'brand',coalesce((select jsonb_agg(value order by n) from facet_ranked where field='brand' and n<=50),'[]'::jsonb),
  'color',coalesce((select jsonb_agg(value order by n) from facet_ranked where field='color' and n<=50),'[]'::jsonb),
