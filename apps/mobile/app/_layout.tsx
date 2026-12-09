@@ -21,15 +21,17 @@ if(Platform.OS!=='web')void SplashScreen.preventAutoHideAsync().catch(()=>{});
 function AppNavigator(){
  const {mode,colors}=useTheme();
  const hydrated=useIntroStore(s=>s.hydrated),completed=useIntroStore(s=>s.completed),ready=useAuthStore(s=>s.ready),session=useAuthStore(s=>s.session);
- const policy=routePolicy(hydrated,completed,ready,!!session);
+ const slidesCompleted=useIntroStore(s=>s.slidesCompleted);
+ const policy=routePolicy(hydrated,completed,ready,!!session,slidesCompleted);
  useEffect(()=>{if(Platform.OS==='web'||!hydrated)return;const frame=requestAnimationFrame(()=>{void SplashScreen.hideAsync().catch(()=>{});});return ()=>cancelAnimationFrame(frame);},[hydrated]);
  return <View style={{flex:1}}><StatusBar style={mode==='dark'?'light':'dark'}/><Stack screenOptions={{headerShown:false,contentStyle:{backgroundColor:colors.background}}}>
- <Stack.Protected guard={policy.shop} redirectTo="/onboarding">
+ <Stack.Protected guard={policy.shop} redirectTo={slidesCompleted?"/welcome":"/onboarding"}>
  <Stack.Screen name="(shop)"/><Stack.Screen name="product"/>
  <Stack.Protected guard={policy.guest} redirectTo="/account"><Stack.Screen name="login"/><Stack.Screen name="account-access"/></Stack.Protected>
  <Stack.Protected guard={policy.account} redirectTo="/login"><Stack.Screen name="account"/><Stack.Screen name="checkout"/><Stack.Screen name="checkout-result"/></Stack.Protected>
  </Stack.Protected>
- <Stack.Protected guard={policy.onboarding} redirectTo="/"><Stack.Screen name="onboarding"/></Stack.Protected>
+ <Stack.Protected guard={policy.onboarding} redirectTo={completed?"/":"/welcome"}><Stack.Screen name="onboarding"/></Stack.Protected>
+ <Stack.Protected guard={policy.welcome} redirectTo="/"><Stack.Screen name="welcome"/></Stack.Protected>
  <Stack.Screen name="delete-account"/>
  <Stack.Screen name="design-gallery"/>
  <Stack.Screen name="onboarding-preview"/>
