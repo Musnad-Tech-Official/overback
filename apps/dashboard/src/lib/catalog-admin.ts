@@ -41,13 +41,14 @@ export function parseCatalogMutation(form:FormData):Mutation|null{
   return {table,key:idKey,values:{name_ar:name,sort_order:Number(sort),active,...(form.has('image_url')?{image_url:image||null}:{}),...(form.has('comparison_enabled')?{comparison_enabled:compare==='true'}:{})}};
  }
  if(section==='products'){
-  const category_id=get('category_id'),description=get('description'),image=get('image_url');
+  const category_id=get('category_id'),description=get('description'),image=get('image_url'),brand=get('brand_name');
+  if(form.has('brand_name')&&(process.env.OVERBACK_SEARCH_V2_ENABLED!=='true'||brand.length>100||/[\u0000-\u001f\u007f]/.test(brand)))return null;
   if(!validId(category_id)||!text(name,180)||!validActive||description.length>4000||image.length>2048)return null;
   if(image&&!catalogImageUrlSchema.safeParse(image).success)return null;
   const lines=(key:string)=>get(key).split(/\r?\n/).map(v=>v.trim()).filter(Boolean);
   const gallery=productGallerySchema.safeParse(lines('gallery_urls')),specs=productSpecsSchema.safeParse(lines('specifications'));
   if(!gallery.success||!specs.success)return null;
-  return {table,key:idKey,values:{category_id,name_ar:name,description,image_url:image||null,active,...(form.has('gallery_urls')?{gallery_urls:gallery.data}:{}),...(form.has('specifications')?{specifications:specs.data}:{})}};
+  return {table,key:idKey,values:{category_id,name_ar:name,description,image_url:image||null,active,...(form.has('brand_name')?{brand_name:brand||null}:{}),...(form.has('gallery_urls')?{gallery_urls:gallery.data}:{}),...(form.has('specifications')?{specifications:specs.data}:{})}};
  }
  if(section==='variants'){
   const product_id=get('product_id'),sku=get('sku'),barcode=get('barcode');
