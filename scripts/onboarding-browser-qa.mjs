@@ -526,7 +526,10 @@ try{
   assert.equal(await page.getByText('النص المنشور للاختبار',{exact:true}).count(),0);await noOverflow(page);
  },true);
  for(const width of [320,360,390])await run('compact-auth-'+width,{width,height:740},async page=>{
+  // Use the same completed-onboarding setup as the existing phone-auth scenario.
+  await page.addInitScript(()=>localStorage.setItem('overback.onboarding.v1',JSON.stringify({state:{completed:true},version:0})));
   await page.goto(base+'/login?next=home');await visible(page,'مرحباً بعودتك');
+  assert.equal(new URL(page.url()).pathname,'/login');
   const layout=page.getByTestId('auth-form-layout');await layout.waitFor();assert.equal(await page.getByTestId('auth-brand').count(),1);
   const email=page.getByLabel('البريد الإلكتروني',{exact:true});await email.fill('invalid');await visible(page,'أدخل بريداً إلكترونياً صالحاً');
   await email.fill('test@example.invalid');const pass=page.getByLabel('كلمة المرور',{exact:true});await pass.fill('ExamplePassword123');
@@ -537,7 +540,7 @@ try{
   await page.getByLabel('كلمة المرور',{exact:true}).fill('ExamplePassword123');
   await page.getByLabel('تأكيد كلمة المرور',{exact:true}).fill('Mismatch123456');await visible(page,'كلمتا المرور غير متطابقتين.');
   await page.getByLabel('تأكيد كلمة المرور',{exact:true}).fill('ExamplePassword123');
-  assert.equal(await page.getByRole('button',{name:'إنشاء حساب',exact:true}).isEnabled(),true);await noOverflow(page);
+  await page.getByRole('button',{name:'إنشاء حساب',exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'إنشاء حساب',exact:true}).isEnabled(),true);await noOverflow(page);
   await page.screenshot({path:join(artifacts,'compact-signup-'+width+'.png'),fullPage:true});
   await button(page,'لدي رمز تأكيد');await page.getByLabel('رمز التحقق',{exact:true}).waitFor();await noOverflow(page);
   await button(page,'العودة إلى تسجيل الدخول');await button(page,'نسيت كلمة المرور؟');await visible(page,'استرداد كلمة المرور');

@@ -1,3 +1,5 @@
 # Compact authentication UI — candidate
 
 Approved from four user screenshots. One brand mark, direct mobile surface, official return icon, compact layout, responsive desktop art, centered title and concise description. Shared Field radius, icon slot, focus/error/valid states, password toggle opposite leading icon; no authentication policy or provider changes. Login, registration, confirmation, recovery and reset reuse AuthLayout. Existing navigation, 12-character/72-byte validation, code step, cooldown and flags preserved. Password guidance is a visual heuristic only. Added isolated browser checks at 320/360/390 widths; no live authentication submitted. Native keyboard and real provider verification remain separate.
+
+CI 4c4a27d: 42 existing browser scenarios passed; all three new compact auth scenarios timed out at initial login because isolated contexts lacked completed onboarding. Code gate, SQL and dashboard passed. Seed only the non-sensitive onboarding preference as in phone-auth-ui; keep all assertions and real route guards intact. No application behavior or security changes in this repair.
