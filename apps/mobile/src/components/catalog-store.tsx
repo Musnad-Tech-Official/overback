@@ -53,7 +53,7 @@ export function CatalogStore({tab='home'}:{tab?:StoreTab}){
  const [signOutBusy,setSignOutBusy]=useState(false),[signOutError,setSignOutError]=useState(false);
  const [search,setSearch]=useState(query),[searchOpen,setSearchOpen]=useState(false);
  const [quickOffer,setQuickOffer]=useState<Offer|null>(null),[refreshing,setRefreshing]=useState(false);
- const pagingLock=useRef(false),quickLock=useRef(false),homeScrollY=useRef(0),returnScrollY=useRef<number|null>(null);
+ const quickLock=useRef(false),homeScrollY=useRef(0),returnScrollY=useRef<number|null>(null);
  const [quickPending,setQuickPending]=useState<string|null>(null);
  useFocusEffect(useCallback(()=>{if(tab!=='home'||returnScrollY.current===null)return;const y=returnScrollY.current;returnScrollY.current=null;const frame=requestAnimationFrame(()=>scrollRef.current?.scrollTo({y,animated:false}));return()=>cancelAnimationFrame(frame)},[tab]));
  useEffect(()=>{setQuickOffer(null);returnScrollY.current=null},[session?.user.id,regionId,currency]);
@@ -98,7 +98,7 @@ export function CatalogStore({tab='home'}:{tab?:StoreTab}){
  const offers=products.data?.pages.flatMap(p=>p.rows)??[],loading=products.isFetching,error=products.isError,more=products.hasNextPage;
  const refresh=()=>{void queryClient.invalidateQueries({queryKey:['catalog']})};
  const refreshHome=async()=>{if(refreshing)return;setRefreshing(true);try{await Promise.all([queryClient.invalidateQueries({queryKey:['catalog']}),queryClient.invalidateQueries({queryKey:['product-reviews']}),session?queryClient.invalidateQueries({queryKey:['notifications',session.user.id]}):Promise.resolve()])}finally{setRefreshing(false)}};
- const fetchMore=()=>{if(!more||loading||products.isFetchNextPageError||pagingLock.current||tab!=='home')return;pagingLock.current=true;void products.fetchNextPage().finally(()=>{pagingLock.current=false})};
+ const fetchMore=()=>{if(!more||loading||products.isFetchNextPageError||tab!=='home')return;void products.fetchNextPage({cancelRefetch:false})};
  const actor=useAuthStore(s=>s.ready?s.session?.user.id??'guest':null);
  const viewed=useRecentlyViewed();
  useEffect(()=>{void hydrateRecentlyViewed()},[]);
