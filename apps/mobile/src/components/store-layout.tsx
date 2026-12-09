@@ -7,21 +7,24 @@ import {AppText} from '../theme/typography';
 import {Brand,BrandMark} from './brand';
 import {Icon,type IconName} from './icons';
 import {IconButton} from './ui';
+const FooterContext=createContext<((node:ReactNode)=>void)|null>(null);
+export function useStoreFooter(node:ReactNode){const set=useContext(FooterContext);useEffect(()=>{if(!set)return;set(node);return()=>set(null)},[set,node]);}
 const NearEndContext=createContext<{current:(()=>void)|null}|null>(null);
 export function useListNearEnd(callback:()=>void,enabled=true){const target=useContext(NearEndContext),latest=useRef(callback);latest.current=callback;useEffect(()=>{if(!target||!enabled)return;const run=()=>latest.current();target.current=run;return()=>{if(target.current===run)target.current=null}},[target,enabled]);}
 export function StoreLayout({children,footer,header,scrollRef,onScrollPosition,onRefresh,refreshing=false,onNearEnd,virtualItems,virtualFooter,virtualRef,tabbed=false}:{children:ReactNode;footer?:ReactNode;header?:ReactNode;scrollRef?:Ref<ComponentRef<typeof ScrollView>>;onScrollPosition?:(y:number)=>void;onRefresh?:()=>void;refreshing?:boolean;onNearEnd?:()=>void;virtualItems?:ReactNode[];virtualFooter?:ReactNode;virtualRef?:Ref<FlatList<ReactNode[]>>;tabbed?:boolean}){
  const {colors}=useTheme(),{width}=useWindowDimensions();
  const virtualLayout=productGridLayout(Math.max(0,Math.min(width-32,1160)));
  const virtualRows=virtualItems?Array.from({length:Math.ceil(virtualItems.length/virtualLayout.columns)},(_,i)=>virtualItems.slice(i*virtualLayout.columns,(i+1)*virtualLayout.columns)):[];
+ const [childFooter,setChildFooter]=useState<ReactNode>(null);
  const childNearEnd=useRef<(()=>void)|null>(null);
  const scrollMetrics=useRef({height:0,viewport:0,y:0});
  const checkNearEnd=()=>{const {height,viewport,y}=scrollMetrics.current;if(viewport>0&&height>0&&height-viewport-y<240){onNearEnd?.();childNearEnd.current?.()}};
  useEffect(()=>{checkNearEnd()},[onNearEnd]);
- return <NearEndContext.Provider value={childNearEnd}><SafeAreaView edges={tabbed?['top','left','right']:['top','bottom','left','right']} style={{flex:1,backgroundColor:colors.background}}>
+ return <FooterContext.Provider value={setChildFooter}><NearEndContext.Provider value={childNearEnd}><SafeAreaView edges={tabbed?['top','left','right']:['top','bottom','left','right']} style={{flex:1,backgroundColor:colors.background}}>
  {header&&<View style={{width:'100%',maxWidth:1160,alignSelf:'center'}}>{header}</View>}
  {virtualItems!==undefined?<FlatList testID="product-grid" ref={virtualRef} data={virtualRows} keyExtractor={(row,i)=>virtualLayout.columns+':'+String(isValidElement(row[0])?row[0].key??i:i)} initialNumToRender={6} maxToRenderPerBatch={6} windowSize={5} removeClippedSubviews={false} keyboardShouldPersistTaps="handled" onEndReachedThreshold={0.5} onEndReached={onNearEnd} refreshControl={Platform.OS!=='web'&&onRefresh?<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.link} colors={[colors.link]}/>:undefined} onScroll={e=>{const {contentOffset,layoutMeasurement,contentSize}=e.nativeEvent;scrollMetrics.current={height:contentSize.height,viewport:layoutMeasurement.height,y:contentOffset.y};onScrollPosition?.(contentOffset.y);checkNearEnd()}} onLayout={e=>{scrollMetrics.current.viewport=e.nativeEvent.layout.height;checkNearEnd()}} onContentSizeChange={(_,height)=>{scrollMetrics.current.height=height;checkNearEnd()}} scrollEventThrottle={32} contentContainerStyle={styles.scroll} ListHeaderComponent={<View style={[styles.content,{paddingBottom:virtualRows.length?12:0}]}>{children}</View>} ListFooterComponent={<View style={[styles.content,{paddingTop:12}]}>{virtualFooter}</View>} renderItem={({item})=><View testID="product-grid-row" style={[styles.content,{flexDirection:'row-reverse',alignItems:'stretch',gap:virtualLayout.gap,marginBottom:virtualLayout.gap}]}>{Array.from({length:virtualLayout.columns},(_,i)=><View key={i} className="flex-1 min-w-0" style={{flexBasis:0}}>{item[i]}</View>)}</View>}/>:<ScrollView ref={scrollRef} refreshControl={Platform.OS!=='web'&&onRefresh?<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.link} colors={[colors.link]}/>:undefined} onLayout={e=>{scrollMetrics.current.viewport=e.nativeEvent.layout.height;checkNearEnd()}} onContentSizeChange={(_,height)=>{scrollMetrics.current.height=height;checkNearEnd()}} onScroll={e=>{const {contentOffset,layoutMeasurement,contentSize}=e.nativeEvent;scrollMetrics.current={height:contentSize.height,viewport:layoutMeasurement.height,y:contentOffset.y};onScrollPosition?.(contentOffset.y);checkNearEnd()}} scrollEventThrottle={32} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}><View style={styles.content}>{children}</View></ScrollView>}
- {footer&&<View style={{backgroundColor:colors.surface}}><View style={{width:'100%',maxWidth:1160,alignSelf:'center'}}>{footer}</View></View>}
- </SafeAreaView></NearEndContext.Provider>;
+ {(footer||childFooter)&&<View style={{backgroundColor:colors.surface}}><View style={{width:'100%',maxWidth:1160,alignSelf:'center'}}>{footer||childFooter}</View></View>}
+ </SafeAreaView></NearEndContext.Provider></FooterContext.Provider>;
 }
 export function IconAction(props:{icon:IconName;label:string;onPress:()=>void}){return <IconButton {...props}/>;}
 export function AppBar({title,subtitle,back,action}:{title:string;subtitle?:string;back?:{label:string;onPress:()=>void};action?:ReactNode}){
