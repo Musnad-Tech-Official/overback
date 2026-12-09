@@ -72,3 +72,22 @@ test('comparison is opt-in and never mixes categories without explicit replaceme
 
 import {mergeAvailableOrderLines} from '../apps/mobile/src/lib/cart.ts';
 test('reorder preserves existing lines and only adds available quantities within cart limits',()=>{const a='00000000-0000-4000-8000-000000000001',b='00000000-0000-4000-8000-000000000002',c='00000000-0000-4000-8000-000000000003';const existing=[{variantId:a,quantity:98}],rows=[{variantId:a,quantity:2},{variantId:b,quantity:3},{variantId:c,quantity:1}];assert.deepEqual(mergeAvailableOrderLines(existing,rows,[{variant_id:a,in_stock:true},{variant_id:b,in_stock:true},{variant_id:c,in_stock:false}]),{lines:[...existing,{variantId:b,quantity:3}],added:1,skipped:2});assert.deepEqual(existing,[{variantId:a,quantity:98}])});
+
+
+import {loadSupportTickets,loadSupportThread,loadArchivedSupport,addressPreferenceKeys} from '../packages/api/index.ts';
+test('support reads pass cancellation through to the exact RPC and retain bounded validated responses',async()=>{
+ const controller=new AbortController(),signal=controller.signal,calls=[];
+ const ticket={id,order_id:null,subject:'QA support',state:'closed',created_at:'2026-12-09T00:00:00Z',updated_at:'2026-12-09T00:00:00Z'};
+ const client={rpc(name,args){calls.push([name,args]);const data=name==='overback_support_ticket_thread'?{...ticket,messages:[]}:[ticket];return {abortSignal(s){calls.push(['abortSignal',s]);return this},then(resolve,reject){return Promise.resolve({data:signal.aborted?null:data,error:signal.aborted?Error('aborted'):null}).then(resolve,reject)}}}};
+ assert.deepEqual(await loadSupportTickets(client,false,'closed',2,signal),{rows:[ticket],more:false});
+ assert.deepEqual(await loadSupportThread(client,id,false,signal),{...ticket,messages:[]});
+ assert.deepEqual(await loadArchivedSupport(client,id,1,signal),{rows:[ticket],more:false});
+ assert.deepEqual(calls,[['overback_support_ticket_page',{p_staff:false,p_state:'closed',p_page:2}],['abortSignal',signal],['overback_support_ticket_thread',{p_ticket:id,p_staff:false}],['abortSignal',signal],['overback_own_archived_support_page',{p_user:id,p_page:1}],['abortSignal',signal]]);
+ controller.abort();
+ await assert.rejects(loadSupportTickets(client,false,null,0,signal),/aborted/);
+});
+test('default address query keys isolate both account and region',()=>{
+ const other='34050000-0000-4000-8000-000000000031';
+ assert.notDeepEqual(addressPreferenceKeys.own(id,id),addressPreferenceKeys.own(other,id));
+ assert.notDeepEqual(addressPreferenceKeys.own(id,id),addressPreferenceKeys.own(id,other));
+});
