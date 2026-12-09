@@ -1,4 +1,11 @@
 -- Candidate search RPC; existing public offer projection remains the publication/price/stock boundary.
+alter table public.catalog_products add column brand_name text check(brand_name is null or (char_length(brand_name) between 1 and 100 and brand_name=btrim(brand_name) and brand_name !~ '[[:cntrl:]]'));
+grant insert(brand_name),update(brand_name) on public.catalog_products to authenticated;
+
+create view public.catalog_search_offers with (security_invoker=true) as
+select o.*,p.brand_name from public.catalog_offers_with_attributes o join public.catalog_products p on p.id=o.product_id where p.active;
+revoke all on public.catalog_search_offers from public,anon,authenticated;
+grant select on public.catalog_search_offers to anon,authenticated;
 create function public.overback_catalog_search_normalize(value text)
 returns text language sql immutable security invoker set search_path='' as $fn$
  select btrim(regexp_replace(translate(regexp_replace(lower(coalesce(value,'')), '[ً-ٰٟـ]', '', 'g'),'أإآٱى','ااااي'),'[^[:alnum:]ء-ي]+',' ','g'))
@@ -42,8 +49,8 @@ end $fn$;
 create function public.overback_search_catalog_offers(p_region uuid,p_currency text,p_search text,p_category uuid default null,p_in_stock boolean default false,p_min numeric default null,p_max numeric default null,p_color text default null,p_size text default null,p_capacity text default null,p_material text default null,p_sort text default 'new',p_offset integer default 0)
 returns jsonb language sql stable security invoker set search_path='' as $fn$
  with scored as materialized(
-  select o.*,public.overback_catalog_search_score(o.product_name,concat_ws(' ',o.search_text,o.description),p_search) as relevance
-  from public.catalog_offers_with_attributes o
+  select o.*,public.overback_catalog_search_score(o.product_name,concat_ws(' ',o.search_text,o.description,o.brand_name),p_search) as relevance
+  from public.catalog_search_offers o
   where region_id=p_region and currency_code=p_currency and char_length(p_search) between 1 and 100
   and p_sort in ('new','low','high') and p_offset>=0
   and (p_category is null or category_id=p_category) and (not coalesce(p_in_stock,false) or in_stock)
@@ -58,7 +65,7 @@ returns jsonb language sql stable security invoker set search_path='' as $fn$
  )
  select coalesce(jsonb_agg(jsonb_build_object(
   'variant_id',variant_id,'product_id',product_id,'category_id',category_id,'category_name',category_name,'product_name',product_name,
-  'variant_name',variant_name,'description',description,'image_url',image_url,'region_id',region_id,'currency_code',currency_code,
+  'variant_name',variant_name,'brand_name',brand_name,'description',description,'image_url',image_url,'region_id',region_id,'currency_code',currency_code,
   'price_yer',price_yer,'display_price',display_price,'rate_id',rate_id,'in_stock',in_stock) order by page_order),'[]'::jsonb) from page
 $fn$;
 
@@ -68,10 +75,10 @@ grant execute on function public.overback_catalog_search_normalize(text),public.
 create function public.overback_catalog_attribute_choices_v2(p_region uuid,p_currency text,p_category uuid default null,p_search text default '',p_in_stock boolean default false,p_min numeric default null,p_max numeric default null)
 returns jsonb language sql stable security invoker set search_path='' as $fn$
  with eligible as materialized(
- select distinct color_ar,size_ar,capacity_ar,material_ar from public.catalog_offers_with_attributes
+ select distinct color_ar,size_ar,capacity_ar,material_ar from public.catalog_search_offers
  where region_id=p_region and currency_code=p_currency
  and (p_category is null or category_id=p_category)
- and (coalesce(p_search,'')='' or (char_length(p_search)<=100 and public.overback_catalog_search_score(product_name,concat_ws(' ',search_text,description),p_search)>0))
+ and (coalesce(p_search,'')='' or (char_length(p_search)<=100 and public.overback_catalog_search_score(product_name,concat_ws(' ',search_text,description,brand_name),p_search)>0))
  and (not coalesce(p_in_stock,false) or in_stock)
  and (p_min is null or price_sort>=p_min) and (p_max is null or price_sort<=p_max)
  ), vals as(
