@@ -19,20 +19,22 @@ export function AccountContacts({client,userId}:{client:SupabaseClient;userId:st
  const lock=useRef(false),last=useRef(0),original=useRef(''),own=()=>useAuthStore.getState().session?.user.id===userId;
  const reset=()=>{setKind(null);setTarget('');setCode('');setRequested(false);setAddress('new');setResult(null)};
  const start=(next:ContactKind)=>{if(lock.current)return;reset();original.current=next==='email'?user?.email??'':user?.phone??'';setKind(next)};
- const run=async(action:'request'|'confirm'|'check')=>{
+ const run=async(action:'request'|'resend'|'confirm'|'check')=>{
   if(!kind||lock.current||!own())return;
-  if(action==='request'&&Date.now()-last.current<60000)return;
+  if((action==='request'||action==='resend')&&Date.now()-last.current<60000)return;
+  if(action==='resend'&&!requested)return;
   lock.current=true;setBusy(true);setResult(null);
   try{
    let value:ContactChangeResult;
    if(action==='request'){last.current=Date.now();setRemaining(60);value=await requestOwnContactChange(client,userId,kind,target,own);}
+   else if(action==='resend'){last.current=Date.now();setRemaining(60);const {data,error}=await client.auth.getUser();if(error||data.user?.id!==userId||!own())throw Error('session changed');const result=await client.auth.resend(kind==='email'?{type:'email_change',email:target.trim()}:{type:'phone_change',phone:target.trim()});value=result.error?'unavailable':'requested';}
    else if(action==='confirm')value=await confirmOwnContactChange(client,userId,kind,target,kind==='email'&&address==='old'?original.current:target,code,own);
    else value=await checkOwnContactChange(client,userId,kind,target,own);
    if(!own())return;
    if(value==='confirmed'){reset();setResult(value);return}
    if(value==='requested'||value==='awaiting-confirmation')setRequested(true);
    setResult(value);
-  }finally{setCode('');setBusy(false);lock.current=false}
+  }catch{if(own())setResult('unavailable')}finally{setCode('');setBusy(false);lock.current=false}
  };
  const valid=kind==='email'?validEmail(target):validAccountPhone(target);
  return <View className="gap-3"><SectionHeading title="بيانات الاتصال"/>
@@ -43,8 +45,8 @@ export function AccountContacts({client,userId}:{client:SupabaseClient;userId:st
  <BottomSheet open={!!kind} title={kind==='email'?'تغيير البريد الإلكتروني':'رقم الهاتف'} dismissible={!busy} onClose={()=>{if(!busy)reset()}}>{kind&&<><Field label={kind==='email'?'البريد الجديد':'الهاتف بصيغة دولية، مثال +967…'} value={target} onChangeText={setTarget} autoCapitalize="none" autoCorrect={false} keyboardType={kind==='email'?'email-address':'phone-pad'} maxLength={kind==='email'?254:16} editable={!busy&&!requested}/>
  {!requested?<Button label="طلب رمز التحقق" busy={busy} disabled={!valid||remaining>0} onPress={()=>void run('request')}/>:<>
  {kind==='email'&&!!original.current&&<><Notice>قد تحتاج تأكيد البريد القديم والجديد. اختر البريد الذي استقبل الرمز.</Notice><View className="flex-row-reverse flex-wrap gap-2"><Button label="البريد الجديد" size="compact" variant={address==='new'?'primary':'outline'} disabled={busy} onPress={()=>setAddress('new')}/><Button label="البريد القديم" size="compact" variant={address==='old'?'primary':'outline'} disabled={busy} onPress={()=>setAddress('old')}/></View></>}
- <Field label="رمز التحقق" value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" maxLength={8} editable={!busy}/>
- <Button label="تأكيد الرمز" busy={busy} disabled={!validCode(code)} onPress={()=>void run('confirm')}/><Button label={remaining>0?'إعادة إرسال الرمز ('+remaining+' ث)':'إعادة إرسال الرمز'} variant="ghost" disabled={busy||remaining>0} onPress={()=>void run('request')}/><Button label="تحقق من حالة التغيير" variant="secondary" disabled={busy} onPress={()=>void run('check')}/></>}
+ <Field label="رمز التحقق" hint="أدخل الرمز الأحدث؛ إذا انتهت صلاحيته اطلب رمزاً جديداً." value={code} onChangeText={setCode} keyboardType="number-pad" autoComplete="one-time-code" maxLength={8} editable={!busy}/>
+ <Button label="تأكيد الرمز" busy={busy} disabled={!validCode(code)} onPress={()=>void run('confirm')}/><Button label={remaining>0?'إعادة إرسال الرمز ('+remaining+' ث)':'إعادة إرسال الرمز'} variant="ghost" disabled={busy||remaining>0} onPress={()=>void run('resend')}/>{result&&<Notice tone={result==='confirmed'?'success':'warning'}>{messages[result]}</Notice>}<Button label="تحقق من حالة التغيير" variant="secondary" disabled={busy} onPress={()=>void run('check')}/></>}
  <Button label="إغلاق" variant="ghost" disabled={busy} onPress={reset}/><Notice>إغلاق الواجهة لا يلغي طلب التغيير الذي أرسله خادم التحقق. يمكنك مراجعة الحالة لاحقاً.</Notice></>}</BottomSheet>
  {!!result&&<Notice tone={result==='confirmed'?'success':'warning'}>{messages[result]}</Notice>}
  </View>
