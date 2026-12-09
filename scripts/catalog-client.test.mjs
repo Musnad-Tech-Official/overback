@@ -106,3 +106,12 @@ test('dual thumb price range preserves endpoints, currency precision and prevent
  assert.equal(constrainedPrice('min',900,200,800,100,1000),800);
  assert.equal(constrainedPrice('max',100,200,800,100,1000),200);
 });
+
+test('brand route filter is opt-in, bounded and round-trips only valid values',()=>{
+ const key='EXPO_PUBLIC_OVERBACK_BROWSE_V3_ENABLED',previous=process.env[key];
+ try{
+  process.env[key]='false';assert.equal(Object.hasOwn(browseParams({brand:'Acme'}),'brand'),false);
+  process.env[key]='true';const valid=browseParams({brand:' Acme '});assert.equal(valid.brand,'Acme');assert.equal(valid.allProducts,true);assert.equal(browseHref(valid).params.brand,'Acme');
+  for(const brand of ['', 'x'.repeat(101), 'bad\u0001brand', ['Acme']])assert.equal(Object.hasOwn(browseParams({brand}),'brand'),false);
+ }finally{if(previous===undefined)delete process.env[key];else process.env[key]=previous;}
+});

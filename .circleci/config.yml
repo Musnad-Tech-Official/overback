@@ -112,6 +112,9 @@ jobs:
       - run:
           name: Verify chronological commerce SQL in disposable PostgreSQL
           command: |
+            # Capture a failing replay before returning the actual exit status.
+            # CircleCI launches bash with errexit enabled by default.
+            set +e
             set -uo pipefail
             umask 077
             root=/tmp/overback-ci-report/commerce-sql

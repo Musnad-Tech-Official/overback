@@ -12,7 +12,7 @@ export function browseParams(p:Record<string,unknown>){
  const min=priceBound(p.min),max=priceBound(p.max),valid=!min||!max||Number(min)<=Number(max);
  const attrs=process.env.EXPO_PUBLIC_OVERBACK_VARIANT_ATTRIBUTES_ENABLED==='true'?{color:attributeBound(p.color),size:attributeBound(p.size),capacity:attributeBound(p.capacity),material:attributeBound(p.material)}:{};
  const brand=process.env.EXPO_PUBLIC_OVERBACK_BROWSE_V3_ENABLED==='true'?brandBound(p.brand):undefined;
- return {category,query,sort,inStock,brand,...attrs,allProducts:p.all==='1'||!!query||!!brand||inStock||!!(valid&&(min||max))||Object.values(attrs).some(Boolean),...(valid&&min?{min}:{}),...(valid&&max?{max}:{})};
+ return {category,query,sort,inStock,...(brand?{brand}:{}),...attrs,allProducts:p.all==='1'||!!query||!!brand||inStock||!!(valid&&(min||max))||Object.values(attrs).some(Boolean),...(valid&&min?{min}:{}),...(valid&&max?{max}:{})};
 }
 export function accountParam(v:unknown):AccountPage{return v==='profile'||v==='orders'||v==='addresses'||v==='appearance'||v==='security'||v==='contacts'||(v==='sessions'&&process.env.EXPO_PUBLIC_OVERBACK_SESSION_LIST_ENABLED==='true')||(v==='referrals'&&process.env.EXPO_PUBLIC_OVERBACK_REFERRALS_ENABLED==='true')||(v==='privacy'&&process.env.EXPO_PUBLIC_OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED==='true')||(v==='information'&&process.env.EXPO_PUBLIC_OVERBACK_STORE_INFORMATION_ENABLED==='true')||(v==='support'&&process.env.EXPO_PUBLIC_OVERBACK_SUPPORT_ENABLED==='true')||(v==='notifications'&&process.env.EXPO_PUBLIC_OVERBACK_NOTIFICATIONS_ENABLED==='true')?v:'menu';}
 export function browseHref(p:Omit<ReturnType<typeof browseParams>,'brand'>&{brand?:string}){
