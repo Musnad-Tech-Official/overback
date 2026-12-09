@@ -358,3 +358,5 @@ export const homeProductSectionSchema=homeProductSectionInputSchema.extend({id:i
 
 const sessionTimestampSchema=z.string().refine(v=>Number.isFinite(Date.parse(v))).nullable();
 export const accountSessionSchema=z.strictObject({id:idSchema,current:z.boolean(),created_at:sessionTimestampSchema,updated_at:sessionTimestampSchema,platform:z.enum(['android','ios','windows','mac','linux','unknown'])});
+
+export const accountErasurePreflightSchema=z.strictObject({request_id:idSchema,review_only:z.literal(true),orders:z.boolean(),holds:z.boolean(),coupon_history:z.boolean(),exchange_history:z.boolean(),reviews:z.boolean(),support:z.boolean(),staff_history:z.boolean(),profile:z.boolean(),addresses:z.boolean(),shopping:z.boolean(),notifications:z.boolean(),referrals:z.boolean(),sessions:z.boolean()});

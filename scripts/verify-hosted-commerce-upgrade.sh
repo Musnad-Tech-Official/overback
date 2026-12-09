@@ -79,6 +79,9 @@ args+=(
  -f supabase/proposals/stage-03e-verified-phone-customers.sql
  -f supabase/tests/stage-03e-verified-phone-customers-rollback.sql
  -c 'reset role; set constraints all immediate'
+ -f supabase/proposals/stage-03f-account-erasure-preflight.sql
+ -f supabase/tests/stage-03f-account-erasure-preflight-rollback.sql
+ -c 'reset role; set constraints all immediate'
  -c rollback)
 psql "${args[@]}"
 echo 'Hosted-order migration replay and manual/coupon/legacy transfer regressions passed; rolled back.'

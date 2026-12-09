@@ -625,3 +625,9 @@ export async function loadOwnAccountSessions(client:SupabaseClient,userId:string
  return {rows:rows.slice(0,20),more:rows.length>20};
 }
 export const accountSessionPlatform={android:'Android',ios:'iOS',windows:'Windows',mac:'macOS',linux:'Linux',unknown:'جهاز غير محدد'} as const;
+
+import {accountErasurePreflightSchema} from '@overback/validation';
+export async function loadAccountErasurePreflight(client:SupabaseClient,actor:string,requestId:string){
+ const {data,error}=await client.rpc('overback_account_erasure_preflight',{p_actor:idSchema.parse(actor),p_request:idSchema.parse(requestId)});if(error)throw error;
+ const r=accountErasurePreflightSchema.parse(data);if(r.request_id!==requestId)throw Error('privacy review identity mismatch');return r;
+}
