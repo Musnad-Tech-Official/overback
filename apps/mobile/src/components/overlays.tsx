@@ -9,7 +9,7 @@ import Animated,{useReducedMotion} from 'react-native-reanimated';
 import {enterPanel,enterScreen,exitPanel} from './motion';
 
 type Tone='success'|'danger'|'warning'|'info';
-type ToastInput={message:string;tone?:Tone;duration?:number};
+type ToastInput={message:string;tone?:Tone;duration?:number;placement?:'top'|'bottom'};
 type Toast=ToastInput&{id:number};
 const Context=createContext<((value:ToastInput)=>void)|null>(null);
 export function ToastProvider({children}:{children:ReactNode}){
@@ -19,7 +19,7 @@ export function ToastProvider({children}:{children:ReactNode}){
  const tone=toast?.tone??'info';
  const fg=tone==='success'?colors.success:tone==='danger'?colors.danger:tone==='warning'?colors.warning:colors.info;
  const bg=tone==='success'?colors.successSurface:tone==='danger'?colors.dangerSurface:tone==='warning'?colors.warningSurface:colors.infoSurface;
- return <Context.Provider value={show}>{children}{toast&&<SafeAreaView edges={['bottom']} pointerEvents="box-none" style={styles.toastHost}><Animated.View key={toast.id} entering={enterPanel} exiting={exitPanel} accessibilityRole="alert" style={[styles.toast,{backgroundColor:bg,borderColor:fg}]}><Icon name={tone==='success'?'check':'alert'} color={fg}/><AppText style={{flexShrink:1,color:fg,textAlign:'right',lineHeight:24,fontWeight:'700'}}>{toast.message}</AppText><Pressable accessibilityRole="button" accessibilityLabel="إغلاق الإشعار" onPress={()=>setToast(null)} style={styles.close}><Icon name="close" size={20} color={fg}/></Pressable></Animated.View></SafeAreaView>}</Context.Provider>;
+ return <Context.Provider value={show}>{children}{toast&&<SafeAreaView edges={toast.placement==='top'?['top']:['bottom']} pointerEvents="box-none" style={[styles.toastHost,toast.placement==='top'?{top:8,bottom:undefined}:null]}><Animated.View key={toast.id} entering={enterPanel} exiting={exitPanel} accessibilityRole="alert" style={[styles.toast,{backgroundColor:bg,borderColor:fg}]}><Icon name={tone==='success'?'check':'alert'} color={fg}/><AppText style={{flexShrink:1,color:fg,textAlign:'right',lineHeight:24,fontWeight:'700'}}>{toast.message}</AppText><Pressable accessibilityRole="button" accessibilityLabel="إغلاق الإشعار" onPress={()=>setToast(null)} style={styles.close}><Icon name="close" size={20} color={fg}/></Pressable></Animated.View></SafeAreaView>}</Context.Provider>;
 }
 export function useToast(){const value=useContext(Context);if(!value)throw Error('ToastProvider required');return value;}
 
