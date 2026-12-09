@@ -10,7 +10,7 @@ import {getAuthClient} from '../lib/auth-client';
 import {useAuthStore} from '../state/app-state';
 import {useTheme} from '../theme/theme-provider';
 import {AppText} from '../theme/typography';
-import {Surface,SectionHeading} from './store-layout';
+import {useListNearEnd,Surface,SectionHeading} from './store-layout';
 import {Button,Field,Notice} from './ui';
 import {EmptyState} from './storefront';
 import {Skeleton,StatusBadge} from './design-primitives';
@@ -25,6 +25,7 @@ export function CustomerSupport({userId,ticketId,orderId,onOrder}:{userId:string
  const attempt=useRef<{key:string;id:string}|null>(null),lock=useRef(false),archiveLock=useRef(false);
  const prefix=['support',userId],assertUser=()=>{if(useAuthStore.getState().session?.user.id!==userId)throw Error('session changed')};
  const listPages=useInfiniteQuery({queryKey:[...prefix,'list','pages',filter],initialPageParam:0,getNextPageParam:(last,_pages,p)=>last.more&&p<10000?p+1:undefined,enabled:supportEnabled&&!selected&&!creating,queryFn:async({signal,pageParam:page})=>{assertUser();const rows=filter==='archived'?await loadArchivedSupport(getAuthClient(),userId,page,signal):await loadSupportTickets(getAuthClient(),false,filter,page,signal);assertUser();return rows},gcTime:0,staleTime:0});
+ useListNearEnd(()=>{if(listPages.hasNextPage&&!listPages.isFetching&&!listPages.isFetchNextPageError)void listPages.fetchNextPage({cancelRefetch:false})},supportEnabled&&!selected&&!creating);
  const list={...listPages,data:listPages.data?{rows:[...new Map(listPages.data.pages.flatMap(p=>p.rows).map(t=>[t.id,t])).values()]}:undefined};
  const eligibleOrders=useInfiniteQuery({queryKey:['support',userId,'order-picker'],enabled:creating&&orderPicker&&supportEnabled,initialPageParam:0,queryFn:async({signal,pageParam})=>{assertUser();const result=await loadOrders(getAuthClient(),{userId,page:pageParam},signal);assertUser();return result},getNextPageParam:(last,_pages,p)=>last.more&&p<10000?p+1:undefined,gcTime:0,staleTime:0});
  const thread=useQuery({queryKey:[...prefix,'thread',selected],enabled:supportEnabled&&!!selected,refetchInterval:15000,refetchIntervalInBackground:false,queryFn:async({signal})=>{assertUser();const result=await loadSupportThread(getAuthClient(),selected!,false,signal);assertUser();return result},gcTime:0,staleTime:0});
