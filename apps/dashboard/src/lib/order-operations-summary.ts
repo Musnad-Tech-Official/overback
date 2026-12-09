@@ -1,7 +1,6 @@
 // Aggregate only the same validated order cohort. Never mix currencies or label gross values as receipts/profit.
-import type {orderOperationsReportSchema} from '@overback/validation';
-import type {z} from 'zod';
-type Row=z.infer<typeof orderOperationsReportSchema>['rows'][number];
+import type {loadOrderOperationsReport} from '@overback/api';
+type Row=Awaited<ReturnType<typeof loadOrderOperationsReport>>['rows'][number];
 const currencies=['YER','SAR','USD'] as const;
 function cents(value:string){if(!/^\d+(?:\.\d{1,2})?$/.test(value))throw Error('invalid gross amount');const [whole,fraction='']=value.split('.');return BigInt(whole!)*100n+BigInt(fraction.padEnd(2,'0'));}
 function display(value:bigint){return (value/100n).toString()+'.'+(value%100n).toString().padStart(2,'0');}
