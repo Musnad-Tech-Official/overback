@@ -371,4 +371,4 @@ export const browseCatalogResultSchema=z.object({total:z.number().int().nonnegat
 
 export const storePublicPreferencesSchema=z.strictObject({revision:idSchema,page_order:z.array(storePageSlugSchema).length(5).refine(v=>new Set(v).size===5),contact_email:z.string().max(254).email().nullable(),contact_phone:z.string().regex(/^\+[1-9][0-9]{6,14}$/).nullable()});
 
-export const supportConversationSummarySchema=z.strictObject({ticket_id:idSchema,last_message:z.string().max(160).nullable(),last_sender:z.enum(['staff','customer']).nullable(),last_at:z.string().nullable(),unread_count:z.number().int().min(0).max(100)});
+export const supportConversationSummarySchema=z.strictObject({ticket_id:idSchema,last_message:z.string().refine(v=>Array.from(v).length<=160).nullable(),last_sender:z.enum(['staff','customer']).nullable(),last_at:z.string().nullable(),unread_count:z.number().int().min(0).max(100)});
