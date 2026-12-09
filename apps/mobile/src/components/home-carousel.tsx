@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState,type ComponentRef} from 'react';
+import {useCallback,useEffect,useRef,useState,type ComponentRef} from 'react';
 import {AppState,ScrollView,View,useWindowDimensions,type NativeScrollEvent,type NativeSyntheticEvent} from 'react-native';
 import type {HomeBanner} from '@overback/api';
 import {theme} from '@overback/theme';
@@ -7,12 +7,14 @@ import {useTheme} from '../theme/theme-provider';
 import {AnimatedDot,MotionPressable} from './motion';
 import {ProductImage} from './commerce-primitives';
 import {useReducedMotion} from 'react-native-reanimated';
+import {useFocusEffect} from 'expo-router';
 
 export function HomeCarousel({slides,onOpen,busy=false}:{slides:HomeBanner[];onOpen:(slide:HomeBanner)=>void;busy?:boolean}){
  const {colors}=useTheme(),{width:windowWidth}=useWindowDimensions(),reduced=useReducedMotion();
  const [width,setWidth]=useState(Math.max(1,Math.min(1160,windowWidth-32))),[index,setIndex]=useState(0);
  const scroll=useRef<ComponentRef<typeof ScrollView>>(null),identity=slides.map(s=>s.id).join(':');
- const [interacting,setInteracting]=useState(false),[appActive,setAppActive]=useState(AppState.currentState==='active');
+ const [interacting,setInteracting]=useState(false),[appActive,setAppActive]=useState(AppState.currentState==='active'),[screenActive,setScreenActive]=useState(true);
+ useFocusEffect(useCallback(()=>{setScreenActive(true);return()=>setScreenActive(false)},[]));
  useEffect(()=>{const sub=AppState.addEventListener('change',s=>setAppActive(s==='active'));return()=>sub.remove()},[]);
  // Button navigation owns the selected page until its scroll reaches the target.
  // Intermediate animation frames must not re-enable a boundary arrow.
@@ -23,7 +25,7 @@ export function HomeCarousel({slides,onOpen,busy=false}:{slides:HomeBanner[];onO
   requested.current=next;setIndex(next);
   scroll.current?.scrollTo({x:next*width,animated:!reduced});
  };
- useEffect(()=>{if(reduced||interacting||!appActive||busy||slides.length<2)return;const timer=setTimeout(()=>{const next=(index+1)%slides.length;requested.current=next;setIndex(next);scroll.current?.scrollTo({x:next*width,animated:true})},6500);return()=>clearTimeout(timer)},[index,width,identity,interacting,appActive,busy,reduced,slides.length]);
+ useEffect(()=>{if(reduced||interacting||!appActive||!screenActive||busy||slides.length<2)return;const timer=setTimeout(()=>{const next=(index+1)%slides.length;requested.current=next;setIndex(next);scroll.current?.scrollTo({x:next*width,animated:true})},6500);return()=>clearTimeout(timer)},[index,width,identity,interacting,appActive,screenActive,busy,reduced,slides.length]);
  const onScroll=(e:NativeSyntheticEvent<NativeScrollEvent>)=>{
   const x=e.nativeEvent.contentOffset.x,w=Math.max(width,1);
   if(requested.current!==null){
