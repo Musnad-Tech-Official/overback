@@ -38,3 +38,10 @@ export async function deleteUnusedDestination(form:FormData){
  }catch{}
  redirect('/payments?result='+result);
 }
+
+export async function requestTransferCorrection(form:FormData){
+ const client=await authorized(),id=idSchema.safeParse(form.get('order_id')),note=String(form.get('note')??'').trim();
+ if(process.env.OVERBACK_TRANSFER_CORRECTION_ENABLED!=='true'||!id.success||note.length<3||note.length>500||form.get('confirmed')!=='yes')redirect('/payments?tab=review&result=invalid');
+ let ok=false;try{const {data,error}=await client.rpc('overback_request_transfer_correction',{p_order:id.data,p_note:note});ok=!error&&data===true}catch{}
+ redirect('/payments?tab=review&order='+id.data+'&result='+(ok?'saved':'failed'));
+}
