@@ -24,3 +24,18 @@ export async function saveHomeSection(form:FormData){
  }catch{}
  redirect('/content/sections?slot='+Math.max(1,Math.min(8,Number.isInteger(slot)?slot:1))+'&result='+(ok?'saved':'failed'));
 }
+
+/** Authorized bounded server-side lookup, independent of the first catalog page. */
+export async function searchHomeSectionProducts(term:string,page:number=0){
+ if(!hasAuthConfig()||process.env.OVERBACK_HOME_SECTIONS_ENABLED!=='true'||process.env.OVERBACK_HOME_SECTIONS_V2_ENABLED!=='true')throw Error('unavailable');
+ const client=await serverAuth(),access=await resolveStaffAccess(client);
+ if(access.kind!=='allowed'||!['owner','admin'].includes(access.role))throw Error('forbidden');
+ if(typeof term!=='string'||term.length>100||!Number.isInteger(page)||page<0||page>10000)throw Error('invalid search');
+ const clean=term.trim().replace(/[%_*\\]/g,' ').replace(/\s+/g,' ').trim();
+ let q=client.from('catalog_products').select('id,name_ar,active').eq('active',true).order('name_ar').order('id');
+ if(clean)q=q.ilike('name_ar','%'+clean+'%');
+ const {data,error}=await q.range(page*30,page*30+30);
+ if(error)throw Error('lookup failed');
+ const rows=(data??[]) as {id:string;name_ar:string;active:boolean}[];
+ return {rows:rows.slice(0,30),more:rows.length>30};
+}
