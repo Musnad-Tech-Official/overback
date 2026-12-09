@@ -10,25 +10,28 @@ import {serverAuth,hasAuthConfig} from '../../../lib/server-auth';
 import {resolveStaffAccess,staffRoleLabels} from '../../../lib/staff-access';
 import {manageHomeProductSections} from '@overback/api';
 import {saveHomeSection} from './actions';
+import {HomeSectionSource} from './home-section-source';
 export const dynamic='force-dynamic';
 const local=(v:string|null|undefined)=>v?new Date(Date.parse(v)+3*3600000).toISOString().slice(0,16):'';
 export default async function HomeSectionsPage({searchParams}:{searchParams:Promise<{slot?:string;result?:string}>}){
  if(!hasAuthConfig()||process.env.OVERBACK_HOME_SECTIONS_ENABLED!=='true')redirect('/content');
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!['owner','admin'].includes(access.role))redirect('/');
+ const extended=process.env.OVERBACK_HOME_SECTIONS_V2_ENABLED==='true';
  const p=await searchParams,slot=/^[1-8]$/.test(p.slot??'')?Number(p.slot):1;
  const [rows,categories,regions]=await Promise.all([manageHomeProductSections(client,access.userId,'list').catch(()=>null),client.from('catalog_categories').select('id,name_ar,active').order('name_ar').limit(1000),client.from('pricing_regions').select('id,name_ar,active').order('name_ar').limit(1000)]),row=rows?.find(r=>r.slot===slot);
+ const productChoices=extended?await client.from('catalog_products').select('id,name_ar,active').order('name_ar').order('id').limit(1000):null;
  const versions=<><input type="hidden" name="slot" value={slot}/><input type="hidden" name="revision" value={row?.revision??''}/></>;
  return <AdminShell title="أقسام منتجات الرئيسية" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog inventory orders active="content">
  <Button asChild variant="outline"><Link href="/content">العودة إلى المحتوى</Link></Button>
- <Notice>حتى ثمانية أقسام حسب ترتيب الخانة. تُعرض منتجات التصنيف بأسعار المنطقة والعملة الحالية. الأقسام الفارغة أو غير المنشورة لا تظهر للعميل.</Notice>
+ <Notice>حتى ثمانية أقسام حسب ترتيب الخانة. تُعرض المنتجات بأسعار المنطقة والعملة الحالية. الأقسام الفارغة أو غير المنشورة لا تظهر للعميل.{extended?' اختر مصدر المنتجات وطريقة العرض والعنوان وعدد العناصر.':''}</Notice>
  <nav className="module-tabs" aria-label="ترتيب الأقسام">{Array.from({length:8},(_,i)=>i+1).map(n=><Button asChild key={n} variant={n===slot?'default':'outline'}><Link href={'/content/sections?slot='+n}>{n+' · '+(rows?.find(x=>x.slot===n)?.title??'فارغ')}</Link></Button>)}</nav>
  {p.result==='saved'?<Notice>تم حفظ القسم.</Notice>:p.result?<Notice error>تعذر الحفظ. تحقق من النسخة والتصنيف والمنطقة والتواريخ.</Notice>:null}
- {rows===null||categories.error||regions.error?<Notice error>تعذر تحميل الأقسام والكتالوج.</Notice>:<Card className="grid gap-4">
+ {rows===null||categories.error||regions.error||productChoices?.error?<Notice error>تعذر تحميل الأقسام والكتالوج.</Notice>:<Card className="grid gap-4">
  <h2 className="font-bold">القسم رقم {slot}</h2>
  <form action={saveHomeSection} key={slot+':'+(row?.revision??'new')} className="grid gap-3">{versions}<input type="hidden" name="action" value="save"/>
  <label>عنوان القسم<Input name="title" required maxLength={100} defaultValue={row?.title??''}/></label>
- <label>التصنيف<Select name="category" aria-label="التصنيف" required defaultValue={row?.category_id??''}><option value="">اختر التصنيف</option>{categories.data?.map(c=><option key={c.id} value={c.id}>{c.name_ar}{!c.active?' (غير نشط)':''}</option>)}</Select></label>
+ {extended?<HomeSectionSource row={row} categories={categories.data??[]} products={productChoices?.data??[]}/>:<label>التصنيف<Select name="category" aria-label="التصنيف" required defaultValue={row?.category_id??''}><option value="">اختر التصنيف</option>{categories.data?.map(c=><option key={c.id} value={c.id}>{c.name_ar}{!c.active?' (غير نشط)':''}</option>)}</Select></label>}
  <label>المنطقة<Select name="region" aria-label="المنطقة" defaultValue={row?.region_id??''}><option value="">كل المناطق</option>{regions.data?.map(r=><option key={r.id} value={r.id}>{r.name_ar}{!r.active?' (غير نشطة)':''}</option>)}</Select></label>
  <label>المنتجات<Select name="stock" aria-label="المنتجات" defaultValue={String(row?.in_stock_only??true)}><option value="true">المتوفر فقط</option><option value="false">كل المنتجات المؤهلة</option></Select></label>
  <label>حالة النشر<Select name="active" aria-label="حالة النشر" defaultValue={String(row?.active??false)}><option value="false">غير منشور</option><option value="true">مفعّل</option></Select></label>
