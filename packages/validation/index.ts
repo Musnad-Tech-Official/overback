@@ -363,3 +363,5 @@ export const accountSessionSchema=z.strictObject({id:idSchema,current:z.boolean(
 export const accountErasurePreflightSchema=z.strictObject({request_id:idSchema,review_only:z.literal(true),orders:z.boolean(),holds:z.boolean(),coupon_history:z.boolean(),exchange_history:z.boolean(),reviews:z.boolean(),support:z.boolean(),staff_history:z.boolean(),profile:z.boolean(),addresses:z.boolean(),shopping:z.boolean(),notifications:z.boolean(),referrals:z.boolean(),sessions:z.boolean()});
 
 export const publicProductInformationSchema=z.strictObject({return_policy:z.strictObject({allowed:z.boolean(),days:z.number().int().min(0).max(90),refund_delivery:z.boolean()}).nullable(),ratings:z.array(z.strictObject({rating:z.number().int().min(1).max(5),count:z.string().regex(/^\d{1,20}$/)})).length(5)}).refine(v=>new Set(v.ratings.map(r=>r.rating)).size===5&&(!v.return_policy?.allowed||v.return_policy.days>0));
+
+export const variantPresentationSchema=z.strictObject({id:idSchema,image_url:catalogImageUrlSchema.nullable(),color_hex:z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable(),max_quantity:z.number().int().min(0).max(99)});
