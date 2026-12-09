@@ -1,5 +1,5 @@
 import {View,Pressable,ScrollView} from 'react-native';
-import type {ReactNode} from 'react';
+import {isValidElement,type ReactNode} from 'react';
 import type {HomeBanner} from '@overback/api';
 import {useTheme} from '../theme/theme-provider';
 import {AppText} from '../theme/typography';
@@ -42,7 +42,7 @@ export function HomeCategoryGrid({categories,offers,onSelect,onAll}:{categories:
 }
 export function HomeProductRail({children}:{children:ReactNode[]}){
  return <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="flex-row-reverse gap-3 pb-1" keyboardShouldPersistTaps="handled">
- {children.map((child,i)=><View key={i} className="w-[148px] shrink-0">{child}</View>)}
+ {children.map((child,i)=><View key={isValidElement(child)?child.key??i:i} className="w-[148px] shrink-0">{child}</View>)}
  </ScrollView>;
 }
 export function HomeDiscovery({categories,offers,banners,bannersLoading,metaLoading,metaError,onRetry,onSelect,onAll,onAllCategories,onBanner,shelves,products,regionControl,currencyControl}:{categories:Category[];offers:Tile[];banners:HomeBanner[];bannersLoading:boolean;metaLoading:boolean;metaError:boolean;onRetry:()=>void;onSelect:(id:string)=>void;onAll:()=>void;onAllCategories:()=>void;onBanner:(b:HomeBanner)=>void;shelves?:ReactNode;products:ReactNode;regionControl:ReactNode;currencyControl:ReactNode}){
