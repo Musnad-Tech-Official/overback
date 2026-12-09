@@ -38,13 +38,14 @@ async function writeGuest(data:ShoppingData,legacyRecovered=useGuest.getState().
 async function withGuestLock<T>(fn:()=>Promise<T>){if(guestLock)throw Error('guest busy');guestLock=true;try{return await fn()}finally{guestLock=false}}
 type OfferRef={variant_id:string;in_stock:boolean};
 type Status='loading'|'ready'|'saving'|'pending'|'conflict'|'error';
+export type CartMoveReceipt={row:CartLine;addedFavorite:boolean;expectedFavorites:string[]};
 type ShoppingController={
  data:ShoppingData;status:Status;canWrite:boolean;account:boolean;guest:ShoppingData;guestReady:boolean;
  setQuantity:(id:string,n:number)=>Promise<void>;addQuantity:(id:string,n:number)=>Promise<void>;
  setCheckedQuantity:(id:string,expected:number,n:number,limit:number)=>Promise<void>;
  replaceCartOption:(from:CartLine,to:string,limit:number)=>Promise<void>;
  removeCartLines:(rows:CartLine[])=>Promise<void>;
- moveCartToFavorite:(row:CartLine)=>Promise<void>;
+ moveCartToFavorite:(row:CartLine)=>Promise<CartMoveReceipt>;undoCartMove:(receipt:CartMoveReceipt)=>Promise<void>;
  addSavedOptions:(items:{id:string;limit:number}[])=>Promise<{added:number;skipped:number}>;
  removeFavorites:(ids:string[])=>Promise<void>;restoreFavorites:(ids:string[])=>Promise<void>;
  clearCart:()=>Promise<void>;restoreMissing:(rows:CartLine[])=>Promise<void>;
@@ -78,10 +79,17 @@ function makeActions(change:<T>(fn:(data:ShoppingData)=>{data:ShoppingData;resul
    if(rows.some(row=>!data.cart.some(r=>r.variantId===row.variantId&&r.quantity===row.quantity)))throw Error('cart changed');
    return {...data,cart:data.cart.filter(r=>!rows.some(row=>row.variantId===r.variantId))};
   }),
-  moveCartToFavorite:(row:CartLine)=>update(data=>{
+  moveCartToFavorite:(row:CartLine)=>change(data=>{
    if(!data.cart.some(r=>r.variantId===row.variantId&&r.quantity===row.quantity))throw Error('cart changed');
-   if(!data.favorites.includes(row.variantId)&&data.favorites.length>=100)throw Error('favorites limit');
-   return {...data,cart:data.cart.filter(r=>r.variantId!==row.variantId),favorites:data.favorites.includes(row.variantId)?data.favorites:[row.variantId,...data.favorites]};
+   const addedFavorite=!data.favorites.includes(row.variantId);
+   if(addedFavorite&&data.favorites.length>=100)throw Error('favorites limit');
+   const favorites=addedFavorite?[row.variantId,...data.favorites]:data.favorites;
+   return {data:{...data,cart:data.cart.filter(r=>r.variantId!==row.variantId),favorites},result:{row:{...row},addedFavorite,expectedFavorites:[...favorites]}};
+  }),
+  undoCartMove:(receipt:CartMoveReceipt)=>update(data=>{
+   const {row,addedFavorite,expectedFavorites}=receipt;
+   if(data.cart.some(r=>r.variantId===row.variantId)||data.cart.length>=MAX_LINES||JSON.stringify(data.favorites)!==JSON.stringify(expectedFavorites))throw Error('shopping changed since move');
+   return {...data,cart:[...data.cart,row],favorites:addedFavorite?data.favorites.filter(id=>id!==row.variantId):data.favorites};
   }),
   addSavedOptions:(items:{id:string;limit:number}[])=>change(data=>{
    let cart=data.cart,added=0,skipped=0;
