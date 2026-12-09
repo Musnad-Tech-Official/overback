@@ -380,13 +380,20 @@ try{
   assert.equal(state.shopping.cart[0].quantity,2);assert.deepEqual(state.violations,[]);
  },true);
  await run('campaign-navigation',{width:360,height:800},async page=>{
+  await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto(base+'/');const carousel=page.getByTestId('campaign-carousel');await carousel.waitFor();
-  const first=carousel.getByRole('button',{name:'الشريحة 1',exact:true}),second=carousel.getByRole('button',{name:'الشريحة 2',exact:true});
-  await first.waitFor();
-  assert.equal(await first.getAttribute('aria-selected'),'true');
-  await second.click();await page.waitForFunction(()=>document.querySelector('[data-testid="campaign-carousel"] [aria-label="الشريحة 2"][aria-selected="true"]')!==null);
-  await first.click();await page.waitForFunction(()=>document.querySelector('[data-testid="campaign-carousel"] [aria-label="الشريحة 1"][aria-selected="true"]')!==null);
-  await second.click();await noOverflow(page);
+  const first=carousel.getByTestId('campaign-page-1'),second=carousel.getByTestId('campaign-page-2');
+  const assertSlide=async n=>{
+   await carousel.getByRole('button',{name:'الشريحة '+n+'، الحالية',exact:true}).waitFor();
+   await carousel.getByRole('button',{name:'الشريحة '+(n===1?2:1),exact:true}).waitFor();
+   // Verify the actual viewport moved to the target rather than relying on aria-selected
+   // (React Native Web does not consistently expose selected on buttons).
+   await page.waitForFunction(n=>{const el=document.querySelector('[data-testid="campaign-scroll"]');return el&&el.clientWidth>0&&Math.abs(el.scrollLeft-(n-1)*el.clientWidth)<=3},n);
+  };
+  await assertSlide(1);
+  await second.click();await assertSlide(2);
+  await first.click();await assertSlide(1);
+  await second.click();await assertSlide(2);await noOverflow(page);
   await page.screenshot({path:join(artifacts,'campaign-second-360.png')});
   await carousel.getByRole('button',{name:'استكشف القسم 2',exact:true}).click();
   await page.waitForURL(/\/browse\?/);assert.equal(new URL(page.url()).searchParams.get('category'),fixtureCategories[1].id);
