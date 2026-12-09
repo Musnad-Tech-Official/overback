@@ -460,12 +460,12 @@ export async function requestCheckoutCouponPreview(client:SupabaseClient,address
 }
 
 import {supportStateSchema,supportTicketSchema,supportThreadSchema,supportOpenSchema,supportReplySchema} from '@overback/validation';
-export async function loadSupportTickets(client:SupabaseClient,staff:boolean,state:'open'|'closed'|null,page:number){
- const {data,error}=await client.rpc('overback_support_ticket_page',{p_staff:staff,p_state:state===null?null:supportStateSchema.parse(state),p_page:page});if(error)throw error;
+export async function loadSupportTickets(client:SupabaseClient,staff:boolean,state:'open'|'closed'|null,page:number,signal?:AbortSignal){
+ let q=client.rpc('overback_support_ticket_page',{p_staff:staff,p_state:state===null?null:supportStateSchema.parse(state),p_page:page});if(signal)q=q.abortSignal(signal);const {data,error}=await q;if(error)throw error;
  const rows=supportTicketSchema.array().max(21).parse(data);return {rows:rows.slice(0,20),more:rows.length>20};
 }
-export async function loadSupportThread(client:SupabaseClient,ticket:string,staff:boolean){
- const {data,error}=await client.rpc('overback_support_ticket_thread',{p_ticket:idSchema.parse(ticket),p_staff:staff});if(error)throw error;return supportThreadSchema.parse(data);
+export async function loadSupportThread(client:SupabaseClient,ticket:string,staff:boolean,signal?:AbortSignal){
+ let q=client.rpc('overback_support_ticket_thread',{p_ticket:idSchema.parse(ticket),p_staff:staff});if(signal)q=q.abortSignal(signal);const {data,error}=await q;if(error)throw error;return supportThreadSchema.parse(data);
 }
 export async function openSupportTicket(client:SupabaseClient,input:unknown){
  const p=supportOpenSchema.parse(input);const {data,error}=await client.rpc('overback_open_support_ticket',{p_id:p.id,p_subject:p.subject,p_body:p.body,p_order:p.orderId});if(error)throw error;return idSchema.parse(data);
@@ -530,7 +530,7 @@ export async function loadMyReviewOptionsV2(client:SupabaseClient,userId:string,
 export async function changeOwnReview(client:SupabaseClient,input:unknown){const p=ownReviewChangeSchema.parse(input);const {data,error}=await client.rpc('overback_change_own_review',{p_user:p.userId,p_review:p.reviewId,p_expected:p.expected,p_operation:p.operation,p_action:p.action,p_rating:p.action==='edit'?p.rating:null,p_body:p.action==='edit'?p.body:null});if(error||data!==p.operation)throw Error('review change not confirmed');return p.operation;}
 export async function loadReviewModerationV2(client:SupabaseClient,status:unknown,page:number){const s=reviewStatusSchema.parse(status);const {data,error}=await client.rpc('overback_review_moderation_page_v2',{p_status:s,p_page:reviewPage(page)});if(error)throw error;const rows=moderationReviewV2Schema.array().max(21).parse(data);if(rows.some(r=>r.status!==s))throw Error('review status mismatch');return {rows:rows.slice(0,20),more:rows.length>20};}
 export async function moderateProductReviewV2(client:SupabaseClient,input:unknown){const p=reviewDecisionV2Schema.parse(input);const {data,error}=await client.rpc('overback_moderate_product_review_v2',{p_review:p.id,p_revision:p.revision,p_decision:p.decision,p_note:p.note});if(error||data!==p.decision)throw Error('review changed or decision failed');return p.decision;}
-export async function loadArchivedSupport(client:SupabaseClient,userId:string,page:number){const {data,error}=await client.rpc('overback_own_archived_support_page',{p_user:idSchema.parse(userId),p_page:page});if(error)throw error;const rows=supportTicketSchema.array().max(21).parse(data);return {rows:rows.slice(0,20),more:rows.length>20};}
+export async function loadArchivedSupport(client:SupabaseClient,userId:string,page:number,signal?:AbortSignal){let q=client.rpc('overback_own_archived_support_page',{p_user:idSchema.parse(userId),p_page:page});if(signal)q=q.abortSignal(signal);const {data,error}=await q;if(error)throw error;const rows=supportTicketSchema.array().max(21).parse(data);return {rows:rows.slice(0,20),more:rows.length>20};}
 export async function archiveOwnSupport(client:SupabaseClient,userId:string,ticket:string,archive:boolean){const {data,error}=await client.rpc('overback_archive_own_support_ticket',{p_user:idSchema.parse(userId),p_ticket:idSchema.parse(ticket),p_archive:archive});if(error||data!==archive)throw Error('archive not confirmed');return archive;}
 
 import {isOrderReceiptPath,receiptDraftSchema} from '@overback/validation';
