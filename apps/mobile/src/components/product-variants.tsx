@@ -24,7 +24,7 @@ export function ProductVariants({variants,attributes,selectedId,disabled,onSelec
  return option(value,selected?.[field]===value,!match,()=>{if(match)onSelect(match.offer.variant_id)},field+':'+value);
  })}</View></View>;
  }):null}
- {(!structured||!variants.find(v=>v.variant_id===selectedId)?.in_stock)&&<View className="gap-1.5"><AppText className="text-sm text-right" style={{color:colors.text,fontWeight:'700'}}>الخيارات المتاحة</AppText><View className="flex-row-reverse flex-wrap gap-2">{variants.map(v=>option(v.variant_name+(v.in_stock?'':' — غير متوفر'),v.variant_id===selectedId,!v.in_stock,()=>onSelect(v.variant_id),v.variant_id))}</View></View>}
+ {<View className="gap-1.5"><AppText className="text-sm text-right" style={{color:colors.text,fontWeight:'700'}}>{structured?'كل التركيبات المتاحة':'الخيارات المتاحة'}</AppText><View className="flex-row-reverse flex-wrap gap-2">{variants.map(v=>option(v.variant_name+(v.in_stock?'':' — غير متوفر'),v.variant_id===selectedId,!v.in_stock,()=>onSelect(v.variant_id),v.variant_id))}</View></View>}
  {structured&&<AppText className="text-xs text-right" style={{color:colors.muted}}>تظهر التركيبات غير المتوفرة باللون الباهت.</AppText>}
  </View>;
 }
