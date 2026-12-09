@@ -25,3 +25,6 @@ export function accountReturnParams(section:unknown,status:unknown){
  const orderStatus=typeof status==='string'&&['pending_confirmation','confirmed','preparing','ready_for_dispatch','out_for_delivery','delivery_failed','delivered','returned_to_warehouse','cancelled'].includes(status)?status:undefined;
  return allowed?{section:page,...(page==='orders'&&orderStatus?{status:orderStatus}:{})}:{};
 }
+
+export type StoreInformationSlug='about'|'privacy'|'terms'|'returns'|'delivery';
+export function storeInformationSlug(v:unknown):StoreInformationSlug|undefined{return v==='about'||v==='privacy'||v==='terms'||v==='returns'||v==='delivery'?v:undefined}
