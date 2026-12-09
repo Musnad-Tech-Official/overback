@@ -10,4 +10,4 @@ export function routePolicy(hydrated:boolean,completed:boolean,authReady:boolean
 }
 
 /** The always-registered index route explicitly enters onboarding on first launch. */
-export function shouldShowOnboarding(hydrated:boolean,completed:boolean){return hydrated&&!completed;}
+export function shouldShowOnboarding(hydrated:boolean,completed:boolean,slidesCompleted=completed){return hydrated&&!completed&&!slidesCompleted;}
