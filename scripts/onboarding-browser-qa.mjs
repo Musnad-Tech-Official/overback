@@ -368,6 +368,7 @@ try{
   await button(page,'عرض جميع النتائج');
   await page.waitForURL(/\/browse\?/);await visible(page,'نتائج البحث');await page.getByTestId('home-search-modal').waitFor({state:'hidden'});
   assert.equal(new URL(page.url()).searchParams.get('q'),'منتج الاختبار');
+  assert.equal(await page.getByRole('button',{name:'فتح البحث',exact:true}).count(),1,'Only the active tab exposes its search control');
   await page.waitForFunction(()=>JSON.parse(localStorage.getItem('overback.catalog.v1')??'null')?.state?.searchHistory?.[0]==='منتج الاختبار');
   await button(page,'فتح البحث');await page.getByTestId('home-search-modal').getByLabel('البحث',{exact:true}).fill('');
   await page.getByTestId('search-history').getByText('عمليات البحث الأخيرة',{exact:true}).waitFor({state:'visible'});await visible(page,'تصفح حسب القسم');await noOverflow(page);

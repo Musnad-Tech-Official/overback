@@ -3,8 +3,8 @@ import {previewActor,previewOf,rememberSavedPreviews} from '../lib/saved-product
 import {useCallback,useEffect,useState,useMemo,useRef,type ComponentRef,type ReactNode} from 'react';
 import {useQuery,useInfiniteQuery,useQueryClient,useQueries} from '@tanstack/react-query';
 import {catalogKeys,loadCatalogMeta,loadRates,loadOffers,loadProductDetail,productDetailKeys,loadVariantPresentation,loadNewArrivalOffers,loadHomeBestsellers,loadHomePriceReductions,loadNotificationInbox,loadCartOffers,loadProductReviewSummary,loadCatalogAttributeChoices,homeBannerKeys,loadHomeBanners,type HomeBanner} from '@overback/api';
-import {ActivityIndicator,Pressable,ScrollView,FlatList,View} from 'react-native';
-import {useRouter,useLocalSearchParams,useFocusEffect} from 'expo-router';
+import {ActivityIndicator,Pressable,ScrollView,FlatList,View,Platform} from 'react-native';
+import {useRouter,useLocalSearchParams,useFocusEffect,useNavigation} from 'expo-router';
 import {storeInformationSlug,accountReturnParams,shopId,browseParams,browseHref,priceBound,attributeBound,brandBound,accountParam,shopPaths,type AccountPage,type BrowseSort} from '../lib/shop-routes';
 import {createPublicClient} from '../lib/supabase';
 import {currencyLabels,stockLabel,formatCatalogPrice,normalizeCatalogSearch,type Offer} from '../lib/catalog';
@@ -49,7 +49,16 @@ import {StoreInformation} from './store-information';
 import {CustomerOrders} from './customer-orders';
 import {getAuthClient} from '../lib/auth-client';
 import {AccountLink,BrowseAllCategories,CategoryTiles,RegionChooser} from './catalog-discovery';
+// JS tabs retain mounted scenes. On web, explicitly hide blurred scenes from layout,
+ // keyboard and accessibility without discarding their local state.
 export function CatalogStore({tab='home'}:{tab?:StoreTab}){
+ const navigation=useNavigation(),[focused,setFocused]=useState(()=>navigation.isFocused());
+ useFocusEffect(useCallback(()=>{setFocused(true);return()=>setFocused(false)},[]));
+ const content=<CatalogStoreContent tab={tab}/>;
+ if(Platform.OS!=='web')return content;
+ return <View style={{flex:1,display:focused?'flex':'none'}} accessibilityElementsHidden={!focused} importantForAccessibility={focused?'auto':'no-hide-descendants'} aria-hidden={!focused}>{content}</View>;
+}
+function CatalogStoreContent({tab='home'}:{tab?:StoreTab}){
  const router=useRouter(),{colors,preference}=useTheme(),session=useAuthStore(s=>s.session);
  const toast=useToast();
  const preferences=useCatalogState();

@@ -40,7 +40,7 @@ try{
     await page.evaluate(()=>document.fonts.ready).catch(()=>{});
     // A successful HTTP response alone does not prove hydration. Wait for actual route content.
     if(target.name==='store'){
-     const expected=route==='/design-gallery'?['معرض المكونات']:route==='/login'?['مرحباً بعودتك']:['كل ما تحتاجه، في مكان واحد','أقسام التسوق'];
+     const expected=route==='/design-gallery'?['معرض المكونات']:route==='/login'?['مرحباً بعودتك']:['كل ما تحتاجه، في مكان واحد','أقسام التسوق','المتابعة كضيف'];
      await page.waitForFunction(labels=>labels.some(label=>document.body.innerText.includes(label)),expected,{timeout:25000});
     }else{
      if(route==='/'){
@@ -56,7 +56,22 @@ try{
     if(target.name==='store'&&route==='/'&&await skip.isVisible()){
      result.onboarding=await inspect(page,target,viewport,route,'-onboarding');
      await skip.click({timeout:10000});
+    }
+    if(target.name==='store'&&route==='/'){
+     // The current onboarding ends at a separate entry-choice screen. Older
+     // previews may proceed directly to home. Never write remote customer data.
+     await page.waitForFunction(()=>document.body.innerText.includes('المتابعة كضيف')||document.body.innerText.includes('أقسام التسوق'),null,{timeout:25000});
+     const guest=page.getByRole('button',{name:'المتابعة كضيف',exact:true});
+     if(await guest.isVisible()){
+      result.welcome=await inspect(page,target,viewport,route,'-welcome');
+      await guest.click({timeout:10000});
+     }
      await page.getByText('أقسام التسوق',{exact:true}).first().waitFor({state:'visible',timeout:25000});
+     const regionSheet=page.getByTestId('region-selection-sheet');
+     if(await regionSheet.isVisible()){
+      await regionSheet.getByRole('button',{name:'لاحقاً',exact:true}).click({timeout:10000});
+      await regionSheet.waitFor({state:'hidden',timeout:15000});
+     }
      result.guestNavigation=true;
     }
     Object.assign(result,{http:response?.status()??0,...await inspect(page,target,viewport,route)});
