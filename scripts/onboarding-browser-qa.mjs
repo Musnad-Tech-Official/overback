@@ -342,6 +342,15 @@ try{
   state.information=[];await button(page,'تحديث معلومات المتجر');await visible(page,'لا توجد صفحات منشورة حالياً.');
   assert.equal(await page.getByText('النص المنشور للاختبار',{exact:true}).count(),0);await noOverflow(page);
  },true);
+ await run('phone-auth-ui',{width:360,height:800},async page=>{
+  await page.addInitScript(()=>localStorage.setItem('overback.onboarding.v1',JSON.stringify({state:{completed:true},version:0})));
+  await page.goto(base+'/account-access');await button(page,'التسجيل برقم الهاتف');
+  await page.getByLabel('رقم الهاتف الدولي (+967…)',{exact:true}).waitFor();
+  await page.getByLabel('كلمة المرور',{exact:true}).waitFor();await noOverflow(page);
+  await page.goto(base+'/account-access?mode=recover&channel=phone');await visible(page,'إرسال رمز الاسترداد');
+  await page.getByLabel('رقم الهاتف الدولي (+967…)',{exact:true}).waitFor();
+  await button(page,'الاسترداد بالبريد الإلكتروني');await visible(page,'الاسترداد برقم الهاتف');await noOverflow(page);
+ });
  await run('public-deletion-guest',{width:320,height:800},async page=>{
   await page.goto(base+'/delete-account');await visible(page,'طلب حذف حساب أوفر باك');
   await button(page,'تسجيل الدخول لمتابعة طلب الحذف');await page.waitForURL(/\/login\?next=delete-account/);
