@@ -1,10 +1,11 @@
-import {useEffect,useState,type ReactNode} from 'react';
-import {View,Pressable,Image,StyleSheet,ActivityIndicator,type ImageSourcePropType} from 'react-native';
+import {useState,type ReactNode} from 'react';
+import {View,Pressable,StyleSheet,ActivityIndicator,type ImageSourcePropType} from 'react-native';
 import {theme} from '@overback/theme';
 import {AppText,AppTextInput} from '../theme/typography';
 import {useTheme} from '../theme/theme-provider';
 import {Icon,type IconName} from './icons';
 import {Button} from './ui';
+import {ProductImage} from './commerce-primitives';
 import {MotionPressable,SelectionIndicator} from './motion';
 export type StoreTab='home'|'categories'|'favorites'|'cart'|'account';
 const tabs:{id:StoreTab;label:string;icon:IconName}[]=[{id:'home',label:'الرئيسية',icon:'home'},{id:'categories',label:'الأقسام',icon:'categories'},{id:'favorites',label:'المفضلة',icon:'heart'},{id:'cart',label:'السلة',icon:'cart'},{id:'account',label:'حسابي',icon:'account'}];
@@ -18,12 +19,10 @@ export function SearchField({value,onChange,onSubmit,onFocus,autoFocus=false,pla
 }
 export type ProductCardProps={name:string;priceLabel:string;previousPriceLabel?:string;image?:ImageSourcePropType;art?:ReactNode;offerLabel?:string;favorite:boolean;favoriteDisabled?:boolean;available:boolean;onOpen:()=>void;onFavorite:()=>void;onAdd?:()=>void;chooseOptions?:boolean;compact?:boolean;ratingLabel?:string;addDisabled?:boolean;addBusy?:boolean};
 export function ProductCard({name,priceLabel,previousPriceLabel,image,art,offerLabel,favorite,favoriteDisabled=false,available,onOpen,onFavorite,onAdd,chooseOptions=false,compact=false,ratingLabel,addDisabled=false,addBusy=false}:ProductCardProps){
- const {colors}=useTheme(),[imageError,setImageError]=useState(false);
- const imageIdentity=typeof image==='object'&&image!==null&&!Array.isArray(image)&&'uri' in image?image.uri:image;
- useEffect(()=>setImageError(false),[imageIdentity]);
+ const {colors}=useTheme();
  return <View className="w-full min-w-0 overflow-hidden rounded-2xl" style={{backgroundColor:colors.surface,borderWidth:StyleSheet.hairlineWidth,borderColor:colors.border}}>
  <View className={compact?"aspect-[1.12] overflow-hidden":"aspect-square overflow-hidden"} style={{backgroundColor:colors.background}}>
-  <MotionPressable accessibilityRole="button" accessibilityLabel={name} onPress={onOpen} style={{flex:1,padding:compact?4:12,alignItems:'center',justifyContent:'center'}}>{art??(image&&!imageError?<Image source={image} resizeMode="contain" onError={()=>setImageError(true)} style={{width:'100%',height:'100%'}}/>:<Icon name="package" size={38} color={colors.muted}/>)}</MotionPressable>
+  <MotionPressable accessibilityRole="button" accessibilityLabel={name} onPress={onOpen} style={{flex:1,padding:compact?4:12,alignItems:'center',justifyContent:'center'}}>{art??<ProductImage source={image}/>}</MotionPressable>
   <MotionPressable accessibilityRole="button" accessibilityLabel={favorite?'إزالة من المفضلة':'إضافة إلى المفضلة'} accessibilityState={{selected:favorite,disabled:favoriteDisabled}} disabled={favoriteDisabled} onPress={onFavorite} style={{position:'absolute',left:3,top:3,width:44,height:44,alignItems:'center',justifyContent:'center'}}><View className="w-9 h-9 rounded-full items-center justify-center" style={{backgroundColor:colors.surface}}><Icon name="heart" size={19} color={favorite?colors.danger:colors.text} filled={favorite}/></View></MotionPressable>
   {!!offerLabel&&<View className="absolute bottom-2 right-2 rounded-md px-2 py-1" style={{backgroundColor:colors.surface,maxWidth:'90%'}}><AppText style={{color:colors.muted,fontSize:11}}>{offerLabel}</AppText></View>}
  </View>
