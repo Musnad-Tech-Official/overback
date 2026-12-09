@@ -1,5 +1,5 @@
 import {Children,isValidElement,useState,type ReactNode,type Ref,type ComponentRef} from 'react';
-import {View,ScrollView,Pressable,useWindowDimensions,StyleSheet} from 'react-native';
+import {View,ScrollView,Pressable,useWindowDimensions,StyleSheet,RefreshControl} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {theme,productGridLayout} from '@overback/theme';
 import {useTheme} from '../theme/theme-provider';
@@ -7,11 +7,11 @@ import {AppText} from '../theme/typography';
 import {Brand,BrandMark} from './brand';
 import {Icon,type IconName} from './icons';
 import {IconButton} from './ui';
-export function StoreLayout({children,footer,header,scrollRef,onScrollPosition,tabbed=false}:{children:ReactNode;footer?:ReactNode;header?:ReactNode;scrollRef?:Ref<ComponentRef<typeof ScrollView>>;onScrollPosition?:(y:number)=>void;tabbed?:boolean}){
+export function StoreLayout({children,footer,header,scrollRef,onScrollPosition,onRefresh,refreshing=false,onNearEnd,tabbed=false}:{children:ReactNode;footer?:ReactNode;header?:ReactNode;scrollRef?:Ref<ComponentRef<typeof ScrollView>>;onScrollPosition?:(y:number)=>void;onRefresh?:()=>void;refreshing?:boolean;onNearEnd?:()=>void;tabbed?:boolean}){
  const {colors}=useTheme();
  return <SafeAreaView edges={tabbed?['top','left','right']:['top','bottom','left','right']} style={{flex:1,backgroundColor:colors.background}}>
  {header&&<View style={{width:'100%',maxWidth:1160,alignSelf:'center'}}>{header}</View>}
- <ScrollView ref={scrollRef} onScroll={onScrollPosition?e=>onScrollPosition(e.nativeEvent.contentOffset.y):undefined} scrollEventThrottle={32} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}><View style={styles.content}>{children}</View></ScrollView>
+ <ScrollView ref={scrollRef} refreshControl={onRefresh?<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.link} colors={[colors.link]}/>:undefined} onScroll={onScrollPosition||onNearEnd?e=>{const {contentOffset,layoutMeasurement,contentSize}=e.nativeEvent;onScrollPosition?.(contentOffset.y);if(contentSize.height>layoutMeasurement.height&&contentSize.height-layoutMeasurement.height-contentOffset.y<240)onNearEnd?.()}:undefined} scrollEventThrottle={32} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.scroll}><View style={styles.content}>{children}</View></ScrollView>
  {footer&&<View style={{backgroundColor:colors.surface}}><View style={{width:'100%',maxWidth:1160,alignSelf:'center'}}>{footer}</View></View>}
  </SafeAreaView>;
 }
