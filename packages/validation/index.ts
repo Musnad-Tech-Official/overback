@@ -2,6 +2,7 @@ import {z} from 'zod';
 export const idSchema=z.string().regex(/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i);
 export const currencySchema=z.enum(['YER','SAR','USD']);
 export const wholeYER=z.string().regex(/^[1-9]\d{0,11}$/);
+export const homePriceReductionSchema=z.strictObject({variant_id:idSchema,previous_yer:wholeYER,current_yer:wholeYER}).refine(v=>Number(v.previous_yer)>Number(v.current_yer));
 export const deliveryFeeSchema=z.string().regex(/^\d{1,12}$/);
 export const exchangeRateSchema=z.string().regex(/^\d{1,15}(\.\d{1,8})?$/).refine(v=>/[1-9]/.test(v));
 const decimal=z.string().regex(/^\d+(\.\d{1,2})?$/);
