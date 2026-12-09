@@ -707,3 +707,9 @@ export async function loadPublicProductInformation(client:SupabaseClient,product
 
 import {variantPresentationSchema} from '@overback/validation';
 export async function loadVariantPresentation(client:SupabaseClient,product:string,region:string,currency:Currency,signal:AbortSignal){const {data,error}=await client.rpc('overback_product_variant_presentation',{p_product:idSchema.parse(product),p_region:idSchema.parse(region),p_currency:currencySchema.parse(currency)}).abortSignal(signal);if(error)throw error;const rows=variantPresentationSchema.array().max(200).parse(data);if(new Set(rows.map(r=>r.id)).size!==rows.length)throw Error('duplicate variant');return rows;}
+
+export async function loadSupportImageIds(client:SupabaseClient,ticket:string,signal?:AbortSignal){
+ let q=client.rpc('overback_support_image_ids',{p_ticket:idSchema.parse(ticket)});if(signal)q=q.abortSignal(signal);
+ const {data,error}=await q;if(error)throw error;return idSchema.array().max(100).parse(data);
+}
+export function supportImagePath(ticket:string,message:string){return idSchema.parse(ticket)+'/'+idSchema.parse(message)+'/image'}
