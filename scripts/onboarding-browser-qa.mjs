@@ -609,9 +609,9 @@ try{
  },true);
  await run('account-support-inbox-queries',{width:320,height:800},async(page,state)=>{
   await page.goto(base+'/my-shop?section=support&target='+fid(81));await visible(page,'رد الاختبار');assert.equal(state.supportReads,0,'Direct thread does not fetch list');assert.ok(state.threadReads>=1);await noOverflow(page);
-  await button(page,'العودة إلى التذاكر');await page.getByRole('button',{name:'تذكرة الاختبار · مغلقة',exact:true}).waitFor();assert.ok(state.supportReads>=1);
+  await button(page,'العودة إلى المحادثات');await page.getByRole('button',{name:'تذكرة الاختبار · مغلقة',exact:true}).waitFor();assert.ok(state.supportReads>=1);
   const before=state.supportReads;await button(page,'محادثة جديدة');await page.getByLabel('عنوان المشكلة',{exact:true}).waitFor();assert.equal(state.supportReads,before);await noOverflow(page);
-  await page.goto(base+'/my-shop?section=notifications');await visible(page,'رد جديد من خدمة العملاء');await button(page,'تحديد كمقروء');await page.getByRole('button',{name:'تحديد كمقروء',exact:true}).waitFor({state:'hidden'});assert.equal(state.notificationReads,1);await noOverflow(page);assert.deepEqual(state.violations,[]);
+  await page.goto(base+'/my-shop?section=notifications');await visible(page,'رد جديد من خدمة العملاء');await button(page,'خيارات الإشعار');await button(page,'تحديد كمقروء');await page.getByRole('button',{name:'تحديد كمقروء',exact:true}).waitFor({state:'hidden'});assert.equal(state.notificationReads,1);await noOverflow(page);assert.deepEqual(state.violations,[]);
  },true);
  await run('checkout-pending-transfer-early-notice',{width:360,height:800},async(page,state)=>{
   state.previousTransfers=[{order_id:fid(973),status:'awaiting_proof'}];
