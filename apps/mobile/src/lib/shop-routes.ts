@@ -18,3 +18,10 @@ export function accountParam(v:unknown):AccountPage{return v==='profile'||v==='o
 export function browseHref(p:Omit<ReturnType<typeof browseParams>,'brand'>&{brand?:string}){
  return {pathname:'/browse' as const,params:{...(p.category?{category:p.category}:{}),...(p.query?{q:p.query}:{}),...(p.sort!=='new'?{sort:p.sort}:{}),...(p.inStock?{stock:'1'}:{}),...(p.min?{min:p.min}:{}),...(p.max?{max:p.max}:{}),...(p.brand?{brand:p.brand}:{}),...(p.color?{color:p.color}:{}),...(p.size?{size:p.size}:{}),...(p.capacity?{capacity:p.capacity}:{}),...(p.material?{material:p.material}:{}),...(p.allProducts?{all:'1'}:{})}};
 }
+
+export function accountReturnParams(section:unknown,status:unknown){
+ const page=accountParam(section);
+ const allowed=page!=='menu'&&page!=='appearance'&&page!=='information';
+ const orderStatus=typeof status==='string'&&['pending_confirmation','confirmed','preparing','ready_for_dispatch','out_for_delivery','delivery_failed','delivered','returned_to_warehouse','cancelled'].includes(status)?status:undefined;
+ return allowed?{section:page,...(page==='orders'&&orderStatus?{status:orderStatus}:{})}:{};
+}
