@@ -526,31 +526,46 @@ try{
   assert.equal(await page.getByText('النص المنشور للاختبار',{exact:true}).count(),0);await noOverflow(page);
  },true);
  for(const width of [320,360,390])await run('compact-auth-'+width,{width,height:740},async page=>{
-  // Use the same completed-onboarding setup as the existing phone-auth scenario.
   await page.addInitScript(()=>localStorage.setItem('overback.onboarding.v1',JSON.stringify({state:{completed:true},version:0})));
-  await page.goto(base+'/login?next=home');await visible(page,'مرحباً بعودتك');
-  assert.equal(new URL(page.url()).pathname,'/login');
-  const layout=page.getByTestId('auth-form-layout');await layout.waitFor();assert.equal(await page.getByTestId('auth-brand').count(),1);
-  const email=page.getByLabel('البريد الإلكتروني',{exact:true});await email.fill('invalid');await visible(page,'أدخل بريداً إلكترونياً صالحاً');
-  await email.fill('test@example.invalid');const pass=page.getByLabel('كلمة المرور',{exact:true});await pass.fill('ExamplePassword123');
-  // React Native Web may omit the type attribute for an ordinary text input.
-  // Check the browser's effective input type and wait for the React commit.
-  const waitPasswordType=async(type)=>{await page.waitForFunction(expected=>{const el=document.querySelector('input[aria-label="كلمة المرور"]');return el instanceof HTMLInputElement&&el.type===expected},type);assert.equal(await pass.evaluate(el=>el.type),type);assert.equal(await pass.inputValue(),'ExamplePassword123');};
-  await waitPasswordType('password');
-  await button(page,'إظهار كلمة المرور');await page.getByRole('button',{name:'إخفاء كلمة المرور',exact:true}).waitFor();await waitPasswordType('text');
-  await button(page,'إخفاء كلمة المرور');await page.getByRole('button',{name:'إظهار كلمة المرور',exact:true}).waitFor();await waitPasswordType('password');
+  // Expo Router may retain earlier screens in the DOM. Scope all interactions to
+  // the visible form identified by its heading, not the entire navigation stack.
+  const activeForm=async(title)=>{
+   const form=page.locator('[data-testid="auth-form-layout"]:visible').filter({has:page.getByRole('heading',{name:title,exact:true})});
+   await form.waitFor({state:'visible'});assert.equal(await form.count(),1);
+   assert.equal(await form.getByTestId('auth-brand').count(),1);return form;
+  };
+  const input=(form,label)=>form.locator('input:visible').and(form.getByLabel(label,{exact:true}));
+  const action=(form,label)=>form.getByRole('button',{name:label,exact:true});
+  await page.goto(base+'/login?next=home');
+  let login=await activeForm('مرحباً بعودتك');assert.equal(new URL(page.url()).pathname,'/login');
+  const email=input(login,'البريد الإلكتروني');await email.fill('invalid');await login.getByText('أدخل بريداً إلكترونياً صالحاً',{exact:true}).waitFor();
+  await email.fill('test@example.invalid');const pass=input(login,'كلمة المرور');await pass.fill('ExamplePassword123');
+  // Verify the effective DOM property, rather than the optional HTML attribute.
+  const checkType=async(type)=>{await pass.and(page.locator(type==='password'?'input[type="password"]':'input:not([type="password"])')).waitFor();assert.equal(await pass.evaluate(el=>el.type),type);assert.equal(await pass.inputValue(),'ExamplePassword123');};
+  await checkType('password');
+  await action(login,'إظهار كلمة المرور').click();await action(login,'إخفاء كلمة المرور').waitFor();await checkType('text');
+  await action(login,'إخفاء كلمة المرور').click();await action(login,'إظهار كلمة المرور').waitFor();await checkType('password');
   await noOverflow(page);await page.screenshot({path:join(artifacts,'compact-login-'+width+'.png')});
-  await button(page,'إنشاء حساب');await page.waitForURL('**/account-access*');await page.getByRole('heading',{name:'إنشاء حساب',exact:true}).waitFor();await page.getByLabel('الاسم الكامل',{exact:true}).fill('اسم الاختبار');
-  await page.getByLabel('البريد الإلكتروني',{exact:true}).fill('test@example.invalid');
-  await page.getByLabel('كلمة المرور',{exact:true}).fill('ExamplePassword123');
-  await page.getByLabel('تأكيد كلمة المرور',{exact:true}).fill('Mismatch123456');await visible(page,'كلمتا المرور غير متطابقتين.');
-  await page.getByLabel('تأكيد كلمة المرور',{exact:true}).fill('ExamplePassword123');
-  const signupButton=page.getByRole('button',{name:'إنشاء حساب',exact:true});
+  await action(login,'إنشاء حساب').click();await page.waitForURL('**/account-access*');
+  const signup=await activeForm('إنشاء حساب');
+  await input(signup,'الاسم الكامل').fill('اسم الاختبار');
+  await input(signup,'البريد الإلكتروني').fill('test@example.invalid');
+  await input(signup,'كلمة المرور').fill('ExamplePassword123');
+  await input(signup,'تأكيد كلمة المرور').fill('Mismatch123456');await signup.getByText('كلمتا المرور غير متطابقتين.',{exact:true}).waitFor();
+  const signupButton=action(signup,'إنشاء حساب');assert.equal(await signupButton.isEnabled(),false);
+  await input(signup,'تأكيد كلمة المرور').fill('ExamplePassword123');
   await signupButton.click({trial:true,timeout:15000});assert.equal(await signupButton.isEnabled(),true);await noOverflow(page);
   await page.screenshot({path:join(artifacts,'compact-signup-'+width+'.png'),fullPage:true});
-  await button(page,'لدي رمز تأكيد');await page.getByLabel('رمز التحقق',{exact:true}).waitFor();await noOverflow(page);
-  await button(page,'العودة إلى تسجيل الدخول');await page.waitForURL('**/login*');await button(page,'نسيت كلمة المرور؟');await page.waitForURL('**/account-access?*');await page.getByRole('heading',{name:'استرداد كلمة المرور',exact:true}).waitFor();
-  await button(page,'لدي رمز استرداد');await page.getByLabel('رمز التحقق',{exact:true}).waitFor();await noOverflow(page);
+  await action(signup,'لدي رمز تأكيد').click();
+  const confirmation=await activeForm('تأكيد البريد الإلكتروني');
+  await input(confirmation,'رمز التحقق').waitFor();await noOverflow(page);
+  await action(confirmation,'العودة إلى تسجيل الدخول').click();await page.waitForURL('**/login*');
+  login=await activeForm('مرحباً بعودتك');
+  await action(login,'نسيت كلمة المرور؟').click();await page.waitForURL('**/account-access?*');
+  const recovery=await activeForm('استرداد كلمة المرور');
+  await action(recovery,'لدي رمز استرداد').click();
+  const reset=await activeForm('تعيين كلمة مرور جديدة');
+  await input(reset,'رمز التحقق').waitFor();await noOverflow(page);
  });
  await run('phone-auth-ui',{width:360,height:800},async page=>{
   await page.addInitScript(()=>localStorage.setItem('overback.onboarding.v1',JSON.stringify({state:{completed:true},version:0})));
