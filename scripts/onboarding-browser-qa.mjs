@@ -460,7 +460,7 @@ try{
   await page.goto(base+'/cart');const footer=page.getByTestId('cart-checkout-footer');await footer.waitFor();await visible(page,'منتج الاختبار 1');
   await page.getByRole('button',{name:'زيادة الكمية',exact:true}).click();
   await visible(page,'2 قطعة في السلة');assert.equal(state.shopping.cart[0]?.quantity,2);
-  await page.getByRole('button',{name:'إزالة المنتج',exact:true}).click();await visible(page,'سلتك فارغة');
+  await button(page,'إجراءات المنتج');await page.getByRole('button',{name:'إزالة المنتج',exact:true}).click();await visible(page,'سلتك فارغة');
   await button(page,'تراجع');await visible(page,'منتج الاختبار 1');
   await visible(page,'2 قطعة في السلة');assert.equal(state.shopping.cart[0]?.quantity,2);
   await noOverflow(page);const bounds=await footer.boundingBox();assert.ok(bounds&&bounds.y+bounds.height<=640+1,'Checkout action remains inside viewport');
@@ -479,7 +479,7 @@ try{
   state.extraVariant=true;await page.goto(base+'/cart');await visible(page,'منتج الاختبار 1');
   await button(page,'تعديل الخيار');await page.getByRole('radio',{name:/خيار إضافي/}).click();await button(page,'حفظ التعديل');
   await page.waitForFunction(()=>document.body.textContent?.includes('تم تعديل الخيار'));assert.deepEqual(state.shopping.cart,[{variantId:fid(299),quantity:1}]);
-  await page.getByRole('button',{name:'نقل إلى المفضلة',exact:true}).click();await visible(page,'سلتك فارغة');assert.ok(state.shopping.favorites.includes(fid(299)));assert.deepEqual(state.shopping.cart,[]);
+  await button(page,'إجراءات المنتج');await page.getByRole('button',{name:'نقل إلى المفضلة',exact:true}).click();await visible(page,'سلتك فارغة');assert.ok(state.shopping.favorites.includes(fid(299)));assert.deepEqual(state.shopping.cart,[]);
   await button(page,'تراجع');await visible(page,'منتج الاختبار 1');assert.deepEqual(state.shopping.cart,[{variantId:fid(299),quantity:1}]);assert.ok(!state.shopping.favorites.includes(fid(299)),'Undo removes only favorite introduced by move');await noOverflow(page);
  },true);
  await run('favorites-progressive-and-cached-preview',{width:360,height:700},async(page,state)=>{
@@ -495,7 +495,7 @@ try{
   await page.goto(base+'/cart');await visible(page,'منتج الاختبار 1');
   state.changedPrice=true;await button(page,'إجراءات');await button(page,'تحديث الأسعار والتوفر');await visible(page,'تغير سعر بعض المنتجات. راجع المجموع الجديد قبل المتابعة.');
   assert.ok(await page.getByRole('button',{name:'إتمام الطلب',exact:true}).isDisabled());await button(page,'اعتماد الأسعار المحدثة');
-  const before=[...state.shopping.favorites];await page.getByRole('button',{name:'نقل إلى المفضلة',exact:true}).click();await visible(page,'سلتك فارغة');await button(page,'تراجع');await visible(page,'منتج الاختبار 1');assert.deepEqual(state.shopping.favorites,before);assert.deepEqual(state.shopping.cart,[{variantId:fixtureOffers[0].variant_id,quantity:1}]);await noOverflow(page);
+  const before=[...state.shopping.favorites];await button(page,'إجراءات المنتج');await page.getByRole('button',{name:'نقل إلى المفضلة',exact:true}).click();await visible(page,'سلتك فارغة');await button(page,'تراجع');await visible(page,'منتج الاختبار 1');assert.deepEqual(state.shopping.favorites,before);assert.deepEqual(state.shopping.cart,[{variantId:fixtureOffers[0].variant_id,quantity:1}]);await noOverflow(page);
  },true);
  await run('account-exchange-attribution',{width:320,height:800},async(page,state)=>{
   state.seedDelivered();
@@ -556,7 +556,8 @@ try{
   await input(signup,'تأكيد كلمة المرور').fill('ExamplePassword123');
   await signupButton.click({trial:true,timeout:15000});assert.equal(await signupButton.isEnabled(),true);await noOverflow(page);
   await page.screenshot({path:join(artifacts,'compact-signup-'+width+'.png'),fullPage:true});
-  await action(signup,'لدي رمز تأكيد').click();
+  assert.equal(await action(signup,'لدي رمز تأكيد').count(),0);
+  await page.goto(base+'/account-access?mode=confirm&next=home');
   const confirmation=await activeForm('تأكيد البريد الإلكتروني');
   await input(confirmation,'رمز التحقق').waitFor();await noOverflow(page);
   await action(confirmation,'العودة إلى تسجيل الدخول').click();await page.waitForURL('**/login*');

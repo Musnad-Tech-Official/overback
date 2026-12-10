@@ -16,7 +16,7 @@ export function ChoiceCard({title,description,selected=false,disabled=false,onPr
 }
 export function AmountRow({label,value,total=false}:{label:string;value:string;total?:boolean}){
  const {colors}=useTheme();
- return <View style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center',gap:8,...(total?{paddingTop:8,borderTopWidth:1,borderColor:colors.border}:{})}}><AppText style={{flex:1,color:total?colors.text:colors.muted,fontWeight:total?'700':'400',textAlign:'right'}}>{label}</AppText><AppText style={{flexShrink:1,color:total?colors.link:colors.text,fontWeight:'700',fontSize:total?18:14,textAlign:'left'}}>{value}</AppText></View>;
+ return <View style={{flexDirection:'row-reverse',justifyContent:'space-between',alignItems:'center',gap:8,...(total?{paddingTop:8,borderTopWidth:1,borderColor:colors.border}:{})}}><AppText style={{flex:1,color:total?colors.text:colors.muted,fontWeight:total?'700':'400',textAlign:'right'}}>{label}</AppText><AppText style={{flexShrink:1,color:total?colors.link:colors.text,fontWeight:'700',fontSize:total?18:14,textAlign:'left',writingDirection:/^\d/.test(value)?'ltr':'rtl'}}>{value}</AppText></View>;
 }
 /** Shared image loading: use the platform HTTP/image cache, bounded layout and fallback.
  * Do not save authenticated receipts or signed private URLs through this public catalog component.
