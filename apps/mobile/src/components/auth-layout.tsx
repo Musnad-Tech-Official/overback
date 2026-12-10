@@ -20,15 +20,15 @@ export function AuthLayout({title,description,children,footer,backLabel='الع�
  <AppText style={{fontSize:28,lineHeight:36,fontWeight:'700',color:theme.brand.onPrimary,textAlign:'center'}}>تسوّق بطريقتك</AppText>
  <AppText style={{fontSize:16,lineHeight:24,color:theme.brand.onPrimary,textAlign:'center'}}>كل ما تحتاجه، في مكان واحد.</AppText>
  </View>}
- <View testID="auth-form-layout" className={"self-center gap-3 max-w-[440px] "+(wide?"flex-1 px-4 py-3":"w-full")}>
+ <View testID="auth-form-layout" className={"self-center gap-2 max-w-[440px] "+(wide?"flex-1 px-4 py-3":"w-full")}>
  <View className="flex-row-reverse items-center"><Link href="/" asChild><Pressable accessibilityRole="link" accessibilityLabel={backLabel} className="size-11 items-center justify-center rounded-xl"><Icon name="arrow-right" size={22} color={colors.text}/></Pressable></Link></View>
- <View testID="auth-brand" className="items-center gap-1"><BrandMark size={68} inverse={mode==='dark'}/><AppText accessibilityRole="header" style={{color:colors.text,fontSize:25,lineHeight:32,fontWeight:'700',textAlign:'center'}}>{title}</AppText>{description&&<AppText style={{fontSize:14,lineHeight:20,color:colors.muted,textAlign:'center'}}>{description}</AppText>}</View>
- <View className="gap-3">{children}</View>
+ <View testID="auth-brand" className="items-center gap-1"><BrandMark size={60} inverse={mode==='dark'}/><AppText accessibilityRole="header" style={{color:colors.text,fontSize:25,lineHeight:32,fontWeight:'700',textAlign:'center'}}>{title}</AppText>{description&&<AppText style={{fontSize:14,lineHeight:20,color:colors.muted,textAlign:'center'}}>{description}</AppText>}</View>
+ <View className="gap-2.5">{children}</View>
  {footer&&<View className="gap-2">{footer}</View>}
  </View></View>
  </ScrollView></KeyboardAvoidingView></SafeAreaView>;
 }
 
 export function AuthAction({label,onPress,disabled=false,icon,align='center',accent=false}:{label:string;onPress:()=>void;disabled?:boolean;icon?:IconName;align?:'center'|'end';accent?:boolean}){
- const {colors}=useTheme();return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled}} disabled={disabled} onPress={onPress} className={"min-h-11 flex-row-reverse items-center gap-1.5 px-1 "+(align==='end'?"self-end justify-end":"justify-center")} style={{opacity:disabled?.5:1}}>{icon&&<Icon name={icon} size={17} color={colors.link}/>}<AppText style={{fontSize:14,color:colors.link,fontWeight:'700',textAlign:'center',backgroundColor:accent?theme.brand.accent:undefined,paddingHorizontal:accent?6:0,borderRadius:theme.radius.small,...(accent?{color:theme.brand.ink}:{})}}>{label}</AppText></Pressable>;
+ const {colors}=useTheme();return <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{disabled}} disabled={disabled} onPress={onPress} className={"min-h-11 flex-row-reverse items-center gap-1.5 px-1 "+(align==='end'?"self-end justify-end":"justify-center")} style={{opacity:disabled?.5:1}}>{icon&&<Icon name={icon} size={17} color={colors.link}/>}<AppText style={{fontSize:14,color:colors.link,fontWeight:'700',textAlign:'center',textDecorationLine:accent?'underline':'none'}}>{label}</AppText></Pressable>;
 }

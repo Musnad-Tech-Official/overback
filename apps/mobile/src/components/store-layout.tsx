@@ -29,11 +29,14 @@ export function StoreLayout({children,footer,header,scrollRef,onScrollPosition,o
 export function IconAction(props:{icon:IconName;label:string;onPress:()=>void}){return <IconButton {...props}/>;}
 export function AppBar({title,subtitle,back,action}:{title:string;subtitle?:string;back?:{label:string;onPress:()=>void};action?:ReactNode}){
  const {colors}=useTheme();
- return <View className="flex-row-reverse items-center gap-2 px-3 py-1" style={{minHeight:52,backgroundColor:colors.surface,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:colors.border}}>
+ return <View className="flex-row-reverse items-center gap-2 px-3 py-1" style={{minHeight:50,backgroundColor:colors.surface,borderBottomWidth:StyleSheet.hairlineWidth,borderColor:colors.border}}>
  {back&&<IconButton icon="arrow-right" label={back.label} onPress={back.onPress}/>}
- <View className="flex-1 min-w-0"><AppText accessibilityRole="header" numberOfLines={1} style={{fontSize:19,lineHeight:27,fontWeight:'700',color:colors.text,textAlign:'right'}}>{title}</AppText>{!!subtitle&&<AppText numberOfLines={1} style={{fontSize:12,lineHeight:18,color:colors.muted,textAlign:'right'}}>{subtitle}</AppText>}</View>
+ <View className="flex-1 min-w-0"><AppText accessibilityRole="header" numberOfLines={1} style={{fontSize:18,lineHeight:25,fontWeight:'700',color:colors.text,textAlign:'right'}}>{title}</AppText>{!!subtitle&&<AppText numberOfLines={1} style={{fontSize:12,lineHeight:18,color:colors.muted,textAlign:'right'}}>{subtitle}</AppText>}</View>
  {action}
  </View>;
+}
+export function Toolbar({children,testID,below,inset=false}:{children:ReactNode;testID?:string;below?:ReactNode;inset?:boolean}){
+ const {colors}=useTheme();return <View testID={testID} className={"gap-2 "+(inset?"px-4 pt-3 pb-1":"py-1")} style={{backgroundColor:colors.background}}><View className="flex-row-reverse flex-wrap items-center gap-2">{children}</View>{below}</View>;
 }
 export function StoreHeader({onAccount,extra}:{onAccount:()=>void;extra?:ReactNode}){
  const {width}=useWindowDimensions();

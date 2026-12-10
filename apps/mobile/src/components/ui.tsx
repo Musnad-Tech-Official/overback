@@ -22,7 +22,7 @@ export function Heading({children}:{children:ReactNode}){
 export function Field({label,style,secureTextEntry=false,error,hint,direction,icon,valid=false,...props}:TextInputProps&{label:string;error?:string;hint?:string;direction?:'rtl'|'ltr';icon?:IconName;valid?:boolean}){
  const {colors}=useTheme();
  const [visible,setVisible]=useState(false),[focused,setFocused]=useState(false);
- const ltr=direction==='ltr'||direction!=='rtl'&&(secureTextEntry||['email-address','phone-pad','number-pad','decimal-pad','numeric'].includes(props.keyboardType??''));
+ const ltr=direction==='ltr'||direction!=='rtl'&&((secureTextEntry&&!!props.value)||['email-address','phone-pad','number-pad','decimal-pad','numeric'].includes(props.keyboardType??''));
  const fieldColor=error?colors.danger:focused?colors.link:valid?colors.success:colors.border;
  useEffect(()=>{if(!props.value||props.editable===false)setVisible(false);},[props.value,props.editable]);
  return <View className="gap-1"><AppText className="text-right text-sm" style={{color:colors.text}}>{label}</AppText>
@@ -32,11 +32,11 @@ export function Field({label,style,secureTextEntry=false,error,hint,direction,ic
  {secureTextEntry?<IconButton icon={visible?'eye-off':'eye'} label={visible?'إخفاء كلمة المرور':'إظهار كلمة المرور'} disabled={props.editable===false} onPress={()=>setVisible(v=>!v)}/>:valid&&!error?<View className="pl-3 shrink-0"><Icon name="check" color={colors.success} size={18}/></View>:null}
  </View>{!!(error||hint)&&<AppText accessibilityLiveRegion="polite" className="text-right text-xs leading-[18px]" style={{color:error?colors.danger:colors.muted}}>{error||hint}</AppText>}</View>;
 }
-type ButtonProps=Omit<PressableProps,'children'|'style'>&{label:string;variant?:'primary'|'accent'|'secondary'|'outline'|'ghost'|'danger';size?:'default'|'compact';busy?:boolean;icon?:IconName};
+type ButtonProps=Omit<PressableProps,'children'|'style'>&{label:string;variant?:'primary'|'accent'|'secondary'|'outline'|'ghost'|'danger';size?:'default'|'compact'|'small';busy?:boolean;icon?:IconName};
 export function Button({label,variant='primary',size='default',busy=false,disabled,icon,...props}:ButtonProps){
  const {colors}=useTheme(),primary=variant==='primary',outline=variant==='secondary'||variant==='outline';
  const color=primary?theme.brand.onPrimary:variant==='accent'?theme.brand.ink:variant==='danger'?colors.danger:colors.link;
- return <MotionPressable hitSlop={size==="compact"?2:undefined} {...props} accessibilityRole="button" accessibilityState={{disabled:!!disabled||busy,busy}} disabled={disabled||busy} className={"rounded-xl border py-2 items-center justify-center flex-row-reverse gap-2 "+(size==="compact"?"min-h-10 px-2.5":"min-h-12 px-4")} style={{backgroundColor:primary?theme.brand.primary:variant==='accent'?theme.brand.accent:variant==='danger'?colors.dangerSurface:variant==='secondary'?colors.surface:'transparent',borderColor:outline?colors.border:'transparent',opacity:disabled||busy?.55:1}}>{busy?<ActivityIndicator color={color}/>:icon?<Icon name={icon} size={size==="compact"?16:19} color={color}/>:null}<AppText className="text-sm text-center shrink" style={{color,fontWeight:"700"}}>{label}</AppText></MotionPressable>;
+ return <MotionPressable hitSlop={size==="small"?5:size==="compact"?2:undefined} {...props} accessibilityRole="button" accessibilityState={{disabled:!!disabled||busy,busy}} disabled={disabled||busy} className={"rounded-xl border items-center justify-center flex-row-reverse gap-1.5 "+(size==="small"?"min-h-[34px] px-2 py-1":size==="compact"?"min-h-10 px-2.5 py-1.5":"min-h-12 px-4 py-2")} style={{backgroundColor:primary?theme.brand.primary:variant==='accent'?theme.brand.accent:variant==='danger'?colors.dangerSurface:variant==='secondary'?colors.surface:'transparent',borderColor:outline?colors.border:'transparent',opacity:disabled||busy?.55:1}}>{busy?<ActivityIndicator color={color}/>:icon?<Icon name={icon} size={size==="default"?19:16} color={color}/>:null}<AppText className="text-center shrink" style={{color,fontWeight:"700",fontSize:size==="small"?13:14}}>{label}</AppText></MotionPressable>;
 }
 export function IconButton({icon,label,onPress,disabled=false,tone='neutral'}:{icon:IconName;label:string;onPress:()=>void;disabled?:boolean;tone?:'neutral'|'danger'|'primary'}){
  const {colors}=useTheme();
