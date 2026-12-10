@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useState,useEffect,useRef} from 'react';
 import {View} from 'react-native';
 import {AddressKindPicker,addressKindsEnabled,type AddressKind} from './address-kind-picker';
 import {ChoiceCard} from './commerce-primitives';
@@ -14,4 +14,11 @@ export function AddressForm({value,areas,onChange,busy=false}:{value:AddressFiel
  <Field icon="smartphone" placeholder="7XXXXXXXX" label="رقم الهاتف" value={value.phone} onChangeText={phone=>onChange({phone:phone.replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))})} error={value.phone&&!/^\+?[0-9]{7,15}$/.test(value.phone.trim())?'أدخل رقم هاتف صحيحاً':undefined} keyboardType="phone-pad" maxLength={16} editable={!busy}/>
  <Field icon="pin" label="تفاصيل العنوان" placeholder="الشارع، المبنى، وأقرب معلم" value={value.details} onChangeText={details=>onChange({details})} error={value.details&&value.details.trim().length<5?'أضف تفاصيل كافية للوصول':undefined} maxLength={500} multiline editable={!busy} direction="rtl"/>
  </View>;
+}
+
+/** Compare to the original prefills, not to an empty form. */
+export function useAddressDraftDirty(open:boolean,value:AddressFields,makeDefault=false){
+ const original=useRef<string|null>(null),snapshot=JSON.stringify([value.area,value.kind,value.recipient,value.phone,value.details,makeDefault]);
+ useEffect(()=>{if(open)original.current=snapshot;else original.current=null},[open]);
+ return open&&original.current!==null&&original.current!==snapshot;
 }
