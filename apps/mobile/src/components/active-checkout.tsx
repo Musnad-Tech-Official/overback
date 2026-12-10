@@ -41,7 +41,7 @@ export function ActiveCheckout({userId,quoteContent,header}:{userId:string;quote
  const previous=awaiting??submitted[0];
  const multiTransfer=process.env.EXPO_PUBLIC_OVERBACK_MULTI_TRANSFER_ENABLED==='true';
  const transferBlocked=!!awaiting||submitted.length>=(multiTransfer?3:1);
- const pendingNotice=previous?<Surface><Notice tone="info">{awaiting?'لديك طلب بانتظار رفع إيصال الدفع. يمكنك استكماله أو اختيار الدفع عند الاستلام للطلب الجديد.':transferBlocked?'بلغت الحد الحالي للطلبات بانتظار مراجعة الدفع. يمكنك متابعة الطلبات السابقة أو الدفع عند الاستلام.':'لديك طلب قيد مراجعة الدفع. يمكنك متابعة شراء طلب مستقل.'}</Notice><Button label="متابعة الطلب السابق" variant="outline" size="compact" onPress={()=>router.push({pathname:'/my-shop',params:{section:'orders',target:previous.order_id}})}/></Surface>:null;
+ const pendingNotice=previous?<Surface><Notice tone="info">{awaiting?'لديك طلب بانتظار الإيصال. تابعه أو اختر الدفع عند الاستلام.':transferBlocked?'بلغت حد الطلبات بانتظار مراجعة الدفع. يمكنك الدفع عند الاستلام.':'لديك طلب قيد مراجعة الدفع. يمكنك إنشاء طلب مستقل.'}</Notice><Button icon="package" label="متابعة الطلب السابق" variant="ghost" size="small" onPress={()=>router.push({pathname:'/my-shop',params:{section:'orders',target:previous.order_id}})}/></Surface>:null;
  const run=(fn:()=>void)=>{if(lock.current)return;lock.current=true;fn()};
  const q=useQuery({queryKey:orderKeys.hold(userId),queryFn:({signal})=>loadActiveCheckout(getAuthClient(),signal,liveCouponEnabled?userId:undefined),staleTime:0,gcTime:0});
  const transferEnabled=readiness.enabled&&(Platform.OS==='web'||nativeTransferTestEnabled);

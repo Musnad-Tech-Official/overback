@@ -3,12 +3,11 @@ import {useEffect,useState,type ReactNode} from 'react';
 import {AppText} from '../theme/typography';
 import {useTheme} from '../theme/theme-provider';
 import {Icon} from './icons';
+import {theme} from '@overback/theme';
 import {MotionPressable,SelectionIndicator} from './motion';
 export function CheckoutSteps({phase}:{phase:1|2|3}){
  const {colors}=useTheme();
- return <View accessibilityLabel={'الخطوة '+phase+' من 3'} style={{flexDirection:'row-reverse',justifyContent:'space-between',gap:8,paddingVertical:6}}>
- {['التوصيل','الدفع','التأكيد'].map((label,i)=><View key={label} style={{flex:1,alignItems:'center',gap:6}}><View style={{height:4,width:'100%',borderRadius:4,backgroundColor:i<phase?colors.link:colors.border}}/><AppText style={{fontSize:12,fontWeight:i+1===phase?'700':'400',color:i<phase?colors.link:colors.muted,textAlign:'center'}}>{i+1+'. '+label}</AppText></View>)}
- </View>;
+ return <View accessibilityLabel={'الخطوة '+phase+' من 3'} className="flex-row-reverse items-start gap-2 py-1">{['التوصيل','الدفع','التأكيد'].map((label,i)=>{const done=i+1<phase,active=i+1===phase;return <View key={label} className="flex-1 items-center gap-1"><View className="w-full flex-row-reverse items-center gap-1"><View className="flex-1 h-0.5" style={{backgroundColor:done?theme.brand.accent:colors.border,opacity:i===0?0:1}}/><View className="size-8 rounded-full items-center justify-center border" style={{backgroundColor:done?theme.brand.accent:active?theme.brand.primary:colors.surface,borderColor:done?theme.brand.accent:active?theme.brand.primary:colors.border}}>{done?<Icon name="check" size={16} color={theme.brand.ink}/>:<AppText style={{fontWeight:'700',color:active?theme.brand.onPrimary:colors.muted}}>{i+1}</AppText>}</View><View className="flex-1 h-0.5" style={{backgroundColor:done?theme.brand.accent:colors.border,opacity:i===2?0:1}}/></View><AppText style={{fontSize:12,fontWeight:active?'700':'400',color:active?colors.link:colors.muted,textAlign:'center'}}>{label}</AppText></View>})}</View>;
 }
 export function ChoiceCard({title,description,selected=false,disabled=false,onPress,leading,readOnly=false}:{title:string;description?:string;selected?:boolean;disabled?:boolean;onPress:()=>void;leading?:ReactNode;readOnly?:boolean}){
  const {colors}=useTheme();
