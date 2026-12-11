@@ -11,7 +11,7 @@ import {nativeTransferTestEnabled} from '../lib/checkout-config';
 import {useCheckoutReadiness} from '../lib/use-checkout-readiness';
 import {formatCatalogPrice} from '../lib/catalog';
 import {useShopping} from './shopping-provider';
-import {StoreLayout,Surface,SectionHeading} from './store-layout';
+import {StoreLayout,Surface,SectionHeading,StickyActionBar} from './store-layout';
 import {Button,Notice} from './ui';
 import {loadPublicSavedPreviews} from '../lib/saved-product-preview';
 import {CheckoutSteps,ChoiceCard,AmountRow,ProductImage} from './commerce-primitives';
@@ -71,7 +71,7 @@ export function ActiveCheckout({userId,quoteContent,header}:{userId:string;quote
  if(q.isPending)return <StoreLayout header={header}><Surface><Notice>{q.fetchStatus==='paused'?'لا يوجد اتصال. تحقق من الإنترنت ثم أعد المحاولة.':'جارٍ التحقق من الحجز…'}</Notice>{q.fetchStatus==='paused'&&<Button label="إعادة المحاولة" variant="secondary" onPress={()=>void q.refetch()}/>}</Surface></StoreLayout>;
  if(q.isError)return <StoreLayout header={header}><Surface><Notice>تعذر التحقق من الحجز. أعد المحاولة قبل إنشاء طلب آخر.</Notice><Button label="إعادة المحاولة" variant="secondary" onPress={()=>void q.refetch()}/></Surface></StoreLayout>;
  if(!h&&!completed&&!place.isError&&!release.isError)return <>{quoteContent(pendingNotice)}</>;
- const footer=h&&paymentConfirm&&!completed&&readiness.enabled&&!expired?<View className="px-4 py-2 gap-1" style={{borderTopWidth:1,borderColor:colors.border}}><AmountRow label="الإجمالي" value={formatCatalogPrice(h.quote.total_display,h.quote.currency)} total/><Button label="تأكيد الطلب" busy={busy} disabled={expired||!reviewAddress||reviewAddresses.isFetching||place.isError||q.isFetching||q.fetchStatus==='paused'||!!destinationId&&(!chosen||destinations.isFetching||destinations.isError||transferBlocked||!pending.isSuccess||pending.isFetching)} onPress={()=>run(()=>place.mutate({h,destination:destinationId}))}/></View>:undefined;
+ const footer=h&&paymentConfirm&&!completed&&readiness.enabled&&!expired?<StickyActionBar><AmountRow label="الإجمالي" value={formatCatalogPrice(h.quote.total_display,h.quote.currency)} total/><Button label="تأكيد الطلب" busy={busy} disabled={expired||!reviewAddress||reviewAddresses.isFetching||place.isError||q.isFetching||q.fetchStatus==='paused'||!!destinationId&&(!chosen||destinations.isFetching||destinations.isError||transferBlocked||!pending.isSuccess||pending.isFetching)} onPress={()=>run(()=>place.mutate({h,destination:destinationId}))}/></StickyActionBar>:undefined;
  return <StoreLayout header={header} footer={footer}><View className="gap-3">{h&&<CheckoutSteps phase={paymentConfirm?3:2}/>} {pendingNotice}<View className="gap-3 rounded-2xl p-4" style={{backgroundColor:colors.surface}}><View className="flex-row-reverse items-center gap-2"><Icon name="wallet" size={22} color={colors.link}/><SectionHeading title={h?paymentConfirm?'تأكيد الطلب':'طريقة الدفع':'حالة الطلب'}/></View>
  {completed&&<Button label="متابعة الطلب والدفع" onPress={()=>router.replace({pathname:'/checkout-result',params:{order:completed}})}/>}
  {place.isError&&<><Notice tone="warning">{checkoutFailure(place.error)}</Notice><Button label="مراجعة طلباتي" variant="secondary" disabled={busy} onPress={()=>router.push({pathname:'/my-shop',params:{section:'orders'}})}/>{!h&&<Button label="العودة إلى السلة" variant="outline" onPress={()=>router.replace('/cart')}/>}</>}

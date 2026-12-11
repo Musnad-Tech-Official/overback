@@ -19,7 +19,7 @@ import {useAuthStore} from '../state/app-state';
 import {formatCatalogPrice} from '../lib/catalog';
 import type {CartLine} from '../lib/cart';
 import type {Currency} from '../state/catalog-state';
-import {StoreLayout,Surface,SectionHeading} from './store-layout';
+import {StoreLayout,Surface,SectionHeading,StickyActionBar} from './store-layout';
 import {Field,Button,Notice} from './ui';
 import {BottomSheet,ConfirmDialog} from './overlays';
 const liveCouponEnabled=process.env.EXPO_PUBLIC_OVERBACK_LIVE_COUPONS_ENABLED==='true';
@@ -69,7 +69,7 @@ export function CheckoutQuote({regionId,currency,lines,header,leading}:{regionId
  const autoKey=useRef('');
  useEffect(()=>{if(!validAddress||!validCode||adding||busy||addressesQuery.isFetching||addressesQuery.isError||hold.data||code||autoKey.current===key)return;autoKey.current=key;run(()=>quoteMutation.mutate())},[key,validAddress,validCode,adding,busy,addressesQuery.isFetching,addressesQuery.isError,hold.data,code]);
  if(hold.data)return null; // ActiveCheckout owns the payment step; never present a second checkout form.
- const footer=(!code||liveCouponEnabled)&&availability.showReserve?<View className="px-4 py-2 gap-1" style={{borderTopWidth:1,borderColor:colors.border}}><AmountRow label="الإجمالي" value={formatCatalogPrice(preview&&liveCouponEnabled?minorAmount(preview.net_total_display_minor,preview.minor_factor):current!.total_display,currency)} total/><Button label="متابعة إلى الدفع" busy={busy} disabled={hold.isFetching||hold.fetchStatus==='paused'||hold.isError||hold.data!==null||adding} onPress={()=>run(()=>reservation.mutate())}/></View>:undefined;
+ const footer=(!code||liveCouponEnabled)&&availability.showReserve?<StickyActionBar><AmountRow label="الإجمالي" value={formatCatalogPrice(preview&&liveCouponEnabled?minorAmount(preview.net_total_display_minor,preview.minor_factor):current!.total_display,currency)} total/><Button label="متابعة إلى الدفع" busy={busy} disabled={hold.isFetching||hold.fetchStatus==='paused'||hold.isError||hold.data!==null||adding} onPress={()=>run(()=>reservation.mutate())}/></StickyActionBar>:undefined;
  return <StoreLayout header={header} footer={footer}>{leading}<View className="gap-3">{readiness.enabled&&<CheckoutSteps phase={1}/>}<View className="rounded-2xl gap-3 p-4" style={{backgroundColor:colors.surface}}><View className="flex-row-reverse items-center gap-2"><Icon name="pin" size={22} color={colors.link}/><SectionHeading title={readiness.enabled?'عنوان التوصيل':'حساب السعر والتوصيل'}/></View>
  {!!error&&<Notice tone="warning">{error}</Notice>}
  {addressSaved&&<Notice tone="success">تم حفظ العنوان واختياره للتوصيل.</Notice>}{defaultFailed&&<Notice tone="warning">تم حفظ العنوان، لكن تعذر تعيينه افتراضياً. يمكنك تحديث التفضيل من عناوينك.</Notice>}

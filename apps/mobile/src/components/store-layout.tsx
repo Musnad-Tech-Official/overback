@@ -27,13 +27,16 @@ export function StoreLayout({children,footer,header,scrollRef,onScrollPosition,o
  </SafeAreaView></NearEndContext.Provider></FooterContext.Provider>;
 }
 export function IconAction(props:{icon:IconName;label:string;onPress:()=>void}){return <IconButton {...props}/>;}
-export function AppBar({title,subtitle,back,action,leading,testID,plain=false}:{title?:string;subtitle?:string;back?:{label:string;onPress:()=>void};action?:ReactNode;leading?:ReactNode;testID?:string;plain?:boolean}){
+export function AppBar({title,subtitle,back,action,leading,content,testID,plain=false}:{title?:string;subtitle?:string;back?:{label:string;onPress:()=>void};action?:ReactNode;leading?:ReactNode;content?:ReactNode;testID?:string;plain?:boolean}){
  const {colors}=useTheme();
  return <View testID={testID} className={"flex-row-reverse items-center gap-1 "+(plain?"":"px-3 py-1")} style={{minHeight:plain?44:50,backgroundColor:plain?colors.background:colors.surface,borderBottomWidth:plain?0:StyleSheet.hairlineWidth,borderColor:colors.border}}>
  {back&&<IconButton icon="arrow-right" label={back.label} onPress={back.onPress}/>}
- {leading}<View className="flex-1 min-w-0">{!!title&&<AppText accessibilityRole="header" numberOfLines={1} style={{fontSize:18,lineHeight:25,fontWeight:'700',color:colors.text,textAlign:'right'}}>{title}</AppText>}{!!subtitle&&<AppText numberOfLines={1} style={{fontSize:12,lineHeight:18,color:colors.muted,textAlign:'right'}}>{subtitle}</AppText>}</View>
+ {leading}<View className="flex-1 min-w-0">{content}{!!title&&<AppText accessibilityRole="header" numberOfLines={1} style={{fontSize:18,lineHeight:25,fontWeight:'700',color:colors.text,textAlign:'right'}}>{title}</AppText>}{!!subtitle&&<AppText numberOfLines={1} style={{fontSize:12,lineHeight:18,color:colors.muted,textAlign:'right'}}>{subtitle}</AppText>}</View>
  {action}
  </View>;
+}
+export function StickyActionBar({children,testID}:{children:ReactNode;testID?:string}){
+ const {colors}=useTheme();return <View testID={testID} className="gap-1.5 px-4 py-2 border-t" style={{backgroundColor:colors.surface,borderColor:colors.border}}>{children}</View>;
 }
 export function Toolbar({children,testID,below,inset=false}:{children:ReactNode;testID?:string;below?:ReactNode;inset?:boolean}){
  const {colors}=useTheme();return <View testID={testID} className={"gap-2 "+(inset?"px-4 pt-3 pb-1":"py-1")} style={{backgroundColor:colors.background}}><View className="flex-row-reverse flex-wrap items-center gap-2">{children}</View>{below}</View>;

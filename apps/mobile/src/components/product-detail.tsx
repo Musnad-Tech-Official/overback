@@ -15,7 +15,7 @@ import {formatCatalogPrice} from '../lib/catalog';
 import {Price} from './price';
 import {QuantityStepper,StatusBadge} from './design-primitives';
 import {Icon} from './icons';
-import {StoreLayout,Surface,IconAction,SectionHeading,AppBar} from './store-layout';
+import {StoreLayout,Surface,IconAction,SectionHeading,AppBar,StickyActionBar} from './store-layout';
 import {Button,Notice} from './ui';
 import {Accordion} from './accordion';
 import {ComparisonPanel,useComparison,useComparisonPolicy} from './product-comparison';
@@ -59,9 +59,9 @@ export function ProductDetail({initial,client,regionName,favorites,onFavorite,on
  const header=<AppBar testID="product-header" title="تفاصيل المنتج" back={{label:'إغلاق تفاصيل المنتج',onPress:onClose}} action={<View className="flex-row-reverse items-center"><IconAction icon="share" label="مشاركة المنتج" onPress={()=>void share()}/>
  <View className="relative"><IconAction icon="cart" label="فتح السلة" onPress={onCart}/>{count>0&&<View pointerEvents="none" className="absolute right-0 top-0 min-w-[17px] h-[17px] px-1 rounded-full items-center justify-center" style={{backgroundColor:colors.link}}><AppText className="text-[10px]" style={{color:'#FFFFFF'}}>{count>99?'99+':count}</AppText></View>}</View>
  </View>}/>;
- const footer=<View testID="product-purchase-footer" className="gap-1 px-3 py-2" style={{borderTopWidth:1,borderColor:colors.border,backgroundColor:colors.surface}}>
+ const footer=<StickyActionBar testID="product-purchase-footer">
  <View className="flex-row-reverse items-center gap-3"><View className="min-w-24"><AppText style={{color:colors.muted,fontSize:12,textAlign:'right'}}>الإجمالي</AppText><Price size={17} label={subtotal?.complete?formatCatalogPrice(subtotal.display,display.currency_code):'—'}/></View><View className="flex-1 min-w-0"><Button icon="bag" label="إضافة إلى السلة" busy={adding} disabled={!canAdd} onPress={add}/></View></View>
- </View>;
+ </StickyActionBar>;
  const screen=<StoreLayout header={header} footer={footer}>
  <View className={width>=850?'flex-row-reverse items-start gap-4':'gap-2'}>
  <View className={width>=850?'flex-1 min-w-0':'w-full shrink-0'}><ProductGallery images={images} name={display.product_name} favorite={favorites.includes(variantId)} disabled={!shopping.canWrite||adding} onFavorite={()=>{if(display.variant_id===variantId&&!favorites.includes(variantId))void rememberSavedPreviews(previewActor(),[previewOf(display)]);onFavorite(variantId)}}/></View>

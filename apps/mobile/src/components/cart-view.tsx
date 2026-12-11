@@ -13,7 +13,7 @@ import {Price} from './price';
 import type {Currency} from '../state/catalog-state';
 import {useTheme} from '../theme/theme-provider';
 import {AppText} from '../theme/typography';
-import {Surface,SectionHeading,StoreLayout,Toolbar} from './store-layout';
+import {Surface,SectionHeading,StoreLayout,Toolbar,StickyActionBar} from './store-layout';
 import {EmptyState} from './storefront';
 import {QuantityStepper} from './design-primitives';
 import {Icon} from './icons';
@@ -72,9 +72,9 @@ export function CartView({client,regionId,currency,regionName,chooseRegion,choos
  const undoPanel=removed.length>0?<View className="flex-row-reverse items-center gap-2 rounded-xl px-3 py-1" style={{backgroundColor:colors.infoSurface}}><AppText style={{flex:1,color:colors.info,fontSize:13,textAlign:'right'}} accessibilityLiveRegion="polite">{moved?'نُقل المنتج إلى المفضلة؛ يمكنك إعادته للسلة':removed.length===1?'تمت إزالة المنتج':'تمت إزالة المنتجات'}</AppText><Button label="تراجع" variant="ghost" size="compact" disabled={disabled} onPress={()=>void undo()}/><Pressable accessibilityRole="button" accessibilityLabel="إخفاء التراجع" onPress={()=>setRemoved([])} style={{width:44,height:44,alignItems:'center',justifyContent:'center'}}><Icon name="close" size={18} color={colors.info}/></Pressable></View>:null;
  const refreshCart=async()=>{if(refreshing)return;setRefreshing(true);try{await Promise.all([shopping.refresh(),regionId&&ids.length?quote.refetch():Promise.resolve(),userId?hold.refetch():Promise.resolve()]);}catch{toast({message:'تعذر تحديث السلة.',tone:'warning',placement:'top'})}finally{setRefreshing(false)}};
  const pendingHold=!!userId&&(hold.isPending||hold.isFetching||hold.isError||!!hold.data);
- const footer=hydrated&&lines.length>0&&!hold.data?<View testID="cart-checkout-footer" className="gap-2 px-4 py-3" style={{backgroundColor:colors.surface,borderTopWidth:1,borderColor:colors.border}}>
+ const footer=hydrated&&lines.length>0&&!hold.data?<StickyActionBar testID="cart-checkout-footer">
  <View className="gap-1"><View className="flex-row-reverse items-center justify-between gap-2"><AppText style={{fontSize:12,color:colors.muted,textAlign:'right'}}>المجموع قبل التوصيل</AppText><Price size={21} label={totals.complete?formatCatalogPrice(totals.display,currency):'—'}/></View><Button icon="bag" label={!regionId?'اختيار المنطقة':pendingHold?(hold.isError?'تعذر التحقق من الحجز':'جارٍ التحقق من الحجز'):'إتمام الطلب'} busy={busy||quote.isFetching||quantityContractEnabled&&stock.isFetching} disabled={!!regionId&&(!canContinue||pendingHold)} onPress={()=>!regionId?chooseRegion():signedIn?resume():signIn()}/></View>
- </View>:undefined;
+ </StickyActionBar>:undefined;
  return <StoreLayout header={header} footer={footer} tabbed onRefresh={()=>void refreshCart()} refreshing={refreshing}>
  <ShoppingStatusPanel allowGuestImport/>
  {!hydrated?<ActivityIndicator color={colors.link}/>:<>
