@@ -11,7 +11,7 @@ const tabNames:Record<string,StoreTab>={index:'home',browse:'categories',favorit
 export default function ShopTabs(){
  const {colors}=useTheme(),router=useRouter(),hydrated=useIntroStore(s=>s.hydrated);
  const pathname=usePathname(),params=useGlobalSearchParams<{section?:string;target?:string}>();
- const inThread=pathname==='/my-shop'&&params.section==='support'&&typeof params.target==='string'&&params.target.length>0;
+ const inThread=pathname==='/my-shop'&&(params.section==='support'||params.section==='orders')&&typeof params.target==='string'&&params.target.length>0;
  const count=useShopping().data.cart.reduce((n,l)=>n+l.quantity,0);
  return <Tabs backBehavior="history" screenOptions={{headerShown:false}} tabBar={({state,emitter,navigateToTab})=>{
   if(!hydrated||inThread)return null;
