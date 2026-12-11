@@ -700,13 +700,27 @@ try{
   const before=state.supportReads;await button(page,'محادثة جديدة');await page.getByLabel('عنوان المشكلة',{exact:true}).waitFor();assert.equal(state.supportReads,before);await noOverflow(page);
   await page.goto(base+'/my-shop?section=notifications');await visible(page,'رد جديد من خدمة العملاء');await button(page,'خيارات الإشعار');await button(page,'تحديد كمقروء');await page.getByRole('button',{name:'تحديد كمقروء',exact:true}).waitFor({state:'hidden'});await page.getByRole('button',{name:'فتح رد الدعم',exact:true}).waitFor();assert.equal(state.notificationReads,1);await noOverflow(page);assert.deepEqual(state.violations,[]);
  },true);
- await run('checkout-pending-transfer-early-notice',{width:360,height:800},async(page,state)=>{
+ await run('checkout-pending-transfer-payment-notice',{width:360,height:800},async(page,state)=>{
   state.previousTransfers=[{order_id:fid(973),status:'awaiting_proof'}];
-  await page.goto(base+'/checkout');await visible(page,'لديك طلب بانتظار رفع إيصال الدفع. يمكنك استكماله أو اختيار الدفع عند الاستلام للطلب الجديد.');
-  await visible(page,'مراجعة المبلغ');await button(page,'متابعة إلى الدفع');
+  await page.goto(base+'/checkout');await visible(page,'مراجعة المبلغ');
+  assert.equal(await page.getByText(/لديك طلب بانتظار إيصال الدفع/).count(),0);
+  await button(page,'متابعة إلى الدفع');
+  await visible(page,'لديك طلب بانتظار إيصال الدفع. أكمله قبل طلب تحويل جديد. يمكنك الدفع عند الاستلام.');
+  await page.getByRole('button',{name:/متابعة الطلب #/}).waitFor();
   const transfer=page.getByRole('radio',{name:/بنك الاختبار المعزول/});
   await transfer.waitFor();assert.equal(await transfer.getAttribute('aria-disabled'),'true');
-  await page.getByRole('radio',{name:/الدفع عند الاستلام/}).click();await visible(page,'تأكيد الطلب');assert.equal(state.placeAttempts,0);await noOverflow(page);
+  await page.getByRole('radio',{name:/الدفع عند الاستلام/}).click();await visible(page,'تأكيد الطلب');assert.equal(await page.getByText(/لديك طلب بانتظار إيصال الدفع/).count(),0);assert.equal(state.placeAttempts,0);await noOverflow(page);
+ },true);
+ await run('checkout-submitted-transfer-limit',{width:360,height:800},async(page,state)=>{
+  state.previousTransfers=[973,974,975].map(id=>({order_id:fid(id),status:'submitted'}));
+  await page.goto(base+'/checkout');await visible(page,'مراجعة المبلغ');
+  assert.equal(await page.getByText(/بلغت حد طلبات التحويل/).count(),0);
+  await button(page,'متابعة إلى الدفع');
+  await page.getByText(/بلغت حد طلبات التحويل قيد المراجعة/).waitFor();
+  const transfer=page.getByRole('radio',{name:/بنك الاختبار المعزول/});
+  await transfer.waitFor();assert.equal(await transfer.getAttribute('aria-disabled'),'true');
+  await page.getByRole('radio',{name:/الدفع عند الاستلام/}).click();await visible(page,'تأكيد الطلب');
+  assert.equal(await page.getByText(/بلغت حد طلبات التحويل/).count(),0);assert.equal(state.placeAttempts,0);await noOverflow(page);
  },true);
  await run('checkout-pending-transfer-recovery',{width:390,height:844},async(page,state)=>{
    state.placeFailure='pending_transfer_exists';
@@ -714,7 +728,7 @@ try{
    await visible(page,'عنوان التوصيل');await page.getByRole('radio',{name:/مستلم الاختبار/}).click();
    await visible(page,'مراجعة المبلغ');await button(page,'متابعة إلى الدفع');
    await page.getByRole('radio',{name:/بنك الاختبار المعزول/}).click();await button(page,'تأكيد الطلب');
-   await visible(page,'لديك طلب تحويل سابق بانتظار الإيصال أو المراجعة. افتح طلباتي وأكمل إجراءات الطلب السابق قبل الشراء مجدداً.');
+   await visible(page,'لديك طلب تحويل سابق بانتظار الإيصال أو المراجعة. تابعه أو اختر الدفع عند الاستلام.');
    const submit=page.getByRole('button',{name:'تأكيد الطلب',exact:true});
    assert.ok(await submit.isDisabled()||await submit.getAttribute('aria-disabled')==='true','Failed purchase must not be submitted again without refresh');
    assert.equal(state.placeAttempts,1);assert.equal(state.order,null);assert.ok(state.hold);
