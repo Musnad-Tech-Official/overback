@@ -11,14 +11,14 @@ const FooterContext=createContext<((node:ReactNode)=>void)|null>(null);
 export function useStoreFooter(node:ReactNode){const set=useContext(FooterContext);useEffect(()=>{if(!set)return;set(node);return()=>set(null)},[set,node]);}
 const NearEndContext=createContext<{current:(()=>void)|null}|null>(null);
 export function useListNearEnd(callback:()=>void,enabled=true){const target=useContext(NearEndContext),latest=useRef(callback);latest.current=callback;useEffect(()=>{if(!target||!enabled)return;const run=()=>latest.current();target.current=run;return()=>{if(target.current===run)target.current=null}},[target,enabled]);}
-export function StoreLayout({children,footer,header,scrollRef,onScrollPosition,onRefresh,refreshing=false,onNearEnd,virtualItems,virtualFooter,virtualRef,tabbed=false}:{children:ReactNode;footer?:ReactNode;header?:ReactNode;scrollRef?:Ref<ComponentRef<typeof ScrollView>>;onScrollPosition?:(y:number)=>void;onRefresh?:()=>void;refreshing?:boolean;onNearEnd?:()=>void;virtualItems?:ReactNode[];virtualFooter?:ReactNode;virtualRef?:Ref<FlatList<ReactNode[]>>;tabbed?:boolean}){
+export function StoreLayout({children,footer,header,scrollRef,onScrollPosition,onScrollMetrics,onRefresh,refreshing=false,onNearEnd,virtualItems,virtualFooter,virtualRef,tabbed=false}:{children:ReactNode;footer?:ReactNode;header?:ReactNode;scrollRef?:Ref<ComponentRef<typeof ScrollView>>;onScrollPosition?:(y:number)=>void;onScrollMetrics?:(height:number,viewport:number)=>void;onRefresh?:()=>void;refreshing?:boolean;onNearEnd?:()=>void;virtualItems?:ReactNode[];virtualFooter?:ReactNode;virtualRef?:Ref<FlatList<ReactNode[]>>;tabbed?:boolean}){
  const {colors}=useTheme(),{width}=useWindowDimensions();
  const virtualLayout=productGridLayout(Math.max(0,Math.min(width-32,1160)));
  const virtualRows=virtualItems?Array.from({length:Math.ceil(virtualItems.length/virtualLayout.columns)},(_,i)=>virtualItems.slice(i*virtualLayout.columns,(i+1)*virtualLayout.columns)):[];
  const [childFooter,setChildFooter]=useState<ReactNode>(null);
  const childNearEnd=useRef<(()=>void)|null>(null);
  const scrollMetrics=useRef({height:0,viewport:0,y:0});
- const checkNearEnd=()=>{const {height,viewport,y}=scrollMetrics.current;if(viewport>0&&height>0&&height-viewport-y<240){onNearEnd?.();childNearEnd.current?.()}};
+ const checkNearEnd=()=>{const {height,viewport,y}=scrollMetrics.current;onScrollMetrics?.(height,viewport);if(viewport>0&&height>0&&height-viewport-y<240){onNearEnd?.();childNearEnd.current?.()}};
  useEffect(()=>{checkNearEnd()},[onNearEnd]);
  return <FooterContext.Provider value={setChildFooter}><NearEndContext.Provider value={childNearEnd}><SafeAreaView edges={tabbed?['top','left','right']:['top','bottom','left','right']} style={{flex:1,backgroundColor:colors.background}}>
  {header&&<View style={{width:'100%',maxWidth:1160,alignSelf:'center'}}>{header}</View>}
