@@ -7,6 +7,7 @@ import type {Offer} from '@overback/types';
 import {MAX_QUANTITY,type CartLine} from '../lib/cart';
 import {quantityContractEnabled,shoppingContext} from '../lib/shopping-stock';
 import {formatCatalogPrice} from '../lib/catalog';
+import {Price} from './price';
 import {useShopping} from './shopping-provider';
 import {BottomSheet,useToast} from './overlays';
 import {Button,Notice} from './ui';
@@ -34,7 +35,7 @@ export function CartVariantSheet({client,offer,line,onClose}:{client:SupabaseCli
    await shopping.replaceCartOption(line,id,max);toast({message:'تم تعديل الخيار',tone:'success',placement:'top'});onClose();
   }catch{toast({message:'تعذر تعديل الخيار. لم يُؤكد التغيير.',tone:'warning',placement:'top'})}finally{lock.current=false;setBusy(false)}
  }
- return <BottomSheet open title="تعديل الخيار" dismissible={!busy} onClose={onClose}><View className="flex-row-reverse items-center gap-2"><View className="size-20 rounded-xl overflow-hidden" style={{backgroundColor:colors.background}}><ProductImage source={(selected??offer).image_url?{uri:(selected??offer).image_url!}:undefined}/></View><View className="flex-1 min-w-0 gap-1"><AppText className="text-right" style={{color:colors.text,fontWeight:'700'}}>{offer.product_name}</AppText><AppText className="text-right" style={{color:colors.link}}>{formatCatalogPrice((selected??offer).display_price,offer.currency_code)}</AppText><AppText className="text-right text-xs" style={{color:colors.muted}}>{'الكمية: '+line.quantity}</AppText></View></View>
+ return <BottomSheet open title="تعديل الخيار" dismissible={!busy} onClose={onClose}><View className="flex-row-reverse items-center gap-2"><View className="size-20 rounded-xl overflow-hidden" style={{backgroundColor:colors.background}}><ProductImage source={(selected??offer).image_url?{uri:(selected??offer).image_url!}:undefined}/></View><View className="flex-1 min-w-0 gap-1"><AppText className="text-right" style={{color:colors.text,fontWeight:'700'}}>{offer.product_name}</AppText><Price label={formatCatalogPrice((selected??offer).display_price,offer.currency_code)}/><AppText className="text-right text-xs" style={{color:colors.muted}}>{'الكمية: '+line.quantity}</AppText></View></View>
  {query.isPending?<Skeleton style={{height:80}}/>:query.isError?<><Notice>تعذر تحميل الخيارات.</Notice><Button label="إعادة المحاولة" onPress={()=>void query.refetch()}/></>:query.data.variants.map(v=><ChoiceCard key={v.variant_id} title={v.variant_name||'قياسي'} description={formatCatalogPrice(v.display_price,v.currency_code)+(v.in_stock?'':' · غير متوفر')} selected={id===v.variant_id} disabled={busy||!v.in_stock} onPress={()=>setId(v.variant_id)}/>)}
  {selected&&id!==line.variantId&&needed>Math.min(limit,MAX_QUANTITY)&&<Notice tone="warning">الكمية المطلوبة غير متاحة لهذا الخيار.</Notice>}{existing>0&&id!==line.variantId&&<Notice>هذا الخيار موجود في السلة، وستُدمج الكميتان عند الحفظ.</Notice>}
  <Button label="حفظ التعديل" disabled={!canSave} busy={busy} onPress={()=>void save()}/></BottomSheet>

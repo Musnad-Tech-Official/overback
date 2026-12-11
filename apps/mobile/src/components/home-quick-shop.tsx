@@ -8,6 +8,7 @@ import {useAuthStore} from '../state/app-state';
 import {useCatalogState} from '../state/catalog-state';
 import {MAX_LINES,MAX_QUANTITY} from '../lib/cart';
 import {formatCatalogPrice} from '../lib/catalog';
+import {Price} from './price';
 import {useTheme} from '../theme/theme-provider';
 import {AppText} from '../theme/typography';
 import {useShopping} from './shopping-provider';
@@ -42,7 +43,7 @@ export function HomeQuickShop({offer,client,onClose,onDetails}:{offer:Offer;clie
   finally{lock.current=false;setBusy(false)}
  }
  return <BottomSheet open title="إضافة إلى السلة" dismissible={!busy} onClose={onClose}>
- <View className="flex-row-reverse items-center gap-3"><View className="size-20 rounded-xl overflow-hidden p-1" style={{backgroundColor:colors.background}}><ProductImage source={image?{uri:image}:undefined}/></View><View className="flex-1 min-w-0 gap-1"><AppText className="text-base text-right" style={{color:colors.text,fontWeight:'700'}}>{offer.product_name}</AppText>{selected&&<AppText className="text-right" style={{color:colors.link,fontWeight:'700'}}>{formatCatalogPrice(selected.display_price,offer.currency_code)}</AppText>}</View></View>
+ <View className="flex-row-reverse items-center gap-3"><View className="size-20 rounded-xl overflow-hidden p-1" style={{backgroundColor:colors.background}}><ProductImage source={image?{uri:image}:undefined}/></View><View className="flex-1 min-w-0 gap-1"><AppText className="text-base text-right" style={{color:colors.text,fontWeight:'700'}}>{offer.product_name}</AppText>{selected&&<Price label={formatCatalogPrice(selected.display_price,offer.currency_code)}/>}</View></View>
  {detail.isFetching?<Skeleton style={{height:90}}/>:detail.isError?<><Notice>تعذر التحقق من السعر والتوفر.</Notice><Button label="إعادة المحاولة" onPress={()=>void detail.refetch()}/></>:!variants.length?<Notice>لا توجد خيارات متاحة في المنطقة الحالية.</Notice>:<>
  {variants.length>1&&<><AppText className="text-sm text-right" style={{color:colors.text,fontWeight:'700'}}>اختر الخيار المناسب</AppText>{variants.map(v=><ChoiceCard key={v.variant_id} title={v.variant_name||'قياسي'} description={formatCatalogPrice(v.display_price,v.currency_code)+(v.in_stock?'':' · غير متوفر')} selected={selected?.variant_id===v.variant_id} disabled={busy} onPress={()=>{setChosen(v.variant_id);setQty(1)}}/>)}</>}
  {selected&&!selected.in_stock&&<Notice>هذا الخيار غير متوفر حالياً.</Notice>}

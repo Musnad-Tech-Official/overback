@@ -12,9 +12,10 @@ import {AppText} from '../theme/typography';
 import {useShopping} from './shopping-provider';
 import {MAX_LINES,MAX_QUANTITY,cartTotals} from '../lib/cart';
 import {formatCatalogPrice} from '../lib/catalog';
+import {Price} from './price';
 import {QuantityStepper,StatusBadge} from './design-primitives';
 import {Icon} from './icons';
-import {StoreLayout,Surface,IconAction,SectionHeading} from './store-layout';
+import {StoreLayout,Surface,IconAction,SectionHeading,AppBar} from './store-layout';
 import {Button,Notice} from './ui';
 import {Accordion} from './accordion';
 import {ComparisonPanel,useComparison,useComparisonPolicy} from './product-comparison';
@@ -55,13 +56,11 @@ export function ProductDetail({initial,client,regionName,favorites,onFavorite,on
  async function add(){if(!canAdd||!selected||addLock.current)return;const actor=useAuthStore.getState().session?.user.id,context=useCatalogState.getState();if(context.regionId!==selected.region_id||context.currency!==selected.currency_code)return;addLock.current=true;setAdding(true);try{if(presentationEnabled){const fresh=await presentation.refetch();const row=fresh.data?.find(v=>v.id===selected.variant_id);if(fresh.isError||!row||row.max_quantity<existing+quantity||useAuthStore.getState().session?.user.id!==actor||useCatalogState.getState().regionId!==selected.region_id||useCatalogState.getState().currency!==selected.currency_code){toast({message:'تغيّر التوفر. راجع الكمية قبل الإضافة.',tone:'warning',placement:'top'});return}}await shopping.addQuantity(selected.variant_id,quantity);if(useAuthStore.getState().session?.user.id===actor)toast({message:'أضيفت الكمية إلى السلة',tone:'success',placement:'top'})}catch{if(useAuthStore.getState().session?.user.id===actor)toast({message:'لم يتم تأكيد الإضافة. راجع حالة السلة وأعد المحاولة.',tone:'warning',placement:'top'})}finally{addLock.current=false;setAdding(false)}}
  const count=cart.lines.reduce((n,l)=>n+l.quantity,0);
  const share=async()=>{const url='https://overback-web.vercel.app/product?id='+encodeURIComponent(display.product_id);try{if(Platform.OS==='web'&&typeof navigator!=='undefined'){if(typeof navigator.share==='function')await navigator.share({title:display.product_name,url});else if(navigator.clipboard){await navigator.clipboard.writeText(url);toast({message:'تم نسخ رابط المنتج',tone:'success',placement:'top'})}else throw Error('sharing unavailable')}else await Share.share({message:display.product_name+' — '+url})}catch(error){if(error instanceof Error&&error.name==='AbortError')return;toast({message:'تعذرت مشاركة الرابط.',tone:'warning',placement:'top'})}};
- const header=<View testID="product-header" className="flex-row-reverse items-center gap-1 px-2 py-1 border-b" style={{backgroundColor:colors.surface,borderColor:colors.border}}>
- <IconAction icon="arrow-right" label="إغلاق تفاصيل المنتج" onPress={onClose}/><AppText className="flex-1 text-right text-base" numberOfLines={1} style={{color:colors.text,fontWeight:'700'}}>تفاصيل المنتج</AppText>
- <IconAction icon="share" label="مشاركة المنتج" onPress={()=>void share()}/>
+ const header=<AppBar testID="product-header" title="تفاصيل المنتج" back={{label:'إغلاق تفاصيل المنتج',onPress:onClose}} action={<View className="flex-row-reverse items-center"><IconAction icon="share" label="مشاركة المنتج" onPress={()=>void share()}/>
  <View className="relative"><IconAction icon="cart" label="فتح السلة" onPress={onCart}/>{count>0&&<View pointerEvents="none" className="absolute right-0 top-0 min-w-[17px] h-[17px] px-1 rounded-full items-center justify-center" style={{backgroundColor:colors.link}}><AppText className="text-[10px]" style={{color:'#FFFFFF'}}>{count>99?'99+':count}</AppText></View>}</View>
- </View>;
+ </View>}/>;
  const footer=<View testID="product-purchase-footer" className="gap-1 px-3 py-2" style={{borderTopWidth:1,borderColor:colors.border,backgroundColor:colors.surface}}>
- <View className="flex-row-reverse items-center gap-3"><View className="min-w-24"><AppText style={{color:colors.muted,fontSize:12,textAlign:'right'}}>الإجمالي</AppText><AppText style={{color:colors.link,fontWeight:'700',fontSize:17,textAlign:'right'}}>{subtotal?.complete?formatCatalogPrice(subtotal.display,display.currency_code):'—'}</AppText></View><View className="flex-1 min-w-0"><Button icon="bag" label="إضافة إلى السلة" busy={adding} disabled={!canAdd} onPress={add}/></View></View>
+ <View className="flex-row-reverse items-center gap-3"><View className="min-w-24"><AppText style={{color:colors.muted,fontSize:12,textAlign:'right'}}>الإجمالي</AppText><Price size={17} label={subtotal?.complete?formatCatalogPrice(subtotal.display,display.currency_code):'—'}/></View><View className="flex-1 min-w-0"><Button icon="bag" label="إضافة إلى السلة" busy={adding} disabled={!canAdd} onPress={add}/></View></View>
  </View>;
  const screen=<StoreLayout header={header} footer={footer}>
  <View className={width>=850?'flex-row-reverse items-start gap-4':'gap-2'}>
@@ -69,8 +68,8 @@ export function ProductDetail({initial,client,regionName,favorites,onFavorite,on
  <View testID="product-information" className={width>=850?'flex-1 min-w-0 gap-3':'w-full gap-2'}><View className="gap-2 rounded-2xl p-3" style={{backgroundColor:colors.surface}}>
  <Pressable accessibilityRole="button" accessibilityLabel={'تصفح '+display.category_name} disabled={!onCategory} onPress={()=>onCategory?.(display.category_id)} className="self-end min-h-8 justify-center"><AppText className="text-sm text-right" style={{color:colors.link}}>{display.category_name}</AppText></Pressable>
  <AppText style={{fontSize:20,fontWeight:'700',color:colors.text,textAlign:'right'}}>{display.product_name}</AppText>
- <View className="flex-row-reverse flex-wrap items-center justify-between gap-2"><AppText style={{fontSize:24,fontWeight:'700',color:colors.link,textAlign:'right'}}>{formatCatalogPrice(display.display_price,display.currency_code)}</AppText><StatusBadge label={detail.isFetching?'جارٍ التحقق من التوفر':selected?selected.in_stock?'متوفر':'غير متوفر':'التوفر غير مؤكد'} tone={selected?.in_stock&&!detail.isFetching?'success':'neutral'}/></View>
- {previous&&discount>0&&<View className="flex-row-reverse items-center gap-2"><AppText className="text-sm line-through" style={{color:colors.muted}}>{formatCatalogPrice(previous,'YER')}</AppText><StatusBadge label={'انخفاض '+discount+'%'} tone="success"/></View>}
+ <View className="flex-row-reverse flex-wrap items-center justify-between gap-2"><Price size={24} label={formatCatalogPrice(display.display_price,display.currency_code)}/><StatusBadge label={detail.isFetching?'جارٍ التحقق من التوفر':selected?selected.in_stock?'متوفر':'غير متوفر':'التوفر غير مؤكد'} tone={selected?.in_stock&&!detail.isFetching?'success':'neutral'}/></View>
+ {previous&&discount>0&&<View className="flex-row-reverse items-center gap-2"><Price size={14} previous label={formatCatalogPrice(previous,'YER')}/><StatusBadge label={'انخفاض '+discount+'%'} tone="success"/></View>}
  {summary.isSuccess&&summary.data.count!=='0'&&<AppText className="text-sm text-right" style={{color:colors.link}}>{'★ '+summary.data.average+' / 5 · '+summary.data.count+' تقييم'}</AppText>}
  <View className="flex-row-reverse items-center justify-between gap-2"><View className="flex-1 flex-row-reverse items-center gap-1"><Icon name="pin" size={16} color={colors.link}/>{text('التوصيل إلى '+regionName)}</View>{onChooseRegion&&<Button label="تغيير المنطقة" variant="ghost" disabled={adding} onPress={onChooseRegion}/>}</View>
  {!variantAcknowledged&&<View className="gap-2"><Notice tone="warning">الخيار الذي فتحته غير متاح هنا. راجع الخيار المعروض وسعره قبل الإضافة.</Notice><Button label="اختيار الخيار المعروض" variant="secondary" disabled={!selected||detail.isFetching} onPress={()=>setVariantAcknowledged(true)}/></View>}

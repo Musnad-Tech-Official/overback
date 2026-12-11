@@ -6,6 +6,7 @@ import {useTheme} from '../theme/theme-provider';
 import {Icon,type IconName} from './icons';
 import {Button} from './ui';
 import {ProductImage} from './commerce-primitives';
+import {Price} from './price';
 import {MotionPressable,SelectionIndicator} from './motion';
 export type StoreTab='home'|'categories'|'favorites'|'cart'|'account';
 const tabs:{id:StoreTab;label:string;icon:IconName}[]=[{id:'home',label:'الرئيسية',icon:'home'},{id:'categories',label:'الأقسام',icon:'categories'},{id:'favorites',label:'المفضلة',icon:'heart'},{id:'cart',label:'السلة',icon:'cart'},{id:'account',label:'حسابي',icon:'account'}];
@@ -34,9 +35,9 @@ export function ProductCard({name,subtitle,priceLabel,previousPriceLabel,image,a
  <View className={compact?"grow gap-0.5 px-2.5 pt-1 pb-1":"grow gap-1 px-2.5 pt-2 pb-1"}>
   <Pressable onPress={onOpen} accessibilityRole="button" style={{height:Math.ceil((compact?36:40)*scale),justifyContent:'center'}}><AppText numberOfLines={2} style={{fontSize:compact?13:14,lineHeight:compact?18:20,color:colors.text,textAlign:'right',fontWeight:'700'}}>{name}</AppText></Pressable>
   {subtitle!==undefined&&<AppText numberOfLines={1} style={{height:Math.ceil(17*scale),lineHeight:17,fontSize:12,color:colors.muted,textAlign:'right'}}>{subtitle||' '}</AppText>}
-  <AppText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{color:colors.link,fontSize:compact?15:16,fontWeight:'700',textAlign:'right',writingDirection:'ltr',lineHeight:22}}>{priceLabel}</AppText>
+  <Price numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} size={compact?15:16} style={{lineHeight:22}} label={priceLabel}/>
   {!!ratingLabel&&<View className="flex-row-reverse items-center gap-1" style={{height:Math.ceil(17*scale)}}>{!!ratingLabel&&<><AppText className="text-xs" style={{color:colors.link}}>★</AppText><AppText numberOfLines={1} className="text-xs" style={{color:colors.muted}}>{ratingLabel}</AppText></>}</View>}
-  {!!previousPriceLabel&&<AppText numberOfLines={1} style={{height:Math.ceil(17*scale),color:colors.muted,fontSize:12,lineHeight:17,textDecorationLine:'line-through',textAlign:'right'}}>{previousPriceLabel??' '}</AppText>}
+  {!!previousPriceLabel&&<Price numberOfLines={1} previous size={12} style={{height:Math.ceil(17*scale),lineHeight:17}} label={previousPriceLabel}/>}
   {onAdd&&<MotionPressable accessibilityRole="button" accessibilityLabel={chooseOptions?'عرض خيارات '+name:available?'إضافة '+name+' إلى السلة':'غير متوفر'} accessibilityState={{disabled:addDisabled||!addAllowed,busy:addBusy}} disabled={addDisabled||!addAllowed} onPress={onAdd} hitSlop={compact?4:undefined} className="flex-row-reverse items-center justify-center gap-1.5" style={{height:Math.max(compact?36:44,Math.ceil(22*scale+10)),marginTop:"auto",marginBottom:compact?4:0,borderRadius:theme.radius.medium,backgroundColor:filledAdd?theme.brand.primary:compact?colors.background:undefined,borderTopWidth:compact?0:StyleSheet.hairlineWidth,borderColor:colors.border,opacity:addDisabled&&!addBusy?.55:1}}>{addBusy?<ActivityIndicator size="small" color={addColor}/>:<Icon name={compact&&available&&!knownOptions?'plus':chooseOptions?'bag':'plus'} color={addColor} size={17}/>}<AppText numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{fontSize:12,fontWeight:'700',color:addColor,textAlign:'center',flexShrink:1}}>{addBusy?'جارٍ الإضافة…':compact?(available?(knownOptions?'اختر':'أضف'):addAllowed?'الخيارات':'نفد المخزون'):chooseOptions?'عرض الخيارات':available?'أضف للسلة':'غير متوفر'}</AppText></MotionPressable>}
  </View>
  </View>;

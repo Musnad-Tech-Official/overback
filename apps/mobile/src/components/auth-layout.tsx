@@ -8,6 +8,7 @@ import {AppText} from '../theme/typography';
 import {BrandMark} from './brand';
 import {Icon,type IconName} from './icons';
 import {OnboardingArt} from './onboarding-art';
+import {AppBar} from './store-layout';
 
 export function AuthLayout({title,description,children,footer,backLabel='العودة إلى المتجر'}:{title:string;description?:string;children:ReactNode;footer?:ReactNode;backLabel?:string}){
  const {colors,mode}=useTheme(),{width}=useWindowDimensions(),wide=width>=900;
@@ -21,7 +22,7 @@ export function AuthLayout({title,description,children,footer,backLabel='الع�
  <AppText style={{fontSize:16,lineHeight:24,color:theme.brand.onPrimary,textAlign:'center'}}>كل ما تحتاجه، في مكان واحد.</AppText>
  </View>}
  <View testID="auth-form-layout" className={"self-center gap-2 max-w-[440px] "+(wide?"flex-1 px-4 py-3":"w-full")}>
- <View className="flex-row-reverse items-center"><Link href="/" asChild><Pressable accessibilityRole="link" accessibilityLabel={backLabel} className="size-11 items-center justify-center rounded-xl"><Icon name="arrow-right" size={22} color={colors.text}/></Pressable></Link></View>
+ <AppBar plain leading={<Link href="/" asChild><Pressable accessibilityRole="link" accessibilityLabel={backLabel} className="size-11 items-center justify-center rounded-xl"><Icon name="arrow-right" size={22} color={colors.text}/></Pressable></Link>}/>
  <View testID="auth-brand" className="items-center gap-1"><BrandMark size={60} inverse={mode==='dark'}/><AppText accessibilityRole="header" style={{color:colors.text,fontSize:25,lineHeight:32,fontWeight:'700',textAlign:'center'}}>{title}</AppText>{description&&<AppText style={{fontSize:14,lineHeight:20,color:colors.muted,textAlign:'center'}}>{description}</AppText>}</View>
  <View className="gap-2.5">{children}</View>
  {footer&&<View className="gap-2">{footer}</View>}
