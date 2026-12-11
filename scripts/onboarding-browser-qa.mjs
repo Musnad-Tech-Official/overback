@@ -497,6 +497,26 @@ try{
   assert.ok(await page.getByRole('button',{name:'إتمام الطلب',exact:true}).isDisabled());await button(page,'اعتماد الأسعار المحدثة');
   const before=[...state.shopping.favorites];await button(page,'إجراءات المنتج');await page.getByRole('button',{name:'نقل إلى المفضلة',exact:true}).click();await visible(page,'سلتك فارغة');await button(page,'تراجع');await visible(page,'منتج الاختبار 1');assert.deepEqual(state.shopping.favorites,before);assert.deepEqual(state.shopping.cart,[{variantId:fixtureOffers[0].variant_id,quantity:1}]);await noOverflow(page);
  },true);
+ await run('compact-order-history-actions',{width:320,height:800},async(page,state)=>{
+  state.seedDelivered();
+  await page.goto(base+'/my-shop?section=orders');
+  const card=page.getByTestId('customer-order-card');await card.waitFor();
+  const before=state.shoppingWrites.length;
+  await card.getByRole('button',{name:'إعادة الشراء',exact:true}).click();
+  await page.getByRole('button',{name:'إضافة المتاح إلى السلة',exact:true}).waitFor();
+  assert.equal(state.shoppingWrites.length,before,'Repeat action must not write before confirmation');
+  await button(page,'إلغاء');await card.waitFor();
+  assert.equal(state.shoppingWrites.length,before,'Dismissed repeat must not change shopping');
+  await button(page,'ترتيب');await button(page,'الأقدم أولاً');
+  await page.getByText('الأقدم أولاً',{exact:true}).waitFor();
+  await card.getByRole('button',{name:'عرض تفاصيل طلب '+state.orderId.slice(0,8),exact:true}).click();
+  await page.getByRole('heading',{name:'تفاصيل الطلب',exact:true}).waitFor();
+  await button(page,'إجراءات الطلب');await page.getByRole('button',{name:'تحديث حالة الطلب',exact:true}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'إلغاء الطلب',exact:true}).count(),0,'Delivered order is not cancellable');
+  await button(page,'إغلاق النافذة');await button(page,'العودة إلى الطلبات');
+  await page.getByText('الأقدم أولاً',{exact:true}).waitFor();await card.waitFor();
+  await noOverflow(page);assert.equal(state.shoppingWrites.length,before);assert.deepEqual(state.violations,[]);
+ },true);
  await run('account-exchange-attribution',{width:320,height:800},async(page,state)=>{
   state.seedDelivered();
   await page.goto(base+'/my-shop?section=orders');
