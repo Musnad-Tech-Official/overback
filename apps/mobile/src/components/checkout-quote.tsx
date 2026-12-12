@@ -47,7 +47,7 @@ export function CheckoutQuote({regionId,currency,lines,header,leading}:{regionId
 
  const code=couponPreviewEnabled?coupon.trim().toUpperCase():'';
  const validCode=!code||couponPreviewCodeSchema.safeParse(code).success;
- const key=JSON.stringify([user,regionId,currency,addressId,lines,code]);
+ const key=JSON.stringify([user,regionId,currency,addressId,lines,code,automaticEnabled&&!code?readiness.enabled:null]);
  const [kind,setKind]=useState<AddressKind>('other');
  const input=addressInputSchema.safeParse({...(addressKindsEnabled?{address_kind:kind}:{}),area_id:areaId,recipient,phone,details});
  const profile=useQuery({queryKey:['customer-profile',user],enabled:!!user,queryFn:async({signal})=>{assertUser();const name=await readOwnProfile(getAuthClient(),user!,signal);assertUser();return name},gcTime:0,staleTime:0});
@@ -60,7 +60,9 @@ export function CheckoutQuote({regionId,currency,lines,header,leading}:{regionId
  const dirty=useAddressDraftDirty(adding,{area:areaId,kind,recipient,phone,details},makeDefault);
  const dismissForm=()=>{setDiscard(false);setAdding(false);setEditing(null)};
  const closeForm=()=>{if(busy)return;if(dirty)setDiscard(true);else dismissForm()};
- const error=reservation.isError?'تعذر تأكيد الحجز. حدّث الحالة قبل إعادة المحاولة.':saveMutation.isError?'تعذر حفظ العنوان. تحقق من الاسم والهاتف والتفاصيل.':quoteMutation.isError?(code?'تعذر حساب المعاينة. تحقق من الكوبون والعنوان وتوفر المنتجات.':'تعذر تأكيد السعر أو الكميات أو التوصيل. حدّث السلة وتحقق من العنوان.'):addressesQuery.isError?'تعذر تحميل العناوين ومناطق التوصيل.':'';
+ const reservationCode=typeof reservation.error==='object'&&reservation.error!==null&&'message' in reservation.error?reservation.error.message:null;
+ const changedCoupon=reservation.isError&&['coupon_quote_changed','coupon_unavailable'].includes(String(reservationCode));
+ const error=reservation.isError?(changedCoupon?'تغير الخصم أو لم يعد الكوبون متاحاً. أعد حساب الإجمالي ووافق على السعر الجديد قبل الحجز.':'تعذر تأكيد الحجز. حدّث الحالة قبل إعادة المحاولة.'):saveMutation.isError?'تعذر حفظ العنوان. تحقق من الاسم والهاتف والتفاصيل.':quoteMutation.isError?(code?'تعذر حساب المعاينة. تحقق من الكوبون والعنوان وتوفر المنتجات.':'تعذر تأكيد السعر أو الكميات أو التوصيل. حدّث السلة وتحقق من العنوان.'):addressesQuery.isError?'تعذر تحميل العناوين ومناطق التوصيل.':'';
  const validAddress=addresses.some(a=>a.id===addressId&&areas.some(x=>x.id===a.area_id));
  const current=validAddress&&!addressesQuery.isError&&!addressesQuery.isFetching&&quoteMutation.isSuccess&&quoteMutation.data?.key===key?quoteMutation.data.value:null;
  const preview=current?quoteMutation.data?.preview:null;
@@ -69,9 +71,9 @@ export function CheckoutQuote({regionId,currency,lines,header,leading}:{regionId
  const autoKey=useRef('');
  useEffect(()=>{if(!validAddress||!validCode||adding||busy||addressesQuery.isFetching||addressesQuery.isError||hold.data||code||autoKey.current===key)return;autoKey.current=key;run(()=>quoteMutation.mutate())},[key,validAddress,validCode,adding,busy,addressesQuery.isFetching,addressesQuery.isError,hold.data,code]);
  if(hold.data)return null; // ActiveCheckout owns the payment step; never present a second checkout form.
- const footer=(!code||liveCouponEnabled)&&availability.showReserve?<StickyActionBar><AmountRow label="الإجمالي" value={formatCatalogPrice(preview&&liveCouponEnabled?minorAmount(preview.net_total_display_minor,preview.minor_factor):current!.total_display,currency)} total/><Button label="متابعة إلى الدفع" busy={busy} disabled={hold.isFetching||hold.fetchStatus==='paused'||hold.isError||hold.data!==null||adding} onPress={()=>run(()=>reservation.mutate())}/></StickyActionBar>:undefined;
+ const footer=(!code||liveCouponEnabled)&&availability.showReserve?<StickyActionBar><AmountRow label="الإجمالي" value={formatCatalogPrice(preview&&liveCouponEnabled?minorAmount(preview.net_total_display_minor,preview.minor_factor):current!.total_display,currency)} total/><Button label="متابعة إلى الدفع" busy={busy} disabled={hold.isFetching||hold.fetchStatus==='paused'||hold.isError||hold.data!==null||adding||changedCoupon} onPress={()=>run(()=>reservation.mutate())}/></StickyActionBar>:undefined;
  return <StoreLayout header={header} footer={footer}>{leading}<View className="gap-3">{readiness.enabled&&<CheckoutSteps phase={1}/>}<View className="rounded-2xl gap-3 p-4" style={{backgroundColor:colors.surface}}><View className="flex-row-reverse items-center gap-2"><Icon name="pin" size={22} color={colors.link}/><SectionHeading title={readiness.enabled?'عنوان التوصيل':'حساب السعر والتوصيل'}/></View>
- {!!error&&<Notice tone="warning">{error}</Notice>}
+ {!!error&&<Notice tone="warning">{error}</Notice>}{changedCoupon&&<Button label="إعادة حساب السعر والخصم" variant="outline" disabled={busy||!validAddress||hold.isFetching||hold.isError||hold.data!==null} onPress={()=>run(()=>{reservation.reset();quoteMutation.mutate()})}/>}
  {addressSaved&&<Notice tone="success">تم حفظ العنوان واختياره للتوصيل.</Notice>}{defaultFailed&&<Notice tone="warning">تم حفظ العنوان، لكن تعذر تعيينه افتراضياً. يمكنك تحديث التفضيل من عناوينك.</Notice>}
  {addressesQuery.isPending?<><Skeleton style={{height:66}}/><Skeleton style={{height:66}}/></>:addressesQuery.isError?<Button label="تحديث مناطق التوصيل" variant="secondary" disabled={busy} onPress={()=>void addressesQuery.refetch()}/>:<>
  {!areas.length?<Notice>لا توجد مناطق توصيل مفعّلة لهذه المنطقة حالياً.</Notice>:<>
