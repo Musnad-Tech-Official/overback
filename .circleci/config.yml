@@ -158,12 +158,15 @@ jobs:
       subdirectory:
         type: string
         default: ""
+      report_pr:
+        type: string
+        default: "2"
     docker:
       - image: cimg/node:24.22.0
     resource_class: small
     environment:
       REPORT_REPO: "Musnad-Tech-Official/overback"
-      REPORT_PR: "2"
+      REPORT_PR: "<< parameters.report_pr >>"
       REPORT_MODE: "<< parameters.mode >>"
       REPORT_SUBDIR: "<< parameters.subdirectory >>"
       EXPECTED_SHA: "<< pipeline.git.revision >>"
@@ -190,7 +193,7 @@ jobs:
             const pr = process.env.REPORT_PR;
             const sha = process.env.EXPECTED_SHA;
             if (repo !== "Musnad-Tech-Official/overback" ||
-                pr !== "2" ||
+                !["2","4"].includes(pr) ||
                 !/^[a-f0-9]{40}$/.test(sha)) throw new Error("Invalid pipeline identity");
             let rc = "255", stage = "Report capture unavailable", job = "", captureError = true;
             try {
@@ -569,6 +572,7 @@ workflows:
       - report-to-github:
           name: report-closure-commerce-sql-qa
           mode: closure-commerce-sql-qa
+          report_pr: "4"
           subdirectory: commerce-sql/
           context: GITHUB_REPORT_TOKEN
           requires:
@@ -585,6 +589,7 @@ workflows:
       - report-to-github:
           name: report-closure-verify
           mode: closure-code-gate
+          report_pr: "4"
           context: GITHUB_REPORT_TOKEN
           requires:
             - verify:
@@ -602,6 +607,7 @@ workflows:
       - report-to-github:
           name: report-closure-web-browser-qa
           mode: closure-web-browser-qa
+          report_pr: "4"
           subdirectory: web-qa/
           context: GITHUB_REPORT_TOKEN
           requires:
@@ -620,6 +626,7 @@ workflows:
       - report-to-github:
           name: report-closure-dashboard-browser-qa
           mode: closure-dashboard-browser-qa
+          report_pr: "4"
           subdirectory: dashboard-qa/
           context: GITHUB_REPORT_TOKEN
           requires:
