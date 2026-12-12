@@ -9,9 +9,9 @@ select set_config('qa.concurrent_coupon',(select id::text from public.promotion_
 select set_config('qa.concurrent_coupon_snapshot',(select to_jsonb(c)::text from public.promotion_campaigns c where code='QACONCURRENT'),true);
 select set_config('request.jwt.claims','{"sub":"11b40000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"11b40000-0000-4000-8000-000000000091"}',true);
 set local role authenticated;
-do $begin
+do $coupon_approval$ begin
  if public.overback_set_coupon_live(current_setting('qa.concurrent_coupon')::uuid,true,current_setting('qa.concurrent_coupon_snapshot')::jsonb) is distinct from true then raise exception 'concurrent coupon approval failed';end if;
-end$;
+end $coupon_approval$;
 reset role;
 select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000010","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000011"}',true);
 set local role authenticated;
