@@ -560,3 +560,72 @@ workflows:
           filters:
             branches:
               only: feat/03-auth-rbac
+  final-product-closure-qualification:
+    jobs:
+      - commerce-sql-qa:
+          filters:
+            branches:
+              only: feat/final-product-closure
+      - report-to-github:
+          name: report-closure-commerce-sql-qa
+          mode: closure-commerce-sql-qa
+          subdirectory: commerce-sql/
+          context: GITHUB_REPORT_TOKEN
+          requires:
+            - commerce-sql-qa:
+                - success
+                - failed
+          filters:
+            branches:
+              only: feat/final-product-closure
+      - verify:
+          filters:
+            branches:
+              only: feat/final-product-closure
+      - report-to-github:
+          name: report-closure-verify
+          mode: closure-code-gate
+          context: GITHUB_REPORT_TOKEN
+          requires:
+            - verify:
+                - success
+                - failed
+          filters:
+            branches:
+              only: feat/final-product-closure
+      - web-browser-qa:
+          requires:
+            - verify
+          filters:
+            branches:
+              only: feat/final-product-closure
+      - report-to-github:
+          name: report-closure-web-browser-qa
+          mode: closure-web-browser-qa
+          subdirectory: web-qa/
+          context: GITHUB_REPORT_TOKEN
+          requires:
+            - web-browser-qa:
+                - success
+                - failed
+          filters:
+            branches:
+              only: feat/final-product-closure
+      - dashboard-browser-qa:
+          requires:
+            - verify
+          filters:
+            branches:
+              only: feat/final-product-closure
+      - report-to-github:
+          name: report-closure-dashboard-browser-qa
+          mode: closure-dashboard-browser-qa
+          subdirectory: dashboard-qa/
+          context: GITHUB_REPORT_TOKEN
+          requires:
+            - dashboard-browser-qa:
+                - success
+                - failed
+          filters:
+            branches:
+              only: feat/final-product-closure
