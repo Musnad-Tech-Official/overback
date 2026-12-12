@@ -176,7 +176,7 @@ async function installCommerceFixture(context,firstGuest=false){
    if(!state.proof||state.status!=='awaiting_proof'||p.p_order!==orderId||p.p_reference!=='QA-123')return fail('invalid or duplicate proof submission');
    state.reference=p.p_reference;state.status='submitted';state.calls.push('submit');return respond(state.status);
   }
-  if(endpoint==='customer_orders'){if(url.searchParams.has('hold_id'))return respond(state.order&&url.searchParams.get('customer_id')==='eq.'+fixtureUser&&url.searchParams.get('hold_id')==='eq.'+holdId?{id:state.order.id,customer_id:fixtureUser}:null);return respond(state.order&&url.searchParams.get('customer_id')==='eq.'+fixtureUser&&(!url.searchParams.has('id')||url.searchParams.get('id')==='eq.'+orderId)?[state.order]:[]);}
+  if(endpoint==='customer_orders'){if(url.searchParams.has('hold_id')&&state.holdLookupFailure){state.holdLookupFailures=(state.holdLookupFailures??0)+1;return respond({message:'QA lookup unavailable',code:'QA503'},503);}if(url.searchParams.has('hold_id'))return respond(state.order&&url.searchParams.get('customer_id')==='eq.'+fixtureUser&&url.searchParams.get('hold_id')==='eq.'+holdId?{id:state.order.id,customer_id:fixtureUser}:null);return respond(state.order&&url.searchParams.get('customer_id')==='eq.'+fixtureUser&&(!url.searchParams.has('id')||url.searchParams.get('id')==='eq.'+orderId)?[state.order]:[]);}
   if(endpoint==='order_transfers'){
    if(url.searchParams.get('select')?.includes('customer_orders!inner'))return respond(state.previousTransfers??[]);
    const {kind,provider,beneficiary,account_number,instructions,currency_code,logo_path}=destination;
@@ -732,7 +732,21 @@ try{
    const submit=page.getByRole('button',{name:'تأكيد الطلب',exact:true});
    assert.ok(await submit.isDisabled()||await submit.getAttribute('aria-disabled')==='true','Failed purchase must not be submitted again without refresh');
    assert.equal(state.placeAttempts,1);assert.equal(state.order,null);assert.ok(state.hold);
-   await button(page,'مراجعة طلباتي');await page.waitForURL(/\/my-shop\?section=orders/);assert.deepEqual(state.violations,[]);
+   // Changing to COD must reconcile the existing hold before resetting the failed mutation.
+   state.holdLookupFailure=true;
+   await button(page,'تغيير طريقة الدفع');
+   await visible(page,'تعذر التحقق من العملية السابقة. أعد المحاولة قبل إرسال طلب جديد.');
+   assert.ok(state.holdLookupFailures>=1);
+   assert.equal(state.placeAttempts,1);
+   assert.ok(await submit.isDisabled()||await submit.getAttribute('aria-disabled')==='true');
+   state.holdLookupFailure=false;state.placeFailure=null;
+   await button(page,'تغيير طريقة الدفع');
+   await page.getByRole('radio',{name:/الدفع عند الاستلام/}).waitFor();
+   await page.getByRole('radio',{name:/الدفع عند الاستلام/}).click();
+   await button(page,'تأكيد الطلب');await page.waitForURL(/\/checkout-result\?order=/);
+   await visible(page,'تم تسجيل طلبك!');
+   assert.equal(state.placeAttempts,2);assert.equal(state.order.payment_method,'cash_on_delivery');
+   assert.deepEqual(state.violations,[]);
  },true);
  await run('checkout-live-coupon-cod',{width:390,height:844},async(page,state)=>{
   await page.goto(base+'/cart');await button(page,'إتمام الطلب');await page.waitForURL('**/checkout');
