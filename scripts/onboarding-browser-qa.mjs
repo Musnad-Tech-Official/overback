@@ -150,7 +150,7 @@ async function installCommerceFixture(context,firstGuest=false){
   if(endpoint==='overback_active_checkout_v2'){const p=JSON.parse(body??'{}');if(p.p_user!==fixtureUser)return fail('active checkout actor');return respond(state.hold);}
   if(endpoint==='overback_automatic_coupon_quote'){const p=JSON.parse(body??'{}');if(p.p_user!==fixtureUser||p.p_address!==fixtureAddress||p.p_currency!=='YER'||JSON.stringify(p.p_lines)!==JSON.stringify([{variant_id:fixtureOffers[0].variant_id,quantity:1}]))return fail('automatic coupon quote identity');if(!state.automaticCoupon)return respond(null);state.calls.push('automatic-quote');return respond({code:'QA10',quote:{base_quote:quote,preview:couponPreview,net_quote:netQuote}});}
   if(endpoint==='overback_live_coupon_quote'){const p=JSON.parse(body??'{}');if(p.p_user!==fixtureUser||p.p_address!==fixtureAddress||p.p_currency!=='YER'||p.p_lines?.length!==1||p.p_lines[0].variant_id!==fixtureOffers[0].variant_id||p.p_lines[0].quantity!==1)return fail('coupon quote identity');if(p.p_code!=='QA10')return respond({code:'22023',message:'coupon_unavailable'},400);state.calls.push('coupon-quote');return respond({base_quote:quote,preview:couponPreview,net_quote:netQuote});}
-  if(endpoint==='overback_reserve_live_coupon'){const p=JSON.parse(body??'{}');if(state.hold||state.order||p.p_user!==fixtureUser||p.p_address!==fixtureAddress||p.p_currency!=='YER'||p.p_code!=='QA10'||p.p_base?.total_yer!=='1500'||p.p_preview?.net_total_yer!=='1400'||p.p_lines?.[0]?.variant_id!==fixtureOffers[0].variant_id)return fail('coupon reservation mismatch');state.hold={hold_id:holdId,expires_at:new Date(Date.now()+600000).toISOString(),quote:netQuote,coupon:{code:'QA10',base_quote:quote},active:true};state.calls.push('coupon-reserve');return respond(state.hold);}
+  if(endpoint==='overback_reserve_live_coupon'){const p=JSON.parse(body??'{}');if(state.hold||state.order||p.p_user!==fixtureUser||p.p_address!==fixtureAddress||p.p_currency!=='YER'||p.p_code!=='QA10'||p.p_base?.total_yer!=='1500'||p.p_preview?.net_total_yer!=='1400'||p.p_lines?.[0]?.variant_id!==fixtureOffers[0].variant_id)return fail('coupon reservation mismatch');if(state.couponReservationChanged){state.couponReservationChanged=false;return respond({message:'coupon_quote_changed',code:'22023'},400);}state.hold={hold_id:holdId,expires_at:new Date(Date.now()+600000).toISOString(),quote:netQuote,coupon:{code:'QA10',base_quote:quote},active:true};state.calls.push('coupon-reserve');return respond(state.hold);}
   if(endpoint==='overback_place_live_coupon_order'){const p=JSON.parse(body??'{}');if(state.order||!state.hold?.coupon||p.p_user!==fixtureUser||p.p_hold!==holdId||p.p_destination!==null||p.p_expected_net?.total_yer!=='1400')return fail('coupon conversion mismatch');state.seedDelivered();state.order.status='pending_confirmation';state.order.quote=netQuote;state.hold=null;state.calls.push('coupon-place-cod');return respond(orderId);}
   if(endpoint==='overback_checkout_quote'){
    const p=JSON.parse(body??'{}');
@@ -773,6 +773,18 @@ try{
   await page.getByRole('radio',{name:/الدفع عند الاستلام/}).click();await button(page,'تأكيد الطلب');
   await page.waitForURL(/\/checkout-result\?order=/);await visible(page,'تم تسجيل طلبك!');
   assert.deepEqual(state.calls,['automatic-quote','coupon-reserve','coupon-place-cod']);assert.equal(state.order.quote.total_yer,'1400');assert.deepEqual(state.shopping.cart,[]);assert.deepEqual(state.violations,[]);await noOverflow(page);
+ },true);
+ await run('checkout-coupon-price-changed',{width:390,height:844},async(page,state)=>{
+  state.automaticCoupon=true;state.couponReservationChanged=true;
+  await page.goto(base+'/checkout');await visible(page,'الإجمالي بعد الخصم');
+  await button(page,'متابعة إلى الدفع');
+  await visible(page,'تغير الخصم أو لم يعد الكوبون متاحاً. أعد حساب الإجمالي ووافق على السعر الجديد قبل الحجز.');
+  assert.equal(state.hold,null);assert.equal(state.order,null);
+  const reserve=page.getByRole('button',{name:'متابعة إلى الدفع',exact:true});
+  assert.ok(await reserve.isDisabled()||await reserve.getAttribute('aria-disabled')==='true');
+  await button(page,'إعادة حساب السعر والخصم');await visible(page,'الإجمالي بعد الخصم');
+  await button(page,'متابعة إلى الدفع');await page.getByRole('radio',{name:/الدفع عند الاستلام/}).waitFor();
+  assert.equal(state.placeAttempts,0);assert.ok(state.hold);assert.equal(state.order,null);assert.deepEqual(state.violations,[]);
  },true);
  await run('checkout-lost-order-reply',{width:390,height:844},async(page,state)=>{
   state.dropOrderReply=true;
