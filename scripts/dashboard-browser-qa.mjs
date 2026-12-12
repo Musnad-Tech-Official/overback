@@ -24,6 +24,9 @@ const qaOrders=[qaOrder(deliveredId,'delivered','عميل المرتجع','77711
 const qaCouriers=Array.from({length:6},(_,i)=>({user_id:fixtureId(40+i),label:'مندوب الاختبار '+(i+1)}));
 let assigned=null,assignmentRequests=0;const orderQueries=[];
 const qaPayment={id:'507eb380-0000-4000-8000-000000000077',kind:'wallet',provider:'QA wallet',beneficiary:'QA owner',account_number:'QA-WALLET',currency_code:'YER',region_id:null,instructions:'QA only',active:false,logo_path:'payment-logos/507eb380-0000-4000-8000-000000000078.png'};
+const transferFixtureTime=Date.now();
+const qaTransfer=(id,hours)=>({order_id:fixtureId(id),destination_id:qaPayment.id,destination_snapshot:{kind:qaPayment.kind,provider:qaPayment.provider,beneficiary:qaPayment.beneficiary,account_number:qaPayment.account_number,instructions:qaPayment.instructions,currency_code:'YER',logo_path:null},currency_code:'YER',expected_amount:'1500',status:'submitted',proof_due_at:new Date(transferFixtureTime+3600000).toISOString(),submitted_at:new Date(transferFixtureTime-hours*3600000).toISOString(),reviewed_at:null,receipt_path:null,customer_reference:'QA-'+id,verified_reference:null,verified_amount:null,review_note:null});
+const qaTransferRows=[qaTransfer(212,1),qaTransfer(211,48)],transferQueueReads=[];
 let destinationDeleted=false,deleteCalls=0,deleteBlocked=true,qaPaymentAccountState=null;
 const qaCampaign={id:fixtureId(86),title:'QA archived campaign',code:'QARESTORE',kind:'percentage',amount:10,minimum_yer:0,region_id:null,starts_at:'2026-12-07T00:00:00Z',ends_at:'2026-12-31T00:00:00Z',max_uses:5,max_per_customer:1,archived:true,preview_enabled:false,preview_approved_by:null,preview_approved_at:null,created_at:'2026-12-07T00:00:00Z'};let restoreCalls=0,referralSummaryCalls=0,couponLive=false,couponLiveWrites=0,groupFixture=false,groupWrites=0,groupLookupReads=0;
 const groupOptions=[{id:fixtureId(201),name_ar:'متغير أ',sku:'QA-GROUP-A',catalog_products:{name_ar:'منتج مجموعة أ',active:true,catalog_categories:{active:true}}},{id:fixtureId(202),name_ar:'متغير ب',sku:'QA-GROUP-B',catalog_products:{name_ar:'منتج مجموعة ب',active:true,catalog_categories:{active:true}}}];
@@ -124,6 +127,13 @@ const auth=createServer(async(req,res)=>{
   if(url.pathname==='/rest/v1/rpc/overback_set_coupon_live'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(membershipRole,'owner');assert.equal(p.p_campaign,qaCampaign.id);assert.deepEqual(p.p_expected,qaCampaign);assert.equal(qaCampaign.preview_enabled,true);assert.equal(p.p_enabled,!couponLive);couponLiveWrites++;couponLive=p.p_enabled;json(res,200,couponLive);return;}
   if(url.pathname==='/rest/v1/rpc/overback_restore_promotion_draft'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_campaign,qaCampaign.id);assert.deepEqual(p.p_expected,qaCampaign);restoreCalls++;qaCampaign.archived=false;json(res,200,'restored');return;}
   if(url.pathname==='/rest/v1/rpc/overback_finance_destination_links'){json(res,200,destinationDeleted?[]:[{id:qaPayment.id,kind:qaPayment.kind,provider:qaPayment.provider,account_suffix:'LLET',currency_code:qaPayment.currency_code,region_name:null,active:qaPayment.active,subaccount_id:qaPaymentAccountState?fixtureId(500):null,account_label:qaPaymentAccountState?'حساب تجريبي':null,account_state:qaPaymentAccountState}]);return;}
+  if(req.method==='GET'&&url.pathname==='/rest/v1/order_transfers'&&url.searchParams.get('select')?.includes('submitted_at')){
+   assert.ok(['owner','admin','accountant'].includes(membershipRole));const q=url.searchParams;transferQueueReads.push(Object.fromEntries(q));
+   let rows=qaTransferRows.slice();if(q.has('status'))rows=rows.filter(t=>'eq.'+t.status===q.get('status'));if(q.has('order_id'))rows=rows.filter(t=>'eq.'+t.order_id===q.get('order_id'));
+   if(q.has('submitted_at')){assert.equal(q.get('status'),'eq.submitted');const cutoff=Date.parse(q.get('submitted_at').slice(3));assert.ok(Math.abs(cutoff-(Date.now()-86400000))<120000);rows=rows.filter(t=>Date.parse(t.submitted_at)<cutoff);}
+   if(q.get('order')?.startsWith('submitted_at.asc'))rows.sort((a,b)=>Date.parse(a.submitted_at)-Date.parse(b.submitted_at));
+   json(res,200,rows);return;
+  }
   if(req.method==='GET'&&url.pathname==='/rest/v1/payment_destinations'){json(res,200,destinationDeleted?[]:[qaPayment]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_delete_unused_payment_destination'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_destination,qaPayment.id);deleteCalls++;if(deleteBlocked){json(res,200,'referenced');return;}destinationDeleted=true;json(res,200,'deleted');return;}
   if(req.method==='GET'&&url.pathname==='/rest/v1/pricing_regions'){json(res,200,manualFixture?[{id:regionId,name_ar:'منطقة الطلب اليدوي',active:true}]:[]);return;}
@@ -335,6 +345,16 @@ try{
  assert.equal(financeAccountRequests,beforeAccounts+1,'Draft account load on demand');assert.equal(await draft.getByRole('button',{name:'حفظ المسودة للمراجعة'}).count(),1);
  openingFixture=false;
  await page.goto(base+'/payments/accounts?kind=cash',{waitUntil:'domcontentloaded'});const createAccountDialog=page.getByRole('dialog',{name:'إضافة صندوق نقدي'});await createAccountDialog.waitFor();assert.equal(await createAccountDialog.locator('input[name=identity_key]').count(),0);assert.match(await createAccountDialog.locator('input[name=id]').inputValue(),/^[a-f0-9-]{36}$/);await createAccountDialog.getByText('يُنشأ الرمز الداخلي للحساب تلقائياً عند الحفظ.',{exact:true}).waitFor();await createAccountDialog.getByLabel('اسم الحساب',{exact:true}).fill('QA generated account');await createAccountDialog.getByRole('button',{name:'تسجيل الحساب',exact:true}).click();await page.getByText('تم تسجيل هوية الحساب دون أي رصيد.',{exact:true}).waitFor();assert.equal(createdFinanceAccount.p_label,'QA generated account');
+ // Pending transfer review prioritizes old submissions, and overdue is a server-side filter.
+ await page.goto(base+'/payments?tab=review&status=submitted',{waitUntil:'domcontentloaded'});
+ await page.getByText('مرجع العميل: QA-211',{exact:true}).waitFor();
+ await page.getByText('مرجع العميل: QA-212',{exact:true}).waitFor();
+ assert.ok(transferQueueReads.some(q=>q.status==='eq.submitted'&&q.order?.startsWith('submitted_at.asc')));
+ await page.getByRole('link',{name:'متأخرة أكثر من 24 ساعة',exact:true}).click();
+ await page.getByText('التحويلات التي مضى على إرسال إيصالها أكثر من 24 ساعة.',{exact:true}).waitFor();
+ await page.getByText('مراجعة متأخرة — مضى أكثر من 24 ساعة على إرسال الإيصال.',{exact:true}).waitFor();
+ assert.equal(await page.getByText('مرجع العميل: QA-212',{exact:true}).count(),0);
+ assert.ok(transferQueueReads.some(q=>q.submitted_at?.startsWith('lt.')&&q.status==='eq.submitted'));
  // Payment logo visibility and saved-path restoration on a real production Next build, isolated mock data only.
  await page.goto(base+'/payments',{waitUntil:'domcontentloaded'});
  const setupSteps=page.getByRole('list',{name:'خطوات إعداد التحويل'});await setupSteps.waitFor();
