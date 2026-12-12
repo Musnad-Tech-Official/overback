@@ -31,7 +31,7 @@ export async function receivePlan(form:FormData){
  const lines=columns[0]!.map((variant_id,i)=>({variant_id,quantity:columns[1]![i],lot_code:columns[2]![i],expires_on:columns[3]![i],cost_revision:columns[4]![i]||null})).filter(l=>l.quantity!=='');
  const p=purchasePlanReceiveSchema.safeParse({plan:s('plan'),request:s('request'),reference:s('reference'),lines});
  if(!p.success)redirect(path+'?result=invalid');
- let result='failed';try{await receivePurchasePlan(client,p.data);result='received';}catch(e){if(e&&typeof e==='object'&&'code' in e&&e.code==='40001')result='stale';}
+ let result='failed';try{await receivePurchasePlan(client,p.data);result='received';}catch(e){if(e&&typeof e==='object'){const code='code' in e?e.code:null,message='message' in e?e.message:null;if(message==='purchase_cost_changed')result='cost-changed';else if(message==='purchase_plan_overreceipt')result='overreceipt';else if(message==='purchase_plan_closed'||message==='plan_not_approved')result='plan-unavailable';else if(message==='plan_receipt_conflict'||message==='receipt_request_already_used')result='request-conflict';else if(code==='23505')result='duplicate';else if(code==='40001')result='stale';}}
  redirect(path+'?result='+result);
 }
 
