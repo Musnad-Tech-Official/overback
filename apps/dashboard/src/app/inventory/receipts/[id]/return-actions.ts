@@ -12,7 +12,7 @@ export async function returnLot(form:FormData){
  const s=(k:string)=>String(form.get(k)??'').trim(),id=idSchema.safeParse(s('receipt'));if(!id.success)redirect('/inventory?tab=receipts');
  const path='/inventory/receipts/'+id.data;
  const p=supplierReturnInputSchema.safeParse({id:s('id'),receipt:id.data,lot:s('lot'),quantity:s('quantity'),expected:s('expected'),reference:s('reference'),reason:s('reason')});
- if(!p.success)redirect(path+'?returnResult=invalid');
- let result='failed';try{await postSupplierReturn(client,p.data);result='posted';}catch(e){if(e&&typeof e==='object'&&'code' in e&&e.code==='40001')result='stale';}
+ if(!p.success||form.get('confirmed')!=='yes')redirect(path+'?returnResult=invalid');
+ let result='failed';try{if(await postSupplierReturn(client,p.data)===p.data.id)result='posted';}catch(e){if(e&&typeof e==='object'){const message='message' in e?e.message:null,code='code' in e?e.code:null;if(code==='40001')result='stale';else if(message==='supplier_return_stock_unavailable')result='stock-conflict';else if(message==='supplier_credit_exceeds_payable')result='credit-conflict';else if(message==='supplier_receipt_accounting_required'||message==='accounting_not_enabled')result='accounting-required';else if(message==='supplier_return_conflict')result='request-conflict';}}
  redirect(path+'?returnResult='+result);
 }
