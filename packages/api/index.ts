@@ -672,7 +672,7 @@ export async function requestExchange(client:SupabaseClient,userId:string,orderI
 }
 export async function linkExchange(client:SupabaseClient,returnId:string,replacement:string){
  const {data,error}=await client.rpc('overback_link_exchange',{p_return:idSchema.parse(returnId),p_replacement:idSchema.parse(replacement)});
- if(error||data!==true)throw Error('exchange linkage not confirmed');
+ if(error)throw error;if(data!==true)throw Error('exchange linkage not confirmed');
 }
 
 import {storePageSlugSchema,storePageTitleSchema,storePageBodySchema,publishedStorePageSchema,draftStorePageSchema} from '@overback/validation';
