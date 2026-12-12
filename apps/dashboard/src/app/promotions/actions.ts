@@ -47,7 +47,7 @@ export async function changeCouponPreview(form:FormData){
  let expected:unknown;
  try{expected=JSON.parse(raw)}catch{redirect('/promotions?status=invalid')}
  const {data,error}=await client.rpc('overback_set_coupon_preview',{p_campaign:id.data,p_enabled:enabled==='true',p_expected:expected});
- redirect('/promotions?status='+(!error&&data===(enabled==='true')?'saved':'failed'));
+ redirect('/promotions?status='+(!error&&data===(enabled==='true')?'saved':error?.message==='campaign_changed'?'stale':error?.message==='campaign_unavailable'?'campaign-unavailable':'failed'));
 }
 
 export async function changeLiveCoupon(form:FormData){
@@ -57,7 +57,7 @@ export async function changeLiveCoupon(form:FormData){
  if(!id.success||(enabled!=='true'&&enabled!=='false')||form.get('confirmed')!=='yes'||raw.length>10000)redirect('/promotions?status=invalid');
  let expected:unknown;try{expected=JSON.parse(raw)}catch{redirect('/promotions?status=invalid')}
  const {data,error}=await client.rpc('overback_set_coupon_live',{p_campaign:id.data,p_enabled:enabled==='true',p_expected:expected});
- redirect('/promotions?status='+(!error&&data===(enabled==='true')?'saved':'failed'));
+ redirect('/promotions?status='+(!error&&data===(enabled==='true')?'saved':error?.message==='campaign_changed'?'stale':error?.message==='campaign_unavailable'?'campaign-unavailable':'failed'));
 }
 
 export async function restoreCampaign(form:FormData){
