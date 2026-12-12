@@ -82,6 +82,8 @@ args+=(
  -f supabase/proposals/customer-concurrent-transfers.sql
  -f supabase/proposals/customer-order-timeline.sql
  -f supabase/tests/customer-concurrent-transfers-rollback.sql
+ -f supabase/proposals/order-historical-media.sql
+ -f supabase/tests/order-historical-media-rollback.sql
  -c 'reset role; set constraints all immediate'
  -f supabase/tests/stage-03d-own-account-sessions-rollback.sql
  -c 'reset role; set constraints all immediate'
