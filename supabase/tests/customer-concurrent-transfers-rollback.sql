@@ -3,10 +3,20 @@ reset role;
 set constraints all immediate;
 savepoint qa_concurrent_customer_transfers;
 set constraints all deferred;
+insert into public.promotion_campaigns(title,code,kind,amount,starts_at,ends_at,max_uses,max_per_customer,preview_enabled,preview_approved_by,preview_approved_at)
+values('QA concurrent coupon','QACONCURRENT','percentage',5,now()-interval '1 day',now()+interval '1 hour',10,10,true,'11b40000-0000-4000-8000-000000000090',now());
+select set_config('qa.concurrent_coupon',(select id::text from public.promotion_campaigns where code='QACONCURRENT'),true);
+select set_config('qa.concurrent_coupon_snapshot',(select to_jsonb(c)::text from public.promotion_campaigns c where code='QACONCURRENT'),true);
+select set_config('request.jwt.claims','{"sub":"11b40000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"11b40000-0000-4000-8000-000000000091"}',true);
+set local role authenticated;
+do $begin
+ if public.overback_set_coupon_live(current_setting('qa.concurrent_coupon')::uuid,true,current_setting('qa.concurrent_coupon_snapshot')::jsonb) is distinct from true then raise exception 'concurrent coupon approval failed';end if;
+end$;
+reset role;
 select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000010","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000011"}',true);
 set local role authenticated;
 do $test$
-declare a uuid;q jsonb;h1 uuid;h2 uuid;h3 uuid;h4 uuid;o1 uuid;o2 uuid;o3 uuid;cod uuid;d uuid:='12e40000-0000-4000-8000-000000000011';ls jsonb:='[{"variant_id":"34050000-0000-4000-8000-000000000030","quantity":1}]';history jsonb;
+declare a uuid;q jsonb;r jsonb;hc uuid;oc uuid;h1 uuid;h2 uuid;h3 uuid;h4 uuid;o1 uuid;o2 uuid;o3 uuid;cod uuid;d uuid:='12e40000-0000-4000-8000-000000000011';ls jsonb:='[{"variant_id":"34050000-0000-4000-8000-000000000030","quantity":1}]';history jsonb;
 begin
  select id into strict a from public.customer_addresses where active;
  q:=public.overback_checkout_quote(a,'SAR',ls);
@@ -29,6 +39,20 @@ begin
  insert into storage.objects(bucket_id,name) values('payment-receipts',o3::text||'/receipt');
  if public.overback_submit_transfer(o3,'QA-CONCURRENT-3')<>'submitted' then raise exception 'third submit failed';end if;
  if (select count(*) from public.order_transfers where order_id in (o1,o2,o3) and status='submitted')<>3 then raise exception 'expected three independently submitted transfers';end if;
+ -- Exercise the coupon conversion against exactly the same submitted limit.
+ -- Roll back this nested branch so the existing non-coupon fourth-hold test
+ -- uses the same stock/capacity baseline.
+ begin
+  r:=public.overback_live_coupon_quote(auth.uid(),a,'SAR',ls,'QACONCURRENT');
+  hc:=(public.overback_reserve_live_coupon(auth.uid(),gen_random_uuid(),a,'SAR',ls,r->'base_quote','QACONCURRENT',r->'preview')->>'hold_id')::uuid;
+  begin perform public.overback_place_live_coupon_order(auth.uid(),hc,d,r->'net_quote');raise exception 'fourth coupon transfer accepted';exception when invalid_parameter_value then if sqlerrm<>'pending_transfer_limit' then raise;end if;end;
+  if exists(select 1 from public.customer_orders where hold_id=hc) then raise exception 'failed coupon conversion consumed hold';end if;
+  oc:=public.overback_place_live_coupon_order(auth.uid(),hc,null,r->'net_quote');
+  if public.overback_place_live_coupon_order(auth.uid(),hc,null,r->'net_quote') is distinct from oc or not exists(select 1 from public.customer_orders where id=oc and hold_id=hc and payment_method='cash_on_delivery') or exists(select 1 from public.order_transfers where order_id=oc) then raise exception 'coupon COD fallback or replay failed';end if;
+  raise exception 'qa_coupon_branch_rollback' using errcode='ZX001';
+ exception when sqlstate 'ZX001' then
+  if sqlerrm<>'qa_coupon_branch_rollback' then raise;end if;
+ end;
  -- The fourth transfer must fail without consuming the hold; COD remains possible.
  q:=public.overback_checkout_quote(a,'SAR',ls);
  h4:=(public.overback_reserve_checkout(gen_random_uuid(),a,'SAR',ls,q)->>'hold_id')::uuid;
