@@ -477,7 +477,7 @@ try{
  await page.getByRole('link',{name:'اختيار الطلب البديل',exact:true}).click();await page.getByText('الطلبات المسلّمة لنفس العميل',{exact:true}).waitFor();assert.equal(await page.getByText(/QA unrelated replacement/).count(),0);await page.getByRole('radio',{name:/QA rejected replacement/}).check();
  await page.getByRole('checkbox',{name:'تأكيد مطابقة الطلب البديل'}).check();
  await page.getByRole('button',{name:'ربط الطلب وإكمال الاستبدال',exact:true}).click();
- await page.getByText('تعذر تنفيذ العملية. تحقق من الحالة والسياسة والصلاحيات والحساب الأصلي.',{exact:true}).waitFor();
+ await page.getByText('الطلب البديل غير مؤهل للربط. اختر طلباً مسلّماً صالحاً لنفس العميل.',{exact:true}).waitFor();
  assert.equal(exchangeLinkCalls,1);assert.equal(qaExchange.status,'awaiting_replacement');
  await page.getByRole('link',{name:'اختيار الطلب البديل',exact:true}).click();await page.getByRole('radio',{name:/QA valid replacement/}).check();
  await page.getByRole('checkbox',{name:'تأكيد مطابقة الطلب البديل'}).check();
