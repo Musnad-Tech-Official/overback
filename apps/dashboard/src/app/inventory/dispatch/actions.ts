@@ -11,6 +11,7 @@ export async function updateDispatch(form:FormData){
  if(process.env.OVERBACK_DISPATCH_TEST_ENABLED!=='true')redirect(url+'?result=disabled');
  const input=dispatchActionSchema.safeParse({action:form.get('action'),order_id:form.get('order_id'),reason:form.get('reason')});
  if(!input.success||form.get('confirmed')!=='yes')redirect(url+'?result=invalid');
- let ok=false;try{const state=await changeDispatch(client,input.data);ok=state===(input.data.action==='dispatch'?'out_for_delivery':'returned_to_warehouse')}catch{}
- redirect(url+'?result='+(ok?'saved':'failed'));
+ let result='failed';const next=input.data.action==='dispatch'?'out_for_delivery':'returned_to_warehouse',previous=input.data.action==='dispatch'?'ready_for_dispatch':'delivery_failed';
+ try{if(await changeDispatch(client,input.data)===next)result='saved';}catch(e){const code=typeof e==='object'&&e!==null&&'message' in e?e.message:'';if(code==='courier_required'||code==='courier_unavailable')result='courier-unavailable';else if(code==='invalid_order_state'||code==='order_already_issued'||code==='return_conflict')result='state-changed';else if(code==='payment_not_verified')result='payment-pending';else if(['stock_unavailable','allocation_unavailable','allocation_mismatch','invalid_stock_balance','lot_unavailable','issue_unavailable'].includes(String(code)))result='stock-conflict';}
+ redirect(url+'?result='+result+'&status='+(result==='saved'?next:previous));
 }
