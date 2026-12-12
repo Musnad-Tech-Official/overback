@@ -189,7 +189,7 @@ await listen(auth);
 const reservation=createServer();await listen(reservation);const port=reservation.address().port;
 await new Promise(resolve=>reservation.close(resolve));
 const base='http://127.0.0.1:'+port;
-const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_SESSION_LIST_ENABLED:'true',OVERBACK_ERASURE_PREFLIGHT_ENABLED:'true',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'true',OVERBACK_DISPATCH_TEST_ENABLED:'false',OVERBACK_PAYMENT_LOGOS_ENABLED:'true',OVERBACK_RECEIPT_HASH_ENABLED:'true',OVERBACK_TRANSFER_CORRECTION_ENABLED:'false',OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED:'true',OVERBACK_SPECIALIST_ROLES_ENABLED:'true',OVERBACK_PROMOTIONS_DRAFTS_ENABLED:'true',OVERBACK_PROMOTION_RESTORE_ENABLED:'true',OVERBACK_GROUP_COUPONS_ENABLED:'true',OVERBACK_AUTOMATIC_COUPONS_ENABLED:'true',OVERBACK_LIVE_COUPONS_ENABLED:'true',OVERBACK_REFERRALS_ENABLED:'true',OVERBACK_RETURNS_ENABLED:'true',OVERBACK_EXCHANGES_ENABLED:'true',OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED:'true',OVERBACK_STORE_INFORMATION_ENABLED:'true',OVERBACK_HOME_SECTIONS_ENABLED:'true',OVERBACK_MANUAL_ORDERS_ENABLED:'true',OVERBACK_MANUAL_TRANSFERS_ENABLED:'true',OVERBACK_REPORTS_ENABLED:'true',OVERBACK_INVENTORY_ALERTS_ENABLED:'true',OVERBACK_INVENTORY_RECONCILIATION_ENABLED:'true',OVERBACK_PARTIAL_RETURNS_ENABLED:'true',OVERBACK_SUPPORT_ENABLED:'true',OVERBACK_REVIEWS_ENABLED:'true',OVERBACK_REVIEW_CONTROLS_ENABLED:'true',OVERBACK_FINANCE_SETUP_ENABLED:'true',OVERBACK_FINANCE_POSTING_ENABLED:'false',OVERBACK_ACCOUNTING_ACTIVATION_ENABLED:'false',NEXT_TELEMETRY_DISABLED:'1'};
+const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_SESSION_LIST_ENABLED:'true',OVERBACK_ERASURE_PREFLIGHT_ENABLED:'true',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'true',OVERBACK_DISPATCH_TEST_ENABLED:'false',OVERBACK_PAYMENT_LOGOS_ENABLED:'true',OVERBACK_RECEIPT_HASH_ENABLED:'true',OVERBACK_TRANSFER_CORRECTION_ENABLED:'false',OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED:'true',OVERBACK_SPECIALIST_ROLES_ENABLED:'true',OVERBACK_PROMOTIONS_DRAFTS_ENABLED:'true',OVERBACK_PROMOTION_RESTORE_ENABLED:'true',OVERBACK_GROUP_COUPONS_ENABLED:'true',OVERBACK_AUTOMATIC_COUPONS_ENABLED:'true',OVERBACK_LIVE_COUPONS_ENABLED:'true',OVERBACK_REFERRALS_ENABLED:'true',OVERBACK_RETURNS_ENABLED:'true',OVERBACK_EXCHANGES_ENABLED:'true',OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED:'true',OVERBACK_STORE_INFORMATION_ENABLED:'true',OVERBACK_HOME_SECTIONS_ENABLED:'true',OVERBACK_MANUAL_ORDERS_ENABLED:'true',OVERBACK_MANUAL_TRANSFERS_ENABLED:'true',OVERBACK_REPORTS_ENABLED:'true',OVERBACK_INVENTORY_ALERTS_ENABLED:'true',OVERBACK_PURCHASE_PLANS_ENABLED:'true',OVERBACK_INVENTORY_RECONCILIATION_ENABLED:'true',OVERBACK_PARTIAL_RETURNS_ENABLED:'true',OVERBACK_SUPPORT_ENABLED:'true',OVERBACK_REVIEWS_ENABLED:'true',OVERBACK_REVIEW_CONTROLS_ENABLED:'true',OVERBACK_FINANCE_SETUP_ENABLED:'true',OVERBACK_FINANCE_POSTING_ENABLED:'false',OVERBACK_ACCOUNTING_ACTIVATION_ENABLED:'false',NEXT_TELEMETRY_DISABLED:'1'};
 function start(args){return spawn('pnpm',['--filter','@overback/dashboard','exec','next',...args],{env,stdio:['ignore','pipe','pipe'],detached:true});}
 function capture(proc){for(const stream of [proc.stdout,proc.stderr])stream.on('data',chunk=>{logs=(logs+String(chunk)).slice(-200000)});}
 async function until(fn,label,timeout=30000){const end=Date.now()+timeout;while(Date.now()<end){if(await fn())return;await sleep(100)}throw Error(label+' timed out');}
@@ -644,6 +644,22 @@ try{
  assert.equal((await page.request.get(base+'/inventory/receipt-lookup?kind=variant&field=sku&page=0')).status(),400);
  membershipRole='sales';assert.equal((await page.request.get(base+'/inventory/receipt-lookup?kind=supplier&field=name&page=0')).status(),403);
  assert.equal(receiptSearchReads.length,countBefore);membershipRole='owner';
+ // Purchase order creation must reuse bounded search, not preload all suppliers/variants.
+ const beforePlanLookup=receiptSearchReads.length,beforePlanBulk=inventoryLookupReads.length;
+ await page.goto(base+'/inventory/purchase-plans?new=1',{waitUntil:'domcontentloaded'});
+ await page.getByRole('button',{name:'حفظ أمر شراء مسودة',exact:true}).waitFor();
+ assert.equal(receiptSearchReads.length,beforePlanLookup);assert.equal(inventoryLookupReads.length,beforePlanBulk);
+ await page.getByRole('button',{name:'بحث عن المورد',exact:true}).click();
+ await page.getByLabel('المورد',{exact:true}).selectOption(qaSupplier.id);
+ await page.getByLabel('طريقة البحث عن متغير المنتج للبند 1',{exact:true}).selectOption('barcode');
+ await page.getByLabel('بحث متغير المنتج للبند 1',{exact:true}).fill('00123');
+ await page.getByRole('button',{name:'بحث عن متغير المنتج للبند 1',exact:true}).click();
+ await page.getByLabel('متغير المنتج للبند 1',{exact:true}).selectOption(variantId);
+ assert.equal(await page.getByLabel('المورد',{exact:true}).inputValue(),qaSupplier.id);
+ assert.ok(receiptSearchReads.length>=beforePlanLookup+2);
+ await page.getByRole('button',{name:'إضافة بند',exact:true}).click();
+ await page.getByLabel('متغير المنتج للبند 2',{exact:true}).waitFor();
+ assert.equal(await page.getByLabel('متغير المنتج للبند 1',{exact:true}).inputValue(),variantId);
  receiptSearchFixture=false;inventoryLookupFixture=false;
  // Core catalog visibility and staff edit use only isolated loopback rows.
  lifecycleFixture=true;
