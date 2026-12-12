@@ -230,11 +230,17 @@ export async function loadPendingCustomerTransfers(client:SupabaseClient,userId:
 export async function loadTransfer(client:SupabaseClient,orderId:string,signal:AbortSignal){
  const {data,error}=await client.from('order_transfers').select(TRANSFER_FIELDS).eq('order_id',idSchema.parse(orderId)).abortSignal(signal).maybeSingle();if(error)throw error;return data?transferViewSchema.parse(data):null;
 }
-export async function loadTransferQueue(client:SupabaseClient,page:number,status?:ReturnType<typeof transferStatusSchema.parse>,orderId?:string){
- let q=client.from('order_transfers').select(TRANSFER_FIELDS).order('proof_due_at',{ascending:false}).order('order_id').range(page*30,page*30+30);
+const transferQueueSchema=transferViewSchema.extend({submitted_at:transferViewSchema.shape.proof_due_at.nullable(),reviewed_at:transferViewSchema.shape.proof_due_at.nullable()});
+export async function loadTransferQueue(client:SupabaseClient,page:number,status?:ReturnType<typeof transferStatusSchema.parse>,orderId?:string,overdueBefore?:string){
+ let q=client.from('order_transfers').select(TRANSFER_FIELDS+',submitted_at,reviewed_at');
  if(status)q=q.eq('status',transferStatusSchema.parse(status));
  if(orderId)q=q.eq('order_id',idSchema.parse(orderId));
- const {data,error}=await q;if(error)throw error;const rows=transferViewSchema.array().parse(data??[]);return {rows:rows.slice(0,30),more:rows.length>30};
+ if(overdueBefore!==undefined){
+  if(status!=='submitted'||orderId||!Number.isFinite(Date.parse(overdueBefore)))throw Error('invalid transfer review filter');
+  q=q.lt('submitted_at',new Date(overdueBefore).toISOString());
+ }
+ q=(status==='submitted'?q.order('submitted_at',{ascending:true,nullsFirst:false}):q.order('proof_due_at',{ascending:false})).order('order_id').range(page*30,page*30+30);
+ const {data,error}=await q;if(error)throw error;const rows=transferQueueSchema.array().parse(data??[]);return {rows:rows.slice(0,30),more:rows.length>30};
 }
 export async function reviewTransfer(client:SupabaseClient,input:unknown){
  const v=transferReviewSchema.parse(input);
