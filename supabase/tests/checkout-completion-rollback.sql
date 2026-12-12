@@ -63,8 +63,11 @@ reset role;
 select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
 set local role authenticated;
 do $test$ declare o uuid:=current_setting('qa.checkout_correction_order')::uuid;o2 uuid:=current_setting('qa.checkout_second_order')::uuid;p text:=current_setting('qa.corrected_path');begin
+ -- The reviewer must not verify a previously displayed, now superseded receipt.
+ begin perform public.overback_verify_transfer_with_hash(o,o::text||'/receipt',repeat('a',64),'QA-CORRECT-FIRST','104','QA stale reviewer');raise exception 'superseded receipt verified';exception when invalid_parameter_value then if sqlerrm<>'receipt_changed' then raise;end if;end;
  begin perform public.overback_review_transfer(o,'verify','QA-CORRECT-NEW','104','QA unregistered proof');raise exception 'verification without hash accepted';exception when invalid_parameter_value then if sqlerrm<>'receipt_hash_required' then raise;end if;end;
  if public.overback_verify_transfer_with_hash(o,p,repeat('b',64),'QA-CORRECT-NEW','104','QA checked funds')<>'verified' or public.overback_verify_transfer_with_hash(o,p,repeat('b',64),'QA-CORRECT-NEW','104','QA checked funds')<>'verified' then raise exception 'hash verification replay';end if;
+ begin perform public.overback_verify_transfer_with_hash(o,p,repeat('c',64),'QA-CORRECT-NEW','104','QA changed digest');raise exception 'verified digest overwritten';exception when invalid_parameter_value then if sqlerrm<>'receipt_hash_conflict' then raise;end if;end;
  begin perform public.overback_verify_transfer_with_hash(o2,o2::text||'/receipt',repeat('b',64),'QA-CORRECT-SECOND','104','QA duplicate image');raise exception 'duplicate hash accepted';exception when invalid_parameter_value then if sqlerrm<>'duplicate_receipt_image' then raise;end if;end;
 end $test$;
 reset role;
@@ -72,6 +75,9 @@ set constraints all immediate;
 do $test$ begin
  if (select count(*) from overback_private.ledger_journals where source_id=current_setting('qa.checkout_correction_order')::uuid and source_type='verified_transfer')<>1 then raise exception 'verification journal replay mismatch';end if;
  if exists(select 1 from overback_private.ledger_journals where source_id=current_setting('qa.checkout_second_order')::uuid) then raise exception 'duplicate proof posted funds';end if;
+ if not exists(select 1 from overback_private.receipt_verification_hashes where order_id=current_setting('qa.checkout_correction_order')::uuid and receipt_path=current_setting('qa.corrected_path') and sha256=repeat('b',64)) then raise exception 'wrong receipt digest recorded';end if;
+ if exists(select 1 from overback_private.receipt_verification_hashes where order_id=current_setting('qa.checkout_second_order')::uuid) then raise exception 'failed duplicate retained a hash claim';end if;
+ if (select count(*) from overback_private.payment_notification_events where order_id=current_setting('qa.checkout_correction_order')::uuid and status='correction_requested')<>1 or (select count(*) from overback_private.payment_notification_events where order_id=current_setting('qa.checkout_correction_order')::uuid and status='correction_submitted')<>1 or (select count(*) from overback_private.payment_notification_events where order_id=current_setting('qa.checkout_correction_order')::uuid and status='verified')<>1 then raise exception 'duplicate or missing payment lifecycle notification';end if;
 end $test$;
 select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000010","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000011"}',true);
 set local role authenticated;
