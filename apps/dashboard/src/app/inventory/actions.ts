@@ -24,7 +24,7 @@ export async function postReceipt(form:FormData){
  if(!parsed)redirect(url+'&status=invalid');
  let status='failed';try{
  const r=await client.rpc('overback_post_inventory',{p_operation:'receive',p_request_id:parsed.request_id,p_payload:parsed.payload});
- if(!r.error)status='saved';else if(r.error.code==='23505')status='duplicate';
+ if(!r.error&&idSchema.safeParse(r.data?.receipt_id).success)status='saved';else if(r.error?.code==='23505')status='duplicate';else if(r.error?.message==='inventory_request_conflict')status='request-conflict';else if(r.error?.message==='supplier_unavailable'||r.error?.message==='variant_unavailable')status='record-unavailable';
  }catch{}
  redirect(url+'&status='+status);
 }
@@ -33,7 +33,7 @@ export async function postCount(form:FormData){
  if(!parsed)redirect(url+'&status=invalid');
  let status='failed';try{
  const r=await client.rpc('overback_post_inventory',{p_operation:parsed.operation,p_request_id:parsed.request_id,p_payload:parsed.payload});
- if(!r.error)status='saved';else if(r.error.code==='40001')status='stale';
+ if(!r.error&&r.data?.changed===true)status='saved';else if(!r.error&&r.data?.changed===false)status='unchanged';else if(r.error?.code==='40001')status='stale';else if(r.error?.message==='inventory_request_conflict')status='request-conflict';else if(r.error?.message==='invalid_damage_count')status='invalid-damage';else if(r.error?.message==='invalid_stock_balance'||r.error?.message==='lot_unavailable')status='stock-conflict';
  }catch{}
  redirect(url+'&status='+status);
 }
