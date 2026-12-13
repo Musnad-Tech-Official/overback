@@ -14,3 +14,20 @@ export function buildOptions(axes:Record<Field,string>){
 }
 export function optionName(row:OptionValues){return variantAttributeFields.map(k=>row[k]).filter(Boolean).join(' / ');}
 export function optionKey(row:OptionValues){return JSON.stringify(variantAttributeFields.map(k=>row[k]?.trim().toLowerCase()||null));}
+
+/** Validate the initial option request before creating the draft. */
+export function parseInitialOptions(form:FormData):{simple:boolean;rows:OptionValues[]}|null|undefined{
+ const mode=form.get('mode'),raw=form.getAll('option');
+ if(mode===null||mode==='later')return raw.length?null:undefined;
+ if((mode!=='simple'&&mode!=='multiple')||raw.length>50||(mode==='simple'?raw.length!==0:raw.length===0))return null;
+ const rows:OptionValues[]=[];
+ for(const value of raw){
+  if(typeof value!=='string'||value.length>1000)return null;
+  let json:unknown;try{json=JSON.parse(value)}catch{return null;}
+  const parsed=variantAttributeInputSchema.safeParse(json);
+  if(!parsed.success||!optionName(parsed.data)||optionName(parsed.data).length>120)return null;
+  rows.push(parsed.data);
+ }
+ if(new Set(rows.map(optionKey)).size!==rows.length)return null;
+ return {simple:mode==='simple',rows};
+}
