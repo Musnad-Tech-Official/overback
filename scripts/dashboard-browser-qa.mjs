@@ -675,6 +675,17 @@ try{
  await productAction('نشر المنتج');await record.getByText('منشور',{exact:true}).waitFor();assert.equal(visibilityChanges,5);
  await record.getByRole('link',{name:'إدارة المنتج',exact:true}).click();await page.getByRole('heading',{name:'الخيارات والأسعار والمخزون',exact:true}).waitFor();
  await page.getByRole('link',{name:'إضافة خيار',exact:true}).click();const optionForm=page.getByRole('dialog',{name:'إضافة · المتغيرات'});await optionForm.waitFor();assert.equal(await optionForm.locator('select[name=product_id]').inputValue(),qaProduct.id);
+ await page.goto(base+'/catalog?section=products&new=1',{waitUntil:'domcontentloaded'});
+ await page.getByRole('heading',{name:'إضافة منتج جديد',exact:true}).waitFor();
+ assert.equal(await page.getByRole('dialog').count(),0,'Product creation should be a full-page editor');
+ await page.getByRole('button',{name:'+ إضافة مواصفة',exact:true}).click();
+ await page.getByLabel('المواصفة 1',{exact:true}).fill('مدة التشغيل');
+ await page.getByLabel('القيمة',{exact:true}).fill('24 ساعة');
+ assert.equal(await page.locator('input[name=specifications]').inputValue(),'مدة التشغيل: 24 ساعة');
+ await page.getByRole('button',{name:'حذف المواصفة 1',exact:true}).click();
+ assert.equal(await page.locator('input[name=specifications]').inputValue(),'');
+ assert.equal(await page.locator('input[name=image_url]').getAttribute('type'),'hidden');
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Product editor mobile overflow');
  await page.goto(base+'/catalog?section=products',{waitUntil:'domcontentloaded'});await record.getByText('منشور',{exact:true}).waitFor();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Catalog actions mobile overflow');
  for(const [section,title,field,pattern] of [['variants','إضافة · المتغيرات','sku',/^SKU-[A-F0-9]{12}$/],['regions','إضافة · مناطق التسعير','code',/^region-[a-f0-9]{12}$/]]){
