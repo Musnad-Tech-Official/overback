@@ -43,6 +43,9 @@ let heldModule='',moduleRequests=0,moduleGate,releaseModule;
 let holdMetrics=false,releaseMetrics,metricsGate,metricRequests=0;
 let holdCatalog=false,releaseCatalog,catalogGate,catalogRequests=0;
 let lifecycleFixture=false,visibilityChanges=0;
+let initialCreateFixture=false,initialCreatedProduct=null,initialCreatedVariants=[],initialSavedPrices=[];
+const initialProductId=fixtureId(950),initialVariantIds=[fixtureId(951),fixtureId(952)];
+
 const qaSupplier={id:fixtureId(84),name_ar:'مورد الاختبار',phone:null,notes:null,active:true};
 const qaBanner={id:fixtureId(85),title:'شريحة الاختبار',subtitle:'',image_url:'https://overback-qa.invalid/banner.png',desktop_image_url:null,cta:'',target_kind:'none',product_id:null,category_id:null,region_id:null,sort_order:0,active:true,starts_at:null,ends_at:null};
 let supplierChanges=0,bannerChanges=0;
@@ -66,6 +69,25 @@ const auth=createServer(async(req,res)=>{
   res.writeHead(authStatus,{'Content-Type':'application/json','x-sb-error-code':authStatus===429?'over_request_rate_limit':'invalid_credentials'});
   res.end(JSON.stringify({code:authStatus===429?'over_request_rate_limit':'invalid_credentials',msg:'Local test rejection'}));
  }else if(req.headers.authorization==='Bearer '+qaToken){
+  if(initialCreateFixture&&req.method==='POST'&&url.pathname==='/rest/v1/catalog_products'){
+   let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);
+   assert.equal(body.name_ar,'QA أسعار مستقلة');assert.equal(body.category_id,qaCategory.id);assert.equal(body.active,false);
+   assert.equal(initialCreatedProduct,null);initialCreatedProduct={...body,id:initialProductId,archived_at:null,cleanup_eligible:true};json(res,201,initialCreatedProduct);return;
+  }
+  if(initialCreateFixture&&url.pathname==='/rest/v1/rpc/overback_generate_custom_product_options'){
+   let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);
+   assert.equal(body.p_product,initialProductId);assert.ok(initialCreatedProduct);assert.deepEqual(body.p_rows,[[{name:'التغليف',value:'صندوق'}],[{name:'التغليف',value:'كيس'}]]);
+   initialCreatedVariants=body.p_rows.map((pairs,i)=>({id:initialVariantIds[i],product_id:initialProductId,name_ar:pairs[0].name+': '+pairs[0].value,sku:'QA-INITIAL-'+i,barcode:null,active:true,custom_attributes:pairs,color_ar:null,size_ar:null,capacity_ar:null,material_ar:null})).reverse();
+   json(res,200,2);return;
+  }
+  if(initialCreateFixture&&req.method==='GET'&&url.pathname==='/rest/v1/catalog_products'&&url.searchParams.get('id')==='eq.'+initialProductId){json(res,200,initialCreatedProduct?[initialCreatedProduct]:[]);return;}
+  if(initialCreateFixture&&req.method==='GET'&&url.pathname==='/rest/v1/catalog_variants'&&url.searchParams.get('product_id')==='eq.'+initialProductId){json(res,200,initialCreatedVariants);return;}
+  if(initialCreateFixture&&url.pathname==='/rest/v1/rpc/overback_save_product_prices'){
+   let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);assert.equal(body.p_product,initialProductId);assert.equal(body.p_rows.length,2);
+   const mapped=Object.fromEntries(body.p_rows.map(p=>[p.variant_id,p.price]));assert.deepEqual(mapped,{[initialVariantIds[0]]:'12000',[initialVariantIds[1]]:'13500'});
+   assert.ok(body.p_rows.every(p=>p.region_id===regionId&&p.expected===null&&p.expected_active===null));initialSavedPrices=body.p_rows;json(res,200,2);return;
+  }
+  if(initialCreateFixture&&req.method==='GET'&&url.pathname==='/rest/v1/catalog_prices'&&url.searchParams.has('variant_id')){json(res,200,initialSavedPrices.map(p=>({variant_id:p.variant_id,region_id:p.region_id,price_yer:p.price,active:true,pricing_regions:{name_ar:'منطقة التسعير التجريبية',active:true}})));return;}
   if(url.pathname==='/rest/v1/rpc/overback_prepare_order'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_order,preparingId);assert.equal(p.p_action,'assign');assert.ok(qaCouriers.some(c=>c.user_id===p.p_courier));assignmentRequests++;if(assignmentFailure){json(res,400,{message:'courier_unavailable',code:'22023'});return;}assigned=p.p_courier;json(res,200,'preparing');return;}
   if(url.pathname==='/rest/v1/rpc/overback_account_erasure_preflight'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_actor,qaUser.id);assert.equal(p.p_request,qaDeletion.id);assert.equal(membershipRole,'owner');assert.equal(qaDeletion.state,'reviewing');json(res,200,{request_id:qaDeletion.id,review_only:true,orders:true,holds:true,coupon_history:false,exchange_history:false,reviews:false,support:true,staff_history:false,profile:true,addresses:true,shopping:true,notifications:false,referrals:false,sessions:true});return;}
   if(url.pathname==='/rest/v1/rpc/overback_own_account_sessions'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_actor,qaUser.id);assert.equal(p.p_page,0);json(res,200,[{id:fixtureId(191),current:true,platform:'windows',created_at:'2026-12-08T10:00:00Z',updated_at:null}]);return;}
@@ -783,6 +805,23 @@ try{
  assert.equal(await page.locator('input[name=gallery_urls]').inputValue(),'');
  await page.getByRole('button',{name:'إخفاء الروابط',exact:true}).click();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Product editor mobile overflow');
+ // Real server-action submission against a loopback backend; reverse returned option order.
+ initialCreateFixture=true;
+ await page.getByRole('button',{name:'خصائص مخصصة',exact:true}).click();
+ await page.getByLabel('اسم الخاصية 1',{exact:true}).fill('التغليف');
+ await page.getByLabel('قيم الخاصية 1',{exact:true}).fill('صندوق، كيس');
+ await page.getByRole('button',{name:'سعر مستقل لكل خيار',exact:true}).click();
+ await page.getByLabel('السعر الأولي التغليف: صندوق في منطقة التسعير التجريبية',{exact:true}).fill('12000');
+ await page.getByLabel('السعر الأولي التغليف: كيس في منطقة التسعير التجريبية',{exact:true}).fill('13500');
+ assert.equal(await page.locator('input[name=initial_price_cell]').count(),2);
+ await page.locator('select[name=category_id]').selectOption(qaCategory.id);
+ await page.locator('input[name=name_ar]').fill('QA أسعار مستقلة');
+ await page.getByRole('button',{name:'حفظ المسودة والمتابعة',exact:true}).click();
+ await page.waitForURL(url=>url.pathname==='/catalog/products/'+initialProductId&&url.searchParams.get('status')==='initial-prices-saved');
+ await page.getByText('تم إنشاء المنتج وخياراته وحفظ الأسعار الأولية. جهز المخزون قبل البيع.',{exact:true}).waitFor();
+ assert.equal(initialSavedPrices.length,2);
+ initialCreateFixture=false;
+
  await page.goto(base+'/catalog?section=products',{waitUntil:'domcontentloaded'});await record.getByText('منشور',{exact:true}).waitFor();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Catalog actions mobile overflow');
  const metrics=page.getByRole('region',{name:'إحصائيات جميع المنتجات',exact:true});await metrics.waitFor();
