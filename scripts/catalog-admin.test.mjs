@@ -100,3 +100,19 @@ test('initial custom options reject mixed and malformed requests',()=>{
  data.append('option','{}');assert.equal(parseInitialCustomOptions(data),null);data.delete('option');
  data.set('mode','simple');assert.equal(parseInitialCustomOptions(data),null);data.delete('custom_option');assert.equal(parseInitialCustomOptions(data),undefined);
 });
+
+import {parseInitialPricePlan,optionKey} from '../apps/dashboard/src/lib/product-option-builder.ts';
+test('initial price plan maps distinct prices to validated option identities, not positions',()=>{
+ const a=optionKey({color_ar:'أسود',size_ar:null,capacity_ar:null,material_ar:null}),b=optionKey({color_ar:'أبيض',size_ar:null,capacity_ar:null,material_ar:null});
+ const region='34050000-0000-4000-8000-000000000030',second='34050000-0000-4000-8000-000000000031';
+ const cell=(f,k,r,p)=>{const token=JSON.stringify([k,r]);f.append('initial_price_cell',token);f.append('initial_cell_'+token,p);};
+ const individual=new FormData();cell(individual,b,region,'13000');cell(individual,a,region,'12000');cell(individual,a,second,'');
+ assert.deepEqual(parseInitialPricePlan(individual,[a,b]),[{option_key:b,region_id:region,price:'13000'},{option_key:a,region_id:region,price:'12000'}]);
+ assert.equal(parseInitialPricePlan(individual,[a]),null);
+ const uniform=new FormData();uniform.append('initial_price_region',region);uniform.append('initial_price_'+region,'1000');
+ assert.deepEqual(parseInitialPricePlan(uniform,[a,b]),[a,b].map(option_key=>({option_key,region_id:region,price:'1000'})));
+ const mixed=new FormData();cell(mixed,a,region,'100');mixed.append('initial_price_region',region);assert.equal(parseInitialPricePlan(mixed,[a,b]),null);
+ const duplicate=new FormData();cell(duplicate,a,region,'100');cell(duplicate,a,region,'200');assert.equal(parseInitialPricePlan(duplicate,[a,b]),null);
+ for(const value of ['0','1.5','-1','1e3']){const f=new FormData();cell(f,a,region,value);assert.equal(parseInitialPricePlan(f,[a,b]),null);}
+ assert.equal(parseInitialPricePlan(uniform,[a,a]),null);
+});
