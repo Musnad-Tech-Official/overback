@@ -1,6 +1,6 @@
 reset role;
 savepoint qa_catalog_workspace;
-update public.staff_memberships set active=true where user_id='34050000-0000-4000-8000-000000000090';
+update public.staff_memberships set role='admin',active=true where user_id='34050000-0000-4000-8000-000000000090';
 select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
 set local role authenticated;
 do $test$ declare p uuid:='34050000-0000-4000-8000-000000000020';v uuid:='34050000-0000-4000-8000-000000000030';r uuid:='34050000-0000-4000-8000-000000000001';old text;a boolean;s jsonb;cell jsonb;begin
