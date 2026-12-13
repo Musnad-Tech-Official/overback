@@ -826,8 +826,12 @@ try{
  assert.equal(await page.locator('input[name=initial_price_cell]').count(),2);
  await page.locator('select[name=category_id]').selectOption(qaCategory.id);
  await page.locator('input[name=name_ar]').fill('QA أسعار مستقلة');
+ const submittedPrices=await page.locator('input[name=initial_price_cell]').first().evaluate(el=>{const data=new FormData(el.form);return data.getAll('initial_price_cell').map((key,i)=>({key,price:data.get('initial_cell_'+i)}));});
+ assert.deepEqual(submittedPrices.map(p=>p.price),['12000','13500']);
  await page.getByRole('button',{name:'حفظ المسودة والمتابعة',exact:true}).click();
- await page.waitForURL(url=>url.pathname==='/catalog/products/'+initialProductId&&url.searchParams.get('status')==='initial-prices-saved');
+ await page.waitForURL(url=>url.pathname==='/catalog/products/'+initialProductId||url.searchParams.has('status'));
+ assert.equal(new URL(page.url()).pathname,'/catalog/products/'+initialProductId,'Draft creation response: '+new URL(page.url()).searchParams.get('status'));
+ assert.equal(new URL(page.url()).searchParams.get('status'),'initial-prices-saved');
  await page.getByText('تم إنشاء المنتج وخياراته وحفظ الأسعار الأولية. جهز المخزون قبل البيع.',{exact:true}).waitFor();
  assert.equal(initialSavedPrices.length,2);
  initialCreateFixture=false;
