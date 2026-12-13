@@ -6,17 +6,18 @@ import {Table} from '../../../../components/ui/table';
 import {SubmitButton} from '../../../../components/ui/submit-button';
 import {buildCustomOptions,customKey,customName,type CustomAxis} from '../../../../lib/custom-option-builder';
 import {generateCustomProductOptions} from './option-actions';
-export function CustomOptionBuilder({product}:{product:string}){
+export function CustomOptionFields({initial=false}:{initial?:boolean}){
  const [axes,setAxes]=useState<CustomAxis[]>([{name:'',values:''}]),[excluded,setExcluded]=useState<string[]>([]);
  const result=buildCustomOptions(axes),selected=result.rows.filter(r=>!excluded.includes(customKey(r)));
  const update=(i:number,patch:Partial<CustomAxis>)=>{setAxes(old=>old.map((a,j)=>j===i?{...a,...patch}:a));setExcluded([])};
- return <form action={generateCustomProductOptions} className="grid gap-3">
- <input type="hidden" name="product" value={product}/>
+ return <div className="grid gap-3">
  <p className="text-sm text-[var(--muted)]">أضف خصائص تناسب المنتج، مثل النكهة أو الوزن أو نوع التغليف. يمكنك إضافة حتى أربع خصائص، وتوليد 50 خياراً.</p>
  {axes.map((axis,i)=><div key={i} className="grid gap-2 rounded-lg border border-[var(--border)] p-3 sm:grid-cols-2"><label>اسم الخاصية {i+1}<Input value={axis.name} maxLength={40} placeholder="مثال: النكهة" onChange={e=>update(i,{name:e.target.value})}/></label><label>قيم الخاصية {i+1}<Input value={axis.values} maxLength={1000} placeholder="فراولة، شوكولاتة" onChange={e=>update(i,{values:e.target.value})}/></label>{axes.length>1&&<Button type="button" variant="ghost" onClick={()=>{setAxes(old=>old.filter((_,j)=>i!==j));setExcluded([])}}>إزالة الخاصية {i+1}</Button>}</div>)}
  <div><Button type="button" variant="outline" disabled={axes.length>=4} onClick={()=>setAxes(old=>[...old,{name:'',values:''}])}>إضافة خاصية مخصصة</Button></div>
  {result.error&&<p className="text-sm text-[var(--muted)]">{result.error}</p>}
  {result.rows.length>0&&<Table label="الخيارات المخصصة الناتجة"><thead><tr><th>إضافة</th><th>الخيار</th></tr></thead><tbody>{result.rows.map(row=>{const k=customKey(row),checked=!excluded.includes(k);return <tr key={k}><td><input type="checkbox" aria-label={'إضافة '+customName(row)} checked={checked} onChange={e=>setExcluded(old=>e.target.checked?old.filter(x=>x!==k):[...old,k])}/></td><td>{customName(row)}{checked&&<input type="hidden" name="custom_option" value={JSON.stringify(row)}/>}</td></tr>})}</tbody></Table>}
- <p>عدد الخيارات المحددة: {selected.length}</p><div><SubmitButton disabled={!selected.length||!!result.error}>إنشاء الخيارات المخصصة</SubmitButton></div>
- </form>;
+ <p>عدد الخيارات المحددة: {selected.length}</p>{initial?(!selected.length||!!result.error)&&<p role="alert">حدد خيارات صالحة قبل حفظ المنتج.</p>:<div><SubmitButton disabled={!selected.length||!!result.error}>إنشاء الخيارات المخصصة</SubmitButton></div>}
+ </div>;
 }
+
+export function CustomOptionBuilder({product}:{product:string}){return <form action={generateCustomProductOptions} className="grid gap-3"><input type="hidden" name="product" value={product}/><CustomOptionFields/></form>}
