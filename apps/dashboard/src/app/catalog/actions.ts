@@ -2,6 +2,7 @@
 import {redirect} from 'next/navigation';
 import {revalidatePath} from 'next/cache';
 import {optionKey,parseInitialOptions,parseInitialPrices} from '../../lib/product-option-builder';
+import {customKey,parseCustomOptions,parseInitialCustomOptions} from '../../lib/custom-option-builder';
 import {serverAuth,hasAuthConfig} from '../../lib/server-auth';
 import {resolveStaffAccess} from '../../lib/staff-access';
 import {canManageCatalog,parseCatalogMutation,sectionOf,validId,tables} from '../../lib/catalog-admin';
@@ -15,11 +16,14 @@ export async function saveCatalog(form:FormData){
  if(access.kind!=='allowed'||!canManageCatalog(access.role))redirect('/');
  const mutation=parseCatalogMutation(form);if(!mutation)redirect(url+'&status=invalid');
  const lifecycle=section==='products'&&process.env.OVERBACK_PRODUCT_LIFECYCLE_ENABLED==='true';
- const initial=section==='products'&&lifecycle&&!mutation.key&&process.env.OVERBACK_PRODUCT_OPTION_BUILDER_ENABLED==='true'?parseInitialOptions(form):undefined;
+ const creatingProduct=section==='products'&&lifecycle&&!mutation.key&&process.env.OVERBACK_PRODUCT_OPTION_BUILDER_ENABLED==='true';
+ const custom=parseInitialCustomOptions(form);
+ if(custom===null||custom&&(!creatingProduct||process.env.OVERBACK_CUSTOM_OPTIONS_ENABLED!=='true'))redirect(url+'&new=1&status=invalid');
+ const initial=creatingProduct&&!custom?parseInitialOptions(form):undefined;
  if(initial===null)redirect(url+'&new=1&status=invalid');
- const count=initial?(initial.simple?1:initial.rows.length):0;
+ const count=custom?custom.length:initial?(initial.simple?1:initial.rows.length):0;
  const initialPrices=parseInitialPrices(form,count);
- if(initialPrices===null||initialPrices.length&&(!initial||process.env.OVERBACK_PRODUCT_PRICE_MATRIX_ENABLED!=='true'))redirect(url+'&new=1&status=invalid');
+ if(initialPrices===null||initialPrices.length&&((!initial&&!custom)||process.env.OVERBACK_PRODUCT_PRICE_MATRIX_ENABLED!=='true'))redirect(url+'&new=1&status=invalid');
  if(initialPrices.length){
   const regions=await client.from('pricing_regions').select('id').eq('active',true).in('id',initialPrices.map(r=>r.region_id));
   if(regions.error||regions.data?.length!==initialPrices.length)redirect(url+'&new=1&status=invalid');
@@ -38,21 +42,31 @@ export async function saveCatalog(form:FormData){
  }catch{/* Report only a generic failure, never server details. */}
  if(createdProduct){
   let status='saved';
-  if(initial){
+  if(custom){
+   status='initial-options-unconfirmed';
+   try{const result=await client.rpc('overback_generate_custom_product_options',{p_product:createdProduct,p_rows:custom});if(!result.error&&result.data===custom.length)status='options-created';}catch{/* Draft retained; check options before retry. */}
+  }else if(initial){
    status='initial-options-unconfirmed';
    try{
     const result=await client.rpc('overback_generate_product_options',{p_product:createdProduct,p_simple:initial.simple,p_rows:initial.rows});
     if(!result.error&&result.data===(initial.simple?1:initial.rows.length))status='options-created';
    }catch{/* Draft is already saved; verify options before retrying. */}
   }
-  if(status==='options-created'&&initial&&initialPrices.length){
+  if(status==='options-created'&&(initial||custom)&&initialPrices.length){
    status='initial-prices-unconfirmed';
    try{
-    const variants=await client.from('catalog_variants').select('id,name_ar,active,color_ar,size_ar,capacity_ar,material_ar').eq('product_id',createdProduct).limit(51);
-    const expected=new Set(initial.rows.map(optionKey));
+    const variants=await client.from('catalog_variants').select('*').eq('product_id',createdProduct).limit(51);
     const rows=variants.data??[];
-    const actual=rows.map(v=>optionKey({color_ar:v.color_ar??null,size_ar:v.size_ar??null,capacity_ar:v.capacity_ar??null,material_ar:v.material_ar??null}));
-    const matches=initial.simple?rows.length===1&&rows[0]?.name_ar==='قياسي'&&actual[0]===JSON.stringify([null,null,null,null]):new Set(actual).size===expected.size&&actual.every(key=>expected.has(key));
+    let matches=false;
+    if(custom){
+     const parsed=parseCustomOptions(rows.map(v=>v.custom_attributes));
+     const expected=new Set(custom.map(customKey));
+     matches=!!parsed&&parsed.length===count&&parsed.every(v=>expected.has(customKey(v)));
+    }else if(initial){
+     const expected=new Set(initial.rows.map(optionKey));
+     const actual=rows.map(v=>optionKey({color_ar:v.color_ar??null,size_ar:v.size_ar??null,capacity_ar:v.capacity_ar??null,material_ar:v.material_ar??null}));
+     matches=initial.simple?rows.length===1&&rows[0]?.name_ar==='قياسي'&&actual[0]===JSON.stringify([null,null,null,null]):new Set(actual).size===expected.size&&actual.every(key=>expected.has(key));
+    }
     if(!variants.error&&rows.length===count&&matches&&rows.every(v=>v.active===true&&validId(v.id))){
      const prices=rows.flatMap(v=>initialPrices.map(r=>({variant_id:v.id,region_id:r.region_id,price:r.price,expected:null,expected_active:null})));
      const saved=await client.rpc('overback_save_product_prices',{p_product:createdProduct,p_rows:prices});
