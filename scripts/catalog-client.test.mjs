@@ -124,3 +124,13 @@ test('variant selection preserves compatible values, switches to an available co
  assert.equal(resolveVariantOption(rows,fields,rows[1],'color','أحمر').id,'red-L');
  assert.equal(resolveVariantOption(rows,fields,rows[0],'color','أخضر'),undefined);
 });
+
+test('custom axes select a real in-stock option and preserve compatible values',()=>{
+ const fields=['النكهة','الوزن'],rows=[
+ {id:'a',available:true,values:{'النكهة':'فراولة','الوزن':'500g'}},
+ {id:'b',available:true,values:{'النكهة':'شوكولاتة','الوزن':'500g'}},
+ {id:'c',available:false,values:{'النكهة':'شوكولاتة','الوزن':'1kg'}},
+ ];
+ assert.equal(resolveVariantOption(rows,fields,rows[0],'النكهة','شوكولاتة')?.id,'b');
+ assert.equal(resolveVariantOption(rows,fields,rows[1],'الوزن','1kg'),undefined);
+});
