@@ -209,3 +209,14 @@ main.ob-page-loading{display:grid;place-items:center;align-content:center;width:
 @media(max-width:820px){.admin-content{padding-inline:12px}.admin-content [data-slot=input],.admin-modal [data-slot=input]{font-size:16px}.admin-header h1{font-size:16px}.admin-content h2{font-size:16px}.module-tabs a{min-height:44px!important}.operation-card form{max-width:none}}
 
 .record-picker-option[hidden]{display:none!important}.return-quantity{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding-block:10px;border-bottom:1px solid var(--border)}.return-quantity:last-of-type{border-bottom:0}.return-quantity p{font-size:12px}.return-quantity input{min-width:0}.return-quantity button{min-width:44px}
+
+/* Catalog: desktop navigation already lives in the sidebar. Keep mobile navigation accessible. */
+@media(min-width:821px){.catalog-mobile-nav{display:none!important}.admin-content .catalog-toolbar [data-slot=button],.catalog-page-header [data-slot=button]{min-height:36px;padding:6px 12px}.catalog-toolbar [data-slot=input]{min-height:36px}}
+.catalog-page-header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;min-width:0}
+.admin-content .catalog-toolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.admin-content form.catalog-search-form{display:flex;align-items:center;gap:8px;flex:1 1 220px;min-width:0}
+.catalog-search-form [data-slot=input]{flex:1;min-width:0;width:auto}
+.catalog-search-form [data-slot=button]{flex:none;width:auto}
+.catalog-product-editor form{align-items:start}
+.catalog-product-editor textarea{resize:vertical;width:100%}
+@media(max-width:640px){.catalog-page-header>div:last-child{width:100%}.catalog-page-header>div:last-child>[data-slot=button]{flex:1 1 auto}.catalog-toolbar .catalog-search-form{flex-basis:100%}}
