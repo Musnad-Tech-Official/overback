@@ -180,17 +180,18 @@ export async function loadOrders(client:SupabaseClient,options:{userId?:string;p
 }
 
 export const productDetailKeys={detail:(productId:string,regionId:string,currency:Currency)=>['catalog','detail',productId,regionId,currency] as const};
-export async function loadProductDetail(client:SupabaseClient,productId:string,regionId:string,currency:Currency,signal:AbortSignal,includeAttributes=false){
+export async function loadProductDetail(client:SupabaseClient,productId:string,regionId:string,currency:Currency,signal:AbortSignal,includeAttributes=false,includeCustomAttributes=false){
  const id=idSchema.parse(productId),region=idSchema.parse(regionId);
- const [offers,content,areas,attributes]=await Promise.all([
+ const [offers,content,areas,attributes,custom]=await Promise.all([
   client.from('catalog_offers').select(OFFER_FIELDS).eq('product_id',id).eq('region_id',region).eq('currency_code',currencySchema.parse(currency)).order('variant_id').limit(200).abortSignal(signal),
   client.from('catalog_products').select('id,gallery_urls,specifications').eq('id',id).eq('active',true).abortSignal(signal).maybeSingle(),
   client.from('delivery_areas').select('id,name_ar,fee_yer:fee_yer::text').eq('region_id',region).eq('active',true).order('name_ar').limit(100).abortSignal(signal),
-  includeAttributes?client.from('catalog_variants').select('id,color_ar,size_ar,capacity_ar,material_ar').eq('product_id',id).eq('active',true).limit(200).abortSignal(signal):Promise.resolve({data:[],error:null})
+  includeAttributes?client.from('catalog_variants').select('id,color_ar,size_ar,capacity_ar,material_ar').eq('product_id',id).eq('active',true).limit(200).abortSignal(signal):Promise.resolve({data:[],error:null}),
+  includeCustomAttributes?client.from('catalog_variants').select('id,custom_attributes').eq('product_id',id).eq('active',true).limit(200).abortSignal(signal):Promise.resolve({data:[],error:null})
  ]);
  if(offers.error||content.error||areas.error||attributes.error)throw Error('product detail load');
  const variants=offerSchema.array().parse(offers.data??[]);const details=content.data===null?null:productContentSchema.parse(content.data);
- return {variants,details,areas:deliveryAreaFeeSchema.array().parse(areas.data??[]),attributes:variantAttributeRowSchema.array().parse(attributes.data??[])};
+ return {variants,details,areas:deliveryAreaFeeSchema.array().parse(areas.data??[]),attributes:variantAttributeRowSchema.array().parse(attributes.data??[]),customAttributes:custom.error?[]:customVariantAttributeRowSchema.array().safeParse(custom.data??[]).data??[]};
 }
 
 export type HomeBanner=ReturnType<typeof homeBannerSchema.parse>;
@@ -437,7 +438,7 @@ export async function updateRegionalPrices(client:SupabaseClient,input:unknown){
 import {catalogImportSchema} from '@overback/validation';
 export async function importCatalogDrafts(client:SupabaseClient,input:unknown){const rows=catalogImportSchema.parse(input);const expected=rows.reduce((n,r)=>n+r.variants.length,0);const {data,error}=await client.rpc('overback_import_catalog_drafts',{p_rows:rows});if(error)throw error;if(data!==expected)throw Error('catalog import count mismatch');return expected;}
 
-import {variantAttributeRowSchema} from '@overback/validation';
+import {variantAttributeRowSchema,customVariantAttributeRowSchema} from '@overback/validation';
 
 import {catalogAttributeChoicesSchema} from '@overback/validation';
 export async function loadCatalogAttributeChoices(client:SupabaseClient,o:Pick<Options,'regionId'|'currency'|'category'|'search'|'inStock'|'min'|'max'|'enhancedSearch'>,signal:AbortSignal){
