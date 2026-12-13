@@ -37,10 +37,12 @@ begin
   -- Do not cascade over sellable options, inventory, orders, reviews or policies.
   if p.active or p.archived_at is not null or exists(select 1 from public.catalog_variants v where v.product_id=p.id)
    or exists(select 1 from public.home_product_sections h where p.id=any(h.product_ids))
+   or exists(select 1 from public.home_banners h where h.product_id=p.id)
+   or exists(select 1 from overback_private.product_reviews r where r.product_id=p.id)
+   or exists(select 1 from overback_private.return_policies r where r.product_id=p.id)
   then raise exception 'product_has_dependencies' using errcode='22023';end if;
   begin
    delete from public.catalog_products where id=p.id;
-   set constraints all immediate;
   exception when foreign_key_violation then raise exception 'product_has_dependencies' using errcode='22023';end;
   return 'deleted';
  end case;
