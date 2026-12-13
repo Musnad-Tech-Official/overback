@@ -1,0 +1,23 @@
+'use server';
+import {redirect} from 'next/navigation';
+import {variantAttributeInputSchema} from '@overback/validation';
+import {canManageCatalog,validId} from '../../../../lib/catalog-admin';
+import {serverAuth,hasAuthConfig} from '../../../../lib/server-auth';
+import {resolveStaffAccess} from '../../../../lib/staff-access';
+import {optionKey,optionName,type OptionValues} from '../../../../lib/product-option-builder';
+export async function generateProductOptions(form:FormData){
+ const id=String(form.get('product')??'');
+ if(!validId(id))redirect('/catalog?section=products');
+ const href='/catalog/products/'+id+'?status=';
+ if(!hasAuthConfig()||process.env.OVERBACK_PRODUCT_OPTION_BUILDER_ENABLED!=='true')redirect(href+'failed');
+ const client=await serverAuth(),access=await resolveStaffAccess(client);
+ if(access.kind!=='allowed'||!canManageCatalog(access.role))redirect('/');
+ const mode=form.get('mode'),raw=form.getAll('option');
+ if((mode!=='simple'&&mode!=='multiple')||raw.length>50||(mode==='simple'?raw.length!==0:raw.length===0))redirect(href+'invalid');
+ const rows:OptionValues[]=[];
+ for(const value of raw){let json:unknown;try{json=JSON.parse(String(value));}catch{redirect(href+'invalid');}const parsed=variantAttributeInputSchema.safeParse(json);if(!parsed.success||!optionName(parsed.data)||optionName(parsed.data).length>120)redirect(href+'invalid');rows.push(parsed.data);}
+ if(new Set(rows.map(optionKey)).size!==rows.length)redirect(href+'duplicate-option');
+ let status='failed';
+ try{const r=await client.rpc('overback_generate_product_options',{p_product:id,p_simple:mode==='simple',p_rows:rows});if(!r.error&&r.data===(mode==='simple'?1:rows.length))status='options-created';else if(r.error?.code==='23505')status='duplicate-option';else if(r.error?.message==='product_already_has_options'||r.error?.code==='40001')status='option-conflict';}catch{}
+ redirect(href+status);
+}
