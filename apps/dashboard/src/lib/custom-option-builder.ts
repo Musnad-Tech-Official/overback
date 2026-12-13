@@ -17,7 +17,7 @@ export function parseCustomOptions(raw:unknown):CustomValue[][]|null{
    if(!safe(name,40)||!safe(value,80)||row.some(x=>key(x.name)===key(name)))return null;
    row.push({name,value});
   }
-  const names=row.map(x=>key(x.name));if(axes&&JSON.stringify(axes)!==JSON.stringify(names))return null;axes=names;
+  const names=row.map(x=>x.name);if(axes&&JSON.stringify(axes)!==JSON.stringify(names))return null;axes=names;
   const k=customKey(row);if(seen.has(k)||customName(row).length>120)return null;seen.add(k);rows.push(row);
  }
  return rows;
