@@ -59,3 +59,14 @@ test('optional product brand is gated, trimmed, bounded and preserves legacy for
  assert.equal(parseCatalogMutation(form({...base,brand_name:'abc\ndef'})),null);
  }finally{if(before===undefined)delete process.env.OVERBACK_SEARCH_V2_ENABLED;else process.env.OVERBACK_SEARCH_V2_ENABLED=before}
 });
+
+import {parseInitialOptions} from '../apps/dashboard/src/lib/product-option-builder.ts';
+test('initial product options validate before draft insertion',()=>{
+ const row={color_ar:'أسود',size_ar:'M',capacity_ar:null,material_ar:null};
+ const request=(mode,rows=[])=>{const data=form({mode});for(const r of rows)data.append('option',typeof r==='string'?r:JSON.stringify(r));return data};
+ assert.equal(parseInitialOptions(form({})),undefined);
+ assert.equal(parseInitialOptions(request('later')),undefined);
+ assert.deepEqual(parseInitialOptions(request('simple')),{simple:true,rows:[]});
+ assert.deepEqual(parseInitialOptions(request('multiple',[row])),{simple:false,rows:[row]});
+ for(const invalid of [request('later',[row]),request('simple',[row]),request('multiple'),request('multiple',['bad']),request('multiple',[row,row]),request('multiple',[row,{...row,size_ar:'m'}]),request('multiple',Array(51).fill(row)),request('unknown')])assert.equal(parseInitialOptions(invalid),null);
+});
