@@ -115,3 +115,12 @@ test('brand route filter is opt-in, bounded and round-trips only valid values',(
   for(const brand of ['', 'x'.repeat(101), 'bad\u0001brand', ['Acme']])assert.equal(Object.hasOwn(browseParams({brand}),'brand'),false);
  }finally{if(previous===undefined)delete process.env[key];else process.env[key]=previous;}
 });
+
+import {resolveVariantOption} from '../apps/mobile/src/lib/variant-selection.ts';
+test('variant selection preserves compatible values, switches to an available combination and never fabricates a SKU',()=>{
+ const fields=['color','size'],rows=[{id:'black-S',available:true,values:{color:'أسود',size:'S'}},{id:'blue-L',available:true,values:{color:'أزرق',size:'L'}},{id:'blue-S',available:false,values:{color:'أزرق',size:'S'}},{id:'red-S',available:true,values:{color:'أحمر',size:'S'}},{id:'red-L',available:true,values:{color:'أحمر',size:'L'}}];
+ assert.equal(resolveVariantOption(rows,fields,rows[0],'color','أزرق').id,'blue-L');
+ assert.equal(resolveVariantOption(rows,fields,rows[0],'color','أحمر').id,'red-S');
+ assert.equal(resolveVariantOption(rows,fields,rows[1],'color','أحمر').id,'red-L');
+ assert.equal(resolveVariantOption(rows,fields,rows[0],'color','أخضر'),undefined);
+});
