@@ -7,7 +7,7 @@ import {Input} from '../../../../components/ui/input';
 import {SubmitButton} from '../../../../components/ui/submit-button';
 import {Table} from '../../../../components/ui/table';
 import {generateProductOptions} from './option-actions';
-export function OptionFields({empty,existing,initial=false}:{empty:boolean;existing:string[];initial?:boolean}){
+export function OptionFields({empty,existing,initial=false,regions}:{empty:boolean;existing:string[];initial?:boolean;regions?:{id:string;name:string}[]}){
  const [mode,setMode]=useState<'simple'|'multiple'|'later'>(initial?'later':empty?'simple':'multiple'),[axes,setAxes]=useState(blankAxes),[excluded,setExcluded]=useState<string[]>([]);
  const result=buildOptions(axes),keys=new Set(existing),rows=result.rows.filter(row=>!keys.has(optionKey(row))),selected=rows.filter(row=>!excluded.includes(optionKey(row)));
  return <div className="grid gap-3">
@@ -21,6 +21,7 @@ export function OptionFields({empty,existing,initial=false}:{empty:boolean;exist
   {result.rows.length>rows.length&&<p className="text-sm text-[var(--muted)]">تم استبعاد الخيارات الموجودة مسبقاً ({result.rows.length-rows.length}).</p>}
   <p className="text-sm">سيتم إنشاء {selected.length} خيار. تولّد الرموز تلقائياً. لا يتوفر الخيار للبيع دون سعر ومخزون صالحين.</p>
   </>}
+  {initial&&mode!=='later'&&regions!==undefined&&<section className="grid gap-2 border-t border-[var(--border)] pt-3"><h4 className="font-bold">أسعار البيع الأولية</h4><p className="text-sm text-[var(--muted)]">السعر لكل منطقة بالريال اليمني، ويطبق على كل الخيارات المحددة. اترك المنطقة فارغة لتسعيرها لاحقاً. يمكنك تخصيص سعر كل خيار بعد الحفظ.</p>{regions.length?regions.map(r=><label key={r.id}>{r.name}<input type="hidden" name="initial_price_region" value={r.id}/><Input name={'initial_price_'+r.id} inputMode="numeric" dir="ltr" maxLength={12} pattern="[1-9][0-9]{0,11}" placeholder="السعر (ر.ي)"/></label>):<p>لا توجد مناطق تسعير نشطة. يمكنك تجهيز الأسعار لاحقاً.</p>}<p className="text-xs text-[var(--muted)]">الحد الأقصى 200 سعر في العملية الواحدة.</p></section>}
   {initial?<>{mode==='multiple'&&(!selected.length||!!result.error)&&<p role="alert" className="text-sm text-[var(--danger)]">حدد خياراً صالحاً أو اختر التجهيز لاحقاً قبل الحفظ.</p>}</>:<div><SubmitButton disabled={mode==='multiple'&&(!selected.length||!!result.error)}>{mode==='simple'?'تجهيز المنتج البسيط':'إنشاء الخيارات المحددة'}</SubmitButton></div>}
  </div>;
 }
