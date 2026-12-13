@@ -166,7 +166,8 @@ const auth=createServer(async(req,res)=>{
    json(res,200,[{id:'9007199254740993',kind:'damage',quantity_delta:'-2',value_delta_yer:'-9007199254740993.000001',reason:'=QA()',created_at:'2026-12-08T12:00:00Z',catalog_variants:{sku:'QA-HISTORIC',name_ar:'متغير تجريبي',catalog_products:{name_ar:'منتج حركة'}},inventory_lots:{lot_code:'QA-LOT'}}]);return;
   }
   if(inventoryLookupFixture&&req.method==='GET'&&['/rest/v1/inventory_balances','/rest/v1/purchase_receipts','/rest/v1/catalog_variants','/rest/v1/inventory_suppliers'].includes(url.pathname)){
-   const q=url.searchParams;inventoryLookupReads.push({path:url.pathname,id:q.get('id'),limit:q.get('limit'),order:q.get('order')});
+   const q=url.searchParams;inventoryLookupReads.push({path:url.pathname,id:q.get('id'),variant:q.get('variant_id'),limit:q.get('limit'),order:q.get('order')});
+   if(url.pathname.endsWith('catalog_variants')&&q.get('id')?.startsWith('eq.')){assert.equal(q.get('select'),'id,name_ar,sku,catalog_products!inner(name_ar)');json(res,200,q.get('id')==='eq.'+variantId?[{id:variantId,name_ar:'متغير قديم',sku:'QA-HISTORIC',catalog_products:{name_ar:'منتج خارج أول ألف'}}]:[]);return;}
    if(url.pathname.endsWith('inventory_balances')){json(res,200,inventoryLookupEmpty?[]:[{variant_id:variantId,quantity:7,stock_value_yer:'1234',updated_at:'2026-12-08T00:00:00Z'}]);return;}
    if(url.pathname.endsWith('purchase_receipts')){json(res,200,[{id:fixtureId(130),supplier_id:qaSupplier.id,supplier_reference:'QA-RECEIPT',total_yer:'1234',received_at:'2026-12-08T00:00:00Z'}]);return;}
    if(url.pathname.endsWith('catalog_variants')){assert.equal(q.get('id'),'in.('+variantId+')');assert.equal(q.get('limit'),null);json(res,200,[{id:variantId,name_ar:'متغير قديم',sku:'QA-HISTORIC',product_id:qaProduct.id,catalog_products:{name_ar:'منتج خارج أول ألف'}}]);return;}
@@ -630,6 +631,17 @@ try{
  await page.locator('.staff-mobile-records').getByText(qaSupplier.name_ar,{exact:true}).waitFor();
  assert.ok(inventoryLookupReads.some(r=>r.path.endsWith('purchase_receipts')&&r.order==='received_at.desc,id.asc'));
  assert.ok(inventoryLookupReads.some(r=>r.path.endsWith('inventory_suppliers')&&r.id==='in.('+qaSupplier.id+')'));
+ await page.goto(base+'/inventory?tab=balances&variant='+variantId,{waitUntil:'domcontentloaded'});
+ await page.getByRole('link',{name:'إزالة تصفية الخيار',exact:true}).waitFor();
+ assert.ok(inventoryLookupReads.some(r=>r.path.endsWith('inventory_balances')&&r.variant==='eq.'+variantId));
+ await page.goto(base+'/inventory?tab=receipts&new=1&variant='+variantId,{waitUntil:'domcontentloaded'});
+ assert.equal(await page.getByLabel('متغير المنتج',{exact:true}).inputValue(),variantId);
+ await page.getByRole('button',{name:'إضافة بند',exact:true}).click();
+ assert.equal(await page.getByLabel('متغير المنتج',{exact:true}).nth(1).inputValue(),'');
+ assert.equal(await page.getByLabel('متغير المنتج',{exact:true}).first().inputValue(),variantId);
+ await page.goto(base+'/inventory?tab=receipts&new=1&variant=invalid',{waitUntil:'domcontentloaded'});
+ await page.getByText('الخيار المحدد غير متاح أو تعذر التحقق منه.',{exact:false}).waitFor();
+ assert.equal(await page.getByRole('button',{name:'تأكيد استلام المشتريات',exact:true}).count(),0);
  inventoryLookupEmpty=true;const lookupsBefore=inventoryLookupReads.filter(r=>r.path.endsWith('catalog_variants')).length;
  await page.goto(base+'/inventory?tab=balances&page=1',{waitUntil:'domcontentloaded'});
  await page.getByText('لا توجد سجلات محفوظة حتى الآن.',{exact:true}).waitFor();
