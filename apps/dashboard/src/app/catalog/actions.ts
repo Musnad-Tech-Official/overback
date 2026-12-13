@@ -1,6 +1,7 @@
 'use server';
 import {redirect} from 'next/navigation';
 import {revalidatePath} from 'next/cache';
+import {parseInitialOptions} from '../../lib/product-option-builder';
 import {serverAuth,hasAuthConfig} from '../../lib/server-auth';
 import {resolveStaffAccess} from '../../lib/staff-access';
 import {canManageCatalog,parseCatalogMutation,sectionOf,validId,tables} from '../../lib/catalog-admin';
@@ -14,6 +15,8 @@ export async function saveCatalog(form:FormData){
  if(access.kind!=='allowed'||!canManageCatalog(access.role))redirect('/');
  const mutation=parseCatalogMutation(form);if(!mutation)redirect(url+'&status=invalid');
  const lifecycle=section==='products'&&process.env.OVERBACK_PRODUCT_LIFECYCLE_ENABLED==='true';
+ const initial=section==='products'&&lifecycle&&!mutation.key&&process.env.OVERBACK_PRODUCT_OPTION_BUILDER_ENABLED==='true'?parseInitialOptions(form):undefined;
+ if(initial===null)redirect(url+'&new=1&status=invalid');
  if(lifecycle){if(mutation.key)delete mutation.values.active;else mutation.values.active=false;}
  let ok=false,duplicate=false,createdProduct:string|null=null;
  try{
@@ -26,7 +29,17 @@ export async function saveCatalog(form:FormData){
    const result=await client.from(mutation.table).insert(mutation.values).select().single();ok=!result.error&&!!result.data;duplicate=result.error?.code==='23505';if(lifecycle&&ok&&typeof result.data?.id==='string'&&validId(result.data.id))createdProduct=result.data.id;
   }
  }catch{/* Report only a generic failure, never server details. */}
- if(createdProduct)redirect('/catalog/products/'+createdProduct+'?status=saved');
+ if(createdProduct){
+  let status='saved';
+  if(initial){
+   status='initial-options-unconfirmed';
+   try{
+    const result=await client.rpc('overback_generate_product_options',{p_product:createdProduct,p_simple:initial.simple,p_rows:initial.rows});
+    if(!result.error&&result.data===(initial.simple?1:initial.rows.length))status='options-created';
+   }catch{/* Draft is already saved; verify options before retrying. */}
+  }
+  redirect('/catalog/products/'+createdProduct+'?status='+status);
+ }
  redirect(url+'&status='+(ok?'saved':duplicate?'duplicate-code':'failed'));
 }
 
