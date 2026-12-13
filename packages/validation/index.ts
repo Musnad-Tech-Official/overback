@@ -374,3 +374,15 @@ export const storePublicPreferencesSchema=z.strictObject({revision:idSchema,page
 export const supportConversationSummarySchema=z.strictObject({ticket_id:idSchema,last_message:z.string().refine(v=>Array.from(v).length<=160).nullable(),last_sender:z.enum(['staff','customer']).nullable(),last_at:z.string().nullable(),unread_count:z.number().int().min(0).max(100)});
 
 export const customVariantAttributeRowSchema=z.strictObject({id:idSchema,custom_attributes:z.array(z.strictObject({name:z.string().trim().min(1).max(40),value:z.string().trim().min(1).max(80)})).min(1).max(4).nullable()});
+
+const customImportPair=z.strictObject({name:z.string().trim().min(1).max(40).refine(s=>!/[\x00-\x1f\x7f]/.test(s)),value:z.string().trim().min(1).max(80).refine(s=>!/[\x00-\x1f\x7f]/.test(s))});
+const customImportVariant=z.strictObject({name_ar:z.string().trim().min(1).max(120),sku:catalogImportVariantSchema.shape.sku,barcode:catalogImportVariantSchema.shape.barcode,custom_attributes:customImportPair.array().min(1).max(4)});
+const customImportProduct=z.strictObject({category_id:idSchema,name_ar:z.string().trim().min(1).max(180),description:z.string().max(4000),variants:customImportVariant.array().min(1).max(50)}).refine(p=>{
+ const axes=p.variants[0]!.custom_attributes.map(a=>a.name);
+ if(new Set(axes.map(a=>a.toLowerCase())).size!==axes.length)return false;
+ return p.variants.every(v=>JSON.stringify(v.custom_attributes.map(a=>a.name))===JSON.stringify(axes)&&v.name_ar===v.custom_attributes.map(a=>a.name+': '+a.value).join(' / '))&&new Set(p.variants.map(v=>JSON.stringify(v.custom_attributes.map(a=>[a.name.toLowerCase(),a.value.toLowerCase()])))).size===p.variants.length;
+});
+export const catalogImportV2Schema=z.union([catalogImportSchema.element,customImportProduct]).array().min(1).max(30).refine(rows=>{
+ const vs=rows.flatMap(r=>r.variants as (z.infer<typeof catalogImportVariantSchema>|z.infer<typeof customImportVariant>)[]),codes=vs.flatMap(v=>v.barcode===null?[]:[v.barcode]);
+ return vs.length<=100&&new Set(vs.map(v=>v.sku)).size===vs.length&&new Set(codes).size===codes.length;
+});
