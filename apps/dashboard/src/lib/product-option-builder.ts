@@ -1,4 +1,4 @@
-import {variantAttributeFields,variantAttributeInputSchema} from '@overback/validation';
+import {wholeYER,variantAttributeFields,variantAttributeInputSchema} from '@overback/validation';
 type Field=typeof variantAttributeFields[number];
 export type OptionValues=Record<Field,string|null>;
 export const blankAxes:Record<Field,string>={color_ar:'',size_ar:'',capacity_ar:'',material_ar:''};
@@ -30,4 +30,20 @@ export function parseInitialOptions(form:FormData):{simple:boolean;rows:OptionVa
  }
  if(new Set(rows.map(optionKey)).size!==rows.length)return null;
  return {simple:mode==='simple',rows};
+}
+
+/** Optional uniform initial prices, bounded by the existing matrix RPC. */
+export function parseInitialPrices(form:FormData,count:number):{region_id:string;price:string}[]|null{
+ const entries=form.getAll('initial_price_region');
+ if(entries.length>200||new Set(entries).size!==entries.length)return null;
+ const rows:{region_id:string;price:string}[]=[];
+ for(const id of entries){
+  if(typeof id!=='string'||! /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))return null;
+  const values=form.getAll('initial_price_'+id);
+  if(values.length!==1||typeof values[0]!=='string')return null;
+  const price=values[0].trim();if(!price)continue;
+  if(!wholeYER.safeParse(price).success)return null;
+  rows.push({region_id:id,price});
+ }
+ return rows.length&&(!count||count*rows.length>200)?null:rows;
 }
