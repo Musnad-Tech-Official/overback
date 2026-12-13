@@ -44,6 +44,7 @@ let holdMetrics=false,releaseMetrics,metricsGate,metricRequests=0;
 let holdCatalog=false,releaseCatalog,catalogGate,catalogRequests=0;
 let lifecycleFixture=false,visibilityChanges=0;
 let initialCreateFixture=false,initialCreatedProduct=null,initialCreatedVariants=[],initialSavedPrices=[];
+let customTransferFixture=false,customImportCalls=0;
 const initialProductId=fixtureId(950),initialVariantIds=[fixtureId(951),fixtureId(952)];
 
 const qaSupplier={id:fixtureId(84),name_ar:'مورد الاختبار',phone:null,notes:null,active:true};
@@ -69,6 +70,15 @@ const auth=createServer(async(req,res)=>{
   res.writeHead(authStatus,{'Content-Type':'application/json','x-sb-error-code':authStatus===429?'over_request_rate_limit':'invalid_credentials'});
   res.end(JSON.stringify({code:authStatus===429?'over_request_rate_limit':'invalid_credentials',msg:'Local test rejection'}));
  }else if(req.headers.authorization==='Bearer '+qaToken){
+  if(customTransferFixture&&url.pathname==='/rest/v1/rpc/overback_import_catalog_drafts_v2'){
+   let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);
+   assert.deepEqual(body.p_rows,[{category_id:qaCategory.id,name_ar:'QA custom transfer',description:'',variants:[{name_ar:'التغليف: صندوق',sku:'QA-TRANSFER-CUSTOM',barcode:null,custom_attributes:[{name:'التغليف',value:'صندوق'}]}]}]);
+   customImportCalls++;json(res,200,1);return;
+  }
+  if(customTransferFixture&&req.method==='GET'&&url.pathname==='/rest/v1/catalog_products'&&url.searchParams.get('select')?.includes('catalog_variants(')){
+   assert.ok(url.searchParams.get('select').includes('custom_attributes'));
+   json(res,200,[{...initialCreatedProduct,catalog_variants:initialCreatedVariants}]);return;
+  }
   if(initialCreateFixture&&req.method==='POST'&&url.pathname==='/rest/v1/catalog_products'){
    let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);
    assert.equal(body.name_ar,'QA أسعار مستقلة');assert.equal(body.category_id,qaCategory.id);assert.equal(body.active,false);
@@ -221,7 +231,7 @@ await listen(auth);
 const reservation=createServer();await listen(reservation);const port=reservation.address().port;
 await new Promise(resolve=>reservation.close(resolve));
 const base='http://127.0.0.1:'+port;
-const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_PRODUCT_LIFECYCLE_ENABLED:'true',OVERBACK_PRODUCT_OPTION_BUILDER_ENABLED:'true',OVERBACK_CUSTOM_OPTIONS_ENABLED:'true',OVERBACK_PRODUCT_PRICE_MATRIX_ENABLED:'true',OVERBACK_SESSION_LIST_ENABLED:'true',OVERBACK_ERASURE_PREFLIGHT_ENABLED:'true',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'true',OVERBACK_DISPATCH_TEST_ENABLED:'false',OVERBACK_PAYMENT_LOGOS_ENABLED:'true',OVERBACK_RECEIPT_HASH_ENABLED:'true',OVERBACK_TRANSFER_CORRECTION_ENABLED:'false',OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED:'true',OVERBACK_SPECIALIST_ROLES_ENABLED:'true',OVERBACK_PROMOTIONS_DRAFTS_ENABLED:'true',OVERBACK_PROMOTION_RESTORE_ENABLED:'true',OVERBACK_GROUP_COUPONS_ENABLED:'true',OVERBACK_AUTOMATIC_COUPONS_ENABLED:'true',OVERBACK_LIVE_COUPONS_ENABLED:'true',OVERBACK_REFERRALS_ENABLED:'true',OVERBACK_RETURNS_ENABLED:'true',OVERBACK_EXCHANGES_ENABLED:'true',OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED:'true',OVERBACK_STORE_INFORMATION_ENABLED:'true',OVERBACK_HOME_SECTIONS_ENABLED:'true',OVERBACK_MANUAL_ORDERS_ENABLED:'true',OVERBACK_MANUAL_TRANSFERS_ENABLED:'true',OVERBACK_REPORTS_ENABLED:'true',OVERBACK_INVENTORY_ALERTS_ENABLED:'true',OVERBACK_PURCHASE_PLANS_ENABLED:'true',OVERBACK_INVENTORY_RECONCILIATION_ENABLED:'true',OVERBACK_PARTIAL_RETURNS_ENABLED:'true',OVERBACK_SUPPORT_ENABLED:'true',OVERBACK_REVIEWS_ENABLED:'true',OVERBACK_REVIEW_CONTROLS_ENABLED:'true',OVERBACK_FINANCE_SETUP_ENABLED:'true',OVERBACK_FINANCE_POSTING_ENABLED:'false',OVERBACK_ACCOUNTING_ACTIVATION_ENABLED:'false',NEXT_TELEMETRY_DISABLED:'1'};
+const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_PRODUCT_LIFECYCLE_ENABLED:'true',OVERBACK_PRODUCT_OPTION_BUILDER_ENABLED:'true',OVERBACK_CUSTOM_OPTIONS_ENABLED:'true',OVERBACK_CATALOG_IMPORT_ENABLED:'true',OVERBACK_PRODUCT_PRICE_MATRIX_ENABLED:'true',OVERBACK_SESSION_LIST_ENABLED:'true',OVERBACK_ERASURE_PREFLIGHT_ENABLED:'true',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'true',OVERBACK_DISPATCH_TEST_ENABLED:'false',OVERBACK_PAYMENT_LOGOS_ENABLED:'true',OVERBACK_RECEIPT_HASH_ENABLED:'true',OVERBACK_TRANSFER_CORRECTION_ENABLED:'false',OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED:'true',OVERBACK_SPECIALIST_ROLES_ENABLED:'true',OVERBACK_PROMOTIONS_DRAFTS_ENABLED:'true',OVERBACK_PROMOTION_RESTORE_ENABLED:'true',OVERBACK_GROUP_COUPONS_ENABLED:'true',OVERBACK_AUTOMATIC_COUPONS_ENABLED:'true',OVERBACK_LIVE_COUPONS_ENABLED:'true',OVERBACK_REFERRALS_ENABLED:'true',OVERBACK_RETURNS_ENABLED:'true',OVERBACK_EXCHANGES_ENABLED:'true',OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED:'true',OVERBACK_STORE_INFORMATION_ENABLED:'true',OVERBACK_HOME_SECTIONS_ENABLED:'true',OVERBACK_MANUAL_ORDERS_ENABLED:'true',OVERBACK_MANUAL_TRANSFERS_ENABLED:'true',OVERBACK_REPORTS_ENABLED:'true',OVERBACK_INVENTORY_ALERTS_ENABLED:'true',OVERBACK_PURCHASE_PLANS_ENABLED:'true',OVERBACK_INVENTORY_RECONCILIATION_ENABLED:'true',OVERBACK_PARTIAL_RETURNS_ENABLED:'true',OVERBACK_SUPPORT_ENABLED:'true',OVERBACK_REVIEWS_ENABLED:'true',OVERBACK_REVIEW_CONTROLS_ENABLED:'true',OVERBACK_FINANCE_SETUP_ENABLED:'true',OVERBACK_FINANCE_POSTING_ENABLED:'false',OVERBACK_ACCOUNTING_ACTIVATION_ENABLED:'false',NEXT_TELEMETRY_DISABLED:'1'};
 function start(args){return spawn('pnpm',['--filter','@overback/dashboard','exec','next',...args],{env,stdio:['ignore','pipe','pipe'],detached:true});}
 function capture(proc){for(const stream of [proc.stdout,proc.stderr])stream.on('data',chunk=>{logs=(logs+String(chunk)).slice(-200000)});}
 async function until(fn,label,timeout=30000){const end=Date.now()+timeout;while(Date.now()<end){if(await fn())return;await sleep(100)}throw Error(label+' timed out');}
@@ -821,6 +831,19 @@ try{
  await page.getByText('تم إنشاء المنتج وخياراته وحفظ الأسعار الأولية. جهز المخزون قبل البيع.',{exact:true}).waitFor();
  assert.equal(initialSavedPrices.length,2);
  initialCreateFixture=false;
+ customTransferFixture=true;
+ await page.goto(base+'/catalog/transfer',{waitUntil:'domcontentloaded'});
+ const customPayload=[{category_id:qaCategory.id,name_ar:'QA custom transfer',description:'',variants:[{name_ar:'التغليف: صندوق',sku:'QA-TRANSFER-CUSTOM',barcode:null,custom_attributes:[{name:'التغليف',value:'صندوق'}]}]}];
+ await page.locator('textarea[name=payload]').fill(JSON.stringify(customPayload));
+ await page.getByRole('button',{name:'استيراد المسودات',exact:true}).waitFor();
+ assert.ok(await page.getByRole('button',{name:'استيراد المسودات',exact:true}).isDisabled());
+ await page.locator('input[name=confirmed]').check();
+ await page.getByRole('button',{name:'استيراد المسودات',exact:true}).click();
+ await page.getByText('تم إنشاء المسودات.',{exact:true}).waitFor();assert.equal(customImportCalls,1);
+ const customExport=await page.request.get(base+'/catalog/transfer/export?page=0');
+ assert.equal(customExport.status(),200);assert.match(customExport.headers()['cache-control'],/no-store/);
+ const snapshot=await customExport.json();assert.equal(snapshot.format,'overback.catalog.snapshot.v1');assert.deepEqual(snapshot.products[0].catalog_variants.map(v=>v.custom_attributes),initialCreatedVariants.map(v=>v.custom_attributes));
+ customTransferFixture=false;
 
  await page.goto(base+'/catalog?section=products',{waitUntil:'domcontentloaded'});await record.getByText('منشور',{exact:true}).waitFor();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Catalog actions mobile overflow');
