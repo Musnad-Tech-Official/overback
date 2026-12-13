@@ -1,7 +1,7 @@
 'use server';
 import {redirect} from 'next/navigation';
 import {revalidatePath} from 'next/cache';
-import {optionKey,parseInitialOptions,parseInitialPrices} from '../../lib/product-option-builder';
+import {optionKey,parseInitialOptions,parseInitialPricePlan} from '../../lib/product-option-builder';
 import {customKey,parseCustomOptions,parseInitialCustomOptions} from '../../lib/custom-option-builder';
 import {serverAuth,hasAuthConfig} from '../../lib/server-auth';
 import {resolveStaffAccess} from '../../lib/staff-access';
@@ -21,12 +21,14 @@ export async function saveCatalog(form:FormData){
  if(custom===null||custom&&(!creatingProduct||process.env.OVERBACK_CUSTOM_OPTIONS_ENABLED!=='true'))redirect(url+'&new=1&status=invalid');
  const initial=creatingProduct&&!custom?parseInitialOptions(form):undefined;
  if(initial===null)redirect(url+'&new=1&status=invalid');
- const count=custom?custom.length:initial?(initial.simple?1:initial.rows.length):0;
- const initialPrices=parseInitialPrices(form,count);
+ const initialKeys=custom?custom.map(customKey):initial?(initial.simple?['simple']:initial.rows.map(optionKey)):[];
+ const count=initialKeys.length;
+ const initialPrices=parseInitialPricePlan(form,initialKeys);
  if(initialPrices===null||initialPrices.length&&((!initial&&!custom)||process.env.OVERBACK_PRODUCT_PRICE_MATRIX_ENABLED!=='true'))redirect(url+'&new=1&status=invalid');
  if(initialPrices.length){
-  const regions=await client.from('pricing_regions').select('id').eq('active',true).in('id',initialPrices.map(r=>r.region_id));
-  if(regions.error||regions.data?.length!==initialPrices.length)redirect(url+'&new=1&status=invalid');
+  const regionIds=[...new Set(initialPrices.map(r=>r.region_id))];
+  const regions=await client.from('pricing_regions').select('id').eq('active',true).in('id',regionIds);
+  if(regions.error||regions.data?.length!==regionIds.length)redirect(url+'&new=1&status=invalid');
  }
  if(lifecycle){if(mutation.key)delete mutation.values.active;else mutation.values.active=false;}
  let ok=false,duplicate=false,createdProduct:string|null=null;
@@ -57,18 +59,21 @@ export async function saveCatalog(form:FormData){
    try{
     const variants=await client.from('catalog_variants').select('*').eq('product_id',createdProduct).limit(51);
     const rows=variants.data??[];
-    let matches=false;
+    let matches=false;const identity=new Map<string,string>();
     if(custom){
      const parsed=parseCustomOptions(rows.map(v=>v.custom_attributes));
      const expected=new Set(custom.map(customKey));
      matches=!!parsed&&parsed.length===count&&parsed.every(v=>expected.has(customKey(v)));
+     if(parsed)parsed.forEach((v,i)=>identity.set(customKey(v),String(rows[i]?.id??'')));
     }else if(initial){
      const expected=new Set(initial.rows.map(optionKey));
      const actual=rows.map(v=>optionKey({color_ar:v.color_ar??null,size_ar:v.size_ar??null,capacity_ar:v.capacity_ar??null,material_ar:v.material_ar??null}));
      matches=initial.simple?rows.length===1&&rows[0]?.name_ar==='قياسي'&&actual[0]===JSON.stringify([null,null,null,null]):new Set(actual).size===expected.size&&actual.every(key=>expected.has(key));
+     actual.forEach((key,i)=>identity.set(initial.simple?'simple':key,String(rows[i]?.id??'')));
     }
     if(!variants.error&&rows.length===count&&matches&&rows.every(v=>v.active===true&&validId(v.id))){
-     const prices=rows.flatMap(v=>initialPrices.map(r=>({variant_id:v.id,region_id:r.region_id,price:r.price,expected:null,expected_active:null})));
+     const prices=initialPrices.map(r=>({variant_id:identity.get(r.option_key),region_id:r.region_id,price:r.price,expected:null,expected_active:null}));
+     if(prices.some(p=>!p.variant_id||!validId(p.variant_id)))throw Error('unresolved option identity');
      const saved=await client.rpc('overback_save_product_prices',{p_product:createdProduct,p_rows:prices});
      if(!saved.error&&saved.data===prices.length)status='initial-prices-saved';
     }
