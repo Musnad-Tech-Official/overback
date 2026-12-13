@@ -159,3 +159,26 @@ export async function manageProductBatch(_previous:{message:string;results:{id:s
  revalidatePath('/catalog');
  return {message:'تمت معالجة الطلب. راجع نتيجة كل منتج وحدّث القائمة قبل إجراء جديد.',results};
 }
+
+export async function deleteCategory(form:FormData){
+ const href='/catalog?section=categories&status=',id=String(form.get('id')??''),name=String(form.get('expected_name')??''),order=String(form.get('expected_order')??'');
+ if(!hasAuthConfig()||process.env.OVERBACK_CATEGORY_MANAGEMENT_ENABLED!=='true')redirect(href+'failed');
+ const client=await serverAuth(),access=await resolveStaffAccess(client);
+ if(access.kind!=='allowed'||!canManageCatalog(access.role))redirect('/');
+ if(!validId(id)||!name||name.length>100||!/^\d{1,6}$/.test(order)||Number(order)>100000||form.get('confirmed')!=='yes')redirect(href+'invalid');
+ let status='failed';
+ try{const r=await client.rpc('overback_delete_unused_category',{p_id:id,p_expected_name:name,p_expected_order:Number(order)});
+ if(!r.error&&r.data==='deleted')status='category-deleted';else if(r.error?.code==='40001')status='visibility-stale';else if(r.error?.message==='category_has_dependencies'||r.error?.code==='23503')status='category-retained';}catch{}
+ revalidatePath('/catalog');redirect(href+status);
+}
+export async function reorderCategories(form:FormData){
+ const href='/catalog?section=categories&status=';
+ if(!hasAuthConfig()||process.env.OVERBACK_CATEGORY_MANAGEMENT_ENABLED!=='true')redirect(href+'failed');
+ const client=await serverAuth(),access=await resolveStaffAccess(client);
+ if(access.kind!=='allowed'||!canManageCatalog(access.role))redirect('/');
+ const expected=form.getAll('expected').map(String),order=form.getAll('ordered').map(String);
+ if(form.get('confirmed')!=='yes'||expected.length<1||expected.length>50||order.length!==expected.length||!expected.every(validId)||!order.every(validId)||new Set(expected).size!==expected.length||new Set(order).size!==order.length||!order.every(id=>expected.includes(id)))redirect(href+'invalid');
+ let status='failed';try{const r=await client.rpc('overback_reorder_categories',{p_expected:expected,p_order:order});
+ if(!r.error&&r.data===order.length)status='category-order-saved';else if(r.error?.code==='40001')status='visibility-stale';}catch{}
+ revalidatePath('/catalog');redirect(href+status);
+}
