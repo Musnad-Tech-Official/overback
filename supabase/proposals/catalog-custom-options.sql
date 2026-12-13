@@ -37,3 +37,19 @@ create function public.overback_generate_custom_product_options(p_product uuid,p
 $fn$;
 revoke all on function overback_private.generate_custom_product_options(uuid,jsonb),public.overback_generate_custom_product_options(uuid,jsonb) from public,anon,authenticated;
 grant execute on function overback_private.generate_custom_product_options(uuid,jsonb),public.overback_generate_custom_product_options(uuid,jsonb) to authenticated;
+
+-- Once the custom set exists, prevent legacy insertion or fixed-attribute edits
+-- from changing its interpretation. Ordinary price/stock/visibility edits remain valid.
+create function overback_private.guard_custom_option_family()
+returns trigger language plpgsql volatile security invoker set search_path='' as $fn$
+begin
+ perform 1 from public.catalog_products where id=new.product_id and archived_at is null for update;
+ if not found then raise exception 'product_changed' using errcode='40001';end if;
+ if new.custom_attributes is not null then
+  if coalesce(new.color_ar,new.size_ar,new.capacity_ar,new.material_ar) is not null or exists(select 1 from public.catalog_variants v where v.product_id=new.product_id and v.id<>new.id and v.custom_attributes is null) then raise exception 'mixed_option_family' using errcode='22023';end if;
+ elsif exists(select 1 from public.catalog_variants v where v.product_id=new.product_id and v.id<>new.id and v.custom_attributes is not null) then raise exception 'mixed_option_family' using errcode='22023';
+ end if;
+ return new;
+end $fn$;
+create trigger catalog_guard_custom_family before insert or update of color_ar,size_ar,capacity_ar,material_ar,custom_attributes on public.catalog_variants for each row execute function overback_private.guard_custom_option_family();
+revoke all on function overback_private.guard_custom_option_family() from public,anon,authenticated;
