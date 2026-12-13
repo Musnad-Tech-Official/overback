@@ -1,4 +1,4 @@
-import {wholeYER,variantAttributeFields,variantAttributeInputSchema} from '@overback/validation';
+import {idSchema,wholeYER,variantAttributeFields,variantAttributeInputSchema} from '@overback/validation';
 type Field=typeof variantAttributeFields[number];
 export type OptionValues=Record<Field,string|null>;
 export const blankAxes:Record<Field,string>={color_ar:'',size_ar:'',capacity_ar:'',material_ar:''};
@@ -38,7 +38,7 @@ export function parseInitialPrices(form:FormData,count:number):{region_id:string
  if(entries.length>200||new Set(entries).size!==entries.length)return null;
  const rows:{region_id:string;price:string}[]=[];
  for(const id of entries){
-  if(typeof id!=='string'||! /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id))return null;
+  if(typeof id!=='string'||!idSchema.safeParse(id).success)return null;
   const values=form.getAll('initial_price_'+id);
   if(values.length!==1||typeof values[0]!=='string')return null;
   const price=values[0].trim();if(!price)continue;
