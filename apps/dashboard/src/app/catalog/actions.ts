@@ -18,17 +18,17 @@ export async function saveCatalog(form:FormData){
  const lifecycle=section==='products'&&process.env.OVERBACK_PRODUCT_LIFECYCLE_ENABLED==='true';
  const creatingProduct=section==='products'&&lifecycle&&!mutation.key&&process.env.OVERBACK_PRODUCT_OPTION_BUILDER_ENABLED==='true';
  const custom=parseInitialCustomOptions(form);
- if(custom===null||custom&&(!creatingProduct||process.env.OVERBACK_CUSTOM_OPTIONS_ENABLED!=='true'))redirect(url+'&new=1&status=invalid');
+ if(custom===null||custom&&(!creatingProduct||process.env.OVERBACK_CUSTOM_OPTIONS_ENABLED!=='true'))redirect(url+'&new=1&status=invalid-options');
  const initial=creatingProduct&&!custom?parseInitialOptions(form):undefined;
- if(initial===null)redirect(url+'&new=1&status=invalid');
+ if(initial===null)redirect(url+'&new=1&status=invalid-options');
  const initialKeys=custom?custom.map(customKey):initial?(initial.simple?['simple']:initial.rows.map(optionKey)):[];
  const count=initialKeys.length;
  const initialPrices=parseInitialPricePlan(form,initialKeys);
- if(initialPrices===null||initialPrices.length&&((!initial&&!custom)||process.env.OVERBACK_PRODUCT_PRICE_MATRIX_ENABLED!=='true'))redirect(url+'&new=1&status=invalid');
+ if(initialPrices===null||initialPrices.length&&((!initial&&!custom)||process.env.OVERBACK_PRODUCT_PRICE_MATRIX_ENABLED!=='true'))redirect(url+'&new=1&status=invalid-prices');
  if(initialPrices.length){
   const regionIds=[...new Set(initialPrices.map(r=>r.region_id))];
   const regions=await client.from('pricing_regions').select('id').eq('active',true).in('id',regionIds);
-  if(regions.error||regions.data?.length!==regionIds.length)redirect(url+'&new=1&status=invalid');
+  if(regions.error||regions.data?.length!==regionIds.length)redirect(url+'&new=1&status=invalid-regions');
  }
  if(lifecycle){if(mutation.key)delete mutation.values.active;else mutation.values.active=false;}
  let ok=false,duplicate=false,createdProduct:string|null=null;
