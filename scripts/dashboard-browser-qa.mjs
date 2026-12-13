@@ -750,6 +750,15 @@ try{
  assert.equal(await page.locator('input[name=option]').count(),0);
  await page.getByRole('button',{name:'تحديد الخيارات لاحقاً',exact:true}).click();
  assert.equal(await page.locator('input[name=mode]').inputValue(),'later');assert.equal(await page.locator('input[name=initial_price_region]').count(),0);
+ await page.getByRole('button',{name:'خصائص مخصصة',exact:true}).click();
+ await page.getByLabel('اسم الخاصية 1',{exact:true}).fill('التغليف');
+ await page.getByLabel('قيم الخاصية 1',{exact:true}).fill('صندوق، كيس');
+ assert.equal(await page.locator('input[name=mode]').inputValue(),'custom');
+ assert.equal(await page.locator('input[name=custom_option]').count(),2);
+ await page.locator('input[name="initial_price_'+regionId+'"]').fill('12000');
+ await page.getByRole('button',{name:'تحديد الخيارات لاحقاً',exact:true}).click();
+ assert.equal(await page.locator('input[name=custom_option]').count(),0);
+ assert.equal(await page.locator('input[name=initial_price_region]').count(),0);
  assert.equal(await page.getByRole('dialog').count(),0,'Product creation should be a full-page editor');
  await page.getByRole('button',{name:'+ إضافة مواصفة',exact:true}).click();
  await page.getByLabel('المواصفة 1',{exact:true}).fill('مدة التشغيل');
