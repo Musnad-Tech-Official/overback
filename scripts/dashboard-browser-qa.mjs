@@ -104,6 +104,12 @@ const auth=createServer(async(req,res)=>{
    const mapped=Object.fromEntries(body.p_rows.map(p=>[p.variant_id,p.price]));assert.deepEqual(mapped,{[initialVariantIds[0]]:'12000',[initialVariantIds[1]]:'13500'});
    assert.ok(body.p_rows.every(p=>p.region_id===regionId&&p.expected===null&&p.expected_active===null));initialSavedPrices=body.p_rows;json(res,200,2);return;
   }
+  if(initialCreateFixture&&req.method==='GET'&&url.pathname==='/rest/v1/inventory_balances'){
+   assert.equal(url.searchParams.get('select'),'variant_id,quantity');
+   const scope=url.searchParams.get('variant_id');assert.ok(scope?.startsWith('in.('));
+   assert.deepEqual(scope.slice(4,-1).split(',').sort(),[...initialVariantIds].sort());
+   json(res,200,[]);return;
+  }
   if(initialCreateFixture&&req.method==='GET'&&url.pathname==='/rest/v1/catalog_prices'&&url.searchParams.has('variant_id')){json(res,200,initialSavedPrices.map(p=>({variant_id:p.variant_id,region_id:p.region_id,price_yer:p.price,active:true,pricing_regions:{name_ar:'منطقة التسعير التجريبية',active:true}})));return;}
   if(url.pathname==='/rest/v1/rpc/overback_prepare_order'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_order,preparingId);assert.equal(p.p_action,'assign');assert.ok(qaCouriers.some(c=>c.user_id===p.p_courier));assignmentRequests++;if(assignmentFailure){json(res,400,{message:'courier_unavailable',code:'22023'});return;}assigned=p.p_courier;json(res,200,'preparing');return;}
   if(url.pathname==='/rest/v1/rpc/overback_account_erasure_preflight'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_actor,qaUser.id);assert.equal(p.p_request,qaDeletion.id);assert.equal(membershipRole,'owner');assert.equal(qaDeletion.state,'reviewing');json(res,200,{request_id:qaDeletion.id,review_only:true,orders:true,holds:true,coupon_history:false,exchange_history:false,reviews:false,support:true,staff_history:false,profile:true,addresses:true,shopping:true,notifications:false,referrals:false,sessions:true});return;}
@@ -841,10 +847,14 @@ try{
  assert.equal(new URL(page.url()).searchParams.get('status'),'initial-prices-saved');
  await page.getByText('تم إنشاء المنتج وخياراته وحفظ الأسعار الأولية. جهز المخزون قبل البيع.',{exact:true}).waitFor();
  assert.equal(initialSavedPrices.length,2);
+ await page.getByRole('heading',{name:'التغليف: صندوق',exact:true}).waitFor();
+ await page.getByRole('heading',{name:'التغليف: كيس',exact:true}).waitFor();
+ assert.equal(await page.getByText('تعذر تحميل معلومات المنتج.',{exact:false}).count(),0,'Workspace must load before testing correction restrictions');
  assert.equal(await page.getByText('تصحيح قيم الخيار المخصص',{exact:true}).count(),0,'priced options cannot be corrected');
  // Isolated backend fixture: remove prices for an unused draft, then verify correction.
  const savedPriceFixture=initialSavedPrices;initialSavedPrices=[];
  await page.goto(base+'/catalog/products/'+initialProductId,{waitUntil:'domcontentloaded'});
+ await page.getByRole('heading',{name:'التغليف: صندوق',exact:true}).waitFor();
  const correction=page.locator('section').filter({has:page.getByRole('heading',{name:'التغليف: صندوق',exact:true})}).filter({has:page.getByText('تصحيح قيم الخيار المخصص',{exact:true})}).last();
  await correction.getByText('تصحيح قيم الخيار المخصص',{exact:true}).click();
  await correction.getByLabel('قيمة التغليف',{exact:true}).fill('علبة');
