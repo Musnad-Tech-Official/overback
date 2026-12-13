@@ -1,0 +1,39 @@
+-- Candidate only. Existing fixed attributes and variant IDs remain untouched.
+alter table public.catalog_variants add column custom_attributes jsonb
+ check(custom_attributes is null or jsonb_typeof(custom_attributes)='array');
+-- No new direct client write grant for custom_attributes. The RPC owns creation.
+create function overback_private.generate_custom_product_options(p_product uuid,p_rows jsonb)
+returns integer language plpgsql volatile security definer set search_path='' as $fn$
+declare item jsonb;pair jsonb;axis text;val text;names text[];expected_names text[];label text;normalized jsonb;seen jsonb[]:=array[]::jsonb[];n integer:=0;
+begin
+ if auth.uid() is null or not overback_private.catalog_manager() then raise exception 'catalog_access_denied' using errcode='42501';end if;
+ if jsonb_typeof(p_rows) is distinct from 'array' or jsonb_array_length(p_rows) not between 1 and 50 then raise exception 'invalid_options' using errcode='22023';end if;
+ perform 1 from public.catalog_products where id=p_product and archived_at is null and not active for update;
+ if not found or exists(select 1 from public.catalog_variants where product_id=p_product) then raise exception 'product_already_has_options' using errcode='40001';end if;
+ for item in select value from jsonb_array_elements(p_rows) loop
+  if jsonb_typeof(item) is distinct from 'array' or jsonb_array_length(item) not between 1 and 4 then raise exception 'invalid_option' using errcode='22023';end if;
+  names:=array[]::text[];label:='';normalized:='[]'::jsonb;
+  for pair in select value from jsonb_array_elements(item) loop
+   if jsonb_typeof(pair) is distinct from 'object' or jsonb_typeof(pair->'name') is distinct from 'string' or jsonb_typeof(pair->'value') is distinct from 'string' then raise exception 'invalid_option' using errcode='22023';end if;
+   axis:=btrim(pair->>'name');val:=btrim(pair->>'value');
+   if char_length(axis) not between 1 and 40 or char_length(val) not between 1 and 80 or axis ~ '[[:cntrl:]]' or val ~ '[[:cntrl:]]' or lower(axis)=any(names) then raise exception 'invalid_option' using errcode='22023';end if;
+   names:=array_append(names,lower(axis));
+   label:=concat_ws(' / ',nullif(label,''),axis||': '||val);
+   normalized:=normalized||jsonb_build_array(jsonb_build_object('name',lower(axis),'value',lower(val)));
+  end loop;
+  if expected_names is null then expected_names:=names;end if;
+  if names is distinct from expected_names or char_length(label)>120 then raise exception 'invalid_option' using errcode='22023';end if;
+  if normalized=any(seen) then raise exception 'duplicate_option' using errcode='23505';end if;
+  seen:=array_append(seen,normalized);
+  insert into public.catalog_variants(product_id,sku,name_ar,active,custom_attributes)
+  values(p_product,'SKU-'||replace(gen_random_uuid()::text,'-',''),label,true,
+   (select jsonb_agg(jsonb_build_object('name',btrim(value->>'name'),'value',btrim(value->>'value')) order by ord) from jsonb_array_elements(item) with ordinality as entries(value,ord)));
+  n:=n+1;
+ end loop;
+ return n;
+end $fn$;
+create function public.overback_generate_custom_product_options(p_product uuid,p_rows jsonb) returns integer language sql volatile security invoker set search_path='' as $fn$
+ select overback_private.generate_custom_product_options(p_product,p_rows)
+$fn$;
+revoke all on function overback_private.generate_custom_product_options(uuid,jsonb),public.overback_generate_custom_product_options(uuid,jsonb) from public,anon,authenticated;
+grant execute on function overback_private.generate_custom_product_options(uuid,jsonb),public.overback_generate_custom_product_options(uuid,jsonb) to authenticated;
