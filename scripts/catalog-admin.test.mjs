@@ -83,3 +83,12 @@ test('initial regional prices preserve integer YER and enforce matrix bounds',()
  assert.equal(parseInitialPrices(request([['bad','10']]),1),null);
  assert.equal(parseInitialPrices(form({initial_price_region:region}),1),null);
 });
+
+import {buildCustomOptions,parseCustomOptions} from '../apps/dashboard/src/lib/custom-option-builder.ts';
+test('custom axes generate bounded unique combinations and validate canonical names',()=>{
+ const result=buildCustomOptions([{name:'النكهة',values:'فراولة، شوكولاتة'},{name:'الوزن',values:'500g, 1kg'}]);assert.equal(result.rows.length,4);assert.equal(result.error,'');
+ assert.deepEqual(parseCustomOptions(result.rows),result.rows);assert.equal(parseCustomOptions([result.rows[0],result.rows[0]]),null);
+ assert.ok(buildCustomOptions([{name:'Size',values:'a,b'},{name:'size',values:'c'}]).error);
+ assert.ok(buildCustomOptions([{name:'الوزن',values:Array.from({length:51},(_,i)=>String(i)).join(',')}]).error);
+ assert.equal(parseCustomOptions([[{name:'A',value:'1'}],[{name:'B',value:'2'}]]),null);
+});
