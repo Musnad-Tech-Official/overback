@@ -30,3 +30,10 @@ export function buildCustomOptions(axes:CustomAxis[]){
  let rows:CustomValue[][]=[[]];for(const a of groups)rows=rows.flatMap(row=>a.values.map(value=>[...row,{name:a.name,value}]));
  const valid=parseCustomOptions(rows);return valid?{rows:valid,error:''}:{rows:[] as CustomValue[][],error:'اختصر أسماء وقيم الخصائص لتناسب اسم الخيار.'};
 }
+
+export function parseInitialCustomOptions(form:FormData):CustomValue[][]|null|undefined{
+ const raw=form.getAll('custom_option');
+ if(form.get('mode')!=='custom')return raw.length?null:undefined;
+ if(form.getAll('option').length||raw.length<1||raw.length>50||raw.some(v=>typeof v!=='string'||v.length>2000))return null;
+ try{return parseCustomOptions(raw.map(v=>JSON.parse(String(v))))}catch{return null;}
+}
