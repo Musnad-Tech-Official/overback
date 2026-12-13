@@ -58,11 +58,11 @@ export function parseInitialPricePlan(form:FormData,optionKeys:string[]):{option
  }
  if(form.getAll('initial_price_region').length||entries.length>200||new Set(entries).size!==entries.length)return null;
  const keys=new Set(optionKeys),rows:{option_key:string;region_id:string;price:string}[]=[];
- for(const entry of entries){
+ for(const [index,entry] of entries.entries()){
   if(typeof entry!=='string'||entry.length>1500)return null;
   let cell:unknown;try{cell=JSON.parse(entry)}catch{return null;}
   if(!Array.isArray(cell)||cell.length!==2||typeof cell[0]!=='string'||typeof cell[1]!=='string'||!keys.has(cell[0])||!idSchema.safeParse(cell[1]).success||JSON.stringify(cell)!==entry)return null;
-  const values=form.getAll('initial_cell_'+entry);
+  const values=form.getAll('initial_cell_'+index);
   if(values.length!==1||typeof values[0]!=='string')return null;
   const price=values[0].trim();if(!price)continue;
   if(!wholeYER.safeParse(price).success)return null;
