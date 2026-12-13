@@ -26,12 +26,15 @@ async function compress(file:File,maxDimension=1280){
 export function MediaField({name,label,folder,initial='',multiple=false,required=false}:{name:string;label:string;folder:Folder;initial?:string;multiple?:boolean;required?:boolean}){
  const [value,setValue]=useState(initial),[busy,setBusy]=useState(false),[message,setMessage]=useState(''),[error,setError]=useState(false);
  const picker=useRef<HTMLInputElement>(null),root=useRef<HTMLDivElement>(null),locked=useRef(false);
- const logo=folder==='payment-logos';
+ const logo=folder==='payment-logos',visual=folder==='products'||folder==='categories';
+ const [advanced,setAdvanced]=useState(false);
  const logoPath=logo&&paymentLogoPathSchema.safeParse(value).success?value:null;
  const publicLogo=logoPath&&process.env.NEXT_PUBLIC_SUPABASE_URL?process.env.NEXT_PUBLIC_SUPABASE_URL.replace(/\/$/,'')+'/storage/v1/object/public/catalog-media/'+logoPath:null;
  const images=logo?(publicLogo?[publicLogo]:[]):value.split(/\r?\n/).map(s=>s.trim()).filter(s=>catalogImageUrlSchema.safeParse(s).success);
- async function choose(e:ChangeEvent<HTMLInputElement>){
-  const selected=Array.from(e.target.files??[]);e.target.value='';if(!selected.length||locked.current)return;
+ async function choose(e:ChangeEvent<HTMLInputElement>){const selected=Array.from(e.target.files??[]);e.target.value='';await upload(selected);}
+ async function upload(selected:File[]){
+  if(!selected.length||locked.current)return;
+  if(!multiple&&selected.length!==1){setError(true);setMessage('اختر صورة واحدة فقط.');return;}
   if(multiple&&images.length+selected.length>8){setError(true);setMessage('الحد الأقصى ثماني صور.');return}
   locked.current=true;setBusy(true);setError(false);setMessage('جارٍ تجهيز الصور ورفعها…');
   const form=root.current?.closest('form');const guard=(event:SubmitEvent)=>{event.preventDefault();event.stopImmediatePropagation()};form?.addEventListener('submit',guard,true);
@@ -40,6 +43,7 @@ export function MediaField({name,label,folder,initial='',multiple=false,required
    const client=createBrowserClient(url,key),bucket=client.storage.from('catalog-media');
    const uploaded:string[]=[];
    for(const file of selected){
+    setMessage('جارٍ رفع الصورة '+(uploaded.length+1)+' من '+selected.length+'…');
     const blob=await compress(file,logo?384:1280),ext=blob.type==='image/webp'?'webp':blob.type==='image/jpeg'?'jpg':'png',path=folder+'/'+crypto.randomUUID()+'.'+ext;
     const {error}=await bucket.upload(path,blob,{contentType:blob.type,cacheControl:'31536000',upsert:false});if(error)throw error;
     uploaded.push(logo?path:bucket.getPublicUrl(path).data.publicUrl);
@@ -49,9 +53,11 @@ export function MediaField({name,label,folder,initial='',multiple=false,required
   }catch{setError(true);setMessage('تعذر رفع إحدى الصور. تحقق من الاتصال والصلاحيات ونوع الملف وحجمه. احتفظنا بالصور التي نجح رفعها.')}
   finally{form?.removeEventListener('submit',guard,true);locked.current=false;setBusy(false)}
  }
- return <div ref={root} className="grid gap-2 sm:col-span-2"><label>{label}{logo?<input name={name} type="hidden" value={value}/>:multiple?<textarea name={name} value={value} readOnly={busy} onChange={e=>setValue(e.target.value)} dir="ltr" maxLength={16400} className="min-h-20 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3"/>:<Input name={name} type="url" value={value} readOnly={busy} onChange={e=>setValue(e.target.value)} dir="ltr" maxLength={2048} required={required}/>}</label>
- <div className="flex flex-wrap gap-2">{images.map((url,i)=><div key={url+i} className="relative size-24 rounded-xl border border-[var(--border)] overflow-hidden bg-[var(--bg)]"><img src={url} alt={'صورة '+(i+1)} referrerPolicy="no-referrer" className="size-full object-contain"/><button type="button" disabled={busy} aria-label={'إزالة الصورة '+(i+1)} className="absolute top-1 end-1 size-7 rounded-full bg-[var(--surface)] border border-[var(--border)]" onClick={()=>setValue(previous=>logo?'':previous.split(/\r?\n/).filter(v=>v.trim()!==url).join('\n'))}>×</button></div>)}</div>
+ const move=(index:number,delta:number)=>{const target=index+delta;if(target<0||target>=images.length||busy)return;const list=[...images];[list[index],list[target]]=[list[target]!,list[index]!];setValue(list.join('\n'));};
+ return <div ref={root} className="grid gap-2 sm:col-span-2"><label>{label}{visual&&!advanced?<input name={name} type="hidden" value={value}/>:logo?<input name={name} type="hidden" value={value}/>:multiple?<textarea name={name} value={value} readOnly={busy} onChange={e=>setValue(e.target.value)} dir="ltr" maxLength={16400} className="min-h-20 rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3"/>:<Input name={name} type="url" value={value} readOnly={busy} onChange={e=>setValue(e.target.value)} dir="ltr" maxLength={2048} required={required}/>}</label>
+ <div className="flex flex-wrap gap-2">{images.map((url,i)=><div key={url+i} className="grid gap-1 min-w-0 w-28"><div className="relative aspect-square rounded-xl border border-[var(--border)] overflow-hidden bg-[var(--bg)]"><img src={url} alt={'صورة '+(i+1)} referrerPolicy="no-referrer" className="size-full object-contain"/><Button variant="outline" type="button" disabled={busy} aria-label={'إزالة الصورة '+(i+1)} className="absolute top-1 end-1 !min-h-8 size-8 !p-0" onClick={()=>setValue(previous=>logo?'':previous.split(/\r?\n/).filter((_,index)=>index!==i).join('\n'))}>×</Button></div>{visual&&<span className="text-xs text-center text-[var(--muted)]">{multiple?'الصورة '+(i+1):'الصورة الحالية'}</span>}{visual&&multiple&&<div className="flex gap-1 justify-center"><Button type="button" variant="ghost" disabled={busy||i===0} aria-label={'تقديم الصورة '+(i+1)} onClick={()=>move(i,-1)}>↑</Button><Button type="button" variant="ghost" disabled={busy||i===images.length-1} aria-label={'تأخير الصورة '+(i+1)} onClick={()=>move(i,1)}>↓</Button></div>}</div>)}</div>
  <input ref={picker} type="file" accept="image/jpeg,image/png,image/webp" multiple={multiple} hidden onChange={choose}/>
- <div className="flex items-center gap-3 flex-wrap"><Button type="button" variant="outline" disabled={busy||(multiple&&images.length>=8)} onClick={()=>picker.current?.click()}>{busy?'جارٍ الرفع…':multiple?'رفع صور':logo?'رفع الشعار':'رفع صورة'}</Button><span className="text-xs text-[var(--muted)]">صور عامة فقط • JPEG / PNG / WebP • ضغط تلقائي</span></div>
+ {visual&&<div onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();void upload(Array.from(e.dataTransfer.files))}} className="grid place-items-center gap-2 rounded-xl border border-dashed border-[var(--border)] p-5 text-center"><p className="text-sm font-medium">اسحب الصور هنا أو اختر الملفات</p><Button type="button" variant="outline" disabled={busy||(multiple&&images.length>=8)} onClick={()=>picker.current?.click()}>{busy?'جارٍ الرفع…':multiple?'إضافة صور':images.length?'استبدال الصورة':'اختيار صورة'}</Button><span className="text-xs text-[var(--muted)]">JPEG / PNG / WebP · ضغط تلقائي</span></div>}
+ {visual?<Button type="button" variant="ghost" disabled={busy} onClick={()=>setAdvanced(v=>!v)}>{advanced?'إخفاء الروابط':'خيارات متقدمة: رابط الصورة'}</Button>:<div className="flex items-center gap-3 flex-wrap"><Button type="button" variant="outline" disabled={busy||(multiple&&images.length>=8)} onClick={()=>picker.current?.click()}>{busy?'جارٍ الرفع…':multiple?'رفع صور':logo?'رفع الشعار':'رفع صورة'}</Button><span className="text-xs text-[var(--muted)]">صور عامة فقط • JPEG / PNG / WebP • ضغط تلقائي</span></div>}
  {message&&<p role={error?'alert':'status'} className="text-sm" style={{color:error?'var(--danger)':'var(--muted)'}}>{message}</p>}</div>;
 }
