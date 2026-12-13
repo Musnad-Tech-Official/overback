@@ -47,6 +47,7 @@ const qaSupplier={id:fixtureId(84),name_ar:'مورد الاختبار',phone:nul
 const qaBanner={id:fixtureId(85),title:'شريحة الاختبار',subtitle:'',image_url:'https://overback-qa.invalid/banner.png',desktop_image_url:null,cta:'',target_kind:'none',product_id:null,category_id:null,region_id:null,sort_order:0,active:true,starts_at:null,ends_at:null};
 let supplierChanges=0,bannerChanges=0;
 const qaCategory={id:fixtureId(79),name_ar:'تصنيف الاختبار',sort_order:0,active:true};
+const catalogCodeReads=[];
 const qaProduct={id:fixtureId(80),name_ar:'منتج دورة الحياة',category_id:qaCategory.id,active:true,archived_at:null,image_url:null,description:''};
 const qaStaff={user_id:fixtureId(83),email:'employee@example.invalid',role:'courier',active:true,created_at:'2026-12-07T00:00:00Z'};
 let holdCourier=false,releaseCourier,courierGate,courierRequests=0;
@@ -146,7 +147,7 @@ const auth=createServer(async(req,res)=>{
   if(url.pathname==='/rest/v1/rpc/overback_delete_unused_payment_destination'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_destination,qaPayment.id);deleteCalls++;if(deleteBlocked){json(res,200,'referenced');return;}destinationDeleted=true;json(res,200,'deleted');return;}
   if(req.method==='GET'&&url.pathname==='/rest/v1/pricing_regions'){json(res,200,manualFixture?[{id:regionId,name_ar:'منطقة الطلب اليدوي',active:true}]:[]);return;}
   if(req.method==='GET'&&url.pathname==='/rest/v1/currencies'){json(res,200,[{code:'YER',name_ar:'ريال يمني'}]);return;}
-  if(req.method==='GET'&&url.pathname==='/rest/v1/catalog_products'){catalogRequests++;if(holdCatalog)await catalogGate;const archive=url.searchParams.get('archived_at');json(res,200,lifecycleFixture&&(!archive||archive==='is.null'&&!qaProduct.archived_at||archive==='not.is.null'&&qaProduct.archived_at)?[qaProduct]:[]);return;}
+  if(req.method==='GET'&&url.pathname==='/rest/v1/catalog_products'){catalogRequests++;if(holdCatalog)await catalogGate;const archive=url.searchParams.get('archived_at'),ids=url.searchParams.get('id'),active=url.searchParams.get('active');json(res,200,lifecycleFixture&&(!ids||ids==='eq.'+qaProduct.id||ids==='in.('+qaProduct.id+')')&&(!active||active==='eq.'+qaProduct.active)&&(!archive||archive==='is.null'&&!qaProduct.archived_at||archive==='not.is.null'&&qaProduct.archived_at)?[qaProduct]:[]);return;}
   if(lifecycleFixture&&url.pathname==='/rest/v1/rpc/overback_product_lifecycle'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_id,qaProduct.id);assert.equal(p.p_expected_active,qaProduct.active);assert.equal(p.p_expected_archive,qaProduct.archived_at);const actions={publish:'published',unpublish:'unpublished',archive:'archived',restore:'restored'};assert.ok(actions[p.p_action]);qaProduct.active=p.p_action==='publish';qaProduct.archived_at=p.p_action==='archive'?'2026-12-13T08:00:00+00:00':null;visibilityChanges++;json(res,200,actions[p.p_action]);return;}
   if(lifecycleFixture&&req.method==='PATCH'&&url.pathname==='/rest/v1/catalog_products'){let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);if(url.searchParams.get('id')!=='eq.'+qaProduct.id||url.searchParams.get('active')!=='eq.'+qaProduct.active||Object.keys(body).length!==1||body.active!==!qaProduct.active){json(res,400,{message:'visibility request mismatch'});return;}qaProduct.active=body.active;visibilityChanges++;json(res,200,{id:qaProduct.id});return;}
   if(receiptSearchFixture&&req.method==='GET'&&['/rest/v1/catalog_variants','/rest/v1/inventory_suppliers'].includes(url.pathname)&&!url.searchParams.has('id')){
@@ -170,6 +171,10 @@ const auth=createServer(async(req,res)=>{
    if(url.pathname.endsWith('purchase_receipts')){json(res,200,[{id:fixtureId(130),supplier_id:qaSupplier.id,supplier_reference:'QA-RECEIPT',total_yer:'1234',received_at:'2026-12-08T00:00:00Z'}]);return;}
    if(url.pathname.endsWith('catalog_variants')){assert.equal(q.get('id'),'in.('+variantId+')');assert.equal(q.get('limit'),null);json(res,200,[{id:variantId,name_ar:'متغير قديم',sku:'QA-HISTORIC',product_id:qaProduct.id,catalog_products:{name_ar:'منتج خارج أول ألف'}}]);return;}
    assert.equal(q.get('id'),'in.('+qaSupplier.id+')');assert.equal(q.get('limit'),null);json(res,200,[{...qaSupplier,active:false}]);return;
+  }
+  if(lifecycleFixture&&req.method==='GET'&&url.pathname==='/rest/v1/catalog_variants'&&url.searchParams.get('select')==='id,product_id'){
+   const q=url.searchParams;assert.equal(q.get('limit'),'1');assert.ok(q.has('sku')!==q.has('barcode'));catalogCodeReads.push(Object.fromEntries(q));
+   json(res,200,q.get('sku')==='eq.QA-HISTORIC'||q.get('barcode')==='eq.00123'?[{id:variantId,product_id:qaProduct.id}]:[]);return;
   }
   if(lifecycleFixture&&req.method==='GET'&&url.pathname==='/rest/v1/catalog_variants'){assert.equal(url.searchParams.get('select'),'*');assert.equal(url.searchParams.get('order'),'id.asc');assert.ok((url.searchParams.get('offset')==='0'&&['51','21'].includes(url.searchParams.get('limit')))||['0-50','0-20'].includes(req.headers.range),'bounded catalog variant list');json(res,200,[]);return;}
   if(lifecycleFixture&&req.method==='GET'&&['/rest/v1/inventory_suppliers','/rest/v1/home_banners'].includes(url.pathname)){const row=url.pathname.endsWith('inventory_suppliers')?qaSupplier:qaBanner;const active=url.searchParams.get('active');const term=url.searchParams.get('name_ar');json(res,200,(!active||active==='eq.'+row.active)&&(!term||('name_ar' in row&&row.name_ar.includes(term.replace(/^ilike\./,'').replace(/[%*]/g,''))))?[row]:[]);return;}
@@ -667,6 +672,21 @@ try{
  await page.setViewportSize({width:390,height:844});
  await page.goto(base+'/catalog?section=products',{waitUntil:'domcontentloaded'});
  const record=page.locator('.admin-record-list');
+ await page.getByLabel('طريقة البحث',{exact:true}).selectOption('code');
+ await page.getByLabel('بحث في السجلات',{exact:true}).fill('00123');
+ await page.getByRole('button',{name:'بحث',exact:true}).click();
+ await page.waitForURL(/by=code/);await record.getByText(qaProduct.name_ar,{exact:true}).waitFor();
+ assert.ok(catalogCodeReads.some(q=>q.barcode==='eq.00123'));
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Catalog search mobile overflow');
+ await page.getByLabel('بحث في السجلات',{exact:true}).fill('QA-HISTORIC');
+ await page.getByRole('button',{name:'بحث',exact:true}).click();
+ await page.waitForURL(/q=QA-HISTORIC/);await record.getByText(qaProduct.name_ar,{exact:true}).waitFor();
+ assert.ok(catalogCodeReads.some(q=>q.sku==='eq.QA-HISTORIC'));
+ await page.getByLabel('بحث في السجلات',{exact:true}).fill('UNKNOWN-CODE');
+ await page.getByRole('button',{name:'بحث',exact:true}).click();
+ await page.getByText('لا توجد نتائج مطابقة',{exact:true}).waitFor();assert.equal(await record.locator('.admin-record').count(),0);
+ await page.goto(base+'/catalog?section=products',{waitUntil:'domcontentloaded'});
+ await record.getByText(qaProduct.name_ar,{exact:true}).waitFor();
  const productAction=async(label)=>{await record.getByRole('button',{name:'إجراءات '+qaProduct.name_ar,exact:true}).click();await record.getByRole('link',{name:label,exact:true}).click();const dialog=page.getByRole('dialog',{name:label,exact:true});await dialog.waitFor();await dialog.getByRole('checkbox').check();await dialog.getByRole('button',{name:'تأكيد الإجراء',exact:true}).click();};
  await productAction('إلغاء النشر');await record.getByText('غير منشور',{exact:true}).waitFor();assert.equal(qaProduct.active,false);assert.equal(visibilityChanges,1);
  await productAction('نشر المنتج');await record.getByText('منشور',{exact:true}).waitFor();assert.equal(qaProduct.active,true);assert.equal(visibilityChanges,2);
