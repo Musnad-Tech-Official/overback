@@ -70,6 +70,13 @@ const auth=createServer(async(req,res)=>{
   res.writeHead(authStatus,{'Content-Type':'application/json','x-sb-error-code':authStatus===429?'over_request_rate_limit':'invalid_credentials'});
   res.end(JSON.stringify({code:authStatus===429?'over_request_rate_limit':'invalid_credentials',msg:'Local test rejection'}));
  }else if(req.headers.authorization==='Bearer '+qaToken){
+  if(initialCreateFixture&&url.pathname==='/rest/v1/rpc/overback_correct_custom_option'){
+   let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);
+   assert.equal(body.p_product,initialProductId);assert.equal(body.p_variant,initialVariantIds[0]);
+   assert.deepEqual(body.p_expected,[{name:'التغليف',value:'صندوق'}]);assert.deepEqual(body.p_values,[{name:'التغليف',value:'علبة'}]);
+   const row=initialCreatedVariants.find(v=>v.id===body.p_variant);assert.ok(row);row.custom_attributes=body.p_values;row.name_ar='التغليف: علبة';
+   json(res,200,'corrected');return;
+  }
   if(customTransferFixture&&url.pathname==='/rest/v1/rpc/overback_import_catalog_drafts_v2'){
    let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);
    assert.deepEqual(body.p_rows,[{category_id:qaCategory.id,name_ar:'QA custom transfer',description:'',variants:[{name_ar:'التغليف: صندوق',sku:'QA-TRANSFER-CUSTOM',barcode:null,custom_attributes:[{name:'التغليف',value:'صندوق'}]}]}]);
@@ -834,6 +841,18 @@ try{
  assert.equal(new URL(page.url()).searchParams.get('status'),'initial-prices-saved');
  await page.getByText('تم إنشاء المنتج وخياراته وحفظ الأسعار الأولية. جهز المخزون قبل البيع.',{exact:true}).waitFor();
  assert.equal(initialSavedPrices.length,2);
+ assert.equal(await page.getByText('تصحيح قيم الخيار المخصص',{exact:true}).count(),0,'priced options cannot be corrected');
+ // Isolated backend fixture: remove prices for an unused draft, then verify correction.
+ const savedPriceFixture=initialSavedPrices;initialSavedPrices=[];
+ await page.goto(base+'/catalog/products/'+initialProductId,{waitUntil:'domcontentloaded'});
+ const correction=page.locator('section').filter({has:page.getByRole('heading',{name:'التغليف: صندوق',exact:true})}).filter({has:page.getByText('تصحيح قيم الخيار المخصص',{exact:true})}).last();
+ await correction.getByText('تصحيح قيم الخيار المخصص',{exact:true}).click();
+ await correction.getByLabel('قيمة التغليف',{exact:true}).fill('علبة');
+ await correction.getByRole('checkbox',{name:'راجعت القيم الجديدة.',exact:true}).check();
+ await correction.getByRole('button',{name:'حفظ تصحيح الخيار',exact:true}).click();
+ await page.getByText('تم تصحيح قيم الخيار مع الاحتفاظ بمعرّفه ورمزه.',{exact:true}).waitFor();
+ assert.equal(initialCreatedVariants.find(v=>v.id===initialVariantIds[0]).sku,'QA-INITIAL-0');
+ initialSavedPrices=savedPriceFixture;
  initialCreateFixture=false;
  customTransferFixture=true;
  await page.goto(base+'/catalog/transfer',{waitUntil:'domcontentloaded'});
