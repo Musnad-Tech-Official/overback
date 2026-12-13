@@ -116,3 +116,14 @@ test('initial price plan maps distinct prices to validated option identities, no
  for(const value of ['0','1.5','-1','1e3']){const f=new FormData();cell(f,a,region,value);assert.equal(parseInitialPricePlan(f,[a,b]),null);}
  assert.equal(parseInitialPricePlan(uniform,[a,a]),null);
 });
+
+import {catalogImportV2Schema} from '../packages/validation/index.ts';
+test('custom import validates full product families, labels and unique identifiers',()=>{
+ const category_id='34050000-0000-4000-8000-000000000010';
+ const a={name_ar:'النكهة: فراولة',sku:'QA-CUST-A',barcode:null,custom_attributes:[{name:'النكهة',value:'فراولة'}]};
+ const b={name_ar:'النكهة: شوكولاتة',sku:'QA-CUST-B',barcode:null,custom_attributes:[{name:'النكهة',value:'شوكولاتة'}]};
+ const p={category_id,name_ar:'منتج',description:'',variants:[a,b]};
+ assert.equal(catalogImportV2Schema.safeParse([p]).success,true);
+ assert.equal(catalogImportV2Schema.safeParse([p,{...p,variants:[{name_ar:'قياسي',sku:'QA-FIXED',barcode:null}]}]).success,true);
+ for(const variants of [[a,{...b,sku:a.sku}],[a,{...a,sku:b.sku}],[a,{name_ar:'قياسي',sku:'QA-FIXED',barcode:null}],[a,{...b,name_ar:'wrong'}],[a,{...b,name_ar:'الوزن: 1kg',custom_attributes:[{name:'الوزن',value:'1kg'}]}]])assert.equal(catalogImportV2Schema.safeParse([{...p,variants}]).success,false);
+});
