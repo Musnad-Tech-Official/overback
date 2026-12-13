@@ -217,6 +217,9 @@ main.ob-page-loading{display:grid;place-items:center;align-content:center;width:
 .admin-content form.catalog-search-form{display:flex;align-items:center;gap:8px;flex:1 1 220px;min-width:0}
 .catalog-search-form [data-slot=input]{flex:1;min-width:0;width:auto}
 .catalog-search-form [data-slot=button]{flex:none;width:auto}
+.catalog-search-form [data-slot=select]{flex:none;width:auto;max-width:100%}
+.admin-content form.catalog-search-form:has([name=by]){flex-basis:360px}
+@media(max-width:640px){.admin-content form.catalog-search-form:has([name=by]){flex-wrap:wrap;flex-basis:100%}.catalog-search-form [name=by]{order:-1;width:100%;min-height:36px}}
 .catalog-product-editor form{align-items:start}
 .catalog-product-editor textarea{resize:vertical;width:100%}
 @media(max-width:640px){.catalog-page-header>div:last-child{width:100%}.catalog-page-header>div:last-child>[data-slot=button]{flex:1 1 auto}.catalog-toolbar .catalog-search-form{flex-basis:100%}}
