@@ -111,6 +111,8 @@ args+=(
  -f supabase/tests/catalog-option-lifecycle-rollback.sql
  -f supabase/proposals/catalog-custom-options.sql
  -f supabase/tests/catalog-custom-options-rollback.sql
+ -f supabase/proposals/catalog-custom-import.sql
+ -f supabase/tests/catalog-custom-import-rollback.sql
   -f supabase/proposals/catalog-search-relevance.sql
   -f supabase/tests/catalog-search-relevance-rollback.sql
   -f supabase/proposals/catalog-browse-v3.sql
