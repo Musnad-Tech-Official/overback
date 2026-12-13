@@ -43,3 +43,22 @@ export async function changeCatalogVisibility(form:FormData){
  }catch{}
  redirect(url+'&status='+status);
 }
+
+export async function manageProductLifecycle(form:FormData){
+ const url='/catalog?section=products',id=String(form.get('id')??''),action=String(form.get('action')??''),expected=String(form.get('expected')??''),archive=String(form.get('archive')??'');
+ if(!hasAuthConfig()||process.env.OVERBACK_PRODUCT_LIFECYCLE_ENABLED!=='true')redirect(url+'&status=failed');
+ const client=await serverAuth(),access=await resolveStaffAccess(client);
+ if(access.kind!=='allowed'||!canManageCatalog(access.role))redirect('/');
+ const outcomes:Record<string,string>={publish:'published',unpublish:'unpublished',archive:'archived',restore:'restored',delete:'deleted'};
+ if(!validId(id)||!Object.hasOwn(outcomes,action)||!['true','false'].includes(expected)||(archive&&!Number.isFinite(Date.parse(archive)))||form.get('confirmed')!=='yes')redirect(url+'&status=invalid');
+ let status='failed';
+ try{
+  const r=await client.rpc('overback_product_lifecycle',{p_id:id,p_action:action,p_expected_active:expected==='true',p_expected_archive:archive||null});
+  if(!r.error&&r.data===outcomes[action])status=outcomes[action]!;
+  else if(r.error?.code==='40001')status='visibility-stale';
+  else if(r.error?.message==='product_not_ready')status='product-not-ready';
+  else if(r.error?.message==='product_has_dependencies'||r.error?.code==='23503')status='product-has-dependencies';
+  else if(r.error?.message==='product_archived'||r.error?.message==='product_missing')status='visibility-stale';
+ }catch{}
+ redirect(url+(action==='restore'?'&active=false':action==='archive'?'&archived=1':'')+'&status='+status);
+}
