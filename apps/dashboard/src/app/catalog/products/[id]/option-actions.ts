@@ -38,3 +38,29 @@ export async function generateCustomProductOptions(form:FormData){
  try{const r=await client.rpc('overback_generate_custom_product_options',{p_product:id,p_rows:rows});if(!r.error&&r.data===rows.length)status='options-created';else if(r.error?.code==='23505')status='duplicate-option';else if(r.error?.code==='40001')status='option-conflict';}catch{}
  redirect(href+status);
 }
+
+export async function correctCustomOption(form:FormData){
+ const product=String(form.get('product')??''),variant=String(form.get('variant')??''),rawPage=String(form.get('page')??'0');
+ if(!validId(product))redirect('/catalog?section=products');
+ const href='/catalog/products/'+product+'?page='+(/^\d{1,4}$/.test(rawPage)?rawPage:'0')+'&status=';
+ if(!validId(variant)||form.get('confirmed')!=='yes'||!hasAuthConfig()||process.env.OVERBACK_CUSTOM_OPTIONS_ENABLED!=='true')redirect(href+'invalid');
+ const client=await serverAuth(),access=await resolveStaffAccess(client);
+ if(access.kind!=='allowed'||!canManageCatalog(access.role))redirect('/');
+ const raw=form.get('expected');if(typeof raw!=='string'||raw.length>2000)redirect(href+'invalid');
+ let expected:ReturnType<typeof parseCustomOptions>=null;
+ try{expected=parseCustomOptions([JSON.parse(raw)])}catch{}
+ if(!expected)redirect(href+'invalid');
+ const values=form.getAll('value');if(values.length!==expected[0]!.length||values.some(v=>typeof v!=='string'))redirect(href+'invalid');
+ const proposed=parseCustomOptions([expected[0]!.map((p,i)=>({name:p.name,value:values[i]}))]);if(!proposed)redirect(href+'invalid');
+ let status='failed';
+ try{
+  const r=await client.rpc('overback_correct_custom_option',{p_product:product,p_variant:variant,p_expected:expected[0],p_values:proposed[0]});
+  if(!r.error&&r.data==='corrected')status='option-corrected';
+  else if(!r.error&&r.data==='unchanged')status='option-unchanged';
+  else if(r.error?.code==='23505')status='duplicate-option';
+  else if(r.error?.code==='40001')status='option-conflict';
+  else if(r.error?.message==='option_has_dependencies'||r.error?.message==='option_identity_retained')status='option-retained';
+  else if(r.error?.code==='22023')status='invalid';
+ }catch{}
+ redirect(href+status);
+}
