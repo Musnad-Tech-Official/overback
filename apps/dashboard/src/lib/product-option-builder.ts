@@ -47,3 +47,26 @@ export function parseInitialPrices(form:FormData,count:number):{region_id:string
  }
  return rows.length&&(!count||count*rows.length>200)?null:rows;
 }
+
+/** Resolve initial prices by validated combination identity, never UI position. */
+export function parseInitialPricePlan(form:FormData,optionKeys:string[]):{option_key:string;region_id:string;price:string}[]|null{
+ const entries=form.getAll('initial_price_cell');
+ if(new Set(optionKeys).size!==optionKeys.length||optionKeys.length>50)return null;
+ if(!entries.length){
+  const uniform=parseInitialPrices(form,optionKeys.length);
+  return uniform===null?null:optionKeys.flatMap(option_key=>uniform.map(r=>({...r,option_key})));
+ }
+ if(form.getAll('initial_price_region').length||entries.length>200||new Set(entries).size!==entries.length)return null;
+ const keys=new Set(optionKeys),rows:{option_key:string;region_id:string;price:string}[]=[];
+ for(const entry of entries){
+  if(typeof entry!=='string'||entry.length>1500)return null;
+  let cell:unknown;try{cell=JSON.parse(entry)}catch{return null;}
+  if(!Array.isArray(cell)||cell.length!==2||typeof cell[0]!=='string'||typeof cell[1]!=='string'||!keys.has(cell[0])||!idSchema.safeParse(cell[1]).success||JSON.stringify(cell)!==entry)return null;
+  const values=form.getAll('initial_cell_'+entry);
+  if(values.length!==1||typeof values[0]!=='string')return null;
+  const price=values[0].trim();if(!price)continue;
+  if(!wholeYER.safeParse(price).success)return null;
+  rows.push({option_key:cell[0],region_id:cell[1],price});
+ }
+ return rows;
+}
