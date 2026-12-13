@@ -183,6 +183,9 @@ const auth=createServer(async(req,res)=>{
   if(req.method==='GET'&&url.pathname==='/rest/v1/catalog_categories'){json(res,200,lifecycleFixture||shelfFixture?[qaCategory]:[]);return;}
   if(req.method==='HEAD'&&['/rest/v1/catalog_products','/rest/v1/catalog_categories','/rest/v1/inventory_balances','/rest/v1/inventory_suppliers','/rest/v1/customer_orders'].includes(url.pathname)){
    metricRequests++;if(holdMetrics)await metricsGate;
+   if(lifecycleFixture&&url.pathname.endsWith('catalog_products')&&url.searchParams.has('archived_at')){
+    const archive=url.searchParams.get('archived_at'),active=url.searchParams.get('active');const count=Number((archive==='is.null'?!qaProduct.archived_at:!!qaProduct.archived_at)&&(!active||active==='eq.'+qaProduct.active));res.writeHead(200,{'Content-Range':'*/'+count,'Content-Type':'application/json'});res.end();return;
+   }
    res.writeHead(200,{'Content-Range':'0-0/7','Content-Type':'application/json'});res.end();return;
   }
   json(res,404,{message:'Unimplemented loopback QA endpoint'});
@@ -733,6 +736,17 @@ try{
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Product editor mobile overflow');
  await page.goto(base+'/catalog?section=products',{waitUntil:'domcontentloaded'});await record.getByText('منشور',{exact:true}).waitFor();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Catalog actions mobile overflow');
+ const metrics=page.getByRole('region',{name:'إحصائيات جميع المنتجات',exact:true});await metrics.waitFor();
+ assert.equal(await metrics.locator('[data-slot=card]').filter({hasText:'إجمالي المنتجات'}).locator('strong').innerText(),'1');
+ await page.getByRole('button',{name:'إجراءات جماعية',exact:true}).click();
+ const batch=page.getByRole('form',{name:'إجراءات المنتجات الجماعية',exact:true});
+ await batch.getByLabel(qaProduct.name_ar,{exact:true}).check();
+ assert.equal(await batch.getByText('المحدد: 1 / 10',{exact:true}).count(),1);
+ await batch.getByRole('checkbox',{name:'أؤكد تنفيذ الإجراء على المنتجات المحددة.',exact:true}).check();
+ await batch.getByRole('button',{name:'تنفيذ الإجراء الجماعي',exact:true}).click();
+ await batch.getByRole('status').getByText(/تم الإجراء/).waitFor();assert.equal(qaProduct.active,false);
+ await batch.getByRole('button',{name:'تحديث القائمة',exact:true}).click();
+ await record.getByText('غير منشور',{exact:true}).waitFor();
  for(const [section,title,field,pattern] of [['variants','إضافة · المتغيرات','sku',/^SKU-[A-F0-9]{12}$/],['regions','إضافة · مناطق التسعير','code',/^region-[a-f0-9]{12}$/]]){
   await page.goto(base+'/catalog?section='+section+'&new=1',{waitUntil:'domcontentloaded'});const dialog=page.getByRole('dialog',{name:title});await dialog.waitFor();const input=dialog.locator('input[name='+field+']');const first=await input.inputValue();assert.match(first,pattern);await dialog.getByRole('button',{name:'توليد رمز',exact:true}).click();await until(async()=>await input.inputValue()!==first,'generated catalog code');assert.match(await input.inputValue(),pattern);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Generated code form overflow');
  }
