@@ -105,7 +105,7 @@ import {parseInitialPricePlan,optionKey} from '../apps/dashboard/src/lib/product
 test('initial price plan maps distinct prices to validated option identities, not positions',()=>{
  const a=optionKey({color_ar:'أسود',size_ar:null,capacity_ar:null,material_ar:null}),b=optionKey({color_ar:'أبيض',size_ar:null,capacity_ar:null,material_ar:null});
  const region='34050000-0000-4000-8000-000000000030',second='34050000-0000-4000-8000-000000000031';
- const cell=(f,k,r,p)=>{const token=JSON.stringify([k,r]);f.append('initial_price_cell',token);f.append('initial_cell_'+token,p);};
+ const cell=(f,k,r,p)=>{const token=JSON.stringify([k,r]);const index=f.getAll('initial_price_cell').length;f.append('initial_price_cell',token);f.append('initial_cell_'+index,p);};
  const individual=new FormData();cell(individual,b,region,'13000');cell(individual,a,region,'12000');cell(individual,a,second,'');
  assert.deepEqual(parseInitialPricePlan(individual,[a,b]),[{option_key:b,region_id:region,price:'13000'},{option_key:a,region_id:region,price:'12000'}]);
  assert.equal(parseInitialPricePlan(individual,[a]),null);
