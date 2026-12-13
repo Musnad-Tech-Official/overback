@@ -11,14 +11,17 @@ export async function saveCatalog(form:FormData){
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!canManageCatalog(access.role))redirect('/');
  const mutation=parseCatalogMutation(form);if(!mutation)redirect(url+'&status=invalid');
+ const lifecycle=section==='products'&&process.env.OVERBACK_PRODUCT_LIFECYCLE_ENABLED==='true';
+ if(lifecycle){if(mutation.key)delete mutation.values.active;else mutation.values.active=false;}
  let ok=false,duplicate=false;
  try{
   if(mutation.key){
    let query=client.from(mutation.table).update(mutation.values);
    for(const [key,value] of Object.entries(mutation.key))query=query.eq(key,value);
+   if(lifecycle)query=query.is('archived_at',null);
    const result=await query.select().maybeSingle();ok=!result.error&&!!result.data;duplicate=result.error?.code==='23505';
   }else{
-   const result=await client.from(mutation.table).insert(mutation.values).select().single();ok=!result.error&&!!result.data;
+   const result=await client.from(mutation.table).insert(mutation.values).select().single();ok=!result.error&&!!result.data;duplicate=result.error?.code==='23505';
   }
  }catch{/* Report only a generic failure, never server details. */}
  redirect(url+'&status='+(ok?'saved':duplicate?'duplicate-code':'failed'));
@@ -32,6 +35,7 @@ export async function changeCatalogVisibility(form:FormData){
  if(!hasAuthConfig())redirect('/');
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!canManageCatalog(access.role))redirect('/');
+ if(section==='products'&&process.env.OVERBACK_PRODUCT_LIFECYCLE_ENABLED==='true')redirect(url+'&status=invalid');
  const keys=id.split(':');
  if((section==='prices'?keys.length!==2||!keys.every(validId):!validId(id))||(expected!=='true'&&expected!=='false')||form.get('confirmed')!=='yes')redirect(url+'&status=invalid');
  let status='failed';
