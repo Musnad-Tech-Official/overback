@@ -6,7 +6,8 @@ import {Table} from '../../../../components/ui/table';
 import {SubmitButton} from '../../../../components/ui/submit-button';
 import {buildCustomOptions,customKey,customName,type CustomAxis} from '../../../../lib/custom-option-builder';
 import {generateCustomProductOptions} from './option-actions';
-export function CustomOptionFields({initial=false,fixedNames=[]}:{initial?:boolean;fixedNames?:string[]}){
+import {InitialPriceFields} from './initial-price-fields';
+export function CustomOptionFields({initial=false,fixedNames=[],regions}:{initial?:boolean;fixedNames?:string[];regions?:{id:string;name:string}[]}){
  const [axes,setAxes]=useState<CustomAxis[]>(()=>fixedNames.length?fixedNames.map(name=>({name,values:''})):[{name:'',values:''}]),[excluded,setExcluded]=useState<string[]>([]);
  const result=buildCustomOptions(axes),selected=result.rows.filter(r=>!excluded.includes(customKey(r)));
  const update=(i:number,patch:Partial<CustomAxis>)=>{setAxes(old=>old.map((a,j)=>j===i?{...a,...patch}:a));setExcluded([])};
@@ -16,6 +17,7 @@ export function CustomOptionFields({initial=false,fixedNames=[]}:{initial?:boole
  {!fixedNames.length&&<div><Button type="button" variant="outline" disabled={axes.length>=4} onClick={()=>setAxes(old=>[...old,{name:'',values:''}])}>إضافة خاصية مخصصة</Button></div>}
  {result.error&&<p className="text-sm text-[var(--muted)]">{result.error}</p>}
  {result.rows.length>0&&<Table label="الخيارات المخصصة الناتجة"><thead><tr><th>إضافة</th><th>الخيار</th></tr></thead><tbody>{result.rows.map(row=>{const k=customKey(row),checked=!excluded.includes(k);return <tr key={k}><td><input type="checkbox" aria-label={'إضافة '+customName(row)} checked={checked} onChange={e=>setExcluded(old=>e.target.checked?old.filter(x=>x!==k):[...old,k])}/></td><td>{customName(row)}{checked&&<input type="hidden" name="custom_option" value={JSON.stringify(row)}/>}</td></tr>})}</tbody></Table>}
+ {initial&&regions!==undefined&&<InitialPriceFields options={selected.map(row=>({key:customKey(row),name:customName(row)}))} regions={regions}/>}
  <p>عدد الخيارات المحددة: {selected.length}</p>{initial?(!selected.length||!!result.error)&&<p role="alert">حدد خيارات صالحة قبل حفظ المنتج.</p>:<div><SubmitButton disabled={!selected.length||!!result.error}>إنشاء الخيارات المخصصة</SubmitButton></div>}
  </div>;
 }
