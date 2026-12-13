@@ -46,7 +46,7 @@ create function overback_private.guard_custom_option_name() returns trigger lang
 declare label text;
 begin
  if new.custom_attributes is not null then
-  select string_agg(value->>'name'||': '||value->>'value',' / ' order by ord) into label from jsonb_array_elements(new.custom_attributes) with ordinality as e(value,ord);
+  select string_agg((value->>'name')||': '||(value->>'value'),' / ' order by ord) into label from jsonb_array_elements(new.custom_attributes) with ordinality as e(value,ord);
   if new.name_ar is distinct from label then raise exception 'invalid_option_name' using errcode='22023';end if;
  end if;
  return new;
