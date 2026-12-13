@@ -60,7 +60,7 @@ test('optional product brand is gated, trimmed, bounded and preserves legacy for
  }finally{if(before===undefined)delete process.env.OVERBACK_SEARCH_V2_ENABLED;else process.env.OVERBACK_SEARCH_V2_ENABLED=before}
 });
 
-import {parseInitialOptions} from '../apps/dashboard/src/lib/product-option-builder.ts';
+import {parseInitialOptions,parseInitialPrices} from '../apps/dashboard/src/lib/product-option-builder.ts';
 test('initial product options validate before draft insertion',()=>{
  const row={color_ar:'أسود',size_ar:'M',capacity_ar:null,material_ar:null};
  const request=(mode,rows=[])=>{const data=form({mode});for(const r of rows)data.append('option',typeof r==='string'?r:JSON.stringify(r));return data};
@@ -69,4 +69,17 @@ test('initial product options validate before draft insertion',()=>{
  assert.deepEqual(parseInitialOptions(request('simple')),{simple:true,rows:[]});
  assert.deepEqual(parseInitialOptions(request('multiple',[row])),{simple:false,rows:[row]});
  for(const invalid of [request('later',[row]),request('simple',[row]),request('multiple'),request('multiple',['bad']),request('multiple',[row,row]),request('multiple',[row,{...row,size_ar:'m'}]),request('multiple',Array(51).fill(row)),request('unknown')])assert.equal(parseInitialOptions(invalid),null);
+});
+
+test('initial regional prices preserve integer YER and enforce matrix bounds',()=>{
+ const region='34050000-0000-4000-8000-000000000030',second='34050000-0000-4000-8000-000000000031';
+ const request=(rows)=>{const data=new FormData();for(const [key,value] of rows){data.append('initial_price_region',key);data.append('initial_price_'+key,value);}return data;};
+ assert.deepEqual(parseInitialPrices(request([]),0),[]);
+ assert.deepEqual(parseInitialPrices(request([[region,'12500'],[second,'']]),2),[{region_id:region,price:'12500'}]);
+ for(const value of ['0','-1','1.5','1e3','9999999999999'])assert.equal(parseInitialPrices(request([[region,value]]),1),null);
+ assert.equal(parseInitialPrices(request([[region,'10']]),0),null);
+ assert.equal(parseInitialPrices(request([[region,'10'],[second,'20']]),101),null);
+ assert.equal(parseInitialPrices(request([[region,'10'],[region,'20']]),1),null);
+ assert.equal(parseInitialPrices(request([['bad','10']]),1),null);
+ assert.equal(parseInitialPrices(form({initial_price_region:region}),1),null);
 });
