@@ -1,5 +1,6 @@
 'use server';
 import {redirect} from 'next/navigation';
+import {revalidatePath} from 'next/cache';
 import {serverAuth,hasAuthConfig} from '../../lib/server-auth';
 import {resolveStaffAccess} from '../../lib/staff-access';
 import {canManageCatalog,parseCatalogMutation,sectionOf,validId,tables} from '../../lib/catalog-admin';
@@ -67,4 +68,40 @@ export async function manageProductLifecycle(form:FormData){
   else if(r.error?.message==='product_archived'||r.error?.message==='product_missing')status='visibility-stale';
  }catch{}
  redirect(url+(action==='restore'?'&active=false':action==='archive'?'&archived=1':'')+'&status='+status);
+}
+
+/** A bounded batch of independent guarded operations. No deletes and no automatic retries. */
+export async function manageProductBatch(_previous:{message:string;results:{id:string;status:string}[]},form:FormData):Promise<{message:string;results:{id:string;status:string}[]}>{
+ const invalid={message:'تحقق من المنتجات المحددة والإجراء المطلوب.',results:[]};
+ if(!hasAuthConfig()||process.env.OVERBACK_PRODUCT_LIFECYCLE_ENABLED!=='true')return invalid;
+ const client=await serverAuth(),access=await resolveStaffAccess(client);
+ if(access.kind!=='allowed'||!canManageCatalog(access.role))redirect('/');
+ const action=String(form.get('batch_action')??'');
+ const outcomes:Record<string,string>={publish:'published',unpublish:'unpublished',archive:'archived',restore:'restored'};
+ if(!Object.hasOwn(outcomes,action)||form.get('confirmed')!=='yes')return invalid;
+ const entries=form.getAll('batch_product');
+ if(!entries.length||entries.length>10)return invalid;
+ const selected:{id:string;active:boolean;archive:string|null}[]=[];
+ for(const entry of entries){
+  if(typeof entry!=='string'||entry.length>160)return invalid;
+  const parts=entry.split('|'),[id,expected,archive]=parts;
+  if(parts.length!==3||!id||!validId(id)||!['true','false'].includes(expected??'')||(archive&&!Number.isFinite(Date.parse(archive)))||selected.some(row=>row.id===id))return invalid;
+  if(action==='restore'?!archive:!!archive)return invalid;
+  if(action==='publish'&&expected==='true'||action==='unpublish'&&expected==='false')return invalid;
+  selected.push({id,active:expected==='true',archive:archive||null});
+ }
+ const results:{id:string;status:string}[]=[];
+ for(const row of selected){
+  let status='unknown';
+  try{
+   const r=await client.rpc('overback_product_lifecycle',{p_id:row.id,p_action:action,p_expected_active:row.active,p_expected_archive:row.archive});
+   if(!r.error&&r.data===outcomes[action])status='success';
+   else if(r.error?.code==='40001'||['product_missing','product_archived'].includes(r.error?.message??''))status='stale';
+   else if(r.error?.message==='product_not_ready')status='not-ready';
+   else if(r.error?.code==='42501')status='denied';
+  }catch{/* Unknown outcome: do not retry. */}
+  results.push({id:row.id,status});
+ }
+ revalidatePath('/catalog');
+ return {message:'تمت معالجة الطلب. راجع نتيجة كل منتج وحدّث القائمة قبل إجراء جديد.',results};
 }
