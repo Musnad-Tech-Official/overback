@@ -6,14 +6,15 @@ import {canManageCatalog,parseCatalogMutation,sectionOf,validId,tables} from '..
 export async function saveCatalog(form:FormData){
  const section=sectionOf(form.get('section'));
  const product=String(form.get('return_product')??'');
- const url='/catalog?section='+section+(section==='variants'&&validId(product)?'&product='+product:'');
+ const workspace=String(form.get('return_workspace')??'');
+ const url=validId(workspace)?'/catalog/products/'+workspace+'?from=catalog':'/catalog?section='+section+(section==='variants'&&validId(product)?'&product='+product:'');
  if(!hasAuthConfig())redirect('/');
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!canManageCatalog(access.role))redirect('/');
  const mutation=parseCatalogMutation(form);if(!mutation)redirect(url+'&status=invalid');
  const lifecycle=section==='products'&&process.env.OVERBACK_PRODUCT_LIFECYCLE_ENABLED==='true';
  if(lifecycle){if(mutation.key)delete mutation.values.active;else mutation.values.active=false;}
- let ok=false,duplicate=false;
+ let ok=false,duplicate=false,createdProduct:string|null=null;
  try{
   if(mutation.key){
    let query=client.from(mutation.table).update(mutation.values);
@@ -21,9 +22,10 @@ export async function saveCatalog(form:FormData){
    if(lifecycle)query=query.is('archived_at',null);
    const result=await query.select().maybeSingle();ok=!result.error&&!!result.data;duplicate=result.error?.code==='23505';
   }else{
-   const result=await client.from(mutation.table).insert(mutation.values).select().single();ok=!result.error&&!!result.data;duplicate=result.error?.code==='23505';
+   const result=await client.from(mutation.table).insert(mutation.values).select().single();ok=!result.error&&!!result.data;duplicate=result.error?.code==='23505';if(lifecycle&&ok&&typeof result.data?.id==='string'&&validId(result.data.id))createdProduct=result.data.id;
   }
  }catch{/* Report only a generic failure, never server details. */}
+ if(createdProduct)redirect('/catalog/products/'+createdProduct+'?status=saved');
  redirect(url+'&status='+(ok?'saved':duplicate?'duplicate-code':'failed'));
 }
 
