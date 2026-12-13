@@ -17,6 +17,7 @@ import {resolveStaffAccess,staffRoleLabels} from '../../lib/staff-access';
 import {canManageInventory,inventoryTabs,inventoryTab,type InventoryTab} from '../../lib/inventory-admin';
 import {saveSupplier,postCount,changeSupplierState} from './actions';
 import {ReceiptForm} from './receipt-form';
+import {idSchema} from '@overback/validation';
 export const dynamic='force-dynamic';
 type Row=Record<string,unknown>;
 const isRow=(v:unknown):v is Row=>typeof v==='object'&&v!==null&&!Array.isArray(v);
@@ -29,7 +30,7 @@ const number=(value:unknown)=>value==null?'—':String(value);
 function SupplierForm({row}:{row?:Row}){
  return <form action={saveSupplier} className="grid gap-3 sm:grid-cols-2"><input type="hidden" name="id" value={row?s(row,'id'):''}/><label>اسم المورد<Input name="name_ar" required maxLength={160} defaultValue={row?s(row,'name_ar'):''}/></label><label>الهاتف<Input name="phone" maxLength={40} defaultValue={row?s(row,'phone'):''} dir="ltr"/></label><label>الملاحظات<Input name="notes" maxLength={2000} defaultValue={row?s(row,'notes'):''}/></label><label>الحالة<Select name="active" defaultValue={String(row?row.active===true:true)}><option value="true">نشط</option><option value="false">معطل</option></Select></label><SubmitButton className="sm:col-span-2">حفظ المورد</SubmitButton></form>;
 }
-export default async function InventoryPage({searchParams}:{searchParams:Promise<{tab?:string;page?:string;status?:string;new?:string;edit?:string;q?:string;active?:string;visibility?:string}>}){
+export default async function InventoryPage({searchParams}:{searchParams:Promise<{tab?:string;page?:string;status?:string;new?:string;edit?:string;q?:string;active?:string;visibility?:string;variant?:string}>}){
  if(!hasAuthConfig())redirect('/');
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!canManageInventory(access.role))redirect('/');
@@ -39,15 +40,24 @@ async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeo
  const params=await searchParams,tab=inventoryTab(params.tab),page=/^\d{1,5}$/.test(params.page??'')?Math.min(Number(params.page),10000):0;
  const sortKey=tab==='balances'?'variant_id':tab==='movements'?'id':tab==='receipts'||tab==='lots'?'received_at':'name_ar';
  const term=typeof params.q==='string'?params.q.trim().slice(0,100):'',stateFilter=params.active==='true'||params.active==='false'?params.active:'';
- const listHref='/inventory?tab='+tab+(term?'&q='+encodeURIComponent(term):'')+(stateFilter?'&active='+stateFilter:''),pageHref=(n:number)=>listHref+'&page='+n;
+ const scoped=['balances','lots','movements'].includes(tab),receiptScope=tab==='receipts'&&params.new==='1';
+ const requestedVariant=(scoped||receiptScope)&&params.variant!==undefined;
+ const variantId=requestedVariant&&typeof params.variant==='string'&&idSchema.safeParse(params.variant).success?params.variant:'';
+ const selectedResult=variantId?await client.from('catalog_variants').select('id,name_ar,sku,catalog_products!inner(name_ar)').eq('id',variantId).maybeSingle():null;
+ const selectedRow=selectedResult?.data;
+ const selectedProduct=selectedRow?.catalog_products;
+ const selectedVariant=selectedRow&&isRow(selectedProduct)&&typeof selectedProduct.name_ar==='string'&&typeof selectedRow.name_ar==='string'&&typeof selectedRow.sku==='string'&&selectedRow.id===variantId?{id:variantId,name:selectedProduct.name_ar+' / '+selectedRow.name_ar+' · '+selectedRow.sku}:null;
+ const invalidScope=requestedVariant&&(!selectedVariant||!!selectedResult?.error);
+ const listHref='/inventory?tab='+tab+(term?'&q='+encodeURIComponent(term):'')+(stateFilter?'&active='+stateFilter:'')+(scoped&&variantId?'&variant='+encodeURIComponent(variantId):''),pageHref=(n:number)=>listHref+'&page='+n;
  let listing=client.from(tables[tab]).select('*').order(sortKey,{ascending:tab==='balances'||tab==='suppliers'});
+ if(scoped&&variantId)listing=listing.eq('variant_id',variantId);
  if(sortKey!=='id'&&sortKey!=='variant_id')listing=listing.order('id',{ascending:true});
  if(tab==='suppliers'&&term)listing=listing.ilike('name_ar','%'+term.replace(/[%_\\]/g,'')+'%');
  if(tab==='suppliers'&&stateFilter)listing=listing.eq('active',stateFilter==='true');
  if(tab==='receipts'&&term)listing=listing.ilike('supplier_reference','%'+term.replace(/[%_\\]/g,'')+'%');
  // Resolve only IDs in the current page. Receipt selectors load on demand.
  const empty={data:[],error:null};
- const list=await listing.range(page*50,page*50+50);
+ const list=invalidScope?empty:await listing.range(page*50,page*50+50);
  const rows=(list.data??[]).filter(isRow).slice(0,50);
  const variantIds=[...new Set(rows.map(r=>s(r,'variant_id')).filter(Boolean))];
  const supplierIds=[...new Set(rows.map(r=>s(r,'supplier_id')).filter(Boolean))];
@@ -70,11 +80,12 @@ async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeo
  return <>
  <nav aria-label="أقسام المخزون" className="module-tabs">{inventoryTabs.map(t=><Button asChild key={t} variant={t===tab?'default':'outline'}><Link href={'/inventory?tab='+t} aria-current={t===tab?'page':undefined}>{titles[t]}</Link></Button>)}<Button asChild variant="outline"><Link href="/inventory/dispatch">تسليم واستلام الطلبات</Link></Button>{process.env.OVERBACK_INVENTORY_ALERTS_ENABLED==='true'&&<Button asChild variant="outline"><Link href="/inventory/alerts">تنبيهات المخزون</Link></Button>}{process.env.OVERBACK_INVENTORY_RECONCILIATION_ENABLED==='true'&&<Button asChild variant="outline"><Link href="/inventory/reconciliation">مطابقة الأرصدة</Link></Button>}{process.env.OVERBACK_PURCHASE_PLANS_ENABLED==='true'&&<Button asChild variant="outline"><Link href="/inventory/purchase-plans">أوامر الشراء</Link></Button>}{process.env.OVERBACK_RETURNS_ENABLED==='true'&&<Button asChild variant="outline"><Link href="/returns">استلام المرتجعات</Link></Button>}</nav>
  {typeof params.status==='string'&&Object.hasOwn(messages,params.status)&&<Notice error={!['saved','supplier-state-saved','unchanged'].includes(params.status)}>{messages[params.status]}</Notice>}
- {fail?<Notice error>تعذر تحميل بيانات المخزون. تحقق من تفعيل الترحيل والاتصال.</Notice>:<>
+ {invalidScope?<Notice error>الخيار المحدد غير متاح أو تعذر التحقق منه. <Link href={'/inventory?tab='+tab}>العودة إلى القائمة</Link></Notice>:fail?<Notice error>تعذر تحميل بيانات المخزون. تحقق من تفعيل الترحيل والاتصال.</Notice>:<>
+ {scoped&&selectedVariant&&<Card className="flex flex-wrap gap-2"><strong>{selectedVariant.name}</strong><div className="flex flex-wrap gap-2">{(['balances','lots','movements'] as const).map(t=><Button key={t} asChild variant={tab===t?'default':'outline'}><Link href={'/inventory?tab='+t+'&variant='+selectedVariant.id}>{titles[t]}</Link></Button>)}<Button asChild variant="ghost"><Link href={'/inventory?tab='+tab}>إزالة تصفية الخيار</Link></Button></div></Card>}
  {tab==='suppliers'&&params.visibility&&!stateTarget&&<Notice error>المورد غير متاح في هذه الصفحة. حدّث القائمة.</Notice>}
  {stateTarget&&!showForm&&<RouteDialog title={stateTarget.active?'إيقاف المورد':'إعادة تفعيل المورد'} closeHref={pageHref(page)}><form action={changeSupplierState} className="grid gap-3"><input type="hidden" name="id" value={s(stateTarget,'id')}/><input type="hidden" name="expected" value={String(stateTarget.active)}/><p className="font-bold">{s(stateTarget,'name_ar')}</p><Notice>{stateTarget.active?'لن يكون المورد متاحاً للاستلام الجديد. تبقى فواتيره وأرصدته وحركاته السابقة محفوظة.':'سيصبح المورد متاحاً للاختيار في العمليات الجديدة حسب صلاحيات وحالة النظام.'}</Notice><label className="flex items-center gap-2"><input type="checkbox" name="confirmed" value="yes" required/>أؤكد تغيير حالة المورد.</label><SubmitButton>{stateTarget.active?'تأكيد الإيقاف':'تأكيد إعادة التفعيل'}</SubmitButton></form></RouteDialog>}
  {tab==='suppliers'&&showForm&&<RouteDialog title={editing?'تعديل مورد':'إضافة مورد'} closeHref={pageHref(page)}><SupplierForm row={editing}/></RouteDialog>}
- {tab==='receipts'&&showForm&&<Card className="grid gap-4"><div className="flex justify-between items-center gap-3"><h2 className="text-lg font-bold">استلام جديد</h2><Button asChild variant="outline"><Link href="/inventory?tab=receipts">العودة للقائمة</Link></Button></div><ReceiptForm requestId={randomUUID()}/></Card>}
+ {tab==='receipts'&&showForm&&<Card className="grid gap-4"><div className="flex justify-between items-center gap-3"><h2 className="text-lg font-bold">استلام جديد</h2><Button asChild variant="outline"><Link href="/inventory?tab=receipts">العودة للقائمة</Link></Button></div><ReceiptForm requestId={randomUUID()} initialVariant={selectedVariant}/></Card>}
  {(!showForm||tab==='suppliers')&&<Card className="grid gap-4"><div className="flex flex-wrap justify-between items-center gap-3"><h2 className="text-lg font-bold">{titles[tab]}</h2>{tab==='movements'&&<Button asChild variant="outline"><Link href="/inventory/movement-report">تقرير حركات المخزون</Link></Button>}{(tab==='suppliers'||tab==='receipts')&&<Button asChild><Link href={'/inventory?tab='+tab+'&new=1'}>{tab==='suppliers'?'+ إضافة مورد':'+ استلام جديد'}</Link></Button>}</div>
  {(tab==='suppliers'||tab==='receipts')&&<form action="/inventory" method="get" className="flex flex-wrap items-end gap-2"><input type="hidden" name="tab" value={tab}/><label className="min-w-36 flex-1 text-sm">{tab==='suppliers'?'اسم المورد':'مرجع الفاتورة'}<Input name="q" defaultValue={term} placeholder="بحث…" maxLength={100}/></label>{tab==='suppliers'&&<label className="text-sm">الحالة<Select name="active" defaultValue={stateFilter}><option value="">كل الحالات</option><option value="true">نشط</option><option value="false">غير نشط</option></Select></label>}<Button type="submit" variant="outline">بحث</Button>{(term||stateFilter)&&<Button asChild variant="ghost"><Link href={'/inventory?tab='+tab}>مسح البحث</Link></Button>}</form>}
  <div className="staff-mobile-records" aria-label={titles[tab]}>{rows.map(r=>{const supplier=tab==='suppliers',values=supplier?[s(r,'name_ar'),s(r,'phone')||'—',r.active===true?'نشط':'غير نشط']:cells(r),labels=supplier?['المورد','الهاتف','الحالة']:headers;return <article key={s(r,tab==='balances'?'variant_id':'id')} className="staff-mobile-record"><strong>{values[0]}</strong><dl>{values.slice(1).map((v,i)=><div className="inventory-record-field" key={i}><dt>{labels[i+1]}</dt><dd>{v||'—'}</dd></div>)}</dl>{supplier&&<div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link href={pageHref(page)+'&edit='+encodeURIComponent(s(r,'id'))}>تعديل المورد</Link></Button>{stateAction(r)}</div>}{tab==='receipts'&&process.env.OVERBACK_INVENTORY_ALERTS_ENABLED==='true'&&<Button asChild variant="outline"><Link href={'/inventory/receipts/'+encodeURIComponent(s(r,'id'))}>عرض التفاصيل</Link></Button>}{tab==='lots'&&lotCount(r,lotRequests.get(s(r,'id'))!)}</article>})}</div>
