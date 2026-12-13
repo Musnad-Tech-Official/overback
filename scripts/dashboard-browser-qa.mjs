@@ -51,6 +51,8 @@ const qaSupplier={id:fixtureId(84),name_ar:'مورد الاختبار',phone:nul
 const qaBanner={id:fixtureId(85),title:'شريحة الاختبار',subtitle:'',image_url:'https://overback-qa.invalid/banner.png',desktop_image_url:null,cta:'',target_kind:'none',product_id:null,category_id:null,region_id:null,sort_order:0,active:true,starts_at:null,ends_at:null};
 let supplierChanges=0,bannerChanges=0;
 const qaCategory={id:fixtureId(79),name_ar:'تصنيف الاختبار',sort_order:0,active:true};
+let categoryFixture=false,categoryReorders=0,categoryDeletes=0;
+let categoryRows=[{id:fixtureId(174),name_ar:'تصنيف مرتبط',sort_order:10,active:false},{id:fixtureId(175),name_ar:'تصنيف فارغ',sort_order:20,active:false},{id:fixtureId(176),name_ar:'تصنيف نشط',sort_order:30,active:true}];
 const catalogCodeReads=[];
 const qaProduct={id:fixtureId(80),name_ar:'منتج دورة الحياة',category_id:qaCategory.id,active:true,archived_at:null,image_url:null,description:''};
 const qaStaff={user_id:fixtureId(83),email:'employee@example.invalid',role:'courier',active:true,created_at:'2026-12-07T00:00:00Z'};
@@ -226,6 +228,22 @@ const auth=createServer(async(req,res)=>{
   if(lifecycleFixture&&req.method==='GET'&&['/rest/v1/inventory_suppliers','/rest/v1/home_banners'].includes(url.pathname)){const row=url.pathname.endsWith('inventory_suppliers')?qaSupplier:qaBanner;const active=url.searchParams.get('active');const term=url.searchParams.get('name_ar');json(res,200,(!active||active==='eq.'+row.active)&&(!term||('name_ar' in row&&row.name_ar.includes(term.replace(/^ilike\./,'').replace(/[%*]/g,''))))?[row]:[]);return;}
   if(lifecycleFixture&&req.method==='PATCH'&&['/rest/v1/inventory_suppliers','/rest/v1/home_banners'].includes(url.pathname)){const supplier=url.pathname.endsWith('inventory_suppliers'),row=supplier?qaSupplier:qaBanner;let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);if(url.searchParams.get('id')!=='eq.'+row.id||url.searchParams.get('active')!=='eq.'+row.active||Object.keys(body).length!==1||body.active!==!row.active){json(res,400,{message:'state request mismatch'});return;}row.active=body.active;if(supplier)supplierChanges++;else bannerChanges++;json(res,200,{id:row.id});return;}
   if(lifecycleFixture&&url.pathname==='/rest/v1/rpc/overback_staff_manage'){json(res,200,{members:[{user_id:qaUser.id,email:qaUser.email,role:'owner',active:true,created_at:qaUser.created_at},qaStaff],audit:[]});return;}
+  if(categoryFixture&&req.method==='GET'&&url.pathname==='/rest/v1/catalog_categories'){
+   const active=url.searchParams.get('active'),id=url.searchParams.get('id');json(res,200,categoryRows.filter(c=>(!active||active==='eq.'+c.active)&&(!id||id==='eq.'+c.id)).sort((a,b)=>a.sort_order-b.sort_order));return;
+  }
+  if(categoryFixture&&url.pathname==='/rest/v1/rpc/overback_category_summary'){
+   let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);assert.ok(body.p_ids.every(id=>categoryRows.some(c=>c.id===id)));
+   json(res,200,categoryRows.filter(c=>body.p_ids.includes(c.id)).map(c=>({id:c.id,product_count:c.id===fixtureId(174)?2:0,active_count:0,has_dependencies:c.id===fixtureId(174)})));return;
+  }
+  if(categoryFixture&&url.pathname==='/rest/v1/rpc/overback_reorder_categories'){
+   let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);
+   assert.deepEqual(body.p_expected,[fixtureId(174),fixtureId(175),fixtureId(176)]);assert.deepEqual(body.p_order,[fixtureId(175),fixtureId(174),fixtureId(176)]);
+   categoryRows=body.p_order.map((id,i)=>({...categoryRows.find(c=>c.id===id),sort_order:(i+1)*10}));categoryReorders++;json(res,200,categoryRows.length);return;
+  }
+  if(categoryFixture&&url.pathname==='/rest/v1/rpc/overback_delete_unused_category'){
+   let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);
+   assert.deepEqual(body,{p_id:fixtureId(175),p_expected_name:'تصنيف فارغ',p_expected_order:10});categoryRows=categoryRows.filter(c=>c.id!==body.p_id);categoryDeletes++;json(res,200,'deleted');return;
+  }
   if(req.method==='GET'&&url.pathname==='/rest/v1/catalog_categories'){json(res,200,lifecycleFixture||shelfFixture?[qaCategory]:[]);return;}
   if(req.method==='HEAD'&&['/rest/v1/catalog_products','/rest/v1/catalog_categories','/rest/v1/inventory_balances','/rest/v1/inventory_suppliers','/rest/v1/customer_orders'].includes(url.pathname)){
    metricRequests++;if(holdMetrics)await metricsGate;
@@ -244,7 +262,7 @@ await listen(auth);
 const reservation=createServer();await listen(reservation);const port=reservation.address().port;
 await new Promise(resolve=>reservation.close(resolve));
 const base='http://127.0.0.1:'+port;
-const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_PRODUCT_LIFECYCLE_ENABLED:'true',OVERBACK_PRODUCT_OPTION_BUILDER_ENABLED:'true',OVERBACK_CUSTOM_OPTIONS_ENABLED:'true',OVERBACK_CATALOG_IMPORT_ENABLED:'true',OVERBACK_PRODUCT_PRICE_MATRIX_ENABLED:'true',OVERBACK_SESSION_LIST_ENABLED:'true',OVERBACK_ERASURE_PREFLIGHT_ENABLED:'true',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'true',OVERBACK_DISPATCH_TEST_ENABLED:'false',OVERBACK_PAYMENT_LOGOS_ENABLED:'true',OVERBACK_RECEIPT_HASH_ENABLED:'true',OVERBACK_TRANSFER_CORRECTION_ENABLED:'false',OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED:'true',OVERBACK_SPECIALIST_ROLES_ENABLED:'true',OVERBACK_PROMOTIONS_DRAFTS_ENABLED:'true',OVERBACK_PROMOTION_RESTORE_ENABLED:'true',OVERBACK_GROUP_COUPONS_ENABLED:'true',OVERBACK_AUTOMATIC_COUPONS_ENABLED:'true',OVERBACK_LIVE_COUPONS_ENABLED:'true',OVERBACK_REFERRALS_ENABLED:'true',OVERBACK_RETURNS_ENABLED:'true',OVERBACK_EXCHANGES_ENABLED:'true',OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED:'true',OVERBACK_STORE_INFORMATION_ENABLED:'true',OVERBACK_HOME_SECTIONS_ENABLED:'true',OVERBACK_MANUAL_ORDERS_ENABLED:'true',OVERBACK_MANUAL_TRANSFERS_ENABLED:'true',OVERBACK_REPORTS_ENABLED:'true',OVERBACK_INVENTORY_ALERTS_ENABLED:'true',OVERBACK_PURCHASE_PLANS_ENABLED:'true',OVERBACK_INVENTORY_RECONCILIATION_ENABLED:'true',OVERBACK_PARTIAL_RETURNS_ENABLED:'true',OVERBACK_SUPPORT_ENABLED:'true',OVERBACK_REVIEWS_ENABLED:'true',OVERBACK_REVIEW_CONTROLS_ENABLED:'true',OVERBACK_FINANCE_SETUP_ENABLED:'true',OVERBACK_FINANCE_POSTING_ENABLED:'false',OVERBACK_ACCOUNTING_ACTIVATION_ENABLED:'false',NEXT_TELEMETRY_DISABLED:'1'};
+const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_PRODUCT_LIFECYCLE_ENABLED:'true',OVERBACK_CATEGORY_MANAGEMENT_ENABLED:'true',OVERBACK_PRODUCT_OPTION_BUILDER_ENABLED:'true',OVERBACK_CUSTOM_OPTIONS_ENABLED:'true',OVERBACK_CATALOG_IMPORT_ENABLED:'true',OVERBACK_PRODUCT_PRICE_MATRIX_ENABLED:'true',OVERBACK_SESSION_LIST_ENABLED:'true',OVERBACK_ERASURE_PREFLIGHT_ENABLED:'true',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'true',OVERBACK_DISPATCH_TEST_ENABLED:'false',OVERBACK_PAYMENT_LOGOS_ENABLED:'true',OVERBACK_RECEIPT_HASH_ENABLED:'true',OVERBACK_TRANSFER_CORRECTION_ENABLED:'false',OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED:'true',OVERBACK_SPECIALIST_ROLES_ENABLED:'true',OVERBACK_PROMOTIONS_DRAFTS_ENABLED:'true',OVERBACK_PROMOTION_RESTORE_ENABLED:'true',OVERBACK_GROUP_COUPONS_ENABLED:'true',OVERBACK_AUTOMATIC_COUPONS_ENABLED:'true',OVERBACK_LIVE_COUPONS_ENABLED:'true',OVERBACK_REFERRALS_ENABLED:'true',OVERBACK_RETURNS_ENABLED:'true',OVERBACK_EXCHANGES_ENABLED:'true',OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED:'true',OVERBACK_STORE_INFORMATION_ENABLED:'true',OVERBACK_HOME_SECTIONS_ENABLED:'true',OVERBACK_MANUAL_ORDERS_ENABLED:'true',OVERBACK_MANUAL_TRANSFERS_ENABLED:'true',OVERBACK_REPORTS_ENABLED:'true',OVERBACK_INVENTORY_ALERTS_ENABLED:'true',OVERBACK_PURCHASE_PLANS_ENABLED:'true',OVERBACK_INVENTORY_RECONCILIATION_ENABLED:'true',OVERBACK_PARTIAL_RETURNS_ENABLED:'true',OVERBACK_SUPPORT_ENABLED:'true',OVERBACK_REVIEWS_ENABLED:'true',OVERBACK_REVIEW_CONTROLS_ENABLED:'true',OVERBACK_FINANCE_SETUP_ENABLED:'true',OVERBACK_FINANCE_POSTING_ENABLED:'false',OVERBACK_ACCOUNTING_ACTIVATION_ENABLED:'false',NEXT_TELEMETRY_DISABLED:'1'};
 function start(args){return spawn('pnpm',['--filter','@overback/dashboard','exec','next',...args],{env,stdio:['ignore','pipe','pipe'],detached:true});}
 function capture(proc){for(const stream of [proc.stdout,proc.stderr])stream.on('data',chunk=>{logs=(logs+String(chunk)).slice(-200000)});}
 async function until(fn,label,timeout=30000){const end=Date.now()+timeout;while(Date.now()<end){if(await fn())return;await sleep(100)}throw Error(label+' timed out');}
@@ -921,6 +939,32 @@ try{
  await banners.getByRole('link',{name:'إيقاف النشر',exact:true}).waitFor();assert.equal(qaBanner.active,true);assert.equal(bannerChanges,2);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Content actions mobile overflow');
  lifecycleFixture=false;
+ // Category management: actual client ordering and guarded removal submission.
+ categoryFixture=true;
+ await page.goto(base+'/catalog?section=categories',{waitUntil:'domcontentloaded'});
+ const categoryRecords=page.locator('.admin-record-list');
+ await categoryRecords.getByText('تصنيف مرتبط',{exact:true}).waitFor();
+ assert.ok(await categoryRecords.getByText('2 منتج · 0 نشط',{exact:true}).isVisible());
+ assert.equal(await categoryRecords.getByRole('link',{name:'حذف تصنيف مرتبط',exact:true}).count(),0);
+ assert.equal(await categoryRecords.getByRole('link',{name:'حذف تصنيف نشط',exact:true}).count(),0);
+ await page.getByText('ترتيب ظهور التصنيفات',{exact:true}).click();
+ const orderForm=page.locator('form').filter({has:page.getByRole('button',{name:'حفظ ترتيب التصنيفات',exact:true})});
+ await orderForm.getByRole('button',{name:'تقديم تصنيف فارغ',exact:true}).click();
+ assert.deepEqual(await orderForm.locator('input[name=ordered]').evaluateAll(els=>els.map(e=>e.value)),[fixtureId(175),fixtureId(174),fixtureId(176)]);
+ await orderForm.getByRole('checkbox',{name:'راجعت ترتيب التصنيفات.',exact:true}).check();
+ await orderForm.getByRole('button',{name:'حفظ ترتيب التصنيفات',exact:true}).click();
+ await until(()=>categoryReorders===1,'Category reorder submitted');
+ await page.getByText('تم حفظ ترتيب التصنيفات.',{exact:true}).first().waitFor();
+ await categoryRecords.getByRole('link',{name:'حذف تصنيف فارغ',exact:true}).click();
+ const deleteDialog=page.getByRole('dialog',{name:'حذف التصنيف'});await deleteDialog.waitFor();
+ await deleteDialog.getByRole('checkbox').check();
+ await deleteDialog.getByRole('button',{name:'حذف التصنيف نهائياً',exact:true}).click();
+ await until(()=>categoryDeletes===1,'Category deletion submitted');
+ await page.getByText('تم حذف التصنيف غير المستخدم.',{exact:true}).first().waitFor();
+ await until(async()=>await categoryRecords.getByText('تصنيف فارغ',{exact:true}).count()===0,'Deleted category disappeared');
+ assert.ok(await categoryRecords.getByText('تصنيف مرتبط',{exact:true}).isVisible());
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Category actions mobile overflow');
+ categoryFixture=false;
  // Experience batch 1: actual built UI on isolated fixture data, no live writes.
  await page.goto(base+'/orders',{waitUntil:'domcontentloaded'});
  const search=page.locator('input[name=q]');await search.fill('777111222');await page.getByRole('button',{name:'بحث عن طلب'}).click();
