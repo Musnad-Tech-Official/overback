@@ -102,6 +102,9 @@ args+=(
   -f supabase/tests/home-product-sections-v2-rollback.sql
  -f supabase/proposals/catalog-product-lifecycle.sql
  -f supabase/tests/catalog-product-lifecycle-rollback.sql
+ -f supabase/proposals/catalog-product-summary.sql
+ -f supabase/proposals/catalog-product-price-matrix.sql
+ -f supabase/tests/catalog-workspace-rollback.sql
   -f supabase/proposals/catalog-search-relevance.sql
   -f supabase/tests/catalog-search-relevance-rollback.sql
   -f supabase/proposals/catalog-browse-v3.sql
