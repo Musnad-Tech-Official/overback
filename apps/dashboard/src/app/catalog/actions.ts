@@ -5,7 +5,8 @@ import {resolveStaffAccess} from '../../lib/staff-access';
 import {canManageCatalog,parseCatalogMutation,sectionOf,validId,tables} from '../../lib/catalog-admin';
 export async function saveCatalog(form:FormData){
  const section=sectionOf(form.get('section'));
- const url='/catalog?section='+section;
+ const product=String(form.get('return_product')??'');
+ const url='/catalog?section='+section+(section==='variants'&&validId(product)?'&product='+product:'');
  if(!hasAuthConfig())redirect('/');
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!canManageCatalog(access.role))redirect('/');
