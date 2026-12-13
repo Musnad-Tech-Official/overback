@@ -92,3 +92,11 @@ test('custom axes generate bounded unique combinations and validate canonical na
  assert.ok(buildCustomOptions([{name:'الوزن',values:Array.from({length:51},(_,i)=>String(i)).join(',')}]).error);
  assert.equal(parseCustomOptions([[{name:'A',value:'1'}],[{name:'B',value:'2'}]]),null);
 });
+
+import {parseInitialCustomOptions} from '../apps/dashboard/src/lib/custom-option-builder.ts';
+test('initial custom options reject mixed and malformed requests',()=>{
+ const data=new FormData();data.set('mode','custom');data.append('custom_option',JSON.stringify([{name:'النكهة',value:'فراولة'}]));
+ assert.deepEqual(parseInitialCustomOptions(data),[[{name:'النكهة',value:'فراولة'}]]);
+ data.append('option','{}');assert.equal(parseInitialCustomOptions(data),null);data.delete('option');
+ data.set('mode','simple');assert.equal(parseInitialCustomOptions(data),null);data.delete('custom_option');assert.equal(parseInitialCustomOptions(data),undefined);
+});
