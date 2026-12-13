@@ -1,5 +1,6 @@
 'use server';
 import {redirect} from 'next/navigation';
+import {parseCustomOptions} from '../../../../lib/custom-option-builder';
 import {variantAttributeInputSchema} from '@overback/validation';
 import {canManageCatalog,validId} from '../../../../lib/catalog-admin';
 import {serverAuth,hasAuthConfig} from '../../../../lib/server-auth';
@@ -19,5 +20,21 @@ export async function generateProductOptions(form:FormData){
  if(new Set(rows.map(optionKey)).size!==rows.length)redirect(href+'duplicate-option');
  let status='failed';
  try{const r=await client.rpc('overback_generate_product_options',{p_product:id,p_simple:mode==='simple',p_rows:rows});if(!r.error&&r.data===(mode==='simple'?1:rows.length))status='options-created';else if(r.error?.code==='23505')status='duplicate-option';else if(r.error?.message==='product_already_has_options'||r.error?.code==='40001')status='option-conflict';}catch{}
+ redirect(href+status);
+}
+
+export async function generateCustomProductOptions(form:FormData){
+ const id=String(form.get('product')??'');
+ if(!validId(id))redirect('/catalog?section=products');
+ const href='/catalog/products/'+id+'?status=';
+ if(!hasAuthConfig()||process.env.OVERBACK_CUSTOM_OPTIONS_ENABLED!=='true')redirect(href+'failed');
+ const client=await serverAuth(),access=await resolveStaffAccess(client);
+ if(access.kind!=='allowed'||!canManageCatalog(access.role))redirect('/');
+ const raw=form.getAll('custom_option');
+ if(raw.length<1||raw.length>50||raw.some(v=>typeof v!=='string'||v.length>2000))redirect(href+'invalid');
+ let parsed:unknown;try{parsed=raw.map(v=>JSON.parse(String(v)));}catch{redirect(href+'invalid');}
+ const rows=parseCustomOptions(parsed);if(!rows)redirect(href+'invalid');
+ let status='failed';
+ try{const r=await client.rpc('overback_generate_custom_product_options',{p_product:id,p_rows:rows});if(!r.error&&r.data===rows.length)status='options-created';else if(r.error?.code==='23505')status='duplicate-option';else if(r.error?.code==='40001')status='option-conflict';}catch{}
  redirect(href+status);
 }
