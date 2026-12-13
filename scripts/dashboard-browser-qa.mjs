@@ -332,7 +332,7 @@ try{
  const beforeCatalog=catalogRequests;holdCatalog=true;catalogGate=new Promise(resolve=>{releaseCatalog=resolve});
  const navStart=Date.now();await page.getByRole('navigation',{name:'التنقل السريع'}).getByRole('link',{name:'الكتالوج',exact:true}).click();
  await until(()=>catalogRequests>beforeCatalog,'Held catalog request');
- await page.getByRole('heading',{name:'الكتالوج والتسعير',exact:true}).waitFor();
+ await page.locator('header.admin-header').getByRole('heading',{name:'المنتجات',exact:true}).waitFor();
  await page.getByRole('status',{name:'جارٍ تحميل المحتوى'}).waitFor();
  assert.ok(await page.getByRole('navigation',{name:'التنقل السريع'}).isVisible());
  console.log('Catalog shell visible before data in '+(Date.now()-navStart)+' ms (local isolated QA)');
