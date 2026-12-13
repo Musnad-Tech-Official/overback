@@ -710,6 +710,17 @@ try{
  await page.getByRole('link',{name:'إضافة خيار',exact:true}).click();const optionForm=page.getByRole('dialog',{name:'إضافة · المتغيرات'});await optionForm.waitFor();assert.equal(await optionForm.locator('select[name=product_id]').inputValue(),qaProduct.id);
  await page.goto(base+'/catalog?section=products&new=1',{waitUntil:'domcontentloaded'});
  await page.getByRole('heading',{name:'إضافة منتج جديد',exact:true}).waitFor();
+ await page.getByRole('button',{name:'منتج متعدد الخيارات',exact:true}).click();
+ await page.getByLabel('اللون',{exact:true}).fill('أسود، أبيض');
+ await page.getByLabel('المقاس',{exact:true}).fill('S, M');
+ assert.equal(await page.locator('input[name=option]').count(),4);
+ await page.getByRole('checkbox',{name:'إضافة أسود / S',exact:true}).uncheck();
+ assert.equal(await page.locator('input[name=option]').count(),3);
+ await page.getByRole('button',{name:'منتج بسيط',exact:true}).click();
+ assert.equal(await page.locator('input[name=mode]').inputValue(),'simple');
+ assert.equal(await page.locator('input[name=option]').count(),0);
+ await page.getByRole('button',{name:'تحديد الخيارات لاحقاً',exact:true}).click();
+ assert.equal(await page.locator('input[name=mode]').inputValue(),'later');
  assert.equal(await page.getByRole('dialog').count(),0,'Product creation should be a full-page editor');
  await page.getByRole('button',{name:'+ إضافة مواصفة',exact:true}).click();
  await page.getByLabel('المواصفة 1',{exact:true}).fill('مدة التشغيل');
