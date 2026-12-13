@@ -17,7 +17,8 @@ do $test$ declare p uuid:='34050000-0000-4000-8000-000000000020';d uuid:='340500
  if a is null then raise exception 'archive timestamp missing';end if;
  begin update public.catalog_products set active=true where id=p;raise exception 'archived product republished directly';exception when check_violation then null;end;
  perform set_config('qa.product_archive',a::text,true);
- if public.overback_product_lifecycle(d,'delete',false,null)<>'deleted' or exists(select 1 from public.catalog_products where id=d) then raise exception 'draft deletion failed';end if;
+ if public.overback_product_lifecycle(d,'delete',false,null) is distinct from 'deleted' then raise exception 'draft deletion RPC failed';end if;
+ if exists(select 1 from public.catalog_products where id=d) then raise exception 'draft deletion did not remove row';end if;
 end $test$;
 reset role;
 set local role anon;
