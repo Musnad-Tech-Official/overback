@@ -220,6 +220,7 @@ echo 'Clean accounting cutover contract passed; rolled back.'
 bash scripts/verify-hosted-commerce-upgrade.sh
 
 bash scripts/verify-catalog-release.sh
+bash scripts/verify-feature-contracts.sh
 
 bash scripts/verify-accounting-cutover-concurrency.sh
 bash scripts/verify-reservation-concurrency.sh
