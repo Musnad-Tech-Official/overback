@@ -599,16 +599,19 @@ try{
  await page.getByLabel('التصنيف',{exact:true}).selectOption(qaCategory.id);
  await page.getByRole('checkbox',{name:/أؤكد إعدادات القسم/}).check();
  await page.getByRole('button',{name:'حفظ القسم',exact:true}).click();
- await page.getByText('تم حفظ القسم.',{exact:true}).waitFor();assert.equal(shelfWrites,1);assert.equal(qaShelf.active,false);
+ // Wait for the freshly rendered server revision, not an existing button or a reused success notice.
+ const waitForShelfRevision=async writes=>{await page.locator(`form:has(input[name="action"][value="save"]) input[name="revision"][value="${fixtureId(102+writes)}"]`).waitFor({state:'attached'});await page.getByText('تم حفظ القسم.',{exact:true}).waitFor();assert.equal(shelfWrites,writes);};
+ await waitForShelfRevision(1);assert.equal(qaShelf.active,false);
  await page.getByLabel('حالة النشر',{exact:true}).selectOption('true');
  await page.getByRole('checkbox',{name:/أؤكد إعدادات القسم/}).check();
  await page.getByRole('button',{name:'حفظ القسم',exact:true}).click();
+ await waitForShelfRevision(2);
  await page.getByRole('button',{name:'حذف القسم',exact:true}).click();const shelfBlocked=page.getByRole('dialog',{name:'حذف القسم'});await shelfBlocked.getByRole('alert').waitFor();assert.equal(await shelfBlocked.getByRole('button',{name:'تأكيد الحذف',exact:true}).count(),0);await shelfBlocked.getByRole('button',{name:'رجوع',exact:true}).click();
  assert.equal(shelfWrites,2);assert.equal(qaShelf.active,true);
  await page.getByLabel('حالة النشر',{exact:true}).selectOption('false');
  await page.getByRole('checkbox',{name:/أؤكد إعدادات القسم/}).check();
  await page.getByRole('button',{name:'حفظ القسم',exact:true}).click();
- await page.getByRole('button',{name:'حذف القسم',exact:true}).waitFor();assert.equal(shelfWrites,3);
+ await waitForShelfRevision(3);assert.equal(qaShelf.active,false);
  await page.getByRole('button',{name:'حذف القسم',exact:true}).click();const shelfRemove=page.getByRole('dialog',{name:'حذف القسم'});await shelfRemove.getByRole('checkbox').check();await shelfRemove.getByRole('button',{name:'تأكيد الحذف',exact:true}).click();
  await page.getByRole('link',{name:'1 · فارغ',exact:true}).waitFor();assert.equal(shelfWrites,4);assert.equal(qaShelf,null);
  shelfFixture=false;
