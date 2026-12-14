@@ -1,3 +1,4 @@
+import {Checkbox} from '../../../components/ui/checkbox';
 import {redirect} from 'next/navigation';
 import Link from '../../../components/ui/pending-link';
 import {AdminShell} from '../../../components/admin-shell';
@@ -37,8 +38,8 @@ export default async function HomeSectionsPage({searchParams}:{searchParams:Prom
  <label>حالة النشر<Select name="active" aria-label="حالة النشر" defaultValue={String(row?.active??false)}><option value="false">غير منشور</option><option value="true">مفعّل</option></Select></label>
  <label>بدء النشر بتوقيت اليمن<Input name="starts" type="datetime-local" defaultValue={local(row?.starts_at)}/></label>
  <label>انتهاء النشر بتوقيت اليمن<Input name="ends" type="datetime-local" defaultValue={local(row?.ends_at)}/></label>
- <label><input type="checkbox" name="confirmed" value="yes" required/> أؤكد إعدادات القسم وحالة النشر.</label><Button type="submit">حفظ القسم</Button></form>
- {row&&!row.active&&<form action={saveHomeSection} className="grid gap-2">{versions}<input type="hidden" name="action" value="remove"/><label><input type="checkbox" name="confirmed" value="yes" required/> أؤكد حذف إعداد القسم غير المنشور فقط.</label><Button type="submit" variant="outline">حذف القسم</Button></form>}
+ <label><Checkbox name="confirmed" value="yes" required/> أؤكد إعدادات القسم وحالة النشر.</label><Button type="submit">حفظ القسم</Button></form>
+ {row&&!row.active&&<form action={saveHomeSection} className="grid gap-2">{versions}<input type="hidden" name="action" value="remove"/><label><Checkbox name="confirmed" value="yes" required/> أؤكد حذف إعداد القسم غير المنشور فقط.</label><Button type="submit" variant="outline">حذف القسم</Button></form>}
  </Card>}
  </AdminShell>;
 }

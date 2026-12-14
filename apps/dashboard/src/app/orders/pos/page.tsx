@@ -1,3 +1,4 @@
+import {Table} from '../../../components/ui/table';
 import Link from 'next/link';
 import {redirect} from 'next/navigation';
 import {AdminShell} from '../../../components/admin-shell';
@@ -21,7 +22,7 @@ export default async function PosHistory({searchParams}:{searchParams:Promise<{p
  <nav className="module-tabs"><Button asChild variant="outline"><Link href="/orders">طلبات التوصيل</Link></Button><Button asChild><Link href={root}>سجل مبيعات الكاشير</Link></Button>{enabled&&<Button asChild variant="outline"><Link href={root+'/new'}>بيع جديد</Link></Button>}</nav>
  {!enabled?<Notice>نقاط البيع غير متاحة حتى اعتماد المحاسبة ونشر المحرك.</Notice>:!data?<Notice error>تعذر تحميل سجل المبيعات. حاول مجدداً.</Notice>:<Card className="grid gap-4">
  <h2 className="font-bold">الفواتير النقدية</h2>
- {!data.rows.length?<p>لا توجد مبيعات في هذه الصفحة.</p>:<div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr>{['مرجع الفاتورة','التاريخ','الأصناف','المبلغ','الإجراء'].map(h=><th scope="col" key={h} className="p-2 text-start">{h}</th>)}</tr></thead><tbody>{data.rows.map(r=><tr key={r.id} className="border-t"><th scope="row" className="p-2 text-start"><bdi>{r.id.slice(0,8)}</bdi></th><td>{new Date(r.created_at).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})}</td><td>{r.line_count}</td><td><bdi>{ledgerDisplay(ledgerMicros(r.amount))} {r.currency}</bdi></td><td><Button asChild variant="outline"><Link href={root+'/receipt/'+r.id}>عرض وطباعة</Link></Button></td></tr>)}</tbody></table></div>}
+ {!data.rows.length?<p>لا توجد مبيعات في هذه الصفحة.</p>:<div className="overflow-x-auto"><Table label="مبيعات نقطة البيع" className="w-full text-sm"><thead><tr>{['مرجع الفاتورة','التاريخ','الأصناف','المبلغ','الإجراء'].map(h=><th scope="col" key={h} className="p-2 text-start">{h}</th>)}</tr></thead><tbody>{data.rows.map(r=><tr key={r.id} className="border-t"><th scope="row" className="p-2 text-start"><bdi>{r.id.slice(0,8)}</bdi></th><td>{new Date(r.created_at).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})}</td><td>{r.line_count}</td><td><bdi>{ledgerDisplay(ledgerMicros(r.amount))} {r.currency}</bdi></td><td><Button asChild variant="outline"><Link href={root+'/receipt/'+r.id}>عرض وطباعة</Link></Button></td></tr>)}</tbody></Table></div>}
  <div className="flex gap-2">{page>0&&<Button asChild variant="outline"><Link href={root+'?page='+(page-1)}>السابق</Link></Button>}{data.more&&page<10000&&<Button asChild variant="outline"><Link href={root+'?page='+(page+1)}>التالي</Link></Button>}</div></Card>}
  </AdminShell>
 }
