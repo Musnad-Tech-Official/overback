@@ -111,7 +111,7 @@ async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeo
   metricsTask,
  ]);
  const failed=lookupError||priceSearchFailed||[list,regions,categories,products,variants].some(r=>!!r.error);
- const rows=records(list.data).slice(0,50),rs=(regions.data??[]).filter(isRecord),cs=(categories.data??[]).filter(isRecord),ps=(products.data??[]).filter(isRecord);let vs=(variants.data??[]).filter(isRecord);
+ const rows=records(list.data).slice(0,50),rs=(regions.data??[]).filter(isRecord),cs=(categories.data??[]).filter(isRecord),ps=(products.data??[]).filter(isRecord);let vs:Row[]=records(variants.data);
  if(section==='prices'){const missing=[...new Set(rows.map(r=>s(r,'variant_id')).filter(validId))].filter(id=>!vs.some(v=>v.id===id));if(missing.length){const related=await client.from('catalog_variants').select('id,name_ar,sku,active,product_id,catalog_products(name_ar)').in('id',missing);if(!related.error)vs=[...vs,...records(related.data)];}}
  const lastCategoryOrder=section==='categories'&&create?await client.from('catalog_categories').select('sort_order').order('sort_order',{ascending:false}).limit(1).maybeSingle():null;
  const categorySummary=categoryManagement&&rows.length?await client.rpc('overback_category_summary',{p_ids:rows.map(r=>s(r,'id'))}):null;
