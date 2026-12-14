@@ -122,11 +122,12 @@ export async function manageProductLifecycle(form:FormData){
  if(!validId(id)||!Object.hasOwn(outcomes,action)||!['true','false'].includes(expected)||(archive&&!Number.isFinite(Date.parse(archive)))||form.get('confirmed')!=='yes')redirect(url+'&status=invalid');
  let status='failed';
  try{
-  const r=await client.rpc('overback_product_lifecycle',{p_id:id,p_action:action,p_expected_active:expected==='true',p_expected_archive:archive||null});
+  const r=action==='delete'?await client.rpc('overback_delete_unused_product_draft',{p_id:id,p_expected_active:expected==='true',p_expected_archive:archive||null}):await client.rpc('overback_product_lifecycle',{p_id:id,p_action:action,p_expected_active:expected==='true',p_expected_archive:archive||null});
   if(!r.error&&r.data===outcomes[action])status=outcomes[action]!;
   else if(r.error?.code==='40001')status='visibility-stale';
   else if(r.error?.message==='product_not_ready')status='product-not-ready';
-  else if(r.error?.message==='product_has_dependencies'||r.error?.code==='23503')status='product-has-dependencies';
+  else if(['product_has_dependencies','option_has_dependencies','option_cleanup_restricted'].includes(r.error?.message??'')||r.error?.code==='23503')status='product-has-dependencies';
+  else if(action==='delete'&&(r.error?.code==='PGRST202'||r.error?.code==='42883'))status='delete-unavailable';
   else if(r.error?.message==='product_archived'||r.error?.message==='product_missing')status='visibility-stale';
  }catch{}
  revalidatePath('/catalog');revalidatePath('/catalog/products/'+id);

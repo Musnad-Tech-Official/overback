@@ -20,7 +20,7 @@ export const dynamic='force-dynamic';
 const messages:Record<string,string>={saved:'تم حفظ العضوية وتسجيل التعديل في سجل التدقيق.',unchanged:'لا توجد تغييرات لحفظها.',invalid:'تحقق من البريد والدور والحالة.',denied:'هذه العملية غير مسموحة.', 'invalid-target':'لم يتم العثور على حساب مناسب ومؤكد، أو أن الإجراء غير صالح.',failed:'تعذر حفظ العضوية. حاول مجدداً.',unavailable:'إعداد الاتصال غير مكتمل.'};
 const stateLabel=(active:boolean|null)=>active===null?'—':active?'نشط':'معطّل';
 const dateLabel=(v:string)=>new Intl.DateTimeFormat('ar-YE',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Aden'}).format(new Date(v));
-export default async function StaffPage({searchParams}:{searchParams:Promise<{status?:string|string[];new?:string;edit?:string}>}){
+export default async function StaffPage({searchParams}:{searchParams:Promise<{status?:string|string[];new?:string;edit?:string;operation?:string}>}){
  if(!hasAuthConfig())redirect('/');
  const client=await serverAuth();
  const access=await resolveStaffAccess(client);
@@ -28,7 +28,7 @@ export default async function StaffPage({searchParams}:{searchParams:Promise<{st
  return <AdminShell title="إدارة الموظفين" roleLabel={staffRoleLabels[access.role]} owner active="staff"><Suspense key={JSON.stringify(await searchParams)} fallback={<ModuleLoading/>}><ModuleBody client={client} searchParams={searchParams}/></Suspense></AdminShell>;
 }
 async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeof serverAuth>>;searchParams:Parameters<typeof StaffPage>[0]['searchParams']}){
- const directory=await readStaffDirectory(client),{status,new:formMode,edit}=await searchParams;
+ const directory=await readStaffDirectory(client),{status,new:formMode,edit,operation}=await searchParams;
  const editable=(m:StaffMember)=>!!m.email&&isManagedRole(m.role);
  const selected=typeof edit==='string'?directory?.members.find(m=>m.user_id===edit&&editable(m)):undefined;
  const editAction=(m:StaffMember)=>editable(m)?<div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link href={'/staff?edit='+encodeURIComponent(m.user_id)} warm>إدارة العضوية</Link></Button><Button asChild variant="ghost" className={m.active?'text-destructive':undefined}><Link href={'/staff?edit='+encodeURIComponent(m.user_id)+'&operation='+ (m.active?'disable':'enable')} warm>{m.active?'تعطيل العضوية':'إعادة التفعيل'}</Link></Button></div>:null;
@@ -44,7 +44,7 @@ async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeo
  <form action={saveStaff} className="staff-form">
  <label className="staff-email">البريد الإلكتروني للحساب<Input name="email" type="email" required maxLength={254} autoComplete="off" dir="ltr" defaultValue={selected?.email??''} readOnly={!!selected}/></label>
  <label>الدور<Select name="role" required defaultValue={selected?.role??'support'}>{manageableStaffRoles.map(role=><option key={role} value={role}>{staffRoleLabels[role]}</option>)}</Select></label>
- <label>الحالة<Select name="active" required defaultValue={String(selected?.active??true)}><option value="true">نشط</option><option value="false">معطّل</option></Select></label>
+ <label>الحالة<Select name="active" required defaultValue={String(selected&&operation==='disable'?false:selected&&operation==='enable'?true:selected?.active??true)}><option value="true">نشط</option><option value="false">معطّل</option></Select></label>
  <SubmitButton>حفظ العضوية</SubmitButton>
  </form></RouteDialog>}<Card className="staff-block"><div className="flex flex-wrap justify-between gap-3"><h2>الموظفون ({directory.members.length})</h2><Button asChild><Link href="/staff?new=1">+ إضافة أو تعديل عضوية</Link></Button></div>
  <div className="staff-mobile-records" aria-label="قائمة الموظفين">{directory.members.length===0?<p>لا يوجد موظفون.</p>:directory.members.map(m=><article className="staff-mobile-record" key={m.user_id}><div className="flex flex-wrap items-center justify-between gap-2"><strong>{staffRoleLabels[m.role]}</strong><span className={m.active?"staff-state staff-state-active":"staff-state staff-state-disabled"}>{stateLabel(m.active)}</span></div><bdi>{m.email??m.user_id}</bdi>{editAction(m)}</article>)}</div>
