@@ -766,6 +766,8 @@ try{
  await page.setViewportSize({width:390,height:844});
  await page.goto(base+'/catalog?section=products',{waitUntil:'domcontentloaded'});
  const record=page.locator('.admin-record-list');
+ // Validate the visible geometry, not only document overflow, before exercising data actions.
+ for(const width of [320,360,390,768,1440]){await page.setViewportSize({width,height:844});const toolbar=page.locator('.ob-page-toolbar').first();await toolbar.waitFor();const g=await toolbar.evaluate(el=>{const h=el.querySelector('.ob-page-toolbar-title h2'),a=el.querySelector('.ob-page-toolbar-actions'),b=el.getBoundingClientRect(),t=h.getBoundingClientRect(),x=a.getBoundingClientRect();return {height:b.height,titleWidth:t.width,titleHeight:t.height,overlap:Math.min(t.right,x.right)-Math.max(t.left,x.left),scroll:document.documentElement.scrollWidth,viewport:innerWidth}});assert.ok(g.height<=110&&g.titleWidth>=65&&g.titleHeight<=52&&g.overlap<=1&&g.scroll<=g.viewport+1,'Catalog header geometry '+width+': '+JSON.stringify(g));await page.screenshot({path:join(output,'catalog-products-'+width+'.png')});}await page.setViewportSize({width:390,height:844});
  await page.getByLabel('بحث في السجلات',{exact:true}).fill('00123');
  await page.getByRole('button',{name:'بحث',exact:true}).click();
  await page.waitForURL(/q=00123/);await record.getByText(qaProduct.name_ar,{exact:true}).waitFor();
@@ -814,6 +816,7 @@ try{
  await page.getByRole('link',{name:'إضافة خيار',exact:true}).click();const optionForm=page.getByRole('dialog',{name:'إضافة خيار'});await optionForm.waitFor();assert.equal(await optionForm.locator('input[name=product_id]').inputValue(),qaProduct.id);
  await page.goto(base+'/catalog?section=products&new=1',{waitUntil:'domcontentloaded'});
  await page.getByRole('heading',{name:'إضافة منتج جديد',exact:true}).waitFor();
+ assert.equal(await page.locator('.ob-wizard-nav').getByRole('button').count(),4,'Four-step creation is required');
  await page.getByRole('button',{name:'التالي',exact:true}).click();
  assert.equal(await page.locator('.ob-wizard').getAttribute('data-step'),'0','Required data blocks advancing');
  await page.locator('input[name=name_ar]').fill('QA أسعار مستقلة');
@@ -856,13 +859,14 @@ try{
  await page.getByLabel('روابط صور المنتج',{exact:true}).fill(mainUrl+'\n'+otherUrl);
  assert.equal(await page.locator('input[name=image_url]').inputValue(),mainUrl);
  assert.equal(await page.locator('input[name=gallery_urls]').inputValue(),otherUrl);
- await page.getByRole('button',{name:'تعيين الصورة 2 كرئيسية',exact:true}).click();
+ const mediaGeometry=await page.locator('.ob-media-multiple').evaluate(el=>{const tiles=[...el.querySelectorAll('.ob-media-tile')].map(t=>t.getBoundingClientRect());return {columns:getComputedStyle(el).gridTemplateColumns.split(' ').length,tiles:tiles.map(t=>({top:t.top,width:t.width}))}});assert.equal(mediaGeometry.columns,3);assert.equal(mediaGeometry.tiles[0].top,mediaGeometry.tiles[1].top);assert.ok(mediaGeometry.tiles.every(t=>t.width>=64));await page.screenshot({path:join(output,'catalog-gallery-grid.png')});
+ await page.getByRole('button',{name:'إجراءات الصورة 2',exact:true}).click();await page.getByRole('menuitem',{name:'تعيين الصورة 2 كرئيسية',exact:true}).click();
  assert.equal(await page.locator('input[name=image_url]').inputValue(),otherUrl);
  assert.equal(await page.locator('input[name=gallery_urls]').inputValue(),mainUrl);
- await page.getByRole('button',{name:'إزالة الصورة 1',exact:true}).click();
+ await page.getByRole('button',{name:'إجراءات الصورة 1',exact:true}).click();await page.getByRole('menuitem',{name:'إزالة الصورة 1',exact:true}).click();
  assert.equal(await page.locator('input[name=image_url]').inputValue(),'');
  assert.equal(await page.locator('input[name=gallery_urls]').inputValue(),mainUrl);
- await page.getByRole('button',{name:'تعيين الصورة 1 كرئيسية',exact:true}).click();
+ await page.getByRole('button',{name:'إجراءات الصورة 1',exact:true}).click();await page.getByRole('menuitem',{name:'تعيين الصورة 1 كرئيسية',exact:true}).click();
  assert.equal(await page.locator('input[name=image_url]').inputValue(),mainUrl);
  assert.equal(await page.locator('input[name=gallery_urls]').inputValue(),'');
  await page.getByRole('button',{name:'إخفاء الروابط',exact:true}).click();
