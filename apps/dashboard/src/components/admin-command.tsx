@@ -1,20 +1,16 @@
 'use client';
-import { Search } from "lucide-react";
-import {useEffect,useRef,useState} from 'react';
-import Link from './ui/pending-link';
-import {Button} from './ui/button';
-import {filterDestinations,type Destination} from '../lib/admin-navigation';
-import {useRouter} from 'next/navigation';
+import { Search, ArrowLeft } from "lucide-react";
+import {useEffect,useRef,useState} from "react";
+import {useRouter} from "next/navigation";
+import {Button} from "./ui/button";
+import {Dialog,DialogContent,DialogTitle,DialogHeader,DialogDescription,DialogTrigger} from "./ui/dialog-primitives";
+import {Command,CommandInput,CommandList,CommandEmpty,CommandItem} from "./ui/command";
+import {filterDestinations,type Destination} from "../lib/admin-navigation";
 export function AdminCommand({destinations}:{destinations:Destination[]}){
- const dialog=useRef<HTMLDialogElement>(null),input=useRef<HTMLInputElement>(null),trigger=useRef<HTMLButtonElement>(null);
- const router=useRouter();const [open,setOpen]=useState(false),[query,setQuery]=useState(''),[selected,setSelected]=useState(0);
- useEffect(()=>{const listener=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();setOpen(v=>!v)}};window.addEventListener('keydown',listener);return()=>window.removeEventListener('keydown',listener)},[]);
- useEffect(()=>{const d=dialog.current;if(!d)return;if(open&&!d.open){d.showModal();input.current?.focus()}else if(!open&&d.open){d.close();trigger.current?.focus()}},[open]);
- const close=()=>{if(dialog.current?.open)dialog.current.close();setOpen(false);setQuery('');setSelected(0);trigger.current?.focus()};
- const filtered=filterDestinations(destinations,query);const index=Math.min(selected,Math.max(0,filtered.length-1));
- return <><button ref={trigger} className="admin-command-trigger" type="button" onClick={()=>setOpen(true)} aria-label="بحث في لوحة الإدارة" aria-haspopup="dialog" aria-expanded={open}><Search aria-hidden="true" size={19} strokeWidth={1.8}/><span>بحث سريع</span><kbd>Ctrl K</kbd></button>
- <dialog ref={dialog} className="admin-command" aria-label="بحث في لوحة الإدارة" onKeyDownCapture={e=>{if(e.key==='Escape'&&!e.nativeEvent.isComposing){e.preventDefault();e.stopPropagation();close()}}} onCancel={e=>{e.preventDefault();close()}} onClick={e=>{if(e.target===e.currentTarget)close()}}>
- <div className="admin-command-panel"><div className="flex items-center justify-between gap-2"><h2 className="font-bold">انتقل إلى قسم</h2><Button type="button" variant="ghost" onClick={close}>إغلاق</Button></div>
- <input ref={input} type="search" value={query} onChange={e=>{setQuery(e.target.value);setSelected(0)}} onKeyDown={e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();setSelected(i=>Math.max(0,Math.min(filtered.length-1,i+(e.key==='ArrowDown'?1:-1))));}else if(e.key==='Enter'&&filtered[index]){e.preventDefault();const href=filtered[index].href;close();router.push(href)}}} aria-label="البحث عن قسم" placeholder="ابحث عن المنتجات، الطلبات، المخزون…" maxLength={100}/>
- <div className="grid gap-1" aria-live="polite">{filtered.length?filtered.map((d,i)=><Link className={"admin-command-result"+(i===index?" admin-command-selected":"")} key={d.href} href={d.href} onClick={close}><span>{d.label}<small>{d.group}</small></span><span aria-hidden="true">←</span></Link>):<p>لا توجد أقسام مطابقة.</p>}</div></div></dialog></>;
+ const trigger=useRef<HTMLButtonElement>(null),router=useRouter();
+ const [open,setOpen]=useState(false),[query,setQuery]=useState('');
+ const change=(next:boolean)=>{setOpen(next);if(!next)setQuery('')};
+ useEffect(()=>{const listener=(e:KeyboardEvent)=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();setOpen(v=>!v);setQuery('')}};window.addEventListener('keydown',listener);return()=>window.removeEventListener('keydown',listener)},[]);
+ const filtered=filterDestinations(destinations,query);
+ return <Dialog open={open} onOpenChange={change}><DialogTrigger asChild><Button ref={trigger} variant="outline" type="button" className="admin-command-trigger" aria-label="بحث في لوحة الإدارة"><Search aria-hidden="true"/><span>بحث سريع</span><kbd>Ctrl K</kbd></Button></DialogTrigger><DialogContent dir="rtl" className="overflow-hidden p-0" showCloseButton={false}><DialogHeader className="sr-only"><DialogTitle>انتقل إلى قسم</DialogTitle><DialogDescription>البحث في أقسام لوحة الإدارة</DialogDescription></DialogHeader><Command dir="rtl" shouldFilter={false}><CommandInput autoFocus aria-label="البحث عن قسم" placeholder="ابحث عن المنتجات، الطلبات، المخزون…" value={query} onValueChange={setQuery} maxLength={100}/><CommandList><CommandEmpty>لا توجد أقسام مطابقة.</CommandEmpty>{filtered.map(d=><CommandItem key={d.href} value={d.href} onSelect={()=>{change(false);router.push(d.href)}} className="justify-between"><span>{d.label}<small className="block text-muted-foreground">{d.group}</small></span><ArrowLeft aria-hidden="true"/></CommandItem>)}</CommandList></Command></DialogContent></Dialog>;
 }
