@@ -7,7 +7,7 @@ import {resolveStaffAccess} from '../../../../lib/staff-access';
 export async function manageOptionLifecycle(form:FormData){
  const product=String(form.get('product')??''),variant=String(form.get('variant')??''),region=String(form.get('region')??''),page=String(form.get('page')??'0');
  if(!validId(product))redirect('/catalog?section=products');
- const href='/catalog/products/'+product+'?page='+(/^\d{1,4}$/.test(page)?page:'0')+'&status=';
+ const returnSection=form.get('return_section');const href=returnSection==='variants'||returnSection==='prices'?'/catalog?section='+returnSection+'&status=':'/catalog/products/'+product+'?page='+(/^\d{1,4}$/.test(page)?page:'0')+'&status=';
  if(!hasAuthConfig()||process.env.OVERBACK_OPTION_LIFECYCLE_ENABLED!=='true')redirect(href+'failed');
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!canManageCatalog(access.role))redirect('/');

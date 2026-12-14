@@ -979,7 +979,7 @@ try{
  for(let state=0;state<2;state++){await switcher.click();await until(async()=>await switcher.evaluate(el=>{const b=el.getBoundingClientRect(),t=el.querySelector('[data-slot=switch-thumb]').getBoundingClientRect();return t.left>=b.left&&t.right<=b.right&&t.top>=b.top&&t.bottom<=b.bottom}),'RTL switch thumb inside track');}
  await page.screenshot({path:join(output,'catalog-category-editor-390.png')});page.once('dialog',d=>d.accept());await categoryDialog.getByRole('link',{name:'إلغاء',exact:true}).click();await categoryRecords.getByText('تصنيف مرتبط',{exact:true}).waitFor();
  assert.ok(await categoryRecords.getByText('2 منتج · 0 نشط',{exact:true}).isVisible());
- for(const name of ['تصنيف مرتبط','تصنيف نشط']){await categoryRecords.getByRole('button',{name:'إجراءات '+name,exact:true}).click();assert.equal(await page.getByRole('menuitem',{name:'حذف التصنيف',exact:true}).count(),0);await page.keyboard.press('Escape');}
+ for(const name of ['تصنيف مرتبط','تصنيف نشط']){await categoryRecords.getByRole('button',{name:'إجراءات '+name,exact:true}).click();await page.getByRole('menuitem',{name:'حذف التصنيف',exact:true}).click();const blocked=page.getByRole('dialog',{name:'حذف التصنيف'});await blocked.getByRole('alert').waitFor();assert.equal(await blocked.getByRole('button',{name:'حذف التصنيف نهائياً'}).count(),0);await blocked.getByRole('button',{name:'رجوع',exact:true}).click();}
  await page.getByText('ترتيب ظهور التصنيفات',{exact:true}).click();
  const orderForm=page.locator('form').filter({has:page.getByRole('button',{name:'حفظ ترتيب التصنيفات',exact:true})});
  await orderForm.getByRole('button',{name:'تقديم تصنيف فارغ',exact:true}).click();
