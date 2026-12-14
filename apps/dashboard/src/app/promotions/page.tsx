@@ -1,3 +1,4 @@
+import {PageToolbar} from '../../components/page-toolbar';
 import {Checkbox} from '../../components/ui/checkbox';
 import Link from '../../components/ui/pending-link';
 import {redirect} from 'next/navigation';
@@ -46,7 +47,7 @@ export default async function PromotionsPage({searchParams}:{searchParams:Promis
  ]);
  const referralsOpen=referralsEnabled&&p.referrals==='1';
  const referrals=referralsOpen?await loadReferralSummary(client).catch(()=>null):null;
- const live=liveCouponEnabled&&!list.error?await client.rpc('overback_coupon_live_ids',{p_ids:(list.data??[]).map(r=>r.id)}):{data:[],error:null};
+ const live=liveCouponEnabled&&!list.error&&(list.data??[]).length?await client.rpc('overback_coupon_live_ids',{p_ids:(list.data??[]).map(r=>r.id)}):{data:[],error:null};
  const liveIds=new Set(Array.isArray(live.data)?live.data:[]);
  const defaults=campaignDateDefaults(now);
  const item=editing.data,group=groupEnabled?parseGroupRequirements(JSON.stringify(item?.group_requirements??[])):[];
@@ -58,7 +59,7 @@ export default async function PromotionsPage({searchParams}:{searchParams:Promis
  }
  const failed=!!(list.error||regions.error||editing.error||live.error||groupLoadError),open=!failed&&(p.new==='1'||(!!item&&!item.archived));
  return <AdminShell title="العروض والكوبونات" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog inventory orders active="content">
- <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-2xl font-bold">الحملات التسويقية</h2><p>إدارة مسودات الخصومات والكوبونات حسب المنطقة والفترة.</p></div><div className="flex gap-2"><Button asChild variant="outline"><Link href="/content">المحتوى</Link></Button><Button asChild><Link href="/promotions?new=1">إضافة حملة</Link></Button></div></div>
+ <PageToolbar title="الحملات التسويقية" description="إدارة الخصومات والكوبونات حسب المنطقة والفترة."><Button asChild variant="outline" size="sm"><Link href="/content">المحتوى</Link></Button><Button asChild size="sm"><Link href="/promotions?new=1">إضافة حملة</Link></Button></PageToolbar>
  {referralsEnabled&&<Card className="grid gap-3"><div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="font-bold">إحالات العملاء</h3><p className="text-sm">متابعة رموز الدعوة والعملاء الذين استلموا طلباً، دون مكافآت مالية.</p></div><Button asChild variant="outline"><Link href={href(n)+(referralsOpen?'':'&referrals=1')}>{referralsOpen?'إغلاق التقرير':'عرض تقرير الإحالات'}</Link></Button></div>{referralsOpen&&(referrals?<div className="grid gap-3 sm:grid-cols-3">{[['الرموز المنشأة',referrals.codes],['الإحالات المسجلة',referrals.claims],['عملاء استلموا طلباً',referrals.delivered_customers]].map(([label,value])=><div className="rounded-lg border p-3" key={label}><p>{label}</p><strong className="text-xl">{value}</strong></div>)}</div>:<Notice error>تعذر تحميل تقرير الإحالات.</Notice>)}</Card>}
  <Notice>{liveCouponEnabled?'تفعيل الكوبون الفعلي يتطلب اعتماد المعاينة والحسابات. تعديل الحملة يوقف قبول الحجوزات الجديدة حتى إعادة الاعتماد؛ الحجوزات السابقة تحفظ سعرها.':'الحملات مسودات فقط؛ لا تطبق على الأسعار أو الطلبات حتى اكتمال الربط المالي.'}</Notice><PromotionSimulator/>
  {p.status==='saved'?<Notice>تم حفظ الحملة.</Notice>:p.status==='restored'?<Notice>تمت استعادة الحملة كمسودة. راجعها واعتمدها من جديد قبل تطبيق الخصم.</Notice>:p.status==='stale'||p.status==='missing'?<Notice error>تغيرت الحملة أو لم تعد متاحة. حدّث القائمة قبل المحاولة.</Notice>:p.status==='duplicate-code'?<Notice error>رمز الكوبون مستخدم بالفعل. اختر رمزاً آخر أو ولّد رمزاً جديداً.</Notice>:p.status==='group-unavailable'?<Notice error>بعض عناصر المجموعة غير نشطة أو غير متاحة. راجع المنتجات المختارة.</Notice>:p.status==='campaign-unavailable'?<Notice error>الحملة غير مؤهلة للاعتماد أو لم تعد متاحة. راجع حالتها وفترة صلاحيتها وإعداداتها.</Notice>:p.status==='failed'||p.status==='invalid'?<Notice error>تعذر الحفظ. تحقق من القيم والرمز والتواريخ.</Notice>:null}
