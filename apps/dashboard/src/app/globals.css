@@ -504,3 +504,24 @@ body [data-slot=input-group]:focus-within{box-shadow:0 0 0 2px color-mix(in srgb
 .ob-detail-section dd{margin:0;text-align:end;font-weight:500}
 .ob-detail-section form+form{border-top:1px solid var(--border);padding-top:12px}
 @media(min-width:1100px){.ob-records-table{display:block}.ob-records-cards{display:none}}
+
+/* POS invoices are paper previews; printing excludes all application chrome and operations. */
+.ob-pos-receipt [data-slot=table-container]{border-color:#cbd5e1}
+.ob-pos-receipt table th{background:#f1f5f9;color:#334155}
+.ob-pos-receipt table td{color:#111827}
+.ob-pos-receipt table tbody tr{border-color:#e2e8f0}
+.ob-pos-receipt table tbody tr:hover{background:#fff}
+@media print{
+ body:has(#pos-print-receipt){background:#fff!important;color:#000!important}
+ body:has(#pos-print-receipt) *{visibility:hidden!important}
+ body:has(#pos-print-receipt) #pos-print-receipt,body:has(#pos-print-receipt) #pos-print-receipt *{visibility:visible!important}
+ body:has(#pos-print-receipt) :is(.admin-shell,.admin-workspace,.admin-content,.ob-pos-receipt-layout){display:block!important;position:static!important;overflow:visible!important;margin:0!important;padding:0!important;width:auto!important;max-width:none!important;min-height:0!important;height:auto!important}
+ body:has(#pos-print-receipt) :is(.admin-sidebar,.admin-header,.admin-mobile-bar,.admin-skip-link,[data-slot=page-toolbar],[aria-label="مسار الصفحة"],.ob-pos-receipt-layout>div,[data-slot=dialog-overlay],[data-slot=dialog-content]){display:none!important}
+ #pos-print-receipt{display:block!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:0!important;margin:0!important;max-width:none!important;color:#000!important;background:#fff!important}
+ #pos-print-receipt>*{margin-bottom:12px}
+ #pos-print-receipt [data-slot=table-container]{overflow:visible!important;border:0!important}
+ #pos-print-receipt table{width:100%!important;table-layout:auto;font-size:10pt}
+ #pos-print-receipt table th,#pos-print-receipt table td{white-space:normal!important;padding:6px!important;color:#000!important;background:#fff!important;border-bottom:1px solid #ddd}
+ #pos-print-receipt tr{break-inside:avoid}
+ #pos-print-receipt thead{display:table-header-group}
+}
