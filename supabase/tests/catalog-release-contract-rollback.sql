@@ -18,7 +18,9 @@ begin
   'public.overback_correct_custom_option(uuid,uuid,jsonb,jsonb)',
   'public.overback_category_summary(uuid[])',
   'public.overback_delete_unused_category(uuid,text,integer)',
-  'public.overback_reorder_categories(uuid[],uuid[])'
+  'public.overback_reorder_categories(uuid[],uuid[])',
+  'public.overback_delete_inactive_banner(uuid,text)',
+  'public.overback_delete_unused_product_draft(uuid,boolean,timestamptz)'
  ] loop
   if to_regprocedure(signature) is null then raise exception 'missing staff contract %',signature;end if;
   if has_function_privilege('anon',signature,'EXECUTE') or not has_function_privilege('authenticated',signature,'EXECUTE') then raise exception 'incorrect staff RPC grant %',signature;end if;

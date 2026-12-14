@@ -29,6 +29,7 @@ for migration in supabase/migrations/*.sql; do
  [[ "$migration" == "supabase/migrations/20261209114402_qualified_verified_phone_customer_access.sql" ]] && continue
  # Replayed as individual SQL contracts interleaved with behavioral regression tests below.
  [[ "$migration" == "supabase/migrations/20261214082737_qualified_catalog_closure_release.sql" ]] && continue
+ [[ "$migration" == "supabase/migrations/20261214154000_guarded_banner_deletion.sql" ]] && continue
  args+=(-f "$migration")
 done
 # Seed only after the full installed schema exists: the catalog fixture uses
@@ -110,7 +111,9 @@ args+=(
  -f supabase/proposals/catalog-product-option-builder.sql
  -f supabase/tests/catalog-product-option-builder-rollback.sql
  -f supabase/proposals/catalog-option-lifecycle.sql
+ -f supabase/migrations/20261214154000_guarded_banner_deletion.sql
  -f supabase/tests/catalog-option-lifecycle-rollback.sql
+ -f supabase/tests/guarded-banner-deletion-rollback.sql
  -f supabase/proposals/catalog-custom-options.sql
  -f supabase/tests/catalog-custom-options-rollback.sql
  -f supabase/proposals/catalog-custom-import.sql
