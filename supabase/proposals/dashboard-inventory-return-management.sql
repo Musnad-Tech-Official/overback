@@ -66,3 +66,27 @@ create function public.overback_delete_return_policy(p_id uuid,p_expected timest
 returns text language sql volatile security invoker set search_path='' as $fn$ select overback_private.delete_return_policy(p_id,p_expected) $fn$;
 revoke all on function overback_private.delete_unused_supplier(uuid,text),public.overback_delete_unused_supplier(uuid,text),overback_private.return_policy_rows(text,text,integer),public.overback_return_policy_rows(text,text,integer),overback_private.save_return_policy_guarded(text,uuid,boolean,integer,boolean,timestamptz),public.overback_save_return_policy_guarded(text,uuid,boolean,integer,boolean,timestamptz),overback_private.delete_return_policy(uuid,timestamptz),public.overback_delete_return_policy(uuid,timestamptz) from public,anon,authenticated;
 grant execute on function overback_private.delete_unused_supplier(uuid,text),public.overback_delete_unused_supplier(uuid,text),overback_private.return_policy_rows(text,text,integer),public.overback_return_policy_rows(text,text,integer),overback_private.save_return_policy_guarded(text,uuid,boolean,integer,boolean,timestamptz),public.overback_save_return_policy_guarded(text,uuid,boolean,integer,boolean,timestamptz),overback_private.delete_return_policy(uuid,timestamptz),public.overback_delete_return_policy(uuid,timestamptz) to authenticated;
+
+-- Calculate availability using the exact lot-hold helper used by the customer catalog.
+create function overback_private.inventory_availability(p_ids uuid[])
+returns jsonb language plpgsql stable security definer set search_path='' as $fn$
+begin
+ if not overback_private.inventory_manager() then raise exception 'inventory_access_denied' using errcode='42501';end if;
+ if p_ids is null or cardinality(p_ids) not between 1 and 50 or array_position(p_ids,null) is not null then raise exception 'invalid_inventory_scope' using errcode='22023';end if;
+ return coalesce((select jsonb_agg(to_jsonb(r) order by r.variant_id) from (
+  select b.variant_id,b.quantity::text as physical,b.stock_value_yer::text as stock_value_yer,
+   a.reserved::text as reserved,(case when v.active and p.active and c.active then a.available else 0 end)::text as available,a.expired::text as expired
+  from public.inventory_balances b join public.catalog_variants v on v.id=b.variant_id
+  join public.catalog_products p on p.id=v.product_id join public.catalog_categories c on c.id=p.category_id
+  cross join lateral (
+   select coalesce(sum(x.held),0) as reserved,
+    coalesce(sum(case when x.expires_on is null or x.expires_on >= (statement_timestamp() at time zone 'Asia/Aden')::date then greatest(x.quantity-x.held,0) else 0 end),0) as available,
+    coalesce(sum(case when x.expires_on < (statement_timestamp() at time zone 'Asia/Aden')::date then x.quantity else 0 end),0) as expired
+   from (select l.quantity,l.expires_on,overback_private.held_quantity(l.id) as held from public.inventory_lots l where l.variant_id=b.variant_id) x
+  ) a where b.variant_id=any(p_ids)
+ ) r),'[]'::jsonb);
+end $fn$;
+create function public.overback_inventory_availability(p_ids uuid[])
+returns jsonb language sql stable security invoker set search_path='' as $fn$ select overback_private.inventory_availability(p_ids) $fn$;
+revoke all on function overback_private.inventory_availability(uuid[]),public.overback_inventory_availability(uuid[]) from public,anon,authenticated;
+grant execute on function overback_private.inventory_availability(uuid[]),public.overback_inventory_availability(uuid[]) to authenticated;

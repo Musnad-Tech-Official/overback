@@ -24,6 +24,13 @@ do $qa$ declare pid uuid; rev timestamptz; rows jsonb;begin
  if public.overback_delete_return_policy(pid,(rows->0->>'updated_at')::timestamptz)<>'deleted' then raise exception 'policy removal failed';end if;
  if jsonb_array_length(public.overback_return_policy_rows('category','QA workspace return category',0))<>0 then raise exception 'removed policy remains';end if;
 end $qa$;
+do $qa$ declare v uuid; rows jsonb;begin
+ select variant_id into v from public.inventory_balances order by variant_id limit 1;
+ if v is null then raise exception 'missing inventory qualification fixture';end if;
+ rows:=public.overback_inventory_availability(array[v]);
+ if jsonb_array_length(rows)<>1 or rows->0->>'variant_id'<>v::text or (rows->0->>'physical')::bigint<>(select quantity from public.inventory_balances where variant_id=v) then raise exception 'availability projection mismatch';end if;
+ begin perform public.overback_inventory_availability('{}'::uuid[]);raise exception 'unbounded availability accepted';exception when invalid_parameter_value then null;end;
+end $qa$;
 reset role;
 do $qa$begin
  if exists(select 1 from public.inventory_suppliers where id='f1120000-0000-4000-8000-000000000001') or (select count(*) from public.inventory_suppliers where id in ('f1120000-0000-4000-8000-000000000002','f1120000-0000-4000-8000-000000000003'))<>2 then raise exception 'supplier physical deletion invariant failed';end if;
@@ -33,6 +40,7 @@ select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-00000000
 set local role authenticated;
 do $qa$begin
  begin perform public.overback_return_policy_rows('all','',0);raise exception 'customer policy listing accepted';exception when insufficient_privilege then null;end;
+ begin perform public.overback_inventory_availability(array['f1120000-0000-4000-8000-000000000006'::uuid]);raise exception 'customer availability accepted';exception when insufficient_privilege then null;end;
  begin perform public.overback_save_return_policy_guarded('category','f1120000-0000-4000-8000-000000000006',false,0,false,null);raise exception 'customer policy write accepted';exception when insufficient_privilege then null;end;
  begin perform public.overback_delete_unused_supplier('f1120000-0000-4000-8000-000000000002','QA protected active supplier');raise exception 'customer supplier deletion accepted';exception when insufficient_privilege then null;end;
 end $qa$;
