@@ -29,16 +29,18 @@ export async function verifyCatalogPreview({url,key,request=fetch}){
  const headers={apikey:key,'Content-Type':'application/json'};
  async function call(path,body){
   const response=await request(new URL('/rest/v1/'+path,url),{headers,method:body?'POST':'GET',...(body?{body:JSON.stringify(body)}:{}),redirect:'error',signal:AbortSignal.timeout(15000)});
-  const result=await response.json().catch(()=>null);
-  return {status:response.status,ok:response.ok,result};
+  let result,parsed=false;try{result=await response.json();parsed=true;}catch{/* malformed payload fails contract validation */}
+  return {status:response.status,ok:response.ok,result,parsed};
  }
  for(const table of publicProjections){
   const {ok,result}=await call(table+'&limit=0');
   if(!ok||!Array.isArray(result)||result.length!==0)throw Error('Catalog projection unavailable: '+table.split('?')[0]);
  }
  for(const [fn,args] of publicReads){
-  const {ok,result}=await call('rpc/'+fn,args);
-  if(!ok||result===null||typeof result!=='object')throw Error('Public catalog contract unavailable: '+fn);
+  const {ok,result,parsed}=await call('rpc/'+fn,args);
+  // Product detail deliberately returns SQL NULL for an absent or unpublished product.
+  const shape=fn==='overback_product_public_information'?result===null:result!==null&&typeof result==='object';
+  if(!ok||!parsed||!shape)throw Error('Public catalog contract unavailable: '+fn);
  }
  for(const [fn,args] of privateReads){
   const {status,result}=await call('rpc/'+fn,args);

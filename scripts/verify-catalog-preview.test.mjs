@@ -10,6 +10,7 @@ function mock(fail){
   calls.push({url,options});
   if(fail===fn)return Response.json({code:'PGRST202'},{status:404});
   if(denied.has(fn))return fail==='anonymous-leak'?Response.json([]):Response.json({code:'42501'},{status:401});
+  if(fn==='overback_product_public_information')return fail==='malformed-detail'?new Response('not JSON'):Response.json(null);
   return Response.json([]);
  };
  return {request,calls};
@@ -29,7 +30,7 @@ test('wrong backend and non-publishable credentials fail before requests',async(
  assert.equal(calls.length,0);
 });
 test('missing schema contract or anonymous staff access fails closed',async()=>{
- for(const name of ['catalog_products','overback_browse_catalog','overback_category_summary','anonymous-leak']){
+ for(const name of ['catalog_products','overback_browse_catalog','overback_category_summary','anonymous-leak','malformed-detail']){
   await assert.rejects(verifyCatalogPreview({...base,request:mock(name).request}),/Catalog projection unavailable|Public catalog contract unavailable|anonymous access not denied/);
  }
 });
