@@ -41,7 +41,7 @@ let holdUser=false,releaseUser,userGate,userRequests=0;
 let readinessRequests=0,openingFixture=false,financeAccountRequests=0,createdFinanceAccount=null;
 let heldModule='',moduleRequests=0,moduleGate,releaseModule;
 let holdMetrics=false,releaseMetrics,metricsGate,metricRequests=0;
-let holdCatalog=false,releaseCatalog,catalogGate,catalogRequests=0;
+let holdCatalog=false,releaseCatalog,catalogGate,catalogRequests=0,catalogMetricRequests=0;
 let lifecycleFixture=false,visibilityChanges=0;
 let initialCreateFixture=false,initialCreatedProduct=null,initialCreatedVariants=[],initialSavedPrices=[];
 let customTransferFixture=false,customImportCalls=0;
@@ -261,7 +261,7 @@ const auth=createServer(async(req,res)=>{
   }
   if(req.method==='GET'&&url.pathname==='/rest/v1/catalog_categories'){json(res,200,lifecycleFixture||shelfFixture?[qaCategory]:[]);return;}
   if(req.method==='HEAD'&&['/rest/v1/catalog_products','/rest/v1/catalog_categories','/rest/v1/inventory_balances','/rest/v1/inventory_suppliers','/rest/v1/customer_orders'].includes(url.pathname)){
-   metricRequests++;if(holdMetrics)await metricsGate;
+   metricRequests++;if(url.pathname==='/rest/v1/catalog_products'&&url.searchParams.has('archived_at'))catalogMetricRequests++;if(holdMetrics)await metricsGate;
    if(lifecycleFixture&&url.pathname.endsWith('catalog_products')&&url.searchParams.has('archived_at')){
     const archive=url.searchParams.get('archived_at'),active=url.searchParams.get('active');const count=Number((archive==='is.null'?!qaProduct.archived_at:!!qaProduct.archived_at)&&(!active||active==='eq.'+qaProduct.active));res.writeHead(200,{'Content-Range':'*/'+count,'Content-Type':'application/json'});res.end();return;
    }
@@ -416,9 +416,10 @@ try{
  await page.setViewportSize({width:1440,height:900});await bar.waitFor({state:'hidden'});assert.ok(await page.locator('.admin-sidebar').isVisible());assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Desktop overflow');
  // Hold catalog data, not auth. The module header and navigation must arrive before its list.
  await page.setViewportSize({width:390,height:844});
- const beforeCatalog=catalogRequests;holdCatalog=true;catalogGate=new Promise(resolve=>{releaseCatalog=resolve});
+ const beforeCatalog=catalogRequests,beforeCatalogMetrics=catalogMetricRequests;holdCatalog=true;catalogGate=new Promise(resolve=>{releaseCatalog=resolve});
  const navStart=Date.now();await page.getByRole('navigation',{name:'التنقل السريع'}).getByRole('link',{name:'الكتالوج',exact:true}).click();
  await until(()=>catalogRequests>beforeCatalog,'Held catalog request');
+ await until(()=>catalogMetricRequests>=beforeCatalogMetrics+3,'Catalog totals requested in parallel with held list');
  await page.locator('header.admin-header').getByRole('heading',{name:'المنتجات',exact:true}).waitFor();
  await page.getByRole('status',{name:'جارٍ تحميل المحتوى'}).waitFor();
  assert.ok(await page.getByRole('navigation',{name:'التنقل السريع'}).isVisible());

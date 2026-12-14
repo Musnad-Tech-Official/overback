@@ -82,12 +82,19 @@ async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeo
  const lookupError=lookup.some(result=>!!result.error);
  const matchedIds=[...new Set(lookup.flatMap(result=>(result.data??[]).filter(isRecord).map(row=>s(row,section==='products'?'product_id':'id'))).filter(validId))];
  if(codeSearch&&term&&matchedIds.length&&!lookupError)listing=listing.in('id',matchedIds);
- const [list,regions,categories,products,variants]=await Promise.all([
+ // Metrics do not depend on the list or its search/filter results. Start them together.
+ const metricsTask=lifecycleEnabled&&!create&&!edit?Promise.all([
+  client.from('catalog_products').select('id',{count:'exact',head:true}).is('archived_at',null).eq('active',true),
+  client.from('catalog_products').select('id',{count:'exact',head:true}).is('archived_at',null).eq('active',false),
+  client.from('catalog_products').select('id',{count:'exact',head:true}).not('archived_at','is',null),
+ ]):Promise.resolve([]);
+ const [list,regions,categories,products,variants,metrics]=await Promise.all([
   codeSearch&&term&&(!matchedIds.length||lookupError)?Promise.resolve(empty):listing.range(page*50,page*50+50),
   needsRegion?(initialPricing?client.from('pricing_regions').select('id,name_ar,active').eq('active',true).order('name_ar').limit(201):client.from('pricing_regions').select('id,name_ar,active').order('name_ar').limit(1000)):Promise.resolve(empty),
   needsCategory?client.from('catalog_categories').select('id,name_ar,active').order('name_ar').limit(1000):Promise.resolve(empty),
   needsProduct?(productFilter?client.from('catalog_products').select('id,name_ar,active').eq('id',productFilter):client.from('catalog_products').select('id,name_ar,active').order('name_ar').limit(1000)):Promise.resolve(empty),
   needsVariant?(variantFilter?client.from('catalog_variants').select('id,name_ar,sku,active').eq('id',variantFilter):client.from('catalog_variants').select('id,name_ar,sku,active').order('sku').limit(1000)):Promise.resolve(empty),
+  metricsTask,
  ]);
  const failed=lookupError||[list,regions,categories,products,variants].some(r=>!!r.error);
  const rows=records(list.data).slice(0,50),rs=(regions.data??[]).filter(isRecord),cs=(categories.data??[]).filter(isRecord),ps=(products.data??[]).filter(isRecord),vs=(variants.data??[]).filter(isRecord);
@@ -97,11 +104,6 @@ async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeo
  const categoryCanDelete=(r:Row)=>categoryManagement&&r.active===false&&categoryUsage.get(s(r,'id'))?.has_dependencies===false;
  const categoryDeleteTarget=categoryManagement&&params.deleteCategory?rows.find(r=>s(r,'id')===params.deleteCategory&&categoryCanDelete(r)):undefined;
  const summariesEnabled=lifecycleEnabled&&process.env.OVERBACK_PRODUCT_SUMMARY_ENABLED==='true';
- const metrics=lifecycleEnabled&&!create&&!edit?await Promise.all([
-  client.from('catalog_products').select('id',{count:'exact',head:true}).is('archived_at',null).eq('active',true),
-  client.from('catalog_products').select('id',{count:'exact',head:true}).is('archived_at',null).eq('active',false),
-  client.from('catalog_products').select('id',{count:'exact',head:true}).not('archived_at','is',null),
- ]):[];
  const counts=metrics.map(m=>!m.error&&typeof m.count==='number'?m.count:null);
  const total=counts.length===3&&counts.every(n=>n!==null)?counts.reduce<number>((sum,n)=>sum+(n??0),0):null;
  const summaryResult=summariesEnabled&&rows.length?await client.rpc('overback_catalog_product_summary',{p_ids:rows.map(r=>s(r,'id'))}):null;
