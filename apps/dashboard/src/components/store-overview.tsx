@@ -1,3 +1,4 @@
+import {PageToolbar} from './page-toolbar';
 import {Suspense} from 'react';
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {Package,Boxes,ReceiptText,Wallet,ChevronLeft,ShoppingCart,Truck,Store,ArrowLeft,ChartNoAxesCombined,Users,Headset,Settings,Image,Undo2} from 'lucide-react';
@@ -37,14 +38,14 @@ export function StoreOverview({client,role,period,readiness}:{client:SupabaseCli
  const actions:Action[]=[...(catalog?[{label:'منتج جديد',href:'/catalog?section=products&new=1',icon:'product' as const}]:[]),...(orders&&features('OVERBACK_MANUAL_ORDERS_ENABLED')?[{label:'طلب جديد',href:'/orders/manual/new',icon:'order' as const}]:[]),...(inventory?[{label:'استلام بضاعة',href:'/inventory?tab=receipts&new=1',icon:'receipt' as const}]:[]),...(orders?[{label:'نقطة البيع',href:'/orders/pos/new',icon:'pos' as const}]:[]),...(finance?[{label:'وسائل الدفع',href:'/payments',icon:'payment' as const}]:[]),...((catalog||role==='support')&&features('OVERBACK_SUPPORT_ENABLED')?[{label:'خدمة العملاء',href:'/support',icon:'support' as const}]:[]),...(role==='content'?[{label:'إدارة المحتوى',href:'/content',icon:'content' as const}]:[]),...(role==='owner'?[{label:'الموظفون',href:'/staff',icon:'staff' as const}]:[]),...(role==='owner'&&features('OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED')?[{label:'حذف الحسابات',href:'/account-requests',icon:'settings' as const}]:[])];
  const metricCount=Number(orders||reports)+Number(reports)+Number(inventory)+Number(catalog);
  return <div className="ob-overview">
- <div className="ob-overview-heading"><div><h2 className="text-xl font-bold">ملخص المتجر</h2><p className="text-sm text-muted-foreground">تابع أداء متجرك والعمليات اليومية</p></div><OverviewControls selected={selected.key} presets={presets.map(p=>({key:p.key,label:p.label}))} actions={actions}/></div>
+ <PageToolbar title="ملخص المتجر" description="تابع أداء متجرك والعمليات اليومية"><OverviewControls selected={selected.key} presets={presets.map(p=>({key:p.key,label:p.label}))} actions={actions}/></PageToolbar>
  {metricCount>0&&<Suspense fallback={<Loading label="جارٍ تحميل الإحصائيات" count={metricCount}/>}><OverviewMetrics client={client} catalog={catalog} inventory={inventory} orders={orders} reports={reports} report={report} range={range}/></Suspense>}
  <div className="ob-overview-middle">
  <Suspense fallback={<Loading label="جارٍ تحميل المهام"/>}><Tasks client={client} orders={orders} finance={finance} alerts={alerts} returns={returns} inventory={inventory}/></Suspense>
  <Card className="ob-overview-card"><CardHeader><CardTitle>إجراءات سريعة</CardTitle></CardHeader>{actions.length?<div className="ob-quick-grid">{actions.map(a=>{const Icon=icons[a.icon];return <Link key={a.href} href={a.href} className="ob-quick-action"><span><Icon aria-hidden="true" size={20}/></span><strong>{a.label}</strong></Link>})}</div>:<CardDescription>لا توجد إجراءات إضافية متاحة لدورك.</CardDescription>}</Card>
  </div>
  <div className="ob-overview-bottom">
- {reports&&<Suspense fallback={<Loading label="جارٍ تحميل أداء المبيعات"/>}><SalesTrend client={client} range={range}/></Suspense>}
+ {reports&&<Suspense fallback={<Loading label="جارٍ تحميل أداء المبيعات"/>}><SalesTrend client={client} range={range} report={report}/></Suspense>}
  {orders&&<Suspense fallback={<Loading label="جارٍ تحميل آخر الطلبات"/>}><LatestOrders client={client}/></Suspense>}
  </div>
  {finance&&<div id="launch-readiness"><div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-card p-3"><span className="flex items-center gap-2 text-sm"><Settings size={18}/>جاهزية التشغيل والإعدادات</span><Button asChild size="sm" variant="ghost"><Link href={readiness?'/?period='+selected.key+'#launch-readiness':'/?period='+selected.key+'&readiness=1#launch-readiness'} scroll={false} aria-expanded={readiness}>{readiness?'إخفاء تفاصيل الجاهزية':'عرض تفاصيل الجاهزية'}<ChevronLeft/></Link></Button></div>{readiness&&<Suspense fallback={<Loading label="جارٍ التحقق من جاهزية التشغيل"/>}><LaunchReadiness client={client}/></Suspense>}</div>}
@@ -77,11 +78,11 @@ async function LatestOrders({client}:{client:SupabaseClient}){
  const data=await loadOrders(client,{page:0,includeReference:features('OVERBACK_ORDER_DISPLAY_ENABLED'),includeSource:features('OVERBACK_MANUAL_ORDERS_ENABLED')}).catch(()=>null);
  return <Card className="ob-overview-card"><div className="flex items-center justify-between gap-2"><CardTitle>آخر الطلبات</CardTitle><Button asChild size="sm" variant="ghost"><Link href="/orders">عرض الكل<ArrowLeft/></Link></Button></div>{!data?<CardDescription>تعذر تحميل الطلبات.</CardDescription>:!data.rows.length?<CardDescription>لا توجد طلبات حتى الآن.</CardDescription>:data.rows.slice(0,4).map(o=><Link key={o.id} href={'/orders?order='+o.id} className="ob-task-row"><ReceiptText size={17}/><span className="flex-1"><strong className="text-sm">طلب {o.order_number?'OB-'+o.order_number:o.id.slice(0,8)}</strong><small className="block text-muted-foreground">{new Date(o.created_at).toLocaleDateString('ar-YE',{timeZone:'Asia/Aden'})}</small></span><Badge variant="secondary">{orderStatusLabels[o.status]}</Badge><ChevronLeft size={15}/></Link>)}</Card>
 }
-async function SalesTrend({client,range}:{client:SupabaseClient;range:Range}){
+async function SalesTrend({client,range,report}:{client:SupabaseClient;range:Range;report:Promise<Report|null>}){
  // Group by day via the existing authorized aggregate RPC. At most seven independent queries.
  const end=Date.parse(range.to+'T00:00:00Z'),start=end-6*86400000;
  const days=Array.from({length:Math.round((end-start)/86400000)+1},(_,i)=>new Date(start+i*86400000).toISOString().slice(0,10));
- const result=await Promise.all(days.map(day=>loadOrderOperationsReport(client,day,day).then(r=>summarizeOrderOperations(r.rows)).catch(()=>null)));
+ const result=await Promise.all(days.map(day=>range.from===day&&range.to===day?report:loadOrderOperationsReport(client,day,day).then(r=>summarizeOrderOperations(r.rows)).catch(()=>null)));
  const failed=result.some(r=>r===null),currencies=[...new Set(result.flatMap(r=>(r??[]).map(v=>v.currency)))];
  return <Card className="ob-overview-card"><CardHeader><CardTitle>أداء المبيعات</CardTitle><CardDescription>قيمة الطلبات المسلّمة حسب يوم الإنشاء، قبل الاسترداد. آخر 7 أيام حتى نهاية الفترة المختارة.</CardDescription></CardHeader>{failed?<CardDescription>تعذر تحميل بيانات المخطط.</CardDescription>:!currencies.length?<CardDescription>لا توجد بيانات في الفترة المحددة.</CardDescription>:currencies.map(currency=>{
  const values=result.map(r=>Number(r?.find(v=>v.currency===currency)?.deliveredGross??'0')),max=Math.max(1,...values),points=values.map((v,i)=>[days.length===1?160:16+i*288/(days.length-1),92-v/max*72]);
