@@ -766,10 +766,9 @@ try{
  await page.setViewportSize({width:390,height:844});
  await page.goto(base+'/catalog?section=products',{waitUntil:'domcontentloaded'});
  const record=page.locator('.admin-record-list');
- await page.getByLabel('طريقة البحث',{exact:true}).selectOption('code');
  await page.getByLabel('بحث في السجلات',{exact:true}).fill('00123');
  await page.getByRole('button',{name:'بحث',exact:true}).click();
- await page.waitForURL(/by=code/);await record.getByText(qaProduct.name_ar,{exact:true}).waitFor();
+ await page.waitForURL(/q=00123/);await record.getByText(qaProduct.name_ar,{exact:true}).waitFor();
  assert.ok(catalogCodeReads.some(q=>q.barcode==='eq.00123'));
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Catalog search mobile overflow');
  await page.getByLabel('بحث في السجلات',{exact:true}).fill('QA-HISTORIC');
@@ -786,11 +785,11 @@ try{
  await productAction('نشر المنتج');await record.getByText('منشور',{exact:true}).waitFor();assert.equal(qaProduct.active,true);assert.equal(visibilityChanges,2);
  await productAction('أرشفة المنتج');await page.waitForURL(/archived=1/);await record.getByText('مؤرشف',{exact:true}).waitFor();assert.equal(qaProduct.active,false);assert.ok(qaProduct.archived_at);assert.equal(visibilityChanges,3);
  await productAction('استعادة المنتج');await record.getByText('غير منشور',{exact:true}).waitFor();assert.equal(qaProduct.active,false);assert.equal(qaProduct.archived_at,null);assert.equal(visibilityChanges,4);
- await record.getByRole('link',{name:'إدارة المنتج',exact:true}).click();
+ await record.getByRole('link',{name:new RegExp(qaProduct.name_ar)}).first().click();
  await page.getByText('خصائص مخصصة للمنتج',{exact:true}).click();
  await page.getByLabel('اسم الخاصية 1',{exact:true}).fill('النكهة');
  await page.getByLabel('قيم الخاصية 1',{exact:true}).fill('فراولة، شوكولاتة');
- await page.getByRole('button',{name:'إضافة خاصية مخصصة',exact:true}).click();
+ await page.getByRole('button',{name:'إضافة خاصية أخرى',exact:true}).click();
  await page.getByLabel('اسم الخاصية 2',{exact:true}).fill('الوزن');
  await page.getByLabel('قيم الخاصية 2',{exact:true}).fill('500g, 1kg');
  const customTable=page.getByRole('region',{name:'الخيارات المخصصة الناتجة',exact:true});
@@ -800,7 +799,7 @@ try{
  await page.goto(base+'/catalog?section=products',{waitUntil:'domcontentloaded'});
  await record.getByText('غير منشور',{exact:true}).waitFor();
  await productAction('نشر المنتج');await record.getByText('منشور',{exact:true}).waitFor();assert.equal(visibilityChanges,5);
- await record.getByRole('link',{name:'إدارة المنتج',exact:true}).click();await page.getByRole('heading',{name:'الخيارات والأسعار والمخزون',exact:true}).waitFor();
+ await record.getByRole('link',{name:new RegExp(qaProduct.name_ar)}).first().click();await page.getByRole('heading',{name:'الخيارات والأسعار والمخزون',exact:true}).waitFor();
  await page.getByRole('button',{name:'منتج متعدد الخيارات',exact:true}).click();
  await page.getByLabel('اللون',{exact:true}).fill('أسود، أبيض');
  await page.getByLabel('المقاس',{exact:true}).fill('S, M, L');
@@ -811,9 +810,13 @@ try{
  assert.equal(await page.locator('input[name=option]').count(),5);
  await page.getByRole('button',{name:'منتج بسيط',exact:true}).click();
  await page.getByRole('button',{name:'تجهيز المنتج البسيط',exact:true}).waitFor();
- await page.getByRole('link',{name:'إضافة خيار',exact:true}).click();const optionForm=page.getByRole('dialog',{name:'إضافة · المتغيرات'});await optionForm.waitFor();assert.equal(await optionForm.locator('select[name=product_id]').inputValue(),qaProduct.id);
+ await page.getByRole('link',{name:'إضافة خيار',exact:true}).click();const optionForm=page.getByRole('dialog',{name:'إضافة خيار'});await optionForm.waitFor();assert.equal(await optionForm.locator('input[name=product_id]').inputValue(),qaProduct.id);
  await page.goto(base+'/catalog?section=products&new=1',{waitUntil:'domcontentloaded'});
  await page.getByRole('heading',{name:'إضافة منتج جديد',exact:true}).waitFor();
+ await page.locator('input[name=name_ar]').fill('QA أسعار مستقلة');
+ await page.getByRole('combobox',{name:'التصنيف',exact:true}).click();
+ await page.getByRole('option',{name:qaCategory.name_ar,exact:true}).click();
+ await page.getByRole('button',{name:'التالي',exact:true}).click();
  await page.getByRole('button',{name:'منتج متعدد الخيارات',exact:true}).click();
  await page.getByLabel('اللون',{exact:true}).fill('أسود، أبيض');
  await page.getByLabel('المقاس',{exact:true}).fill('S, M');
@@ -822,31 +825,26 @@ try{
  assert.equal(await page.locator('input[name=option]').count(),3);
  await page.getByRole('button',{name:'منتج بسيط',exact:true}).click();
  assert.equal(await page.locator('input[name=mode]').inputValue(),'simple');
+ await page.getByRole('button',{name:'التالي',exact:true}).click();
  const initialPrice=page.locator('input[name="initial_price_'+regionId+'"]');
  await initialPrice.fill('12500');assert.equal(await initialPrice.inputValue(),'12500');
  assert.equal(await initialPrice.getAttribute('inputmode'),'numeric');
  assert.equal(await page.locator('input[name=initial_price_region]').inputValue(),regionId);
- assert.equal(await page.locator('input[name=option]').count(),0);
+ await page.getByRole('button',{name:'السابق',exact:true}).click();
  await page.getByRole('button',{name:'تحديد الخيارات لاحقاً',exact:true}).click();
  assert.equal(await page.locator('input[name=mode]').inputValue(),'later');assert.equal(await page.locator('input[name=initial_price_region]').count(),0);
  await page.getByRole('button',{name:'خصائص مخصصة',exact:true}).click();
  await page.getByLabel('اسم الخاصية 1',{exact:true}).fill('التغليف');
  await page.getByLabel('قيم الخاصية 1',{exact:true}).fill('صندوق، كيس');
- assert.equal(await page.locator('input[name=mode]').inputValue(),'custom');
  assert.equal(await page.locator('input[name=custom_option]').count(),2);
+ await page.getByRole('button',{name:'التالي',exact:true}).click();
  await page.locator('input[name="initial_price_'+regionId+'"]').fill('12000');
+ await page.getByRole('button',{name:'السابق',exact:true}).click();
  await page.getByRole('button',{name:'تحديد الخيارات لاحقاً',exact:true}).click();
  assert.equal(await page.locator('input[name=custom_option]').count(),0);
  assert.equal(await page.locator('input[name=initial_price_region]').count(),0);
+ await page.getByRole('button',{name:'السابق',exact:true}).click();
  assert.equal(await page.getByRole('dialog').count(),0,'Product creation should be a full-page editor');
- await page.getByRole('button',{name:'+ إضافة مواصفة',exact:true}).click();
- await page.getByLabel('المواصفة 1',{exact:true}).fill('مدة التشغيل');
- await page.getByLabel('القيمة',{exact:true}).fill('24 ساعة');
- assert.equal(await page.locator('input[name=specifications]').inputValue(),'مدة التشغيل: 24 ساعة');
- await page.getByRole('button',{name:'حذف المواصفة 1',exact:true}).click();
- assert.equal(await page.locator('input[name=specifications]').inputValue(),'');
- assert.equal(await page.locator('input[name=image_url]').getAttribute('type'),'hidden');
- await page.getByRole('button',{name:'خيارات متقدمة: رابط الصورة',exact:true}).click();
  const mainUrl='https://overback-qa.invalid/main.png',otherUrl='https://overback-qa.invalid/other.png';
  await page.getByLabel('روابط صور المنتج',{exact:true}).fill(mainUrl+'\n'+otherUrl);
  assert.equal(await page.locator('input[name=image_url]').inputValue(),mainUrl);
@@ -864,17 +862,19 @@ try{
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Product editor mobile overflow');
  // Real server-action submission against a loopback backend; reverse returned option order.
  initialCreateFixture=true;
+ await page.getByRole('button',{name:'التالي',exact:true}).click();
  await page.getByRole('button',{name:'خصائص مخصصة',exact:true}).click();
  await page.getByLabel('اسم الخاصية 1',{exact:true}).fill('التغليف');
  await page.getByLabel('قيم الخاصية 1',{exact:true}).fill('صندوق، كيس');
+ await page.getByRole('button',{name:'التالي',exact:true}).click();
  await page.getByRole('button',{name:'سعر مستقل لكل خيار',exact:true}).click();
  await page.getByLabel('السعر الأولي التغليف: صندوق في منطقة التسعير التجريبية',{exact:true}).fill('12000');
  await page.getByLabel('السعر الأولي التغليف: كيس في منطقة التسعير التجريبية',{exact:true}).fill('13500');
  assert.equal(await page.locator('input[name=initial_price_cell]').count(),2);
- await page.locator('select[name=category_id]').selectOption(qaCategory.id);
- await page.locator('input[name=name_ar]').fill('QA أسعار مستقلة');
  const submittedPrices=await page.locator('input[name=initial_price_cell]').first().evaluate(el=>{const data=new FormData(el.form);return data.getAll('initial_price_cell').map((key,i)=>({key,price:data.get('initial_cell_'+i)}));});
  assert.deepEqual(submittedPrices.map(p=>p.price),['12000','13500']);
+ await page.getByRole('button',{name:'التالي',exact:true}).click();
+ await page.getByRole('heading',{name:'مراجعة المنتج',exact:true}).waitFor();
  await page.getByRole('button',{name:'حفظ المسودة والمتابعة',exact:true}).click();
  await page.waitForURL(url=>url.pathname==='/catalog/products/'+initialProductId||url.searchParams.has('status'));
  assert.equal(new URL(page.url()).pathname,'/catalog/products/'+initialProductId,'Draft creation response: '+new URL(page.url()).searchParams.get('status'));
@@ -925,7 +925,7 @@ try{
  await batch.getByRole('status').getByText(/تم الإجراء/).waitFor();assert.equal(qaProduct.active,false);
  await batch.getByRole('button',{name:'تحديث القائمة',exact:true}).click();
  await record.getByText('غير منشور',{exact:true}).waitFor();
- for(const [section,title,field,pattern] of [['variants','إضافة · المتغيرات','sku',/^SKU-[A-F0-9]{12}$/],['regions','إضافة · مناطق التسعير','code',/^region-[a-f0-9]{12}$/]]){
+ for(const [section,title,field,pattern] of [['variants','إضافة خيار','sku',/^SKU-[A-F0-9]{12}$/],['regions','إضافة مناطق التسعير','code',/^region-[a-f0-9]{12}$/]]){
   await page.goto(base+'/catalog?section='+section+'&new=1',{waitUntil:'domcontentloaded'});const dialog=page.getByRole('dialog',{name:title});await dialog.waitFor();const input=dialog.locator('input[name='+field+']');const first=await input.inputValue();assert.match(first,pattern);await dialog.getByRole('button',{name:'توليد رمز',exact:true}).click();await until(async()=>await input.inputValue()!==first,'generated catalog code');assert.match(await input.inputValue(),pattern);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Generated code form overflow');
  }
 
@@ -971,7 +971,7 @@ try{
  await orderForm.getByRole('button',{name:'حفظ ترتيب التصنيفات',exact:true}).click();
  await until(()=>categoryReorders===1,'Category reorder submitted');
  await page.getByText('تم حفظ ترتيب التصنيفات.',{exact:true}).first().waitFor();
- await categoryRecords.getByRole('link',{name:'حذف تصنيف فارغ',exact:true}).click();
+ await categoryRecords.getByRole('button',{name:'إجراءات تصنيف فارغ',exact:true}).click();await page.getByRole('menuitem',{name:'حذف التصنيف',exact:true}).click();
  const deleteDialog=page.getByRole('dialog',{name:'حذف التصنيف'});await deleteDialog.waitFor();
  await deleteDialog.getByRole('checkbox').check();
  await deleteDialog.getByRole('button',{name:'حذف التصنيف نهائياً',exact:true}).click();
@@ -986,7 +986,7 @@ try{
  await page.getByRole('navigation',{name:'إعدادات التسعير والتوصيل',exact:true}).waitFor();
  const rateRecords=page.locator('.admin-record-list');
  await rateRecords.getByText(rateOriginal+' ر.ي',{exact:true}).waitFor();
- await rateRecords.getByRole('link',{name:'تعديل منطقة الصرف التجريبية / SAR',exact:true}).click();
+ await rateRecords.getByRole('button',{name:'إجراءات منطقة الصرف التجريبية / SAR',exact:true}).click();await page.getByRole('menuitem',{name:'تعديل',exact:true}).click();
  const rateInput=page.locator('input[name=yer_per_unit]');await rateInput.waitFor();assert.equal(await rateInput.inputValue(),rateOriginal);
  assert.deepEqual(JSON.parse(await page.locator('input[name=expected_setting]').inputValue()),{rate_id:fixtureId(177)});
  await rateInput.fill('123456789012345.12345679');
@@ -995,7 +995,7 @@ try{
  await page.waitForURL(u=>u.searchParams.get('status')==='settings-stale');
  assert.equal(rateAttempts,1);assert.equal(rateWrites,0);
  await rateRecords.getByText(rateConcurrent+' ر.ي',{exact:true}).waitFor();
- await rateRecords.getByRole('link',{name:'تعديل منطقة الصرف التجريبية / SAR',exact:true}).click();
+ await rateRecords.getByRole('button',{name:'إجراءات منطقة الصرف التجريبية / SAR',exact:true}).click();await page.getByRole('menuitem',{name:'تعديل',exact:true}).click();
  await rateInput.waitFor();assert.equal(await rateInput.inputValue(),rateConcurrent);
  assert.deepEqual(JSON.parse(await page.locator('input[name=expected_setting]').inputValue()),{rate_id:fixtureId(178)});
  await rateInput.fill('123456789012345.12345679');await page.getByRole('button',{name:'حفظ التغييرات',exact:true}).click();

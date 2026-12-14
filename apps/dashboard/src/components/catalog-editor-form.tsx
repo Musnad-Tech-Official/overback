@@ -1,5 +1,5 @@
 'use client';
-import {useRef,useState,type ReactNode,type FormEvent} from 'react';
+import {useEffect,useRef,useState,type ReactNode,type FormEvent} from 'react';
 import {Check,ChevronLeft,ChevronRight} from 'lucide-react';
 import {Button} from './ui/button';
 import {SubmitButton} from './ui/submit-button';
@@ -8,6 +8,7 @@ import Link from 'next/link';
 const labels=['البيانات','الخيارات','الأسعار','المراجعة'];
 export function CatalogEditorForm({action,wizard,closeHref,submitLabel,children}:{action:(form:FormData)=>void|Promise<void>;wizard:boolean;closeHref:string;submitLabel:string;children:ReactNode}){
  const form=useRef<HTMLFormElement>(null),[step,setStep]=useState(0),[dirty,setDirty]=useState(false),[error,setError]=useState(''),[review,setReview]=useState<{name:string;mode:string;options:number;prices:number}|null>(null);
+ useEffect(()=>{if(!dirty)return;const listener=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue=''};window.addEventListener('beforeunload',listener);return()=>window.removeEventListener('beforeunload',listener)},[dirty]);
  const validate=(stage:number)=>{
   if(!form.current)return false;
   const root=form.current,fd=new FormData(root),selector=stage===0?'.ob-product-basics':stage===1?'.ob-product-options':stage===2?'[data-price-stage]':'.ob-form-fields';
@@ -15,12 +16,14 @@ export function CatalogEditorForm({action,wizard,closeHref,submitLabel,children}
   if(missing){missing.focus();setError('أكمل الحقول المطلوبة أولاً.');return false}
   const invalid=[...root.querySelectorAll<HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement>(selector+' input, '+selector+' select, '+selector+' textarea')].find(el=>el.willValidate&&el.getClientRects().length>0&&!el.checkValidity());
   if(invalid){invalid.reportValidity();return false}
+  if(stage===1&&root.querySelector('.ob-product-options [role=alert]')){setError('راجع خصائص الخيارات قبل المتابعة.');return false}
+  if(stage===2&&root.querySelector('[data-price-stage] [role=alert]')){setError('راجع عدد الأسعار قبل المتابعة.');return false}
   if(stage===1&&((fd.get('mode')==='multiple'&&!fd.getAll('option').length)||(fd.get('mode')==='custom'&&!fd.getAll('custom_option').length))){setError('حدد خياراً واحداً على الأقل.');return false}
   setError('');return true
  };
  const move=(next:number)=>{if(next>step&&!validate(step))return;if(next===3&&form.current){const d=new FormData(form.current);setReview({name:String(d.get('name_ar')??''),mode:String(d.get('mode')??'later'),options:d.get('mode')==='simple'?1:d.getAll('option').length+d.getAll('custom_option').length,prices:[...d.entries()].filter(([k,v])=>(k.startsWith('initial_price_')&&!['initial_price_region','initial_price_cell'].includes(k)||k.startsWith('initial_cell_'))&&String(v).trim()).length})}setStep(next)};
- const submit=(e:FormEvent<HTMLFormElement>)=>{if(wizard&&step!==3){e.preventDefault();move(step+1);return}const missing=e.currentTarget.querySelector<HTMLElement>('[data-required-field="true"]');if(missing){e.preventDefault();if(wizard)setStep(0);setError('أكمل الحقول المطلوبة قبل الحفظ.');requestAnimationFrame(()=>missing.focus())}};
- return <form ref={form} action={action} className={'ob-record-form'+(wizard?' ob-wizard':'')} data-step={step} onChange={()=>setDirty(true)} onSubmit={submit} noValidate={wizard}>
+ const submit=(e:FormEvent<HTMLFormElement>)=>{if(wizard&&step!==3){e.preventDefault();move(step+1);return}const missing=e.currentTarget.querySelector<HTMLElement>('[data-required-field="true"]');if(missing){e.preventDefault();if(wizard)setStep(0);setError('أكمل الحقول المطلوبة قبل الحفظ.');requestAnimationFrame(()=>missing.focus());return}setDirty(false)};
+ return <form ref={form} action={action} className={'ob-record-form'+(wizard?' ob-wizard':'')} data-step={step} onChange={()=>setDirty(true)} onClickCapture={e=>{if((e.target as HTMLElement).closest('button[aria-pressed],button[role=combobox],button[role=switch]'))setDirty(true)}} onSubmit={submit} noValidate={wizard}>
  {wizard&&<nav className="ob-wizard-nav" aria-label="خطوات إضافة المنتج">{labels.map((label,i)=><Button key={label} type="button" variant="ghost" disabled={i>step} onClick={()=>move(i)} aria-current={i===step?'step':undefined}><span className="ob-step-number">{i<step?<Check size={14}/>:i+1}</span><span>{label}</span></Button>)}</nav>}
  {children}
  {wizard&&step===2&&!form.current?.querySelector('[data-price-stage]')&&<p className="p-3 text-sm text-muted-foreground">يمكن تجهيز الأسعار بعد حفظ المسودة. لا يُنشر المنتج قبل اكتمال متطلباته.</p>}
