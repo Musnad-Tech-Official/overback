@@ -16,11 +16,11 @@ args=(-X -v ON_ERROR_STOP=1 -c begin -f supabase/tests/catalog-local-bootstrap.s
 # This baseline matched all 67 hosted migration names on 2026-12-14.
 # Refuse a changed baseline until the release candidate is reviewed against it.
 migrations=(supabase/migrations/*.sql)
-[[ "${#migrations[@]}" == 69 && "${migrations[66]}" == supabase/migrations/20261209114402_qualified_verified_phone_customer_access.sql && "${migrations[67]}" == supabase/migrations/20261214082737_qualified_catalog_closure_release.sql && "${migrations[68]}" == supabase/migrations/20261214154000_guarded_banner_deletion.sql ]]
+[[ "${#migrations[@]}" == 69 && "${migrations[66]}" == supabase/migrations/20261209114402_qualified_verified_phone_customer_access.sql && "${migrations[67]}" == supabase/migrations/20261214082737_qualified_catalog_closure_release.sql && "${migrations[68]}" == supabase/migrations/20261214174937_guarded_banner_deletion.sql ]]
 for migration in "${migrations[@]:0:67}"; do args+=(-f "$migration"); done
 args+=(-f supabase/tests/catalog-release-legacy-seed.sql
  -f supabase/migrations/20261214082737_qualified_catalog_closure_release.sql
- -f supabase/migrations/20261214154000_guarded_banner_deletion.sql
+ -f supabase/migrations/20261214174937_guarded_banner_deletion.sql
  -f supabase/tests/catalog-release-contract-rollback.sql
  -c rollback)
 psql "${args[@]}"
