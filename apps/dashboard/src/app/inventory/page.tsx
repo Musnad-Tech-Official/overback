@@ -18,6 +18,7 @@ import {serverAuth,hasAuthConfig} from '../../lib/server-auth';
 import {resolveStaffAccess,staffRoleLabels} from '../../lib/staff-access';
 import {canManageInventory,inventoryTabs,inventoryTab,type InventoryTab} from '../../lib/inventory-admin';
 import {saveSupplier,postCount,changeSupplierState} from './actions';
+import {RemoveRecord} from '../../components/remove-record';
 import {ReceiptForm} from './receipt-form';
 import {idSchema} from '@overback/validation';
 export const dynamic='force-dynamic';
@@ -76,7 +77,7 @@ async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeo
  const lotCount=(r:Row,requestId:string)=><Disclosure className="inventory-count"><DisclosureTrigger className="cursor-pointer">تعديل بالجرد</DisclosureTrigger><DisclosureContent><form action={postCount} className="mt-3 grid gap-2"><input type="hidden" name="request_id" value={requestId}/><input type="hidden" name="lot_id" value={s(r,'id')}/><input type="hidden" name="expected_quantity" value={s(r,'quantity')}/><label>العملية<Select name="operation"><option value="stocktake">جرد فعلي</option><option value="damage">تالف</option></Select></label><label>الكمية الفعلية المتبقية<Input name="counted_quantity" defaultValue={s(r,'quantity')} inputMode="numeric" required maxLength={10}/></label><label>السبب<Input name="reason" required maxLength={500}/></label><Button type="submit">تأكيد الحركة</Button></form></DisclosureContent></Disclosure>;
  const creating=params.new==='1',editing=tab==='suppliers'&&typeof params.edit==='string'?rows.find(r=>r.id===params.edit):undefined,showForm=(tab==='suppliers'||tab==='receipts')&&(creating||!!editing);
  const stateTarget=tab==='suppliers'&&typeof params.visibility==='string'?rows.find(r=>r.id===params.visibility&&typeof r.active==='boolean'):undefined;
- const stateAction=(r:Row)=><Button asChild variant="ghost"><Link href={pageHref(page)+'&visibility='+encodeURIComponent(s(r,'id'))}>{r.active===true?'إيقاف المورد':'إعادة التفعيل'}</Link></Button>;
+ const stateAction=(r:Row)=><RemoveRecord label={r.active===true?'إيقاف المورد':'إعادة التفعيل'} title={r.active===true?'إيقاف المورد':'إعادة تفعيل المورد'} kind={r.active===true?'disable':'enable'} record={s(r,'name_ar')} description={r.active===true?'سيتم إيقاف المورد عن الاستلام الجديد. تبقى فواتيره وأرصدته وحركاته السابقة محفوظة.':'سيصبح المورد متاحاً للعمليات الجديدة وفق صلاحيات النظام.'} action={changeSupplierState} fields={{id:s(r,'id'),expected:String(r.active)}} confirmationLabel="أؤكد تغيير حالة المورد." confirmLabel={r.active===true?'تأكيد الإيقاف':'تأكيد إعادة التفعيل'}/>;
  const headers=tab==='balances'?['المتغير','الكمية الفعلية','قيمة المخزون (ر.ي)','آخر تحديث']:tab==='receipts'?['المرجع','المورد','التكلفة (ر.ي)','الاستلام']:tab==='movements'?['المتغير','الحركة','الكمية','القيمة (ر.ي)','السبب','التاريخ']:['المتغير','الدفعة','الكمية','الصلاحية'];
 
  return <>

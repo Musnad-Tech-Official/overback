@@ -31,7 +31,7 @@ async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeo
  const directory=await readStaffDirectory(client),{status,new:formMode,edit}=await searchParams;
  const editable=(m:StaffMember)=>!!m.email&&isManagedRole(m.role);
  const selected=typeof edit==='string'?directory?.members.find(m=>m.user_id===edit&&editable(m)):undefined;
- const editAction=(m:StaffMember)=>editable(m)?<Button asChild variant="outline"><Link href={'/staff?edit='+encodeURIComponent(m.user_id)}>إدارة العضوية</Link></Button>:null;
+ const editAction=(m:StaffMember)=>editable(m)?<div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link href={'/staff?edit='+encodeURIComponent(m.user_id)} warm>إدارة العضوية</Link></Button><Button asChild variant="ghost" className={m.active?'text-destructive':undefined}><Link href={'/staff?edit='+encodeURIComponent(m.user_id)+'&operation='+ (m.active?'disable':'enable')} warm>{m.active?'تعطيل العضوية':'إعادة التفعيل'}</Link></Button></div>:null;
  const names=new Map(directory?.members.map(m=>[m.user_id,m.email??m.user_id])??[]);
 
  return <>

@@ -950,13 +950,13 @@ try{
  await page.goto(base+'/inventory?tab=suppliers',{waitUntil:'domcontentloaded'});
  await page.getByRole('navigation',{name:'مسار الصفحة'}).getByText('الموردون',{exact:true}).waitFor();
  const suppliers=page.locator('.staff-mobile-records');
- await suppliers.getByRole('link',{name:'إيقاف المورد',exact:true}).click();
+ await suppliers.getByRole('button',{name:'إيقاف المورد',exact:true}).click();
  const stopSupplier=page.getByRole('dialog',{name:'إيقاف المورد'});await stopSupplier.waitFor();
  await stopSupplier.getByRole('checkbox').check();await stopSupplier.getByRole('button',{name:'تأكيد الإيقاف',exact:true}).click();
- await suppliers.getByRole('link',{name:'إعادة التفعيل',exact:true}).waitFor();assert.equal(qaSupplier.active,false);assert.equal(supplierChanges,1);
- await suppliers.getByRole('link',{name:'إعادة التفعيل',exact:true}).click();
+ await suppliers.getByRole('button',{name:'إعادة التفعيل',exact:true}).waitFor();assert.equal(qaSupplier.active,false);assert.equal(supplierChanges,1);
+ await suppliers.getByRole('button',{name:'إعادة التفعيل',exact:true}).click();
  const restoreSupplier=page.getByRole('dialog',{name:'إعادة تفعيل المورد'});await restoreSupplier.waitFor();await restoreSupplier.getByRole('checkbox').check();await restoreSupplier.getByRole('button',{name:'تأكيد إعادة التفعيل',exact:true}).click();
- await suppliers.getByRole('link',{name:'إيقاف المورد',exact:true}).waitFor();assert.equal(supplierChanges,2);
+ await suppliers.getByRole('button',{name:'إيقاف المورد',exact:true}).waitFor();assert.equal(supplierChanges,2);
  await page.goto(base+'/content',{waitUntil:'domcontentloaded'});
  const banners=page.locator('.staff-mobile-records');
  await banners.getByRole('link',{name:'إيقاف النشر',exact:true}).click();const stopBanner=page.getByRole('dialog',{name:'إيقاف النشر'});await stopBanner.waitFor();
