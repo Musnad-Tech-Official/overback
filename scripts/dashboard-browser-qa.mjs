@@ -1042,10 +1042,22 @@ try{
  rateFixture=false;
  // Experience batch 1: actual built UI on isolated fixture data, no live writes.
  await page.goto(base+'/orders',{waitUntil:'domcontentloaded'});
- const orderToolbar=page.locator('[data-slot=page-toolbar]');
+ const orderToolbar=page.locator('[data-slot=page-toolbar]').filter({visible:true});
  await orderToolbar.getByRole('heading',{name:'قائمة الطلبات',exact:true}).waitFor();
- assert.equal(await orderToolbar.count(),1,'One shared orders toolbar');
+ assert.equal(await orderToolbar.count(),1,'One visible shared orders toolbar');
  assert.ok(await orderToolbar.getByRole('link',{name:'نقاط البيع',exact:true}).isVisible());
+ const originalOrderViewport=page.viewportSize();
+ for(const width of [320,390,768,1440]){
+  await page.setViewportSize({width,height:844});
+  const geometry=await orderToolbar.evaluate(el=>{
+   const title=el.querySelector('.ob-page-toolbar-title').getBoundingClientRect();
+   const actions=el.querySelector('.ob-page-toolbar-actions').getBoundingClientRect();
+   return {titleWidth:title.width,overlap:Math.min(title.right,actions.right)>Math.max(title.left,actions.left)+1&&Math.min(title.bottom,actions.bottom)>Math.max(title.top,actions.top)+1,scrollWidth:document.documentElement.scrollWidth,viewport:innerWidth};
+  });
+  assert.ok(geometry.titleWidth>=65&&!geometry.overlap&&geometry.scrollWidth<=geometry.viewport+1,'Orders toolbar geometry '+width+': '+JSON.stringify(geometry));
+ }
+ if(originalOrderViewport)await page.setViewportSize(originalOrderViewport);
+ await page.locator('[data-slot=page-pagination]').filter({visible:true}).waitFor();
  const emptyOrderSearch=page.locator('input[name=q]');
  await emptyOrderSearch.fill('999999999');
  await page.getByRole('button',{name:'بحث عن طلب'}).click();
