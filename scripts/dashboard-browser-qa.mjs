@@ -772,8 +772,7 @@ try{
  assert.ok(catalogCodeReads.some(q=>q.barcode==='eq.00123'));
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Catalog search mobile overflow');
  await page.getByLabel('بحث في السجلات',{exact:true}).fill('QA-HISTORIC');
- await page.getByRole('button',{name:'بحث',exact:true}).click();
- await page.waitForURL(/q=QA-HISTORIC/);await record.getByText(qaProduct.name_ar,{exact:true}).waitFor();
+ await page.waitForURL(/q=QA-HISTORIC/);await record.getByText(qaProduct.name_ar,{exact:true}).waitFor();assert.ok(await page.getByLabel('بحث في السجلات',{exact:true}).evaluate(el=>document.activeElement===el),'Debounced search preserves input focus');
  assert.ok(catalogCodeReads.some(q=>q.sku==='eq.QA-HISTORIC'));
  await page.getByLabel('بحث في السجلات',{exact:true}).fill('UNKNOWN-CODE');
  await page.getByRole('button',{name:'بحث',exact:true}).click();

@@ -163,3 +163,12 @@ test('exact POS scan preserves zeros, refuses ambiguous matches and filters by r
   assert.ok(filters.some(([k,v])=>k==='region_id'&&v===id));
  }
 });
+
+import {reviewedOfferStatus} from '../apps/mobile/src/lib/reviewed-offer.ts';
+test('product add requires the exact reviewed option, regional price and current availability',()=>{
+ const offer={variant_id:id,product_id:'product',region_id:'taiz',currency_code:'YER',display_price:'5500',price_yer:'5500',in_stock:true};
+ assert.equal(reviewedOfferStatus(offer,{...offer}),'ready');
+ assert.equal(reviewedOfferStatus(offer,undefined),'unavailable');
+ for(const changed of [{in_stock:false},{variant_id:'other'},{region_id:'aden'},{product_id:'other'},{currency_code:'SAR'}])assert.equal(reviewedOfferStatus(offer,{...offer,...changed}),'unavailable');
+ for(const changed of [{display_price:'5800'},{price_yer:'5800'}])assert.equal(reviewedOfferStatus(offer,{...offer,...changed}),'changed');
+});

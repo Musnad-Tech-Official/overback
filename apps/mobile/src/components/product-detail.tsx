@@ -10,6 +10,8 @@ import type {Offer} from '@overback/types';
 import {useTheme} from '../theme/theme-provider';
 import {AppText} from '../theme/typography';
 import {useShopping} from './shopping-provider';
+import {reviewedOfferStatus} from '../lib/reviewed-offer';
+import {shoppingContext} from '../lib/shopping-stock';
 import {MAX_LINES,MAX_QUANTITY,cartTotals} from '../lib/cart';
 import {formatCatalogPrice} from '../lib/catalog';
 import {Price} from './price';
@@ -53,7 +55,28 @@ export function ProductDetail({initial,client,regionName,favorites,onFavorite,on
  const canAdd=remaining>0&&(!presentationEnabled||presentation.isSuccess&&!presentation.isFetching&&presentation.fetchStatus!=='paused'&&!!media)&&variantAcknowledged&&!adding&&!!selected&&selected.in_stock&&cart.hydrated&&!detail.isError&&!detail.isFetching&&detail.fetchStatus!=='paused'&&existing+quantity<=MAX_QUANTITY&&(existing>0||cart.lines.length<MAX_LINES);
  const subtotal=selected?cartTotals([{variantId:selected.variant_id,quantity}],[selected],selected.currency_code):null;
  const text=(s:string)=> <AppText style={{color:colors.muted,textAlign:'right',lineHeight:21}}>{s}</AppText>;
- async function add(){if(!canAdd||!selected||addLock.current)return;const actor=useAuthStore.getState().session?.user.id,context=useCatalogState.getState();if(context.regionId!==selected.region_id||context.currency!==selected.currency_code)return;addLock.current=true;setAdding(true);try{if(presentationEnabled){const fresh=await presentation.refetch();const row=fresh.data?.find(v=>v.id===selected.variant_id);if(fresh.isError||!row||row.max_quantity<existing+quantity||useAuthStore.getState().session?.user.id!==actor||useCatalogState.getState().regionId!==selected.region_id||useCatalogState.getState().currency!==selected.currency_code){toast({message:'تغيّر التوفر. راجع الكمية قبل الإضافة.',tone:'warning',placement:'top'});return}}await shopping.addQuantity(selected.variant_id,quantity);if(useAuthStore.getState().session?.user.id===actor)toast({message:'أضيفت الكمية إلى السلة',tone:'success',placement:'top'})}catch{if(useAuthStore.getState().session?.user.id===actor)toast({message:'لم يتم تأكيد الإضافة. راجع حالة السلة وأعد المحاولة.',tone:'warning',placement:'top'})}finally{addLock.current=false;setAdding(false)}}
+ async function add(){
+  if(!canAdd||!selected||addLock.current)return;
+  const actor=useAuthStore.getState().session?.user.id,context=useCatalogState.getState();
+  if(context.regionId!==selected.region_id||context.currency!==selected.currency_code)return;
+  const currentContext=shoppingContext(selected.region_id,selected.currency_code);
+  addLock.current=true;setAdding(true);
+  try{
+   const [fresh,availability]=await Promise.all([detail.refetch(),presentationEnabled?presentation.refetch():Promise.resolve(null)]);
+   if(!currentContext())return;
+   const row=fresh.data?.variants.find(v=>v.variant_id===selected.variant_id);
+   const status=fresh.isError||fresh.fetchStatus==='paused'?'unavailable':reviewedOfferStatus(selected,row);
+   const limit=availability?.data?.find(v=>v.id===selected.variant_id)?.max_quantity??0;
+   if(status!=='ready'||(presentationEnabled&&(!availability||availability.isError||availability.fetchStatus==='paused'||limit<existing+quantity))){
+    toast({message:status==='changed'?'تغيّر سعر المنتج. راجع السعر المحدّث قبل الإضافة.':'تغيّر التوفر أو تعذر التحقق منه. راجع الخيار والكمية قبل الإضافة.',tone:'warning',placement:'top'});return;
+   }
+   if(!currentContext())return;
+   await shopping.addQuantity(selected.variant_id,quantity);
+   if(currentContext())toast({message:'أضيفت الكمية إلى السلة',tone:'success',placement:'top'});
+  }catch{if(useAuthStore.getState().session?.user.id===actor&&currentContext())toast({message:'لم يتم تأكيد الإضافة. راجع حالة السلة وأعد المحاولة.',tone:'warning',placement:'top'})}
+  finally{addLock.current=false;setAdding(false)}
+ }
+
  const count=cart.lines.reduce((n,l)=>n+l.quantity,0);
  const share=async()=>{const url='https://overback-web.vercel.app/product?id='+encodeURIComponent(display.product_id);try{if(Platform.OS==='web'&&typeof navigator!=='undefined'){if(typeof navigator.share==='function')await navigator.share({title:display.product_name,url});else if(navigator.clipboard){await navigator.clipboard.writeText(url);toast({message:'تم نسخ رابط المنتج',tone:'success',placement:'top'})}else throw Error('sharing unavailable')}else await Share.share({message:display.product_name+' — '+url})}catch(error){if(error instanceof Error&&error.name==='AbortError')return;toast({message:'تعذرت مشاركة الرابط.',tone:'warning',placement:'top'})}};
  const header=<AppBar testID="product-header" title="تفاصيل المنتج" back={{label:'إغلاق تفاصيل المنتج',onPress:onClose}} action={<View className="flex-row-reverse items-center"><IconAction icon="share" label="مشاركة المنتج" onPress={()=>void share()}/>
@@ -74,7 +97,7 @@ export function ProductDetail({initial,client,regionName,favorites,onFavorite,on
  <View className="flex-row-reverse items-center justify-between gap-2"><View className="flex-1 flex-row-reverse items-center gap-1"><Icon name="pin" size={16} color={colors.link}/>{text('التوصيل إلى '+regionName)}</View>{onChooseRegion&&<Button label="تغيير المنطقة" variant="ghost" disabled={adding} onPress={onChooseRegion}/>}</View>
  {!variantAcknowledged&&<View className="gap-2"><Notice tone="warning">الخيار الذي فتحته غير متاح هنا. راجع الخيار المعروض وسعره قبل الإضافة.</Notice><Button label="اختيار الخيار المعروض" variant="secondary" disabled={!selected||detail.isFetching} onPress={()=>setVariantAcknowledged(true)}/></View>}
  {detail.fetchStatus==='paused'&&<Notice tone="warning">الاتصال غير متاح. يجب التحقق من السعر والتوفر قبل الإضافة.</Notice>}
- {detail.isPending?<ActivityIndicator color={colors.link}/>:detail.isError?<><Notice>تعذر تحديث تفاصيل المنتج. لا يمكن إضافة الكميات الآن.</Notice><Button label="إعادة المحاولة" variant="secondary" onPress={()=>void detail.refetch()}/></>:!selected?<Notice>هذا المتغير غير متاح في المنطقة الحالية. اختر خياراً متاحاً.</Notice>:null}
+ {detail.isPending?<ActivityIndicator color={colors.link}/>:detail.isError?<><Notice>تعذر تحديث تفاصيل المنتج. لا يمكن إضافة الكميات الآن.</Notice><Button label="إعادة المحاولة" variant="secondary" onPress={()=>void detail.refetch()}/></>:!selected?<Notice>هذا الخيار غير متاح في المنطقة الحالية. اختر خياراً متاحاً.</Notice>:null}
  <ProductVariants variants={variants} attributes={detail.data?.attributes??[]} customAttributes={detail.data?.customAttributes??[]} presentation={presentation.data??[]} selectedId={variantId} disabled={adding||detail.isFetching} onSelect={v=>{setVariantId(v);setQty(1);setVariantAcknowledged(true)}}/>
  <View className="flex-row-reverse items-center justify-between"><AppText style={{color:colors.text,fontWeight:'700'}}>الكمية</AppText><QuantityStepper compact value={quantity} max={max} disabled={adding||!selected||!selected.in_stock||remaining===0} onChange={setQty}/></View>
  {compareAllowed&&<View className="gap-1"><Button label={comparison.items.includes(variantId)?'إزالة من المقارنة':comparison.categoryId&&comparison.categoryId!==display.category_id?'بدء مقارنة جديدة':'إضافة إلى المقارنة'} variant="ghost" disabled={!selected||detail.isFetching||comparison.categoryId===display.category_id&&!comparison.items.includes(variantId)&&comparison.items.length>=3} onPress={()=>{if(comparison.categoryId&&comparison.categoryId!==display.category_id&&comparison.items.length)setReplaceComparison(true);else comparison.toggle(variantId,display.category_id)}}/>{comparison.categoryId===display.category_id&&comparison.items.length===1&&<AppText style={{color:colors.muted,textAlign:'right',fontSize:12}}>اختر منتجاً آخر من نفس التصنيف للمقارنة.</AppText>}{comparison.categoryId===display.category_id&&comparison.items.length>=2&&<Button label={'عرض المقارنة ('+comparison.items.length+')'} variant="outline" onPress={()=>setCompareOpen(true)}/>}</View>}

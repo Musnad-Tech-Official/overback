@@ -12,7 +12,7 @@ const fields=variantAttributeFields;
 export function ProductVariants({variants,attributes,customAttributes=[],presentation=[],selectedId,disabled,onSelect}:{variants:Offer[];attributes:Attribute[];customAttributes?:CustomAttribute[];presentation?:{id:string;color_hex:string|null;max_quantity:number}[];selectedId:string;disabled:boolean;onSelect:(id:string)=>void}){
  const [showAll,setShowAll]=useState(false),[changed,setChanged]=useState<{id:string;message:string}|null>(null);
  const {colors}=useTheme(),selected=attributes.find(a=>a.id===selectedId),rows=variants.map(offer=>({offer,attr:attributes.find(a=>a.id===offer.variant_id)}));
- if(variants.length<2)return null;
+ if(!variants.length||(variants.length===1&&variants[0]?.variant_id===selectedId))return null;
  const available=(o:Offer)=>o.in_stock&&(presentation.length===0||presentation.some(v=>v.id===o.variant_id&&v.max_quantity>0));
  const colorFor=(value:string)=>{const colorsFor=[...new Set(rows.filter(r=>r.attr?.color_ar===value).map(r=>presentation.find(v=>v.id===r.offer.variant_id)?.color_hex??null))];return colorsFor.length===1&&colorsFor[0]?colorsFor[0]:/^#[0-9a-f]{6}$/i.test(value)?value:undefined};
  const activeFields=fields.filter(key=>rows.some(r=>!!r.attr?.[key]));
