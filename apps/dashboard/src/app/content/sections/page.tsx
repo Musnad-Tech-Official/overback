@@ -11,6 +11,7 @@ import {serverAuth,hasAuthConfig} from '../../../lib/server-auth';
 import {resolveStaffAccess,staffRoleLabels} from '../../../lib/staff-access';
 import {manageHomeProductSections} from '@overback/api';
 import {saveHomeSection} from './actions';
+import {RemoveRecord} from '../../../components/remove-record';
 import {HomeSectionSource} from './home-section-source';
 export const dynamic='force-dynamic';
 const local=(v:string|null|undefined)=>v?new Date(Date.parse(v)+3*3600000).toISOString().slice(0,16):'';
@@ -39,7 +40,7 @@ export default async function HomeSectionsPage({searchParams}:{searchParams:Prom
  <label>بدء النشر بتوقيت اليمن<Input name="starts" type="datetime-local" defaultValue={local(row?.starts_at)}/></label>
  <label>انتهاء النشر بتوقيت اليمن<Input name="ends" type="datetime-local" defaultValue={local(row?.ends_at)}/></label>
  <label><Checkbox name="confirmed" value="yes" required/> أؤكد إعدادات القسم وحالة النشر.</label><Button type="submit">حفظ القسم</Button></form>
- {row&&!row.active&&<form action={saveHomeSection} className="grid gap-2">{versions}<input type="hidden" name="action" value="remove"/><label><Checkbox name="confirmed" value="yes" required/> أؤكد حذف إعداد القسم غير المنشور فقط.</label><Button type="submit" variant="outline">حذف القسم</Button></form>}
+ {row&&<RemoveRecord label="حذف القسم" record={row.title} description="إزالة إعداد القسم من الصفحة الرئيسية دون حذف المنتجات." blocked={row.active?"أوقف نشر القسم أولاً.":undefined} action={saveHomeSection} fields={{slot:String(slot),revision:row.revision,action:"remove"}}/>}
  </Card>}
  </AdminShell>;
 }

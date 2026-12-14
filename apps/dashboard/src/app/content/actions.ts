@@ -27,3 +27,15 @@ export async function changeBannerState(form:FormData){
  let status='failed';try{const r=await client.from('home_banners').update({active:expected==='false'}).eq('id',id.data).eq('active',expected==='true').select('id').maybeSingle();status=r.error?'failed':r.data?'state-saved':'state-stale'}catch{}
  redirect('/content?status='+status);
 }
+
+/** The database RPC verifies permissions, current state and dependencies. */
+export async function deleteBanner(form:FormData){
+ if(!hasAuthConfig())redirect('/');
+ const client=await serverAuth(),access=await resolveStaffAccess(client);
+ if(access.kind!=='allowed'||!(['owner','admin'].includes(access.role)||access.role==='content'&&process.env.OVERBACK_SPECIALIST_ROLES_ENABLED==='true'))redirect('/');
+ const id=idSchema.safeParse(form.get('id')),title=String(form.get('expected_title')??'');
+ if(!id.success||!title||title.length>100||form.get('confirmed')!=='yes')redirect('/content?status=invalid');
+ let status='delete-failed';
+ try{const r=await client.rpc('overback_delete_inactive_banner',{p_id:id.data,p_expected_title:title});if(!r.error&&r.data==='deleted')status='deleted';else if(r.error?.code==='40001')status='state-stale';else if(r.error?.code==='23503')status='delete-retained';else if(r.error?.code==='PGRST202'||r.error?.code==='42883')status='delete-unavailable';}catch{}
+ redirect('/content?status='+status);
+}

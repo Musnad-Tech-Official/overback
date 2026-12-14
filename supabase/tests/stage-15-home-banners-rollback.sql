@@ -26,3 +26,15 @@ do $$begin
  begin insert into public.home_banners(title,image_url) values ('bad','https://example.invalid/a.webp');raise exception 'customer banner write allowed';exception when insufficient_privilege then null;end;
 end$$;
 reset role;
+
+-- Verify the new guarded operation after all migrations are installed.
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
+do $qa$declare draft_id uuid; published_id uuid;begin
+ select id into draft_id from public.home_banners where title='QA draft';
+ select id into published_id from public.home_banners where title='QA published';
+ begin perform public.overback_delete_inactive_banner(published_id,'QA published');raise exception 'active banner deletion accepted';exception when serialization_failure then null;end;
+ begin perform public.overback_delete_inactive_banner(draft_id,'incorrect title');raise exception 'stale deletion accepted';exception when serialization_failure then null;end;
+ if public.overback_delete_inactive_banner(draft_id,'QA draft') is distinct from 'deleted' or exists(select 1 from public.home_banners where id=draft_id) then raise exception 'inactive banner deletion failed';end if;
+end$qa$;
+reset role;
