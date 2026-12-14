@@ -766,14 +766,14 @@ try{
  assert.match(await page.getByLabel('رقم الدفعة',{exact:true}).inputValue(),/^LOT-/);
  await page.getByLabel('الكمية',{exact:true}).fill('3');
  await page.getByLabel('تكلفة الوحدة بالريال اليمني',{exact:true}).fill('123.4567');
- await page.locator('[data-slot=purchase-total]').getByText('370.3701 ر.ي',{exact:true}).waitFor();
+ await until(async()=>await page.locator('[data-slot=purchase-total]').textContent()==='370.3701 ر.ي','Purchase cost 370.3701 ر.ي');
  await page.getByRole('button',{name:'إضافة بند',exact:true}).click();
  const lotCodes=await page.locator('input[name=lot_code]').evaluateAll(inputs=>inputs.map(input=>input.value));assert.equal(new Set(lotCodes).size,2);
  assert.ok(await page.getByRole('button',{name:'تأكيد استلام المشتريات',exact:true}).isDisabled());
  const receiptLine2=page.locator('[data-slot=purchase-line]').nth(1);
  await receiptLine2.getByLabel('الكمية',{exact:true}).fill('2');
  await receiptLine2.getByLabel('تكلفة الوحدة بالريال اليمني',{exact:true}).fill('50.125');
- await page.locator('[data-slot=purchase-total]').getByText('470.6201 ر.ي',{exact:true}).waitFor();
+ await until(async()=>await page.locator('[data-slot=purchase-total]').textContent()==='470.6201 ر.ي','Purchase cost 470.6201 ر.ي');
  assert.equal(await page.getByLabel('متغير المنتج',{exact:true}).nth(1).inputValue(),'');
  assert.equal(await page.getByLabel('متغير المنتج',{exact:true}).first().inputValue(),variantId);
  await page.goto(base+'/inventory?tab=receipts&new=1&variant=invalid',{waitUntil:'domcontentloaded'});
@@ -822,7 +822,7 @@ try{
  await firstPlanLine.getByLabel('الكمية',{exact:true}).fill('5');
  await firstPlanLine.getByLabel('تكلفة الوحدة المتوقعة (ر.ي)',{exact:true}).fill('10.005');
  await page.getByRole('button',{name:'إزالة البند 2',exact:true}).click();
- await page.locator('[data-slot=purchase-total]').getByText('50.025 ر.ي',{exact:true}).waitFor();
+ await until(async()=>await page.locator('[data-slot=purchase-total]').textContent()==='50.025 ر.ي','Purchase cost 50.025 ر.ي');
  await page.screenshot({path:join(output,'purchase-plan-create-390.png')});
  receiptSearchFixture=false;inventoryLookupFixture=false;
  // Core catalog visibility and staff edit use only isolated loopback rows.
