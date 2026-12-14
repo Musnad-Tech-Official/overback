@@ -451,6 +451,22 @@ jobs:
           command: exit "$(cat /tmp/overback-ui-report/ui-audit/exit-code)"
 
 workflows:
+  dashboard-unification-qualification:
+    jobs:
+      - verify:
+          filters:
+            branches:
+              only: feat/dashboard-unification
+      - dashboard-browser-qa:
+          requires: [verify]
+          filters:
+            branches:
+              only: feat/dashboard-unification
+      - web-browser-qa:
+          requires: [verify]
+          filters:
+            branches:
+              only: feat/dashboard-unification
   commerce-readiness:
     jobs:
       - verify:
