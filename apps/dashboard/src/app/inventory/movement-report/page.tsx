@@ -1,3 +1,5 @@
+import {PageToolbar} from '../../../components/page-toolbar';
+import {PagePagination} from '../../../components/page-pagination';
 import {Suspense} from 'react';
 import {CompactInfo} from '../../../components/inventory-workspace';
 import {displayDecimal} from '../../../lib/display-decimal';
@@ -33,7 +35,7 @@ export default async function MovementReport({searchParams}:{searchParams:Promis
 async function Body({client,params}:{client:Awaited<ReturnType<typeof serverAuth>>;params:StockReportParams}){
  const result=await loadStockMovementReport(client,params).catch(()=>null);
  if(!result)return <Notice error>تعذر تحميل تقرير حركات المخزون. حدّث الصفحة وأعد المحاولة.</Notice>;
- return <Card className="grid gap-3"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="font-bold">حركات الصفحة الحالية — {result.rows.length}</h2><Button asChild variant="outline"><a download href={root+'/export?'+query(params)}>تصدير حركات الصفحة CSV</a></Button></div><CompactInfo>التصدير لأحدث بيانات الصفحة الحالية فقط (حتى 50 حركة).</CompactInfo>
+ return <Card className="grid gap-3"><PageToolbar title={'حركات الصفحة الحالية — '+result.rows.length}><Button asChild size="sm" variant="outline"><a download href={root+'/export?'+query(params)}>تصدير حركات الصفحة CSV</a></Button></PageToolbar><CompactInfo>التصدير لأحدث بيانات الصفحة الحالية فقط (حتى 50 حركة).</CompactInfo>
  {!result.rows.length?<EmptyState title="لا توجد حركات تطابق الفلاتر." description="جرّب تغيير نوع الحركة أو الفترة."/>:result.rows.map(r=><article key={r.id} className="staff-mobile-record grid gap-1"><strong>{r.product} / {r.variant}</strong><p><bdi>{r.sku}</bdi> · دفعة <bdi>{r.lot}</bdi></p><p>{stockMovementLabels[r.kind]} · {new Date(r.created_at).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})}</p><p>تغير الكمية: <bdi>{r.quantity_delta}</bdi> · تغير تكلفة المخزون: <bdi>{displayDecimal(r.value_delta_yer)} ر.ي</bdi></p><p className="break-words">{r.reason}</p></article>)}
- <div className="flex gap-2">{params.page>0&&<Button asChild variant="outline"><Link href={root+'?'+query(params,params.page-1)}>السابق</Link></Button>}{result.more&&params.page<10000&&<Button asChild variant="outline"><Link href={root+'?'+query(params,params.page+1)}>التالي</Link></Button>}</div></Card>;
+ <PagePagination page={params.page} previousHref={params.page>0?root+'?'+query(params,params.page-1):undefined} nextHref={result.more&&params.page<10000?root+'?'+query(params,params.page+1):undefined}/></Card>;
 }
