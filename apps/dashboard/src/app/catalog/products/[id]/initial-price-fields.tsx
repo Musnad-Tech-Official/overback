@@ -12,7 +12,7 @@ export function InitialPriceFields({options,regions}:{options:Option[];regions:R
  const cellKey=(option:string,region:string)=>JSON.stringify([option,region]);
  const total=actual==='uniform'?options.length*regions.filter(r=>!!uniform[r.id]?.trim()).length:options.reduce((n,o)=>n+regions.filter(r=>!!individual[cellKey(o.key,r.id)]?.trim()).length,0);
  return <section data-price-stage className="grid gap-2 border-t border-[var(--border)] pt-3">
- <h4 className="font-bold">أسعار البيع الأولية</h4>
+ <h4 className="font-bold">تحديد أسعار البيع</h4>
  {!regions.length?<p>لا توجد مناطق تسعير نشطة. يمكنك تجهيز الأسعار لاحقاً.</p>:!options.length?<p>حدد الخيارات أولاً لتجهيز أسعارها.</p>:<>
  <div className="flex flex-wrap gap-2"><Button type="button" variant={actual==='uniform'?'default':'outline'} aria-pressed={actual==='uniform'} onClick={()=>setMode('uniform')}>سعر موحد لكل منطقة</Button>{canIndividual&&<Button type="button" variant={actual==='individual'?'default':'outline'} aria-pressed={actual==='individual'} onClick={()=>setMode('individual')}>سعر مستقل لكل خيار</Button>}</div>
  {actual==='uniform'?<div className="grid gap-2 sm:grid-cols-2">{regions.map(r=><label key={r.id}>{r.name}<input type="hidden" name="initial_price_region" value={r.id}/><Input name={'initial_price_'+r.id} value={uniform[r.id]??''} onChange={e=>setUniform(v=>({...v,[r.id]:e.target.value}))} inputMode="numeric" dir="ltr" maxLength={12} pattern="[1-9][0-9]{0,11}" placeholder="السعر (ر.ي)"/></label>)}</div>:<>

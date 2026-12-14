@@ -10,8 +10,8 @@ export function OptionLifecycleControl({product,variant,region,page,label,active
  const [action,setAction]=useState<'toggle'|'delete'|null>(null);
  const entity=region?'السعر':'الخيار',toggleLabel=active?'تعطيل '+entity:'تفعيل '+entity;
  return <><div className="flex flex-wrap items-center gap-1">
-  <Button type="button" variant="ghost" onClick={()=>setAction('toggle')}>{toggleLabel}</Button>
-  {canDelete&&!active&&<Button type="button" variant="danger" onClick={()=>setAction('delete')}>حذف {entity}</Button>}
+  <Button type="button" size="sm" variant="ghost" onClick={()=>setAction('toggle')}>{toggleLabel}</Button>
+  {canDelete&&!active&&<Button type="button" size="sm" variant="danger" onClick={()=>setAction('delete')}>حذف {entity}</Button>}
  </div>
  <Dialog open={action!==null} title={action==='delete'?'حذف '+entity:toggleLabel} onClose={()=>setAction(null)}>
  {action&&<form action={manageOptionLifecycle} className="grid gap-3">
