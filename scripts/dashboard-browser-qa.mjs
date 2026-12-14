@@ -851,6 +851,8 @@ try{
  await page.getByRole('button',{name:'السابق',exact:true}).click();
  assert.equal(await page.getByRole('dialog').count(),0,'Product creation should be a full-page editor');
  const mainUrl='https://overback-qa.invalid/main.png',otherUrl='https://overback-qa.invalid/other.png';
+ assert.equal(await page.locator('.ob-wizard').getAttribute('data-step'),'0');
+ await page.getByRole('button',{name:'خيارات متقدمة: رابط الصورة',exact:true}).click();
  await page.getByLabel('روابط صور المنتج',{exact:true}).fill(mainUrl+'\n'+otherUrl);
  assert.equal(await page.locator('input[name=image_url]').inputValue(),mainUrl);
  assert.equal(await page.locator('input[name=gallery_urls]').inputValue(),otherUrl);
@@ -868,7 +870,7 @@ try{
  // Real server-action submission against a loopback backend; reverse returned option order.
  initialCreateFixture=true;
  await page.getByRole('button',{name:'التالي',exact:true}).click();
- await page.getByRole('button',{name:'خصائص مخصصة',exact:true}).click();
+ await page.getByRole('button',{name:/منتج متعدد الخيارات/}).click();
  await page.getByLabel('اسم الخاصية 1',{exact:true}).fill('التغليف');
  await page.getByLabel('قيم الخاصية 1',{exact:true}).fill('صندوق، كيس');
  await page.getByRole('button',{name:'التالي',exact:true}).click();
