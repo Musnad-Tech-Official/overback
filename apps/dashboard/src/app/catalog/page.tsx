@@ -35,6 +35,7 @@ type Row=Record<string,unknown>;
 const s=(r:Row|undefined,key:string)=>String(r?.[key]??'');
 const optionText=(r:Row)=>s(r,'name_ar')+(r.sku?' · '+s(r,'sku'):'');
 const isRecord=(v:unknown):v is Row=>typeof v==='object'&&v!==null&&!Array.isArray(v);
+const records=(value:unknown):Row[]=>Array.isArray(value)?value.filter(isRecord):[];
 const lifecycleSuccess=['published','unpublished','archived','restored','deleted','category-deleted','category-order-saved'];
 const messages:Record<string,string>={'settings-stale':'تغيرت إعدادات التسعير منذ فتحها أو تعذر التحقق من نسختها. أعد فتح السجل وراجع القيم قبل الحفظ.','category-deleted':'تم حذف التصنيف غير المستخدم.','category-order-saved':'تم حفظ ترتيب التصنيفات.','category-retained':'لا يمكن حذف هذا التصنيف لوجود منتجات أو أقسام أو سياسات مرتبطة به. يمكنك إيقاف عرضه.','published':'تم نشر المنتج. يظهر حسب المنطقة والأسعار والتوفر.',unpublished:'تم إلغاء نشر المنتج دون حذف سجلاته.',archived:'تمت أرشفة المنتج.',restored:'تمت استعادة المنتج كغير منشور.',deleted:'تم حذف مسودة المنتج.','product-not-ready':'أضف خياراً نشطاً وسعر بيع في منطقة نشطة، وتأكد من نشاط التصنيف قبل النشر.','product-has-dependencies':'هذا المنتج مرتبط بخيارات أو سجلات أخرى. استخدم الأرشفة بدلاً من الحذف.','saved':'تم الحفظ بنجاح.','visibility-saved':'تم تحديث حالة العرض.','visibility-stale':'تغيرت حالة السجل منذ فتحه أو لم يعد متاحاً. حدّث القائمة قبل المحاولة.','duplicate-code':'هذا الرمز أو السجل مستخدم بالفعل. راجع القيم قبل الحفظ.',invalid:'تحقق من القيم والحقول المطلوبة.','invalid-options':'تعذر التحقق من الخيارات المحددة. راجع أسماء الخصائص والقيم والتركيبات.','invalid-prices':'تعذر التحقق من الأسعار الأولية. راجع الأسعار وعدد الخانات المحددة.','invalid-regions':'تعذر التحقق من مناطق التسعير النشطة. حدّث القائمة قبل الحفظ.',failed:'تعذر الحفظ. تحقق من الصلاحيات وعدم تكرار المعرف أو الرمز.'};
 const rowKey=(row:Row,section:Section)=>section==='currencies'?s(row,'code'):section==='rates'?s(row,'region_id')+':'+s(row,'currency_code'):section==='prices'?s(row,'variant_id')+':'+s(row,'region_id'):s(row,'id');
@@ -59,7 +60,7 @@ async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeo
  const codeSearch=(section==='products'||section==='variants')&&params.by==='code';
  const orderKey=sortName&&['products','categories','variants','regions','delivery'].includes(section)?'name_ar':section==='currencies'?'code':section==='rates'?'region_id':section==='prices'?'variant_id':categoryManagement?'sort_order':'id';
  // Cast the exact PostgreSQL decimal before JSON serialization; JS numbers lose precision.
- const projection=section==='rates'?'region_id,currency_code,yer_per_unit:yer_per_unit::text,rate_id,effective_at':'*';
+ const projection:string=section==='rates'?'region_id,currency_code,yer_per_unit:yer_per_unit::text,rate_id,effective_at':'*';
  let listing=client.from(tables[section]).select(projection).order(orderKey);
  if(term&&!codeSearch&&['products','categories','variants','regions','delivery'].includes(section))listing=listing.ilike('name_ar','%'+term.replace(/[%_\\]/g,'')+'%');
  if(stateFilter&&section!=='rates')listing=listing.eq(section==='currencies'?'enabled':'active',stateFilter==='true');
@@ -89,7 +90,7 @@ async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeo
   needsVariant?(variantFilter?client.from('catalog_variants').select('id,name_ar,sku,active').eq('id',variantFilter):client.from('catalog_variants').select('id,name_ar,sku,active').order('sku').limit(1000)):Promise.resolve(empty),
  ]);
  const failed=lookupError||[list,regions,categories,products,variants].some(r=>!!r.error);
- const rows=(list.data??[]).filter(isRecord).slice(0,50),rs=(regions.data??[]).filter(isRecord),cs=(categories.data??[]).filter(isRecord),ps=(products.data??[]).filter(isRecord),vs=(variants.data??[]).filter(isRecord);
+ const rows=records(list.data).slice(0,50),rs=(regions.data??[]).filter(isRecord),cs=(categories.data??[]).filter(isRecord),ps=(products.data??[]).filter(isRecord),vs=(variants.data??[]).filter(isRecord);
  const categorySummary=categoryManagement&&rows.length?await client.rpc('overback_category_summary',{p_ids:rows.map(r=>s(r,'id'))}):null;
  const categoryUsage=new Map((Array.isArray(categorySummary?.data)?categorySummary.data.filter(isRecord):[]).map(r=>[s(r,'id'),r]));
  const usage=(r:Row)=>{const info=categoryUsage.get(s(r,'id'));return info?s(info,'product_count')+' منتج · '+s(info,'active_count')+' نشط':'غير متاح';};
@@ -115,7 +116,7 @@ async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeo
   else if(section==='prices'&&validId(first??'')&&validId(second??''))q=q.eq('variant_id',first).eq('region_id',second);
   else if(!['currencies','rates','prices'].includes(section)&&validId(edit))q=q.eq('id',edit);
   else q=q.limit(0);
-  const {data}=await q.maybeSingle();if(isRecord(data))existing=data;
+  const {data}=await q.maybeSingle();const record:unknown=data;if(isRecord(record))existing=record;
  }
  const editing=!!existing,settingSnapshot=existing&&isPricingSetting(section)?pricingEditSnapshot(section,existing):null,canForm=!archived&&!existing?.archived_at&&!failed&&(create||editing)&&(!edit||editing)&&(section!=='currencies'||editing)&&(!editing||!isPricingSetting(section)||!!settingSnapshot);
  const listHref='/catalog?section='+section,searchable=['products','categories','variants','regions','delivery'].includes(section),pageHref=(n:number)=>listHref+'&page='+n+(term?'&q='+encodeURIComponent(term):'')+(codeSearch?'&by=code':'')+(stateFilter?'&active='+stateFilter:'')+(categoryFilter?'&category='+categoryFilter:'')+(sortName?'&sort=name':'')+(productFilter?'&product='+productFilter:'')+(archived?'&archived=1':'')+(variantFilter?'&variant='+variantFilter:'')+(workspace?'&workspace='+workspace:'');
