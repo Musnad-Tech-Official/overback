@@ -12,15 +12,17 @@ proposals=(home-discovery-signals product-detail-public-information product-vari
  done
 } | cmp - supabase/proposals/catalog-closure-release.sql
 cmp supabase/proposals/catalog-closure-release.sql supabase/migrations/20261214082737_qualified_catalog_closure_release.sql
+cmp supabase/proposals/dashboard-inventory-return-management.sql supabase/migrations/20261214190419_dashboard_inventory_return_management.sql
 args=(-X -v ON_ERROR_STOP=1 -c begin -f supabase/tests/catalog-local-bootstrap.sql -f supabase/tests/catalog-storage-local-bootstrap.sql)
 # This baseline matched all 67 hosted migration names on 2026-12-14.
 # Refuse a changed baseline until the release candidate is reviewed against it.
 migrations=(supabase/migrations/*.sql)
-[[ "${#migrations[@]}" == 69 && "${migrations[66]}" == supabase/migrations/20261209114402_qualified_verified_phone_customer_access.sql && "${migrations[67]}" == supabase/migrations/20261214082737_qualified_catalog_closure_release.sql && "${migrations[68]}" == supabase/migrations/20261214174937_guarded_banner_deletion.sql ]]
+[[ "${#migrations[@]}" == 70 && "${migrations[66]}" == supabase/migrations/20261209114402_qualified_verified_phone_customer_access.sql && "${migrations[67]}" == supabase/migrations/20261214082737_qualified_catalog_closure_release.sql && "${migrations[68]}" == supabase/migrations/20261214174937_guarded_banner_deletion.sql && "${migrations[69]}" == supabase/migrations/20261214190419_dashboard_inventory_return_management.sql ]]
 for migration in "${migrations[@]:0:67}"; do args+=(-f "$migration"); done
 args+=(-f supabase/tests/catalog-release-legacy-seed.sql
  -f supabase/migrations/20261214082737_qualified_catalog_closure_release.sql
  -f supabase/migrations/20261214174937_guarded_banner_deletion.sql
+ -f supabase/migrations/20261214190419_dashboard_inventory_return_management.sql
  -f supabase/tests/catalog-release-contract-rollback.sql
  -c rollback)
 psql "${args[@]}"

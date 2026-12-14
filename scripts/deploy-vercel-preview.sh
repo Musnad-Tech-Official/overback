@@ -120,6 +120,11 @@ for(const [fn,body] of [
  ['overback_delete_unused_payment_destination',{p_destination:uid}],
  ['overback_delete_inactive_banner',{p_id:uid,p_expected_title:'contract probe'}],
  ['overback_delete_unused_product_draft',{p_id:uid,p_expected_active:false,p_expected_archive:null}],
+ ['overback_delete_unused_supplier',{p_id:uid,p_expected_name:'contract probe'}],
+ ['overback_return_policy_rows',{p_kind:'all',p_search:'',p_page:0}],
+ ['overback_save_return_policy_guarded',{p_kind:'category',p_target:uid,p_allowed:false,p_days:0,p_delivery:false,p_expected:null}],
+ ['overback_delete_return_policy',{p_id:uid,p_expected:'2026-12-14T00:00:00Z'}],
+ ['overback_inventory_availability',{p_ids:[uid]}],
  ['overback_restore_promotion_draft',{p_campaign:uid,p_expected:{}}],
  ['overback_support_ticket_page',{p_staff:true,p_state:null,p_page:0}],
  ['overback_account_erasure_preflight',{p_actor:uid,p_request:uid}],
@@ -138,7 +143,7 @@ for(const [fn,body] of [
 }
 console.log('Verified dashboard RPC existence and anonymous denial');
 NODE
-      export OVERBACK_REVIEW_CONTROLS_ENABLED=true OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED=true OVERBACK_SPECIALIST_ROLES_ENABLED=true OVERBACK_PROMOTION_RESTORE_ENABLED=true
+      export OVERBACK_WORKSPACE_CONTRACTS_ENABLED=true OVERBACK_REVIEW_CONTROLS_ENABLED=true OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED=true OVERBACK_SPECIALIST_ROLES_ENABLED=true OVERBACK_PROMOTION_RESTORE_ENABLED=true
       export OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED=true OVERBACK_ERASURE_PREFLIGHT_ENABLED=true OVERBACK_PROMOTIONS_DRAFTS_ENABLED=true OVERBACK_COUPON_PREVIEW_ENABLED=true OVERBACK_LIVE_COUPONS_ENABLED=true OVERBACK_AUTOMATIC_COUPONS_ENABLED=true OVERBACK_GROUP_COUPONS_ENABLED=true OVERBACK_REFERRALS_ENABLED=true OVERBACK_EXCHANGES_ENABLED=true OVERBACK_STORE_INFORMATION_ENABLED=true OVERBACK_HOME_SECTIONS_ENABLED=true OVERBACK_COMPARISON_ENABLED=true
     fi
     # Activate both applications as one reviewed release only after their exact backend passes the read-only gate.
@@ -162,7 +167,7 @@ NODE
     # Only reviewed non-secret catalog flags may be explicitly passed to this preview.
     runtime_catalog_args=()
     if [[ "$name" == "overback-dashboard" ]]; then
-      for flag in OVERBACK_REVIEW_CONTROLS_ENABLED OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED OVERBACK_SPECIALIST_ROLES_ENABLED OVERBACK_PROMOTION_RESTORE_ENABLED OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED OVERBACK_ERASURE_PREFLIGHT_ENABLED OVERBACK_PROMOTIONS_DRAFTS_ENABLED OVERBACK_COUPON_PREVIEW_ENABLED OVERBACK_LIVE_COUPONS_ENABLED OVERBACK_AUTOMATIC_COUPONS_ENABLED OVERBACK_GROUP_COUPONS_ENABLED OVERBACK_REFERRALS_ENABLED OVERBACK_EXCHANGES_ENABLED OVERBACK_STORE_INFORMATION_ENABLED OVERBACK_HOME_SECTIONS_ENABLED OVERBACK_COMPARISON_ENABLED; do
+      for flag in OVERBACK_WORKSPACE_CONTRACTS_ENABLED OVERBACK_REVIEW_CONTROLS_ENABLED OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED OVERBACK_SPECIALIST_ROLES_ENABLED OVERBACK_PROMOTION_RESTORE_ENABLED OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED OVERBACK_ERASURE_PREFLIGHT_ENABLED OVERBACK_PROMOTIONS_DRAFTS_ENABLED OVERBACK_COUPON_PREVIEW_ENABLED OVERBACK_LIVE_COUPONS_ENABLED OVERBACK_AUTOMATIC_COUPONS_ENABLED OVERBACK_GROUP_COUPONS_ENABLED OVERBACK_REFERRALS_ENABLED OVERBACK_EXCHANGES_ENABLED OVERBACK_STORE_INFORMATION_ENABLED OVERBACK_HOME_SECTIONS_ENABLED OVERBACK_COMPARISON_ENABLED; do
         [[ "${!flag}" == true ]]
         runtime_catalog_args+=(--env "$flag=true")
       done

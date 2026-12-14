@@ -15,6 +15,7 @@ cmp supabase/proposals/catalog-category-comparison.sql supabase/migrations/20261
 { cat supabase/proposals/stage-03d-own-account-sessions.sql; printf '\n'; cat supabase/proposals/stage-03f-account-erasure-preflight.sql; } | cmp - supabase/migrations/20261209111937_qualified_account_session_inventory_and_privacy_review.sql
 { cat supabase/proposals/stage-14j-automatic-coupon-selection.sql; printf '\n\n'; cat supabase/proposals/stage-14k-group-coupon-scope.sql; } | cmp - supabase/migrations/20261209113918_qualified_automatic_and_group_coupon_scope.sql
 cmp supabase/proposals/stage-03e-verified-phone-customers.sql supabase/migrations/20261209114402_qualified_verified_phone_customer_access.sql
+cmp supabase/proposals/dashboard-inventory-return-management.sql supabase/migrations/20261214190419_dashboard_inventory_return_management.sql
 args=(-X -v ON_ERROR_STOP=1 -c begin
  -f supabase/tests/catalog-local-bootstrap.sql
  -f supabase/tests/catalog-storage-local-bootstrap.sql)
@@ -30,6 +31,7 @@ for migration in supabase/migrations/*.sql; do
  # Replayed as individual SQL contracts interleaved with behavioral regression tests below.
  [[ "$migration" == "supabase/migrations/20261214082737_qualified_catalog_closure_release.sql" ]] && continue
  [[ "$migration" == "supabase/migrations/20261214174937_guarded_banner_deletion.sql" ]] && continue
+ [[ "$migration" == "supabase/migrations/20261214190419_dashboard_inventory_return_management.sql" ]] && continue
  args+=(-f "$migration")
 done
 # Seed only after the full installed schema exists: the catalog fixture uses
@@ -114,7 +116,7 @@ args+=(
  -f supabase/migrations/20261214174937_guarded_banner_deletion.sql
  -f supabase/tests/catalog-option-lifecycle-rollback.sql
  -f supabase/tests/guarded-banner-deletion-rollback.sql
- -f supabase/proposals/dashboard-inventory-return-management.sql
+ -f supabase/migrations/20261214190419_dashboard_inventory_return_management.sql
  -f supabase/tests/dashboard-inventory-return-management-rollback.sql
  -f supabase/proposals/catalog-custom-options.sql
  -f supabase/tests/catalog-custom-options-rollback.sql
