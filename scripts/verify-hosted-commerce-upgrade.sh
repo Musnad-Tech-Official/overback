@@ -27,6 +27,8 @@ for migration in supabase/migrations/*.sql; do
  [[ "$migration" == "supabase/migrations/20261209111937_qualified_account_session_inventory_and_privacy_review.sql" ]] && continue
  [[ "$migration" == "supabase/migrations/20261209113918_qualified_automatic_and_group_coupon_scope.sql" ]] && continue
  [[ "$migration" == "supabase/migrations/20261209114402_qualified_verified_phone_customer_access.sql" ]] && continue
+ # Replayed as individual SQL contracts interleaved with behavioral regression tests below.
+ [[ "$migration" == "supabase/migrations/20261214082737_qualified_catalog_closure_release.sql" ]] && continue
  args+=(-f "$migration")
 done
 # Seed only after the full installed schema exists: the catalog fixture uses

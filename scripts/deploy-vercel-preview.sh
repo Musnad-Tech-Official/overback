@@ -2,7 +2,7 @@
 set -euo pipefail
 umask 077
 # Change this single reviewed switch only after the exact catalog release migration is installed and verified.
-readonly CATALOG_RELEASE_ENABLED=false
+readonly CATALOG_RELEASE_ENABLED=true
 # Write only fixed, non-secret progress labels; never copy Vercel environment or raw logs.
 mark(){ if [[ -n "${OVERBACK_DEPLOY_STAGE_FILE:-}" ]]; then printf '%s\n' "$1" > "$OVERBACK_DEPLOY_STAGE_FILE"; fi; }
 mark 'Deployment identity check'
