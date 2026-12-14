@@ -1,3 +1,5 @@
+import {EmptyState} from '../../components/ui/empty-state';
+import {PageToolbar} from '../../components/page-toolbar';
 import {Checkbox} from '../../components/ui/checkbox';
 import {Textarea} from '../../components/ui/textarea';
 import {Suspense} from 'react';
@@ -29,13 +31,13 @@ async function ModuleBody({client,searchParams,admin}:{admin:boolean;client:Awai
  const images=thread&&process.env.OVERBACK_SUPPORT_IMAGES_ENABLED==='true'?await loadSupportImageIds(client,thread.id).catch(()=>null):[];
  const href=(n:number)=>'/support?state='+state+'&page='+n;
  return <>
- <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-2xl font-bold">صندوق تذاكر الدعم</h2><p className="text-sm">تابع محادثات العملاء والطلبات المرتبطة بها.</p></div></div>
+ <PageToolbar title="صندوق تذاكر الدعم" description="تابع محادثات العملاء والطلبات المرتبطة بها."/>
  <nav className="module-tabs" aria-label="حالة التذكرة">{admin&&<Button asChild variant="outline"><Link href="/content">المحتوى</Link></Button>}<Button asChild variant={state==='open'&&!ticket.success?'default':'outline'}><Link href="/support?state=open">مفتوحة</Link></Button><Button asChild variant={state==='closed'&&!ticket.success?'default':'outline'}><Link href="/support?state=closed">مغلقة</Link></Button></nav>
  <Notice>التذاكر خاصة. لا تطلب كلمة المرور أو رموز التحقق أو بيانات الدفع الحساسة.</Notice>
  {p.result==='saved'?<Notice>تم حفظ العملية.</Notice>:p.result?<Notice error>تعذر تنفيذ العملية.</Notice>:null}
  {ticket.success?thread?<Card className="grid gap-3"><h2 className="font-bold">{thread.subject} · {labels[thread.state]}</h2>{thread.order_id&&(admin?<Button asChild variant="outline"><Link href={'/orders?order='+thread.order_id}>عرض الطلب المرتبط</Link></Button>:<p>طلب مرتبط: {thread.order_id.slice(0,8)}</p>)}{thread.messages.map(m=><div key={m.id} className="border rounded-lg p-3 grid gap-2"><strong>{m.sender==='staff'?'الدعم':'العميل'}</strong><p className="whitespace-pre-wrap break-words">{m.body}</p>{images?.includes(m.id)&&<a href={'/support/image/'+thread.id+'/'+m.id} target="_blank" rel="noopener noreferrer" className="font-medium text-[var(--brand)]">عرض الصورة المرفقة</a>}<small>{new Date(m.created_at).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})}</small></div>)}
  {images===null&&<Notice error>تعذر تحميل المرفقات.</Notice>}{thread.state==='open'&&<><form action={supportAction} className="grid gap-2"><input type="hidden" name="ticket" value={thread.id}/><input type="hidden" name="action" value="reply"/><input type="hidden" name="id" value={randomUUID()}/><label>الرد<Textarea className="w-full rounded-md border bg-transparent p-3" name="body" required minLength={3} maxLength={2000} rows={4}/></label><SubmitButton>إرسال الرد</SubmitButton></form><form action={supportAction} className="grid gap-2"><input type="hidden" name="ticket" value={thread.id}/><input type="hidden" name="action" value="close"/><label><Checkbox name="confirmed" value="yes" required/> تأكيد إغلاق التذكرة</label><SubmitButton variant="outline">إغلاق التذكرة</SubmitButton></form></>}
- </Card>:<Notice error>تعذر تحميل التذكرة.</Notice>:!list?<Notice error>تعذر تحميل قائمة الدعم.</Notice>:!list.rows.length?<Card>لا توجد تذاكر في هذه الحالة.</Card>:list.rows.map(t=><Card key={t.id} className="grid gap-2"><h2 className="font-bold">{t.subject}</h2><p>{labels[t.state]} · {new Date(t.updated_at).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})}</p><Button asChild><Link href={'/support?ticket='+t.id}>عرض المحادثة</Link></Button></Card>)}
+ </Card>:<Notice error>تعذر تحميل التذكرة.</Notice>:!list?<Notice error>تعذر تحميل قائمة الدعم.</Notice>:!list.rows.length?<EmptyState title="لا توجد تذاكر في هذه الحالة." description="ستظهر محادثات العملاء هنا عند توفرها."/>:list.rows.map(t=><Card key={t.id} className="grid gap-2"><h2 className="font-bold">{t.subject}</h2><p>{labels[t.state]} · {new Date(t.updated_at).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})}</p><Button asChild><Link href={'/support?ticket='+t.id}>عرض المحادثة</Link></Button></Card>)}
  {!ticket.success&&<div className="flex gap-2">{page>0&&<Button asChild variant="outline"><Link href={href(page-1)}>السابق</Link></Button>}{list?.more&&<Button asChild variant="outline"><Link href={href(page+1)}>التالي</Link></Button>}</div>}
  </>;
 }
