@@ -748,12 +748,13 @@ try{
  inventoryLookupFixture=true;
  await page.setViewportSize({width:390,height:844});
  await page.goto(base+'/inventory?tab=balances',{waitUntil:'domcontentloaded'});
- await page.locator('.staff-mobile-records').getByText('منتج خارج أول ألف / متغير قديم · QA-HISTORIC',{exact:true}).waitFor();
- const balanceRecord=page.locator('.staff-mobile-records').locator('article').first();assert.equal(await balanceRecord.getByText('المحجوز',{exact:true}).count(),1);assert.equal(await balanceRecord.getByText('متاح مخزنيًا للبيع',{exact:true}).count(),1);
+ await page.locator('.ob-records-cards').getByText('منتج خارج أول ألف / متغير قديم · QA-HISTORIC',{exact:true}).waitFor();
+ const balanceRecord=page.locator('.ob-records-cards').locator('[data-slot=record-card]').first();assert.equal(await balanceRecord.getByText('المحجوز',{exact:true}).count(),1);assert.equal(await balanceRecord.getByText('متاح مخزنيًا للبيع',{exact:true}).count(),1);
+ for(const width of [320,390,1440]){await page.setViewportSize({width,height:844});assert.equal(await page.locator('.ob-records-cards').isVisible(),width<1100);assert.equal(await page.locator('.ob-records-table').isVisible(),width>=1100);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Inventory viewport '+width);await page.screenshot({path:join(output,'inventory-balances-'+width+'.png')});}await page.setViewportSize({width:390,height:844});
  await page.getByRole('button',{name:'أقسام المخزون والمشتريات'}).click();await page.getByRole('menuitem',{name:'الدفعات والجرد',exact:true}).click();await page.getByRole('button',{name:'تعديل بالجرد',exact:true}).first().click();const countDialog=page.getByRole('dialog',{name:'جرد الدفعة أو تسجيل تالف'});await countDialog.waitFor();await countDialog.getByLabel('العملية',{exact:true}).selectOption('damage');await countDialog.getByLabel('كمية التالف',{exact:true}).fill('3');assert.equal(await countDialog.locator('input[name=counted_quantity]').inputValue(),'25');await countDialog.getByLabel('كمية التالف',{exact:true}).fill('29');assert.ok(await countDialog.getByRole('button',{name:'تأكيد الحركة'}).isDisabled());await page.keyboard.press('Escape');await countDialog.waitFor({state:'hidden'});
  assert.ok(inventoryLookupReads.some(r=>r.path.endsWith('catalog_variants')&&r.id==='in.('+variantId+')'));
  await page.goto(base+'/inventory?tab=receipts',{waitUntil:'domcontentloaded'});
- await page.locator('.staff-mobile-records').getByText(qaSupplier.name_ar,{exact:true}).waitFor();
+ await page.locator('.ob-records-cards').getByText(qaSupplier.name_ar,{exact:true}).waitFor();
  assert.ok(inventoryLookupReads.some(r=>r.path.endsWith('purchase_receipts')&&r.order==='received_at.desc,id.asc'));
  assert.ok(inventoryLookupReads.some(r=>r.path.endsWith('inventory_suppliers')&&r.id==='in.('+qaSupplier.id+')'));
  await page.getByRole('button',{name:'تصفية المورد والتاريخ'}).click();const receiptFilter=page.getByRole('dialog',{name:'تصفية المورد والتاريخ'});await receiptFilter.getByLabel('من تاريخ').fill('2026-12-08');await receiptFilter.getByLabel('إلى تاريخ').fill('2026-12-08');await receiptFilter.getByRole('button',{name:'تطبيق التصفية'}).click();await until(()=>inventoryLookupReads.some(r=>r.path.endsWith('purchase_receipts')&&r.received.includes('gte.2026-12-07T21:00:00.000Z')&&r.received.includes('lt.2026-12-08T21:00:00.000Z')),'Receipt date filter uses Aden boundaries');
@@ -763,8 +764,16 @@ try{
  await page.goto(base+'/inventory?tab=receipts&new=1&variant='+variantId,{waitUntil:'domcontentloaded'});
  assert.equal(await page.getByLabel('متغير المنتج',{exact:true}).inputValue(),variantId);
  assert.match(await page.getByLabel('رقم الدفعة',{exact:true}).inputValue(),/^LOT-/);
+ await page.getByLabel('الكمية',{exact:true}).fill('3');
+ await page.getByLabel('تكلفة الوحدة بالريال اليمني',{exact:true}).fill('123.4567');
+ await until(async()=>await page.locator('[data-slot=purchase-total]').textContent()==='370.3701 ر.ي','Purchase cost 370.3701 ر.ي');
  await page.getByRole('button',{name:'إضافة بند',exact:true}).click();
  const lotCodes=await page.locator('input[name=lot_code]').evaluateAll(inputs=>inputs.map(input=>input.value));assert.equal(new Set(lotCodes).size,2);
+ assert.ok(await page.getByRole('button',{name:'تأكيد استلام المشتريات',exact:true}).isDisabled());
+ const receiptLine2=page.locator('[data-slot=purchase-line]').nth(1);
+ await receiptLine2.getByLabel('الكمية',{exact:true}).fill('2');
+ await receiptLine2.getByLabel('تكلفة الوحدة بالريال اليمني',{exact:true}).fill('50.125');
+ await until(async()=>await page.locator('[data-slot=purchase-total]').textContent()==='470.6201 ر.ي','Purchase cost 470.6201 ر.ي');
  assert.equal(await page.getByLabel('متغير المنتج',{exact:true}).nth(1).inputValue(),'');
  assert.equal(await page.getByLabel('متغير المنتج',{exact:true}).first().inputValue(),variantId);
  await page.goto(base+'/inventory?tab=receipts&new=1&variant=invalid',{waitUntil:'domcontentloaded'});
@@ -809,6 +818,12 @@ try{
  await page.getByRole('button',{name:'إضافة بند',exact:true}).click();
  await page.getByLabel('متغير المنتج للبند 2',{exact:true}).waitFor();
  assert.equal(await page.getByLabel('متغير المنتج للبند 1',{exact:true}).inputValue(),variantId);
+ const firstPlanLine=page.locator('[data-slot=purchase-line]').first();
+ await firstPlanLine.getByLabel('الكمية',{exact:true}).fill('5');
+ await firstPlanLine.getByLabel('تكلفة الوحدة المتوقعة (ر.ي)',{exact:true}).fill('10.005');
+ await page.getByRole('button',{name:'إزالة البند 2',exact:true}).click();
+ await until(async()=>await page.locator('[data-slot=purchase-total]').textContent()==='50.025 ر.ي','Purchase cost 50.025 ر.ي');
+ await page.screenshot({path:join(output,'purchase-plan-create-390.png')});
  receiptSearchFixture=false;inventoryLookupFixture=false;
  // Core catalog visibility and staff edit use only isolated loopback rows.
  lifecycleFixture=true;
@@ -1031,7 +1046,7 @@ try{
  assert.ok(await staffEdit.locator('input[name=email]').getAttribute('readonly')!==null);
  await page.goto(base+'/inventory?tab=suppliers',{waitUntil:'domcontentloaded'});
  await page.getByRole('navigation',{name:'مسار الصفحة'}).getByText('الموردون',{exact:true}).waitFor();
- const suppliers=page.locator('.staff-mobile-records');
+ const suppliers=page.locator('.ob-records-cards');
  await suppliers.getByRole('button',{name:'إيقاف المورد',exact:true}).click();
  const stopSupplier=page.getByRole('dialog',{name:'إيقاف المورد'});await stopSupplier.waitFor();
  await stopSupplier.getByRole('checkbox').check();await stopSupplier.getByRole('button',{name:'تأكيد الإيقاف',exact:true}).click();
