@@ -22,7 +22,7 @@ const deliveredId='a107eb38-0000-4000-8000-000000000001',preparingId='b107eb38-0
 const qaOrder=(id,status,recipient,phone)=>({id,customer_id:fixtureId(33),status,payment_method:'cash_on_delivery',currency_code:'YER',created_at:'2026-12-07T00:00:00Z',address_snapshot:{address_id:addressId,region_id:regionId,area_id:fixtureId(34),recipient,phone,details:'عنوان الاختبار',area_name:'منطقة الاختبار',region_name:'مدينة الاختبار'},quote:{region_id:regionId,address_id:addressId,currency:'YER',rate_id:null,yer_per_unit:'1',lines:[{variant_id:variantId,quantity:2,unit_yer:'1000',unit_display:'1000'}],products_yer:'2000',delivery_yer:'500',total_yer:'2500',products_display:'2000',delivery_display:'500',total_display:'2500',reserved:false},customer_order_lines:[{variant_id:variantId,product_name:'منتج الاختبار',variant_name:'قياسي',sku:'QA-1',quantity:2}]});
 const qaOrders=[qaOrder(deliveredId,'delivered','عميل المرتجع','777111222'),qaOrder(preparingId,'preparing','عميل التجهيز','777333444')];
 const qaCouriers=Array.from({length:6},(_,i)=>({user_id:fixtureId(40+i),label:'مندوب الاختبار '+(i+1)}));
-let assigned=null,assignmentRequests=0,courierLookupFailure=false,assignmentFailure=false;const orderQueries=[];
+let assigned=null,assignmentRequests=0,preparationRequests=0,courierLookupFailure=false,assignmentFailure=false;const orderQueries=[];
 const qaPayment={id:'507eb380-0000-4000-8000-000000000077',kind:'wallet',provider:'QA wallet',beneficiary:'QA owner',account_number:'QA-WALLET',currency_code:'YER',region_id:null,instructions:'QA only',active:false,logo_path:'payment-logos/507eb380-0000-4000-8000-000000000078.png'};
 const transferFixtureTime=Date.now();
 const qaTransfer=(id,hours)=>({order_id:fixtureId(id),destination_id:qaPayment.id,destination_snapshot:{kind:qaPayment.kind,provider:qaPayment.provider,beneficiary:qaPayment.beneficiary,account_number:qaPayment.account_number,instructions:qaPayment.instructions,currency_code:'YER',logo_path:null},currency_code:'YER',expected_amount:'1500',status:'submitted',proof_due_at:new Date(transferFixtureTime+3600000).toISOString(),submitted_at:new Date(transferFixtureTime-hours*3600000).toISOString(),reviewed_at:null,receipt_path:null,customer_reference:'QA-'+id,verified_reference:null,verified_amount:null,review_note:null});
@@ -116,7 +116,7 @@ const auth=createServer(async(req,res)=>{
    json(res,200,[]);return;
   }
   if(initialCreateFixture&&req.method==='GET'&&url.pathname==='/rest/v1/catalog_prices'&&url.searchParams.has('variant_id')){json(res,200,initialSavedPrices.map(p=>({variant_id:p.variant_id,region_id:p.region_id,price_yer:p.price,active:true,pricing_regions:{name_ar:'منطقة التسعير التجريبية',active:true}})));return;}
-  if(url.pathname==='/rest/v1/rpc/overback_prepare_order'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_order,preparingId);assert.equal(p.p_action,'assign');assert.ok(qaCouriers.some(c=>c.user_id===p.p_courier));assignmentRequests++;if(assignmentFailure){json(res,400,{message:'courier_unavailable',code:'22023'});return;}assigned=p.p_courier;json(res,200,'preparing');return;}
+  if(url.pathname==='/rest/v1/rpc/overback_prepare_order'){preparationRequests++;let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_order,preparingId);assert.equal(p.p_action,'assign');assert.ok(qaCouriers.some(c=>c.user_id===p.p_courier));assignmentRequests++;if(assignmentFailure){json(res,400,{message:'courier_unavailable',code:'22023'});return;}assigned=p.p_courier;json(res,200,'preparing');return;}
   if(url.pathname==='/rest/v1/rpc/overback_account_erasure_preflight'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_actor,qaUser.id);assert.equal(p.p_request,qaDeletion.id);assert.equal(membershipRole,'owner');assert.equal(qaDeletion.state,'reviewing');json(res,200,{request_id:qaDeletion.id,review_only:true,orders:true,holds:true,coupon_history:false,exchange_history:false,reviews:false,support:true,staff_history:false,profile:true,addresses:true,shopping:true,notifications:false,referrals:false,sessions:true});return;}
   if(url.pathname==='/rest/v1/rpc/overback_own_account_sessions'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_actor,qaUser.id);assert.equal(p.p_page,0);json(res,200,[{id:fixtureId(191),current:true,platform:'windows',created_at:'2026-12-08T10:00:00Z',updated_at:null}]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_register_finance_subaccount'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(membershipRole,'owner');assert.equal(p.p_identity_key,'account-'+p.p_id.toLowerCase());assert.equal(p.p_label,'QA generated account');assert.equal(p.p_kind,'cash');assert.equal(p.p_currency,'YER');assert.equal(p.p_supplier,null);assert.equal(createdFinanceAccount,null);createdFinanceAccount=p;json(res,200,p.p_id);return;}
@@ -1046,6 +1046,8 @@ try{
  await orderToolbar.getByRole('heading',{name:'قائمة الطلبات',exact:true}).waitFor();
  assert.equal(await orderToolbar.count(),1,'One visible shared orders toolbar');
  assert.ok(await orderToolbar.getByRole('link',{name:'نقاط البيع',exact:true}).isVisible());
+ await page.locator('[data-slot=responsive-records]').waitFor();
+ assert.equal(await page.locator('[data-slot=order-detail]').count(),0,'No hidden order mutation forms in list');
  const originalOrderViewport=page.viewportSize();
  for(const width of [320,390,768,1440]){
   await page.setViewportSize({width,height:844});
@@ -1055,6 +1057,9 @@ try{
    return {titleWidth:title.width,overlap:Math.min(title.right,actions.right)>Math.max(title.left,actions.left)+1&&Math.min(title.bottom,actions.bottom)>Math.max(title.top,actions.top)+1,scrollWidth:document.documentElement.scrollWidth,viewport:innerWidth};
   });
   assert.ok(geometry.titleWidth>=65&&!geometry.overlap&&geometry.scrollWidth<=geometry.viewport+1,'Orders toolbar geometry '+width+': '+JSON.stringify(geometry));
+  assert.equal(await page.locator('.ob-records-cards').isVisible(),width<1100,'Mobile order cards');
+  assert.equal(await page.locator('.ob-records-table').isVisible(),width>=1100,'Desktop order table');
+  await page.screenshot({path:join(output,'orders-list-'+width+'.png')});
  }
  if(originalOrderViewport)await page.setViewportSize(originalOrderViewport);
  await page.locator('[data-slot=page-pagination]').filter({visible:true}).waitFor();
@@ -1066,8 +1071,13 @@ try{
  await page.getByRole('heading',{name:'طلب '+preparingId.slice(0,8),exact:true}).waitFor();
  const search=page.locator('input[name=q]');await search.fill('777111222');await page.getByRole('button',{name:'بحث عن طلب'}).click();
  await page.getByRole('heading',{name:'طلب '+deliveredId.slice(0,8),exact:true}).waitFor();await until(()=>orderQueries.some(q=>q['address_snapshot->>phone']?.includes('777111222')),'Phone filter');
- await until(async()=>await page.getByRole('heading',{name:'طلب '+preparingId.slice(0,8),exact:true}).count()===0,'Phone results narrowed');
- await page.getByRole('heading',{name:'طلب '+deliveredId.slice(0,8),exact:true}).click();
+ await until(async()=>await page.getByRole('heading',{name:'طلب '+preparingId.slice(0,8),exact:true}).filter({visible:true}).count()===0,'Phone results narrowed');
+ await page.getByRole('link',{name:'طلب '+deliveredId.slice(0,8),exact:true}).filter({visible:true}).click();
+ await page.locator('[data-slot=order-detail]').filter({visible:true}).waitFor();
+ assert.equal(await page.locator('[data-slot=responsive-records]').filter({visible:true}).count(),0,'Details do not duplicate list');
+ await page.getByRole('heading',{name:'بيانات العميل',exact:true}).waitFor();
+ await page.getByRole('heading',{name:'الدفع والفاتورة',exact:true}).waitFor();
+ await page.screenshot({path:join(output,'order-detail-delivered.png')});
  await page.getByRole('link',{name:'طلب إرجاع المنتجات'}).click();
  await page.getByRole('button',{name:'تسجيل طلب الإرجاع'}).waitFor();assert.equal(await page.locator('input[name=order]').getAttribute('type'),'hidden');
  await page.getByRole('link',{name:'جزء من الطلب'}).click();const amount=page.locator('input[name="variant:'+variantId+'"]');await amount.waitFor();
@@ -1077,6 +1087,14 @@ try{
  await page.screenshot({path:join(output,'experience-return-partial.png')});
  await page.getByRole('button',{name:'أقسام المرتجعات',exact:true}).click();await page.getByRole('menuitem',{name:'سياسات الإرجاع',exact:true}).click();await page.getByRole('heading',{name:'السياسات المحفوظة'}).waitFor();await page.getByText('QA policy category',{exact:true}).waitFor();assert.equal(await page.locator('input[name=order]').count(),0);await page.getByRole('button',{name:'تعديل السياسة',exact:true}).click();const policyDialog=page.getByRole('dialog',{name:'تعديل السياسة'});await policyDialog.waitFor();assert.equal(await policyDialog.getByLabel('مدة الإرجاع بالأيام').inputValue(),'14');await policyDialog.getByLabel('الإرجاع',{exact:true}).selectOption('false');assert.equal(await policyDialog.getByLabel('مدة الإرجاع بالأيام').count(),0);await page.keyboard.press('Escape');await policyDialog.waitFor({state:'hidden'});
  await page.goto(base+'/orders?order='+preparingId,{waitUntil:'domcontentloaded'});
+ const preparationBeforeDismiss=preparationRequests;
+ await page.getByRole('button',{name:'جاهز للشحن',exact:true}).click();
+ const readinessDialog=page.getByRole('alertdialog',{name:'تأكيد جاهزية الطلب'});
+ await readinessDialog.waitFor();
+ assert.equal(await readinessDialog.locator('input[name=confirmed]').inputValue(),'yes');
+ await readinessDialog.getByRole('button',{name:'رجوع',exact:true}).click();
+ await readinessDialog.waitFor({state:'hidden'});
+ assert.equal(preparationRequests,preparationBeforeDismiss,'Dismissing the confirmation must not mutate the order');
  const picker=page.getByRole('group',{name:'اختيار المندوب'});await picker.waitFor();const courierSearch=picker.getByRole('textbox',{name:'البحث: اختيار المندوب'});await courierSearch.fill('لا يوجد مطابق');await picker.getByRole('status').waitFor();assert.equal(await picker.getByRole('radio').count(),0);
  await courierSearch.fill('مندوب الاختبار 2');await picker.getByRole('radio',{name:'مندوب الاختبار 2'}).check();
  const assignment=page.locator('form').filter({has:picker});await assignment.locator('[data-slot=checkbox][data-field-name=confirmed]').check();await assignment.getByRole('button',{name:'حفظ التعيين'}).click();
