@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {canManageInventory,parseSupplier,parseReceipt,parseCount,receiptLookupParams,receiptNamePattern} from '../apps/dashboard/src/lib/inventory-admin.ts';
+import {canManageInventory,parseSupplier,parseReceipt,parseCount,receiptLookupParams,receiptNamePattern,receiptDateRange} from '../apps/dashboard/src/lib/inventory-admin.ts';
 const id='12345678-1234-4234-8234-123456789abc';
 const form=values=>{const f=new FormData();for(const [k,v] of Object.entries(values)){for(const item of Array.isArray(v)?v:[v])f.append(k,item);}return f;};
 test('inventory roles restricted',()=>{for(const r of ['owner','admin','inventory'])assert.equal(canManageInventory(r),true);for(const r of ['accountant','courier','customer'])assert.equal(canManageInventory(r),false)});
@@ -18,3 +18,7 @@ test('receipt search validates mode, exact codes and page',()=>{
  for(const s of ['kind=supplier&field=sku&q=A&page=0','kind=variant&field=sku&page=0','kind=variant&field=sku&q=a.b&page=0','kind=variant&field=name&q=*&page=0','kind=variant&field=product&page=-1','kind=variant&field=product&page=10001'])assert.equal(parse(s),null);
  assert.equal(receiptNamePattern('A%_\\B'),'%A\\%\\_\\\\B%');
 });
+
+import {displayDecimal} from '../apps/dashboard/src/lib/display-decimal.ts';
+test('display decimals preserves exact values without trailing zeros',()=>{assert.equal(displayDecimal('999600.000000'),'999,600');assert.equal(displayDecimal('-9007199254740993.000001'),'-9,007,199,254,740,993.000001');assert.equal(displayDecimal('0.0100'),'0.01');assert.equal(displayDecimal(null),'—')});
+test('receipt dates are validated and inclusive in Aden',()=>{assert.deepEqual(receiptDateRange('2026-12-14','2026-12-14'),{start:'2026-12-13T21:00:00.000Z',end:'2026-12-14T21:00:00.000Z'});assert.equal(receiptDateRange('2026-02-30',''),null);assert.equal(receiptDateRange('2026-12-15','2026-12-14'),null);assert.deepEqual(receiptDateRange('',''),{start:null,end:null})});

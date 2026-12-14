@@ -114,6 +114,8 @@ args+=(
  -f supabase/migrations/20261214174937_guarded_banner_deletion.sql
  -f supabase/tests/catalog-option-lifecycle-rollback.sql
  -f supabase/tests/guarded-banner-deletion-rollback.sql
+ -f supabase/proposals/dashboard-inventory-return-management.sql
+ -f supabase/tests/dashboard-inventory-return-management-rollback.sql
  -f supabase/proposals/catalog-custom-options.sql
  -f supabase/tests/catalog-custom-options-rollback.sql
  -f supabase/proposals/catalog-custom-import.sql

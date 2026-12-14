@@ -32,3 +32,10 @@ export function receiptLookupParams(params:URLSearchParams){
  return null;
 }
 export function receiptNamePattern(term:string){return '%'+term.replace(/[\\%_]/g,c=>'\\'+c)+'%';}
+
+// Explicit Aden calendar boundaries, including the entire selected end day.
+export function receiptDateRange(from:unknown,to:unknown){
+ const parse=(v:unknown)=>{if(v===undefined||v==='')return null;if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v))return undefined;const d=new Date(v+'T00:00:00Z');return Number.isNaN(d.valueOf())||d.toISOString().slice(0,10)!==v?undefined:d;};
+ const a=parse(from),b=parse(to);if(a===undefined||b===undefined||(a&&b&&a>b))return null;
+ return {start:a?new Date(a.valueOf()-10800000).toISOString():null,end:b?new Date(b.valueOf()+86400000-10800000).toISOString():null};
+}

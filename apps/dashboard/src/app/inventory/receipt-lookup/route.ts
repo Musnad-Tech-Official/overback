@@ -10,12 +10,12 @@ export async function GET(request:Request){
  if(!hasAuthConfig())return new Response(null,{status:503,headers});
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!canManageInventory(access.role))return new Response(null,{status:403,headers});
- const p=receiptLookupParams(new URL(request.url).searchParams);
- if(!p)return new Response(null,{status:400,headers});
+ const params=new URL(request.url).searchParams,p=receiptLookupParams(params),history=params.get('scope')==='history';
+ if(!p||(params.has('scope')&&(!history||p.kind!=='supplier')))return new Response(null,{status:400,headers});
  try{
   let rows:unknown;
   if(p.kind==='supplier'){
-   let q=client.from('inventory_suppliers').select('id,name_ar').eq('active',true).order('name_ar').order('id');
+   let q=client.from('inventory_suppliers').select('id,name_ar').order('name_ar').order('id');if(!history)q=q.eq('active',true);
    if(p.term)q=q.ilike('name_ar',receiptNamePattern(p.term));
    const r=await q.range(p.page*30,p.page*30+30);if(r.error)throw r.error;rows=r.data;
   }else{

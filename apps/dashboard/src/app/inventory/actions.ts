@@ -13,11 +13,11 @@ async function inventoryClient(){
 export async function saveSupplier(form:FormData){
  const client=await inventoryClient(),parsed=parseSupplier(form),url='/inventory?tab=suppliers';
  if(!parsed)redirect(url+'&status=invalid');
- let ok=false;try{
+ let status='failed';try{
  const r=parsed.id?await client.from('inventory_suppliers').update(parsed.values).eq('id',parsed.id).select('id').maybeSingle():await client.from('inventory_suppliers').insert(parsed.values).select('id').single();
- ok=!r.error&&!!r.data;
+ status=r.error?.code==='23505'?'supplier-duplicate':!r.error&&!!r.data?'saved':'failed';
  }catch{}
- redirect(url+'&status='+(ok?'saved':'failed'));
+ redirect(url+'&status='+status);
 }
 export async function postReceipt(form:FormData){
  const client=await inventoryClient(),parsed=parseReceipt(form),url='/inventory?tab=receipts';
@@ -42,5 +42,15 @@ export async function changeSupplierState(form:FormData){
  const client=await inventoryClient(),url='/inventory?tab=suppliers',id=idSchema.safeParse(form.get('id')),expected=form.get('expected');
  if(!id.success||(expected!=='true'&&expected!=='false')||form.get('confirmed')!=='yes')redirect(url+'&status=invalid');
  let status='failed';try{const r=await client.from('inventory_suppliers').update({active:expected==='false'}).eq('id',id.data).eq('active',expected==='true').select('id').maybeSingle();status=r.error?'failed':r.data?'supplier-state-saved':'supplier-state-stale'}catch{}
+ redirect(url+'&status='+status);
+}
+
+export async function deleteSupplier(form:FormData){
+ if(process.env.OVERBACK_WORKSPACE_CONTRACTS_ENABLED!=='true'||!hasAuthConfig())redirect('/inventory?tab=suppliers');
+ const client=await serverAuth(),access=await resolveStaffAccess(client);
+ if(access.kind!=='allowed'||!['owner','admin'].includes(access.role))redirect('/');
+ const id=idSchema.safeParse(form.get('id')),name=String(form.get('name')??''),url='/inventory?tab=suppliers';
+ if(!id.success||!name||name.length>160||form.get('confirmed')!=='yes')redirect(url+'&status=invalid');
+ let status='failed';try{const r=await client.rpc('overback_delete_unused_supplier',{p_id:id.data,p_expected_name:name});if(!r.error&&r.data==='deleted')status='supplier-deleted';else if(r.error?.code==='40001')status='supplier-state-stale';else if(r.error?.message==='supplier_has_dependencies')status='supplier-dependencies';}catch{}
  redirect(url+'&status='+status);
 }
