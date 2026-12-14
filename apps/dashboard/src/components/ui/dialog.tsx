@@ -7,9 +7,9 @@ import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, A
 export function Dialog({open,title,children,onClose,dismissible=true}:{open:boolean;title:string;children:ReactNode;onClose:()=>void;dismissible?:boolean}) {
  const previousFocus=useRef<HTMLElement|null>(null);
  return <DialogRoot open={open} onOpenChange={next=>{if(!next&&dismissible)onClose()}}>
-  <DialogContent dir="rtl" aria-describedby={undefined} showCloseButton={dismissible} className="max-h-[90dvh] overflow-y-auto sm:max-w-xl" onOpenAutoFocus={()=>{previousFocus.current=document.activeElement instanceof HTMLElement?document.activeElement:null}} onCloseAutoFocus={e=>{if(previousFocus.current?.isConnected){e.preventDefault();previousFocus.current.focus()}}} onEscapeKeyDown={e=>{if(!dismissible)e.preventDefault()}} onInteractOutside={e=>{if(!dismissible)e.preventDefault()}}>
-   <DialogHeader className="pe-8"><DialogTitle>{title}</DialogTitle></DialogHeader>
-   <div className="grid gap-4">{children}</div>
+  <DialogContent dir="rtl" aria-describedby={undefined} showCloseButton={dismissible} className="ob-form-dialog sm:max-w-xl" onOpenAutoFocus={e=>{previousFocus.current=document.activeElement instanceof HTMLElement?document.activeElement:null;e.preventDefault();(document.querySelector('[data-slot="dialog-content"].ob-form-dialog') as HTMLElement|null)?.focus()}} onCloseAutoFocus={e=>{if(previousFocus.current?.isConnected){e.preventDefault();previousFocus.current.focus()}}} onEscapeKeyDown={e=>{if(!dismissible)e.preventDefault()}} onInteractOutside={e=>{if(!dismissible)e.preventDefault()}}>
+   <DialogHeader className="ob-form-dialog-header"><DialogTitle>{title}</DialogTitle></DialogHeader>
+   <div className="ob-form-dialog-body grid gap-3">{children}</div>
   </DialogContent>
  </DialogRoot>;
 }

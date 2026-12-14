@@ -347,3 +347,27 @@ label:has(>[data-slot=checkbox]){display:flex;align-items:center;gap:8px;min-hei
 .ob-overview-middle,.ob-overview-bottom{grid-template-columns:minmax(0,1fr)}
 .ob-command-dialog{position:fixed;inset:auto 0 0;translate:none!important;transform:none!important;width:100%;max-width:none;max-height:85dvh}
 }
+
+/* Shared form and record geometry, after all legacy rules. */
+body :is(input,select,textarea,button,a,[tabindex]):focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+body :is([data-slot=input],[data-slot=textarea],[data-slot=select],[data-slot=native-select],[data-slot=select-trigger],[data-slot=input-group-control]):focus-visible{outline:0!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--brand) 45%,transparent)!important;border-color:var(--brand)!important}
+body :is([data-slot=button],[data-slot=card],[data-slot=dialog-content],[data-slot=dropdown-menu-content],[data-slot=select-content]){border-color:var(--border)}
+body [data-slot=button][data-variant=outline]{background:var(--surface);border-color:var(--border);box-shadow:none;color:var(--ink)}
+.ob-form-dialog{display:flex!important;flex-direction:column;gap:0!important;padding:0!important;max-height:min(88dvh,820px);overflow:hidden!important;background:var(--surface);border:1px solid var(--border);border-radius:14px}
+.ob-form-dialog-header{flex:none;min-height:52px;padding:16px 16px 12px;padding-inline-end:48px;border-bottom:1px solid var(--border);text-align:start!important}
+.ob-form-dialog-header [data-slot=dialog-title]{font-size:16px;line-height:1.4}
+.ob-form-dialog>[data-slot=dialog-close]{inset-block-start:8px;inset-inline-end:8px;width:36px;height:36px;display:grid;place-items:center}
+.ob-form-dialog-body{min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:16px}
+.ob-form-dialog-body:has(>.ob-record-form){display:flex;flex-direction:column;padding:0;overflow:hidden}
+.ob-record-form{display:flex!important;flex-direction:column;min-height:0;gap:0!important}
+.ob-form-fields{display:grid;gap:14px;min-width:0;align-content:start}
+.ob-form-dialog .ob-form-fields{overflow-y:auto;overscroll-behavior:contain;min-height:0;padding:16px}
+.ob-form-footer{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--border);padding:12px 0;background:var(--surface)}
+.ob-form-dialog .ob-form-footer{padding:12px 16px}
+.ob-record-form label{font-size:14px;gap:5px}
+.ob-record-form :is([data-slot=input],[data-slot=select-trigger],[data-slot=select],[data-slot=native-select]){min-height:40px;font-size:14px;background:var(--surface);border-color:var(--field-border);box-shadow:none}
+.ob-upload-zone{min-height:100px}
+.ob-media-field [data-slot=button]{min-height:36px}
+.ob-filter-trigger{min-width:44px}
+@media(min-width:641px){.ob-form-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:640px){.ob-form-dialog{max-width:calc(100% - 24px);max-height:calc(100dvh - 32px);border-radius:14px}.ob-form-dialog .ob-form-footer{padding-bottom:max(12px,env(safe-area-inset-bottom))}.ob-form-footer [data-slot=button]{min-height:44px}}
