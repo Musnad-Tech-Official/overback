@@ -1,3 +1,4 @@
+import {PagePagination} from '../../components/page-pagination';
 import {Checkbox} from '../../components/ui/checkbox';
 import {PageToolbar} from '../../components/page-toolbar';
 import {EmptyState} from '../../components/ui/empty-state';
@@ -59,6 +60,6 @@ async function ModuleBody({client,searchParams,canReviewPayment,canOpenDispatch}
  {o.status!=='confirmed'&&!preparationAvailable&&<Notice error>تعذر تحميل بيانات المندوبين. حدّث الصفحة قبل التعيين.</Notice>}{o.status!=='confirmed'&&preparationAvailable&&<form action={updatePreparation} className="grid gap-2"><input type="hidden" name="order_id" value={o.id}/><input type="hidden" name="action" value="assign"/><p>المندوب الحالي: {couriers.find(c=>c.user_id===assignments.find(a=>a.order_id===o.id)?.courier_id)?.label??(assignments.some(a=>a.order_id===o.id)?'مندوب غير متاح':'لم يُعيّن')}</p>{couriers.length?<><RecordPicker name="courier_id" label="اختيار المندوب" options={couriers.map(c=>({value:c.user_id,label:c.label}))} initial={assignments.find(a=>a.order_id===o.id)?.courier_id??''}/><label className="operation-check"><Checkbox name="confirmed" value="yes" required/> أؤكد التعيين</label><Button type="submit">حفظ التعيين</Button></>:<Notice>أضف مندوباً من إدارة الموظفين أولاً.</Notice>}</form>}
  {o.status==='ready_for_dispatch'&&<><Notice>{process.env.OVERBACK_DISPATCH_TEST_ENABLED==='true'?'تسليم البضاعة للمندوب وتسجيل خروجها يتمان من قسم المخزون.':'الشحن الفعلي غير مفعّل حالياً.'}</Notice>{canOpenDispatch&&<Button asChild variant="outline"><Link href="/inventory/dispatch?status=ready_for_dispatch">فتح قائمة تسليم الطلبات</Link></Button>}</>}</>}
  </div></details></Card>)}
- <div className="operation-pagination">{page>0&&<Button asChild variant="outline"><Link href={href(page-1)}>السابق</Link></Button>}{data?.more&&<Button asChild variant="outline"><Link href={href(page+1)}>التالي</Link></Button>}</div>
+ <PagePagination page={page} previousHref={page>0?href(page-1):undefined} nextHref={data?.more?href(page+1):undefined}/>
  </>;
 }
