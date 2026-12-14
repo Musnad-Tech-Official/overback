@@ -12,7 +12,7 @@ import {SubmitButton} from '../../components/ui/submit-button';
 import {Notice} from '../../components/ui/notice';
 import {redirect} from 'next/navigation';
 import {hasAuthConfig,serverAuth} from '../../lib/server-auth';
-import {resolveStaffAccess,staffRoleLabels} from '../../lib/staff-access';
+import {resolveStaffAccess,staffRoleLabels,type StaffAccess} from '../../lib/staff-access';
 import {readStaffDirectory,manageableStaffRoles,isManagedRole,type StaffMember} from '../../lib/staff-management';
 import {saveStaff} from './actions';
 import {staffApplicationsEnabled} from '../../lib/staff-applications';
@@ -25,10 +25,10 @@ export default async function StaffPage({searchParams}:{searchParams:Promise<{st
  const client=await serverAuth();
  const access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||access.role!=='owner')redirect('/');
- return <AdminShell title="إدارة الموظفين" roleLabel={staffRoleLabels[access.role]} owner active="staff"><Suspense key={JSON.stringify(await searchParams)} fallback={<ModuleLoading/>}><ModuleBody client={client} searchParams={searchParams}/></Suspense></AdminShell>;
+ return <AdminShell title="إدارة الموظفين" roleLabel={staffRoleLabels[access.role]} owner active="staff"><Suspense key={JSON.stringify(await searchParams)} fallback={<ModuleLoading/>}><ModuleBody client={client} searchParams={searchParams} access={access}/></Suspense></AdminShell>;
 }
-async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeof serverAuth>>;searchParams:Parameters<typeof StaffPage>[0]['searchParams']}){
- const directory=await readStaffDirectory(client),{status,new:formMode,edit,operation}=await searchParams;
+async function ModuleBody({client,searchParams,access}:{access:StaffAccess;client:Awaited<ReturnType<typeof serverAuth>>;searchParams:Parameters<typeof StaffPage>[0]['searchParams']}){
+ const directory=await readStaffDirectory(client,access),{status,new:formMode,edit,operation}=await searchParams;
  const editable=(m:StaffMember)=>!!m.email&&isManagedRole(m.role);
  const selected=typeof edit==='string'?directory?.members.find(m=>m.user_id===edit&&editable(m)):undefined;
  const editAction=(m:StaffMember)=>editable(m)?<div className="flex flex-wrap gap-2"><Button asChild variant="outline"><Link href={'/staff?edit='+encodeURIComponent(m.user_id)} warm>إدارة العضوية</Link></Button><Button asChild variant="ghost" className={m.active?'text-destructive':undefined}><Link href={'/staff?edit='+encodeURIComponent(m.user_id)+'&operation='+ (m.active?'disable':'enable')} warm>{m.active?'تعطيل العضوية':'إعادة التفعيل'}</Link></Button></div>:null;

@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import {resolveStaffAccess,type StaffRole} from './staff-access.ts';
+import {resolveStaffAccess,type StaffAccess,type StaffRole} from './staff-access.ts';
 import {managedStaffRoles,managedRoleSchema,staffChangeSchema,staffDirectorySchema,staffChangedSchema} from '@overback/validation';
 export const manageableStaffRoles=managedStaffRoles;
 export type ManagedRole = typeof manageableStaffRoles[number];
@@ -7,9 +7,10 @@ export const isManagedRole = (v:unknown):v is ManagedRole => managedRoleSchema.s
 export type StaffMember = {user_id:string;email:string|null;role:StaffRole;active:boolean;created_at:string};
 export type StaffAudit = {id:string;actor_id:string;target_id:string;previous_role:StaffRole|null;previous_active:boolean|null;new_role:StaffRole;new_active:boolean;created_at:string};
 type Directory = {members:StaffMember[];audit:StaffAudit[]};
-export async function readStaffDirectory(client:SupabaseClient):Promise<Directory|null>{
+export async function readStaffDirectory(client:SupabaseClient,verifiedAccess?:StaffAccess):Promise<Directory|null>{
  try{
-   const access=await resolveStaffAccess(client);
+   // Reuse only authorization verified by the current server request; the RPC rechecks owner access.
+   const access=verifiedAccess??await resolveStaffAccess(client);
    if(access.kind!=='allowed'||access.role!=='owner')return null;
    const {data,error}=await client.rpc('overback_staff_manage',{p_action:'list'});
    if(error)return null;
