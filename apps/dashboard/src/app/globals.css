@@ -473,3 +473,5 @@ body [data-slot=input-group]:focus-within{box-shadow:0 0 0 2px color-mix(in srgb
 .ob-variant-property-picker [data-slot=disclosure-trigger]{min-height:44px;border:1px solid var(--border);font-size:13px}
 @media(min-width:641px){.ob-media-multiple{grid-template-columns:repeat(5,minmax(0,1fr));max-width:660px}}
 @media(max-width:350px){.ob-spec-row{grid-template-columns:minmax(0,1fr) 36px}.ob-spec-row>label:first-child{grid-column:1/-1}}
+
+.ob-option-record{max-width:none;scroll-margin-top:76px}.ob-page-toolbar-title h2,.ob-page-toolbar-title p{overflow-wrap:normal;word-break:normal}.ob-record-main .admin-record-info small{overflow-wrap:break-word}.ob-product-editor-shell .ob-wizard-review{padding:12px 0}.ob-product-editor-shell .ob-form-fields>div:only-child{min-width:0}.ob-product-editor-shell .ob-product-details label{min-width:0}.ob-media-field label{font-weight:600}.ob-form-dialog .ob-form-fields{gap:12px}.ob-price-group [data-slot=disclosure-trigger] .ob-price-icon{flex:none}.ob-price-group [data-slot=disclosure-trigger] strong{font-size:14px}.ob-product-editor-shell [data-slot=card]{box-shadow:none}

@@ -816,6 +816,7 @@ try{
  await page.getByRole('link',{name:'إضافة خيار',exact:true}).click();const optionForm=page.getByRole('dialog',{name:'إضافة خيار'});await optionForm.waitFor();assert.equal(await optionForm.locator('input[name=product_id]').inputValue(),qaProduct.id);
  await page.goto(base+'/catalog?section=products&new=1',{waitUntil:'domcontentloaded'});
  await page.getByRole('heading',{name:'إضافة منتج جديد',exact:true}).waitFor();
+ await page.screenshot({path:join(output,'catalog-product-create-390.png')});
  assert.equal(await page.locator('.ob-wizard-nav').getByRole('button').count(),4,'Four-step creation is required');
  await page.getByRole('button',{name:'التالي',exact:true}).click();
  assert.equal(await page.locator('.ob-wizard').getAttribute('data-step'),'0','Required data blocks advancing');
@@ -971,6 +972,12 @@ try{
  await page.goto(base+'/catalog?section=categories',{waitUntil:'domcontentloaded'});
  const categoryRecords=page.locator('.admin-record-list');
  await categoryRecords.getByText('تصنيف مرتبط',{exact:true}).waitFor();
+ const categoryHeader=page.locator('.ob-page-toolbar').first();assert.ok((await categoryHeader.boundingBox()).height<=110,'Category heading must not collapse vertically');
+ await page.screenshot({path:join(output,'catalog-categories-390.png')});
+ await categoryRecords.getByRole('button',{name:'إجراءات تصنيف مرتبط',exact:true}).click();await page.getByRole('menuitem',{name:'تعديل',exact:true}).click();
+ const categoryDialog=page.getByRole('dialog',{name:'تعديل تصنيف',exact:true});await categoryDialog.waitFor();const switcher=categoryDialog.getByRole('switch',{name:'إظهار التصنيف في المتجر',exact:true});
+ for(let state=0;state<2;state++){await switcher.click();await until(async()=>await switcher.evaluate(el=>{const b=el.getBoundingClientRect(),t=el.querySelector('[data-slot=switch-thumb]').getBoundingClientRect();return t.left>=b.left&&t.right<=b.right&&t.top>=b.top&&t.bottom<=b.bottom}),'RTL switch thumb inside track');}
+ await page.screenshot({path:join(output,'catalog-category-editor-390.png')});page.once('dialog',d=>d.accept());await categoryDialog.getByRole('link',{name:'إلغاء',exact:true}).click();await categoryRecords.getByText('تصنيف مرتبط',{exact:true}).waitFor();
  assert.ok(await categoryRecords.getByText('2 منتج · 0 نشط',{exact:true}).isVisible());
  for(const name of ['تصنيف مرتبط','تصنيف نشط']){await categoryRecords.getByRole('button',{name:'إجراءات '+name,exact:true}).click();assert.equal(await page.getByRole('menuitem',{name:'حذف التصنيف',exact:true}).count(),0);await page.keyboard.press('Escape');}
  await page.getByText('ترتيب ظهور التصنيفات',{exact:true}).click();
