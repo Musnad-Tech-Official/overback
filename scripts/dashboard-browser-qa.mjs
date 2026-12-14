@@ -965,7 +965,7 @@ try{
  await page.getByRole('button',{name:'تراجع عن التعديلات',exact:true}).click();
  assert.equal(await matrixInput.inputValue(),matrixOriginal);
  await page.goto(base+'/catalog/bulk-prices?region='+regionId,{waitUntil:'domcontentloaded'});
- const bulkPriceTable=page.getByRole('table',{name:'أسعار المنطقة',exact:true});
+ const bulkPriceTable=page.getByRole('region',{name:'أسعار المنطقة',exact:true});
  await bulkPriceTable.waitFor();
  const bulkPriceInput=bulkPriceTable.locator('input[name^="price_"]').first();
  const bulkOriginal=await bulkPriceInput.inputValue();
