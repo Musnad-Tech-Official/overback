@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 umask 077
+# Change this single reviewed switch only after the exact catalog release migration is installed and verified.
+readonly CATALOG_RELEASE_ENABLED=false
 # Write only fixed, non-secret progress labels; never copy Vercel environment or raw logs.
 mark(){ if [[ -n "${OVERBACK_DEPLOY_STAGE_FILE:-}" ]]; then printf '%s\n' "$1" > "$OVERBACK_DEPLOY_STAGE_FILE"; fi; }
 mark 'Deployment identity check'
@@ -136,6 +138,16 @@ console.log('Verified dashboard RPC existence and anonymous denial');
 NODE
       export OVERBACK_REVIEW_CONTROLS_ENABLED=true OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED=true OVERBACK_SPECIALIST_ROLES_ENABLED=true OVERBACK_PROMOTION_RESTORE_ENABLED=true
       export OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED=true OVERBACK_ERASURE_PREFLIGHT_ENABLED=true OVERBACK_PROMOTIONS_DRAFTS_ENABLED=true OVERBACK_COUPON_PREVIEW_ENABLED=true OVERBACK_LIVE_COUPONS_ENABLED=true OVERBACK_AUTOMATIC_COUPONS_ENABLED=true OVERBACK_GROUP_COUPONS_ENABLED=true OVERBACK_REFERRALS_ENABLED=true OVERBACK_EXCHANGES_ENABLED=true OVERBACK_STORE_INFORMATION_ENABLED=true OVERBACK_HOME_SECTIONS_ENABLED=true OVERBACK_COMPARISON_ENABLED=true
+    fi
+    # Activate both applications as one reviewed release only after their exact backend passes the read-only gate.
+    if [[ "$CATALOG_RELEASE_ENABLED" == true ]]; then
+      mark "Verify catalog release contracts $name"
+      env -u VERCEL_TOKEN node --env-file=.vercel/.env.preview.local scripts/verify-catalog-preview.mjs "$name"
+      if [[ "$name" == "overback-web" ]]; then
+        export EXPO_PUBLIC_OVERBACK_CUSTOM_OPTIONS_ENABLED=true EXPO_PUBLIC_OVERBACK_VARIANT_ATTRIBUTES_ENABLED=true EXPO_PUBLIC_OVERBACK_VARIANT_PRESENTATION_ENABLED=true EXPO_PUBLIC_OVERBACK_PRODUCT_INFORMATION_ENABLED=true EXPO_PUBLIC_OVERBACK_HOME_SIGNALS_ENABLED=true EXPO_PUBLIC_OVERBACK_HOME_SECTIONS_V2_ENABLED=true EXPO_PUBLIC_OVERBACK_SEARCH_V2_ENABLED=true EXPO_PUBLIC_OVERBACK_BROWSE_V3_ENABLED=true
+      else
+        export OVERBACK_PRODUCT_LIFECYCLE_ENABLED=true OVERBACK_PRODUCT_SUMMARY_ENABLED=true OVERBACK_PRODUCT_PRICE_MATRIX_ENABLED=true OVERBACK_PRODUCT_OPTION_BUILDER_ENABLED=true OVERBACK_OPTION_LIFECYCLE_ENABLED=true OVERBACK_CUSTOM_OPTIONS_ENABLED=true OVERBACK_CATEGORY_MANAGEMENT_ENABLED=true OVERBACK_SEARCH_V2_ENABLED=true OVERBACK_VARIANT_ATTRIBUTES_ENABLED=true OVERBACK_VARIANT_PRESENTATION_ENABLED=true OVERBACK_HOME_SECTIONS_V2_ENABLED=true OVERBACK_CATALOG_IMPORT_ENABLED=true OVERBACK_CATALOG_TRANSFER_ENABLED=true OVERBACK_BULK_PRICES_ENABLED=true
+      fi
     fi
     # Preview configuration must be supplied in Vercel, not as secret-bearing build context.
     mark "Build $name"
