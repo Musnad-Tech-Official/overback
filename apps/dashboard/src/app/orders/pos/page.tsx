@@ -1,5 +1,8 @@
+import {PageToolbar} from '../../../components/page-toolbar';
+import {PagePagination} from '../../../components/page-pagination';
+import {EmptyState} from '../../../components/ui/empty-state';
 import {Table} from '../../../components/ui/table';
-import Link from 'next/link';
+import Link from '../../../components/ui/pending-link';
 import {redirect} from 'next/navigation';
 import {AdminShell} from '../../../components/admin-shell';
 import {Card} from '../../../components/ui/card';
@@ -19,10 +22,10 @@ export default async function PosHistory({searchParams}:{searchParams:Promise<{p
  const enabled=process.env.OVERBACK_POS_ENABLED==='true';
  const data=enabled?await loadPosReceiptHistory(client,page).catch(()=>null):null;
  return <AdminShell title="نقاط البيع" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog={access.role!=='sales'} inventory={access.role!=='sales'} orders active="orders">
- <nav className="module-tabs"><Button asChild variant="outline"><Link href="/orders">طلبات التوصيل</Link></Button><Button asChild><Link href={root}>سجل مبيعات الكاشير</Link></Button>{enabled&&<Button asChild variant="outline"><Link href={root+'/new'}>بيع جديد</Link></Button>}</nav>
+ <PageToolbar title="سجل مبيعات الكاشير" description="عرض الفواتير النقدية وإعادة طباعتها."><Button asChild size="sm" variant="outline"><Link href="/orders">طلبات التوصيل</Link></Button>{enabled&&<Button asChild size="sm"><Link href={root+'/new'}>بيع جديد</Link></Button>}</PageToolbar>
  {!enabled?<Notice>نقاط البيع غير متاحة حتى اعتماد المحاسبة ونشر المحرك.</Notice>:!data?<Notice error>تعذر تحميل سجل المبيعات. حاول مجدداً.</Notice>:<Card className="grid gap-4">
  <h2 className="font-bold">الفواتير النقدية</h2>
- {!data.rows.length?<p>لا توجد مبيعات في هذه الصفحة.</p>:<div className="overflow-x-auto"><Table label="مبيعات نقطة البيع" className="w-full text-sm"><thead><tr>{['مرجع الفاتورة','التاريخ','الأصناف','المبلغ','الإجراء'].map(h=><th scope="col" key={h} className="p-2 text-start">{h}</th>)}</tr></thead><tbody>{data.rows.map(r=><tr key={r.id} className="border-t"><th scope="row" className="p-2 text-start"><bdi>{r.id.slice(0,8)}</bdi></th><td>{new Date(r.created_at).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})}</td><td>{r.line_count}</td><td><bdi>{ledgerDisplay(ledgerMicros(r.amount))} {r.currency}</bdi></td><td><Button asChild variant="outline"><Link href={root+'/receipt/'+r.id}>عرض وطباعة</Link></Button></td></tr>)}</tbody></Table></div>}
- <div className="flex gap-2">{page>0&&<Button asChild variant="outline"><Link href={root+'?page='+(page-1)}>السابق</Link></Button>}{data.more&&page<10000&&<Button asChild variant="outline"><Link href={root+'?page='+(page+1)}>التالي</Link></Button>}</div></Card>}
+ {!data.rows.length?<EmptyState title="لا توجد مبيعات في هذه الصفحة." description="تظهر فواتير نقطة البيع بعد إتمام عمليات البيع."/>:<div className="overflow-x-auto"><Table label="مبيعات نقطة البيع" className="w-full text-sm"><thead><tr>{['مرجع الفاتورة','التاريخ','الأصناف','المبلغ','الإجراء'].map(h=><th scope="col" key={h} className="p-2 text-start">{h}</th>)}</tr></thead><tbody>{data.rows.map(r=><tr key={r.id} className="border-t"><th scope="row" className="p-2 text-start"><bdi>{r.id.slice(0,8)}</bdi></th><td>{new Date(r.created_at).toLocaleString('ar-YE',{timeZone:'Asia/Aden'})}</td><td>{r.line_count}</td><td><bdi>{ledgerDisplay(ledgerMicros(r.amount))} {r.currency}</bdi></td><td><Button asChild variant="outline"><Link href={root+'/receipt/'+r.id}>عرض وطباعة</Link></Button></td></tr>)}</tbody></Table></div>}
+ <PagePagination page={page} previousHref={page>0?root+'?page='+(page-1):undefined} nextHref={data.more&&page<10000?root+'?page='+(page+1):undefined}/></Card>}
  </AdminShell>
 }
