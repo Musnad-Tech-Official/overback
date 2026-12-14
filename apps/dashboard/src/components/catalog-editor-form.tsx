@@ -16,7 +16,7 @@ export function CatalogEditorForm({action,wizard,closeHref,submitLabel,children}
   if(missing){missing.focus();setError('أكمل الحقول المطلوبة أولاً.');return false}
   const invalid=[...root.querySelectorAll<HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement>(selector+' input, '+selector+' select, '+selector+' textarea')].find(el=>el.willValidate&&el.getClientRects().length>0&&!el.checkValidity());
   if(invalid){invalid.reportValidity();return false}
-  if(stage===1&&root.querySelector('.ob-product-options [role=alert]')){setError('راجع خصائص الخيارات قبل المتابعة.');return false}
+  if(stage===1&&root.querySelector('.ob-product-options [data-option-stage] [role=alert],.ob-product-options [data-option-stage][role=alert]')){setError('راجع خصائص الخيارات قبل المتابعة.');return false}
   if(stage===2&&root.querySelector('[data-price-stage] [role=alert]')){setError('راجع عدد الأسعار قبل المتابعة.');return false}
   if(stage===1&&((fd.get('mode')==='multiple'&&!fd.getAll('option').length)||(fd.get('mode')==='custom'&&!fd.getAll('custom_option').length))){setError('حدد خياراً واحداً على الأقل.');return false}
   setError('');return true

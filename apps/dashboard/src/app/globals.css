@@ -418,3 +418,5 @@ body [data-slot=input-group]:focus-within{box-shadow:0 0 0 2px color-mix(in srgb
 
 /* Compact product workspace, identical controls to catalog lists. */
 .ob-detail-toolbar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.ob-detail-options{scroll-margin-top:80px}#prices{scroll-margin-top:80px}.ob-option-record{padding:12px!important}.ob-detail-price-row{font-size:13px}.ob-detail-price-row [data-slot=button]{min-height:36px;padding-inline:8px}.ob-form-dialog [data-slot=dialog-close]{border:0!important;background:transparent!important;box-shadow:none!important}.ob-form-dialog [data-slot=dialog-close]:focus-visible{outline:2px solid var(--brand);outline-offset:1px;box-shadow:none!important}.ob-wizard[data-step="2"] .ob-product-options{gap:0}.ob-wizard[data-step="3"] .ob-form-fields{gap:0}.ob-form-dialog:focus-visible{outline:none!important}.ob-record-form label{line-height:1.5}
+
+.ob-option-mode small{white-space:normal;line-height:1.5;font-size:11px}.ob-option-mode strong{font-size:14px}.ob-option-mode>svg{flex:none}.ob-option-mode{min-height:76px!important}.ob-option-mode[aria-pressed=true] strong{color:var(--brand)}

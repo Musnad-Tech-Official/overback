@@ -1,7 +1,5 @@
 import type {ReactNode} from 'react';
 import {Card} from './ui/card';
-import {Button} from './ui/button';
-import Link from './ui/pending-link';
 /** Page-sized editor, composed from the shared shadcn-derived primitives. */
 export function ProductEditorPanel({title,children}:{title:string;closeHref:string;children:ReactNode}){
  return <section className="grid min-w-0 gap-4 max-w-5xl mx-auto w-full">
