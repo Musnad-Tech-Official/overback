@@ -2,7 +2,7 @@ export type Destination={label:string;href:string;group:string};
 export type NavArea='home'|'staff'|'catalog'|'inventory'|'orders'|'content'|'payments'|'courier'|'account'|'settings';
 type Permissions={owner:boolean;catalog:boolean;inventory:boolean;orders:boolean;payments:boolean;courier:boolean;support?:boolean;content?:boolean};
 export type NavigationFeatures={specialists?:boolean;returns?:boolean;reports?:boolean;support?:boolean;reviews?:boolean;promotions?:boolean;alerts?:boolean;plans?:boolean;reconciliation?:boolean;supplierSettlements?:boolean;manualOrders?:boolean;failedRefunds?:boolean;bulkPrices?:boolean;catalogTransfer?:boolean};
-export const catalogLinks=[['products','المنتجات'],['categories','التصنيفات'],['variants','المتغيرات'],['prices','أسعار البيع'],['regions','مناطق التسعير'],['currencies','العملات'],['rates','أسعار الصرف'],['delivery','رسوم التوصيل']] as const;
+export const catalogLinks=[['products','المنتجات'],['categories','التصنيفات'],['variants','خيارات المنتجات'],['prices','أسعار البيع'],['regions','مناطق التسعير'],['currencies','العملات'],['rates','أسعار الصرف'],['delivery','رسوم التوصيل']] as const;
 export const storeSettingLinks=catalogLinks.filter(([id])=>['regions','currencies','rates','delivery'].includes(id));
 export const inventoryLinks=[['balances','أرصدة المخزون'],['suppliers','الموردون'],['receipts','المشتريات'],['lots','الدفعات والجرد'],['movements','حركات المخزون']] as const;
 export type NavItem={area:NavArea;label:string;href:string;children?:Destination[]};

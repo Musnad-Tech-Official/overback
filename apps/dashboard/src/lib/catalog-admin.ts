@@ -2,7 +2,7 @@ import {variantAttributeFields,variantAttributeInputSchema,catalogImageUrlSchema
 export const sections=['regions','currencies','rates','categories','products','variants','prices','delivery'] as const;
 export type Section=typeof sections[number];
 export const tables:Record<Section,string>={regions:'pricing_regions',currencies:'currencies',rates:'current_exchange_rates',categories:'catalog_categories',products:'catalog_products',variants:'catalog_variants',prices:'catalog_prices',delivery:'delivery_areas'};
-export const sectionLabels:Record<Section,string>={regions:'مناطق التسعير',currencies:'العملات',rates:'أسعار الصرف',categories:'التصنيفات',products:'المنتجات',variants:'المتغيرات',prices:'أسعار البيع',delivery:'مناطق ورسوم التوصيل'};
+export const sectionLabels:Record<Section,string>={regions:'مناطق التسعير',currencies:'العملات',rates:'أسعار الصرف',categories:'التصنيفات',products:'المنتجات',variants:'خيارات المنتجات',prices:'أسعار البيع',delivery:'مناطق ورسوم التوصيل'};
 export function sectionOf(value:unknown):Section{return sections.includes(value as Section)?value as Section:'products';}
 export function canManageCatalog(role:string){return role==='owner'||role==='admin';}
 export function validId(value:string){return idSchema.safeParse(value).success;}

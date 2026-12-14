@@ -10,5 +10,5 @@ export function ProductEditorPanel({title,closeHref,children}:{title:string;clos
  </section>;
 }
 export function CatalogPageHeader({title,description,children}:{title:string;description:string;children?:ReactNode}){
- return <header className="catalog-page-header"><div className="min-w-0"><h2 className="text-xl font-bold">{title}</h2><p className="text-sm text-[var(--muted)]">{description}</p></div><div className="flex flex-wrap gap-2 items-center">{children}</div></header>;
+ return <header className="catalog-page-header ob-page-toolbar"><div className="min-w-0"><h2 className="text-base font-bold">{title}</h2><p className="text-xs text-[var(--muted)]">{description}</p></div><div className="ob-page-toolbar-actions flex gap-1 items-center">{children}</div></header>;
 }
