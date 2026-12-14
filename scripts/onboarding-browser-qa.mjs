@@ -393,9 +393,26 @@ try{
  await run('home-infinite-feed',{width:360,height:800},async(page,state)=>{
   state.pageFeed=Array.from({length:145},(_,i)=>({...fixtureOffers[0],variant_id:fid(1000+i),product_id:fid(2000+i),product_name:'منتج صفحة '+(i+1)}));state.feedOffsets=[];
   await page.goto(base+'/');const grid=page.getByTestId('product-grid');await grid.waitFor();
-  for(let i=0;i<120;i++){if(await grid.getByTestId('product-grid-row').getByRole('button',{name:'منتج صفحة 145',exact:true}).count())break;await grid.evaluate(el=>{const candidates=[el,...el.querySelectorAll('*')];const scroll=candidates.find(node=>node instanceof HTMLElement&&node.clientHeight>100&&node.scrollHeight>node.clientHeight&&/auto|scroll/.test(getComputedStyle(node).overflowY));if(!scroll)throw Error('virtual scroll host missing');scroll.scrollTop+=Math.max(150,scroll.clientHeight*.8)});await page.waitForTimeout(120);}
+  // Wait for fixture data and the actual virtualized scroll host, not a loading grid.
+  await grid.getByTestId('product-grid-row').getByRole('button',{name:'منتج صفحة 1',exact:true}).first().waitFor();
+  const last=grid.getByTestId('product-grid-row').getByRole('button',{name:'منتج صفحة 145',exact:true}).first();
+  const deadline=Date.now()+60000;let progress=null,complete=false;
+  while(Date.now()<deadline){
+   // Advance less than one viewport, so virtual rows can mount before another scroll.
+   // The outer list is the scroll target; never scroll a nested horizontal product rail.
+   progress=await grid.evaluate(el=>{
+    const host=[el,...el.querySelectorAll('*')].find(node=>node instanceof HTMLElement&&node.clientHeight>100&&node.scrollHeight>node.clientHeight&&/auto|scroll/.test(getComputedStyle(node).overflowY));
+    if(!host)return null;
+    const max=host.scrollHeight-host.clientHeight;
+    host.scrollTop=Math.min(max,host.scrollTop+Math.max(150,Math.floor(host.clientHeight*.65)));
+    return {top:Math.round(host.scrollTop),max:Math.round(max),viewport:host.clientHeight};
+   });
+   // Check completion only after the terminal page arrives and the last row is visible.
+   if(state.feedOffsets.includes(144)&&await last.isVisible()&&await page.getByText('وصلت إلى آخر المنتجات',{exact:true}).isVisible()){complete=true;break;}
+   await page.waitForTimeout(180);
+  }
+  assert.ok(complete,'Infinite feed did not reach the final product and footer; offsets='+JSON.stringify(state.feedOffsets)+' scroll='+JSON.stringify(progress));
   assert.ok(await grid.getByTestId('product-grid-row').count()<73,'Long feed should not mount all 73 rows');
-  await grid.getByTestId('product-grid-row').getByRole('button',{name:'منتج صفحة 145',exact:true}).first().waitFor();await visible(page,'وصلت إلى آخر المنتجات');
   assert.equal(await grid.getByTestId('product-grid-row').getByRole('button',{name:'منتج صفحة 145',exact:true}).count(),2,'one image and one name control for last product');
   assert.ok(state.feedOffsets.includes(144),'Seventh page fetched automatically');assert.equal(await page.getByText('عرض المزيد',{exact:true}).count(),0);assert.equal(await page.getByText('عرض جميع المنتجات',{exact:true}).count(),0);await noOverflow(page);
  },true);
