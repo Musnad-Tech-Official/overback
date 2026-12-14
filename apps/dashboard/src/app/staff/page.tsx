@@ -1,3 +1,4 @@
+import {PageToolbar} from '../../components/page-toolbar';
 import {Table,TableHeader,TableBody,TableRow,TableHead,TableCell} from '../../components/ui/table';
 import {Suspense} from 'react';
 import {ModuleLoading} from '../../components/module-loading';
@@ -46,7 +47,7 @@ async function ModuleBody({client,searchParams,access}:{access:StaffAccess;clien
  <label>الدور<Select name="role" required defaultValue={selected?.role??'support'}>{manageableStaffRoles.map(role=><option key={role} value={role}>{staffRoleLabels[role]}</option>)}</Select></label>
  <label>الحالة<Select name="active" required defaultValue={String(selected&&operation==='disable'?false:selected&&operation==='enable'?true:selected?.active??true)}><option value="true">نشط</option><option value="false">معطّل</option></Select></label>
  <SubmitButton>حفظ العضوية</SubmitButton>
- </form></RouteDialog>}<Card className="staff-block"><div className="flex flex-wrap justify-between gap-3"><h2>الموظفون ({directory.members.length})</h2><Button asChild><Link href="/staff?new=1">+ إضافة أو تعديل عضوية</Link></Button></div>
+ </form></RouteDialog>}<Card className="staff-block"><PageToolbar title={'الموظفون ('+directory.members.length+')'}><Button asChild size="sm"><Link href="/staff?new=1">إضافة أو تعديل عضوية</Link></Button></PageToolbar>
  <div className="staff-mobile-records" aria-label="قائمة الموظفين">{directory.members.length===0?<p>لا يوجد موظفون.</p>:directory.members.map(m=><article className="staff-mobile-record" key={m.user_id}><div className="flex flex-wrap items-center justify-between gap-2"><strong>{staffRoleLabels[m.role]}</strong><span className={m.active?"staff-state staff-state-active":"staff-state staff-state-disabled"}>{stateLabel(m.active)}</span></div><bdi>{m.email??m.user_id}</bdi>{editAction(m)}</article>)}</div>
  <div className="staff-table-wrap staff-wide-table" tabIndex={0} role="region" aria-label="جدول الموظفين"><Table label="الموظفون" className="staff-table"><TableHeader><TableRow><TableHead>البريد</TableHead><TableHead>الدور</TableHead><TableHead>الحالة</TableHead><TableHead>الإجراء</TableHead></TableRow></TableHeader><TableBody>
  {directory.members.map(m=><TableRow key={m.user_id}><TableCell dir="ltr">{m.email??m.user_id}</TableCell><TableCell>{staffRoleLabels[m.role]}</TableCell><TableCell><span className={m.active?"staff-state staff-state-active":"staff-state staff-state-disabled"}>{stateLabel(m.active)}</span></TableCell><TableCell>{editAction(m)}</TableCell></TableRow>)}
