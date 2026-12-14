@@ -32,6 +32,8 @@ let destinationDeleted=false,deleteCalls=0,deleteBlocked=true,qaPaymentAccountSt
 const qaCampaign={id:fixtureId(86),title:'QA archived campaign',code:'QARESTORE',kind:'percentage',amount:10,minimum_yer:0,region_id:null,starts_at:'2026-12-07T00:00:00Z',ends_at:'2026-12-31T00:00:00Z',max_uses:5,max_per_customer:1,archived:true,preview_enabled:false,preview_approved_by:null,preview_approved_at:null,created_at:'2026-12-07T00:00:00Z'};let restoreCalls=0,referralSummaryCalls=0,couponLive=false,couponLiveWrites=0,groupFixture=false,groupWrites=0,groupLookupReads=0;
 const groupOptions=[{id:fixtureId(201),name_ar:'متغير أ',sku:'QA-GROUP-A',catalog_products:{name_ar:'منتج مجموعة أ',active:true,catalog_categories:{active:true}}},{id:fixtureId(202),name_ar:'متغير ب',sku:'QA-GROUP-B',catalog_products:{name_ar:'منتج مجموعة ب',active:true,catalog_categories:{active:true}}}];
 const qaExchange={return_id:fixtureId(91),order_id:deliveredId,desired:'QA replacement',created_at:'2026-12-07T00:00:00Z',replacement_order_id:null,status:'awaiting_replacement'};let exchangeLinkCalls=0;
+let returnFixture=false,returnDetailReads=0,returnReviewCalls=0;
+const qaReturn={id:fixtureId(291),order_id:deliveredId,reason:'QA customer return',currency_code:'YER',refund_amount:'1000',created_at:'2026-12-07T00:00:00Z',status:'requested',restock:null,refund_account_id:null};
 const qaDeletion={id:fixtureId(96),user_id:fixtureId(97),state:'requested',requested_at:'2026-12-07T00:00:00Z',email:'privacy-qa@example.invalid',has_orders:true,has_holds:true,staff_account:false};let deletionReviews=0;
 let qaInformation=null,informationWrites=0;
 let qaShelf=null,shelfWrites=0,shelfFixture=false;
@@ -129,7 +131,7 @@ const auth=createServer(async(req,res)=>{
    let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.ok(['owner','admin'].includes(membershipRole));assert.equal(p.p_kind,'all');assert.equal(p.p_page,0);
    json(res,200,[{id:fixtureId(197),kind:'category',target:qaCategory.id,target_name:'QA policy category',allowed:true,days:14,refund_delivery:false,updated_at:'2026-12-14T12:00:00Z'}]);return;
   }
-  if(url.pathname!=='/rest/v1/rpc/overback_product_lifecycle'&&url.pathname!=='/rest/v1/rpc/overback_staff_application'&&url.pathname!=='/rest/v1/rpc/overback_delete_unused_payment_destination'&&url.pathname!=='/rest/v1/rpc/overback_restore_promotion_draft'&&url.pathname!=='/rest/v1/rpc/overback_set_coupon_live'&&url.pathname!=='/rest/v1/rpc/overback_link_exchange'&&url.pathname!=='/rest/v1/rpc/overback_exchange_rows'&&url.pathname!=='/rest/v1/rpc/overback_account_deletion'&&url.pathname!=='/rest/v1/rpc/overback_manage_store_information'&&url.pathname!=='/rest/v1/rpc/overback_manage_home_product_sections'&&!(reportFixture&&['/rest/v1/rpc/overback_order_operations_report','/rest/v1/rpc/overback_period_finance_report'].includes(url.pathname))&&!(inventoryExportFixture&&['/rest/v1/rpc/overback_inventory_monitor','/rest/v1/rpc/overback_inventory_reconciliation'].includes(url.pathname))&&!(manualFixture&&['/rest/v1/rpc/overback_manual_order_quote','/rest/v1/rpc/overback_place_manual_order','/rest/v1/rpc/overback_place_manual_transfer','/rest/v1/rpc/overback_manual_transfer_destinations','/rest/v1/rpc/overback_manual_receipt_present','/rest/v1/rpc/overback_submit_manual_transfer'].includes(url.pathname))&&!(manualFixture&&url.pathname.startsWith('/storage/v1/object/payment-receipts/'))&&!(req.method==='PATCH'&&['/rest/v1/catalog_products','/rest/v1/inventory_suppliers','/rest/v1/home_banners'].includes(url.pathname)))req.resume();
+  if(url.pathname!=='/rest/v1/rpc/overback_product_lifecycle'&&url.pathname!=='/rest/v1/rpc/overback_staff_application'&&url.pathname!=='/rest/v1/rpc/overback_delete_unused_payment_destination'&&url.pathname!=='/rest/v1/rpc/overback_restore_promotion_draft'&&url.pathname!=='/rest/v1/rpc/overback_set_coupon_live'&&url.pathname!=='/rest/v1/rpc/overback_link_exchange'&&url.pathname!=='/rest/v1/rpc/overback_exchange_rows'&&url.pathname!=='/rest/v1/rpc/overback_account_deletion'&&url.pathname!=='/rest/v1/rpc/overback_manage_store_information'&&url.pathname!=='/rest/v1/rpc/overback_manage_home_product_sections'&&!(returnFixture&&url.pathname==='/rest/v1/rpc/overback_review_customer_return')&&!(reportFixture&&['/rest/v1/rpc/overback_order_operations_report','/rest/v1/rpc/overback_period_finance_report'].includes(url.pathname))&&!(inventoryExportFixture&&['/rest/v1/rpc/overback_inventory_monitor','/rest/v1/rpc/overback_inventory_reconciliation'].includes(url.pathname))&&!(manualFixture&&['/rest/v1/rpc/overback_manual_order_quote','/rest/v1/rpc/overback_place_manual_order','/rest/v1/rpc/overback_place_manual_transfer','/rest/v1/rpc/overback_manual_transfer_destinations','/rest/v1/rpc/overback_manual_receipt_present','/rest/v1/rpc/overback_submit_manual_transfer'].includes(url.pathname))&&!(manualFixture&&url.pathname.startsWith('/storage/v1/object/payment-receipts/'))&&!(req.method==='PATCH'&&['/rest/v1/catalog_products','/rest/v1/inventory_suppliers','/rest/v1/home_banners'].includes(url.pathname)))req.resume();
   if(inventoryExportFixture&&['/rest/v1/rpc/overback_inventory_monitor','/rest/v1/rpc/overback_inventory_reconciliation'].includes(url.pathname)){
    let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.ok(['owner','admin','inventory'].includes(membershipRole));inventoryExportReads++;
    const row={variant_id:variantId,sku:'QA-INV',name_ar:'قياسي',product_name:'=QA inventory'};
@@ -168,7 +170,9 @@ const auth=createServer(async(req,res)=>{
   if(url.pathname==='/rest/v1/rpc/overback_opening_proposals'){json(res,200,[]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_finance_subaccounts'){financeAccountRequests++;json(res,200,[{id:fixtureId(71),kind:'cash',label:'صندوق الاختبار',identity_key:'qa-cash',currency_code:'YER',supplier_id:null,control_code:'1100',created_at:'2026-12-07T00:00:00Z'}]);return;}
   if(['/rest/v1/rpc/overback_support_ticket_page','/rest/v1/rpc/overback_review_moderation_page','/rest/v1/rpc/overback_review_moderation_page_v2'].includes(url.pathname)){moduleRequests++;if(url.pathname===heldModule)await moduleGate;json(res,200,[]);return;}
-  if(url.pathname==='/rest/v1/rpc/overback_customer_return_queue'){json(res,200,[]);return;}
+  if(url.pathname==='/rest/v1/rpc/overback_customer_return_queue'){json(res,200,returnFixture?[qaReturn]:[]);return;}
+  if(returnFixture&&url.pathname==='/rest/v1/rpc/overback_partial_return_details'){returnDetailReads++;json(res,200,[]);return;}
+  if(returnFixture&&url.pathname==='/rest/v1/rpc/overback_review_customer_return'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_id,qaReturn.id);assert.equal(p.p_approve,true);assert.equal(p.p_note,'QA approved');returnReviewCalls++;qaReturn.status='approved';json(res,200,'approved');return;}
   if(url.pathname==='/auth/v1/user'){json(res,200,qaUser);return;}
   if(url.pathname==='/rest/v1/staff_memberships'){userRequests++;if(holdUser)await userGate;json(res,200,membershipRole?[{role:membershipRole,active:true}]:[]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_staff_application'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw||'{}');if(p.p_action==='list'){json(res,200,applicationState==='pending'?[{user_id:'507eb380-0000-4000-8000-000000000099',full_name:'QA applicant',phone:'777123456',email:'applicant@example.invalid',created_at:'2026-12-07T00:00:00Z',status:'pending'}]:[]);return;}if(p.p_action==='approve'||p.p_action==='reject'){decisionRequests++;await new Promise(resolve=>{releaseDecision=resolve});applicationState=p.p_action==='approve'?'approved':'rejected';json(res,200,{state:applicationState});return;}if(p.p_action==='submit'&&!membershipRole&&applicationState==='none'){applicationSubmissions++;applicationState='pending';}json(res,200,{state:membershipRole?'active':applicationState});return;}
@@ -584,6 +588,31 @@ try{
  await page.getByRole('button',{name:'ربط الطلب وإكمال الاستبدال',exact:true}).click();
  await page.getByRole('link',{name:'الطلب البديل',exact:true}).waitFor();
  assert.equal(exchangeLinkCalls,2);assert.equal(qaExchange.status,'completed');qaOrders.splice(2);
+ returnFixture=true;
+ await page.goto(base+'/returns',{waitUntil:'domcontentloaded'});
+ const returnRecords=page.locator('[data-slot=responsive-records]');
+ await returnRecords.waitFor();
+ assert.equal(returnDetailReads,0,'No inspection data on return list');
+ const returnViewport=page.viewportSize();
+ for(const width of [320,390,1440]){
+  await page.setViewportSize({width,height:844});
+  assert.equal(await returnRecords.locator('.ob-records-cards').isVisible(),width<1100);
+  assert.equal(await returnRecords.locator('.ob-records-table').isVisible(),width>=1100);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Return viewport '+width);
+  await page.screenshot({path:join(output,'returns-list-'+width+'.png')});
+ }
+ if(returnViewport)await page.setViewportSize(returnViewport);
+ await returnRecords.getByRole('link',{name:'مرتجع '+qaReturn.id.slice(0,8),exact:true}).filter({visible:true}).click();
+ await page.getByRole('button',{name:'مراجعة المرتجع',exact:true}).waitFor();
+ assert.ok(returnDetailReads>0,'Inspection data loaded for selected return');
+ await page.getByRole('button',{name:'مراجعة المرتجع',exact:true}).click();
+ const reviewReturnDialog=page.getByRole('dialog',{name:'مراجعة المرتجع'});
+ await reviewReturnDialog.getByLabel('ملاحظات العملية',{exact:true}).fill('QA approved');
+ await reviewReturnDialog.getByRole('checkbox').check();
+ await reviewReturnDialog.getByRole('button',{name:'اعتماد الطلب',exact:true}).click();
+ await page.getByRole('button',{name:'استلام المرتجع',exact:true}).waitFor();
+ assert.equal(returnReviewCalls,1);assert.equal(new URL(page.url()).searchParams.get('record'),qaReturn.id);
+ returnFixture=false;
  await page.goto(base+'/account-requests',{waitUntil:'domcontentloaded'});
  await page.getByText(qaDeletion.email,{exact:true}).waitFor();
  await page.getByText(/توجد طلبات مرتبطة.*توجد حجوزات مرتبطة/).waitFor();

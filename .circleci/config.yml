@@ -456,17 +456,17 @@ workflows:
       - verify:
           filters:
             branches:
-              only: [feat/dashboard-unification, feat/dashboard-orders-ui, feat/dashboard-sales-ui, feat/dashboard-catalog-records, feat/dashboard-product-workspace]
+              only: [feat/dashboard-unification, feat/dashboard-orders-ui, feat/dashboard-sales-ui, feat/dashboard-catalog-records, feat/dashboard-product-workspace, feat/dashboard-returns-ui]
       - dashboard-browser-qa:
           requires: [verify]
           filters:
             branches:
-              only: [feat/dashboard-unification, feat/dashboard-orders-ui, feat/dashboard-sales-ui, feat/dashboard-catalog-records, feat/dashboard-product-workspace]
+              only: [feat/dashboard-unification, feat/dashboard-orders-ui, feat/dashboard-sales-ui, feat/dashboard-catalog-records, feat/dashboard-product-workspace, feat/dashboard-returns-ui]
       - web-browser-qa:
           requires: [verify]
           filters:
             branches:
-              only: [feat/dashboard-unification, feat/dashboard-orders-ui, feat/dashboard-sales-ui, feat/dashboard-catalog-records, feat/dashboard-product-workspace]
+              only: [feat/dashboard-unification, feat/dashboard-orders-ui, feat/dashboard-sales-ui, feat/dashboard-catalog-records, feat/dashboard-product-workspace, feat/dashboard-returns-ui]
   commerce-readiness:
     jobs:
       - verify:
