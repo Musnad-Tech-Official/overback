@@ -156,7 +156,16 @@ NODE
     env -u VERCEL_TOKEN EXPO_PUBLIC_DESIGN_GALLERY_ENABLED=true NEXT_PUBLIC_OVERBACK_DESIGN_GALLERY_ENABLED=true vercel build
     mark "Deploy $name"
     echo "Deploying prebuilt preview: $name"
-    url="$(vercel deploy --prebuilt --environment=preview --meta overbackCommit="$EXPECTED_SHA" --yes)"
+    # Build exports are not guaranteed to be available to Next.js server functions.
+    # Only reviewed non-secret catalog flags may be explicitly passed to this preview.
+    runtime_catalog_args=()
+    if [[ "$name" == "overback-dashboard" && "$CATALOG_RELEASE_ENABLED" == true ]]; then
+      for flag in OVERBACK_PRODUCT_LIFECYCLE_ENABLED OVERBACK_PRODUCT_SUMMARY_ENABLED OVERBACK_PRODUCT_PRICE_MATRIX_ENABLED OVERBACK_PRODUCT_OPTION_BUILDER_ENABLED OVERBACK_OPTION_LIFECYCLE_ENABLED OVERBACK_CUSTOM_OPTIONS_ENABLED OVERBACK_CATEGORY_MANAGEMENT_ENABLED OVERBACK_SEARCH_V2_ENABLED OVERBACK_VARIANT_ATTRIBUTES_ENABLED OVERBACK_VARIANT_PRESENTATION_ENABLED OVERBACK_HOME_SECTIONS_V2_ENABLED OVERBACK_CATALOG_IMPORT_ENABLED OVERBACK_CATALOG_TRANSFER_ENABLED OVERBACK_BULK_PRICES_ENABLED; do
+        [[ "${!flag}" == true ]]
+        runtime_catalog_args+=(--env "$flag=true")
+      done
+    fi
+    url="$(vercel deploy --prebuilt --environment=preview --meta overbackCommit="$EXPECTED_SHA" "${runtime_catalog_args[@]}" --yes)"
     DEPLOYMENT_URL="$url" node -e 'const u=new URL(process.env.DEPLOYMENT_URL);if(u.protocol!=="https:"||u.origin!==process.env.DEPLOYMENT_URL||!u.hostname.endsWith(".vercel.app"))process.exit(1)'
     mark "Verify deployment identity $name"
     DEPLOYMENT_URL="$url" node --input-type=module <<'NODE'
