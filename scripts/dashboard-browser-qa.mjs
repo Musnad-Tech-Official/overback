@@ -1087,6 +1087,13 @@ try{
  await page.screenshot({path:join(output,'experience-return-partial.png')});
  await page.getByRole('button',{name:'أقسام المرتجعات',exact:true}).click();await page.getByRole('menuitem',{name:'سياسات الإرجاع',exact:true}).click();await page.getByRole('heading',{name:'السياسات المحفوظة'}).waitFor();await page.getByText('QA policy category',{exact:true}).waitFor();assert.equal(await page.locator('input[name=order]').count(),0);await page.getByRole('button',{name:'تعديل السياسة',exact:true}).click();const policyDialog=page.getByRole('dialog',{name:'تعديل السياسة'});await policyDialog.waitFor();assert.equal(await policyDialog.getByLabel('مدة الإرجاع بالأيام').inputValue(),'14');await policyDialog.getByLabel('الإرجاع',{exact:true}).selectOption('false');assert.equal(await policyDialog.getByLabel('مدة الإرجاع بالأيام').count(),0);await page.keyboard.press('Escape');await policyDialog.waitFor({state:'hidden'});
  await page.goto(base+'/orders?order='+preparingId,{waitUntil:'domcontentloaded'});
+ await page.getByRole('button',{name:'جاهز للشحن',exact:true}).click();
+ const readinessDialog=page.getByRole('alertdialog',{name:'تأكيد جاهزية الطلب'});
+ await readinessDialog.waitFor();
+ assert.equal(await readinessDialog.locator('input[name=confirmed]').inputValue(),'yes');
+ await readinessDialog.getByRole('button',{name:'رجوع',exact:true}).click();
+ await readinessDialog.waitFor({state:'hidden'});
+ assert.equal(assignmentRequests,0,'Dismissing the confirmation must not mutate the order');
  const picker=page.getByRole('group',{name:'اختيار المندوب'});await picker.waitFor();const courierSearch=picker.getByRole('textbox',{name:'البحث: اختيار المندوب'});await courierSearch.fill('لا يوجد مطابق');await picker.getByRole('status').waitFor();assert.equal(await picker.getByRole('radio').count(),0);
  await courierSearch.fill('مندوب الاختبار 2');await picker.getByRole('radio',{name:'مندوب الاختبار 2'}).check();
  const assignment=page.locator('form').filter({has:picker});await assignment.locator('[data-slot=checkbox][data-field-name=confirmed]').check();await assignment.getByRole('button',{name:'حفظ التعيين'}).click();
