@@ -5,7 +5,7 @@ import {optionKey,parseInitialOptions,parseInitialPricePlan} from '../../lib/pro
 import {customKey,parseCustomOptions,parseInitialCustomOptions} from '../../lib/custom-option-builder';
 import {serverAuth,hasAuthConfig} from '../../lib/server-auth';
 import {resolveStaffAccess} from '../../lib/staff-access';
-import {canManageCatalog,parseCatalogMutation,sectionOf,validId,tables,isPricingSetting,parsePricingEditSnapshot} from '../../lib/catalog-admin';
+import {canManageCatalog,parseCatalogMutation,sectionOf,validId,tables,isPricingSetting,parsePricingEditSnapshot,parsePriceEditSnapshot} from '../../lib/catalog-admin';
 export async function saveCatalog(form:FormData){
  const section=sectionOf(form.get('section'));
  const product=String(form.get('return_product')??'');
@@ -18,6 +18,8 @@ export async function saveCatalog(form:FormData){
  const settingEdit=!!mutation.key&&isPricingSetting(section);
  const expectedSetting=settingEdit?parsePricingEditSnapshot(section,form.get('expected_setting')):null;
  if(settingEdit&&!expectedSetting)redirect(url+'&status=settings-stale');
+ const priceEdit=section==='prices'&&!!mutation.key,expectedPrice=priceEdit?parsePriceEditSnapshot(form.get('expected_price')):null;
+ if(priceEdit&&!expectedPrice)redirect(url+'&status=price-conflict');
  const lifecycle=section==='products'&&process.env.OVERBACK_PRODUCT_LIFECYCLE_ENABLED==='true';
  const creatingProduct=section==='products'&&lifecycle&&!mutation.key&&process.env.OVERBACK_PRODUCT_OPTION_BUILDER_ENABLED==='true';
  const custom=parseInitialCustomOptions(form);
@@ -41,7 +43,8 @@ export async function saveCatalog(form:FormData){
    for(const [key,value] of Object.entries(mutation.key))query=query.eq(key,value);
    if(lifecycle)query=query.is('archived_at',null);
    if(expectedSetting)for(const [key,value] of Object.entries(expectedSetting))query=query.eq(key,value);
-   const result=await query.select().maybeSingle();ok=!result.error&&!!result.data;duplicate=result.error?.code==='23505';stale=settingEdit&&!result.error&&!result.data;
+   if(expectedPrice)for(const [key,value] of Object.entries(expectedPrice))query=query.eq(key,value);
+   const result=await query.select().maybeSingle();ok=!result.error&&!!result.data;duplicate=result.error?.code==='23505';stale=(settingEdit||priceEdit)&&!result.error&&!result.data;
   }else{
    const result=await client.from(mutation.table).insert(mutation.values).select().single();ok=!result.error&&!!result.data;duplicate=result.error?.code==='23505';if(lifecycle&&ok&&typeof result.data?.id==='string'&&validId(result.data.id))createdProduct=result.data.id;
   }
@@ -85,7 +88,8 @@ export async function saveCatalog(form:FormData){
   }
   redirect('/catalog/products/'+createdProduct+'?status='+status);
  }
- redirect(url+'&status='+(ok?'saved':duplicate?'duplicate-code':stale?'settings-stale':'failed'));
+ if(ok){revalidatePath('/catalog');if(validId(workspace))revalidatePath('/catalog/products/'+workspace);}
+ redirect(url+'&status='+(ok?'saved':duplicate?'duplicate-code':stale?(priceEdit?'price-conflict':'settings-stale'):'failed'));
 }
 
 /** Only visibility changes for ordinary catalog entities; never deletes historical records. */
@@ -125,6 +129,8 @@ export async function manageProductLifecycle(form:FormData){
   else if(r.error?.message==='product_has_dependencies'||r.error?.code==='23503')status='product-has-dependencies';
   else if(r.error?.message==='product_archived'||r.error?.message==='product_missing')status='visibility-stale';
  }catch{}
+ revalidatePath('/catalog');revalidatePath('/catalog/products/'+id);
+ if(String(form.get('return_workspace')??'')===id&&!(action==='delete'&&status==='deleted'))redirect('/catalog/products/'+id+'?status='+status);
  redirect(url+(action==='restore'?'&active=false':action==='archive'?'&archived=1':'')+'&status='+status);
 }
 

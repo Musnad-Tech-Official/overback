@@ -89,3 +89,13 @@ export function parsePricingEditSnapshot(section:Section,raw:FormDataEntryValue|
   return snapshot&&Object.keys(row).length===Object.keys(snapshot).length&&Object.keys(snapshot).every(k=>Object.hasOwn(row,k))?snapshot:null;
  }catch{return null}
 }
+
+/** Exact optimistic token for a single regional price. No cross-region updates. */
+export function priceEditSnapshot(row:Record<string,unknown>):{price_yer:string;active:boolean}|null{
+ const price=wholeYER.safeParse(String(row.price_yer??''));
+ return price.success&&typeof row.active==='boolean'?{price_yer:price.data,active:row.active}:null;
+}
+export function parsePriceEditSnapshot(raw:FormDataEntryValue|null){
+ if(typeof raw!=='string'||raw.length>160)return null;
+ try{const row=JSON.parse(raw);return row&&typeof row==='object'&&!Array.isArray(row)&&Object.keys(row).length===2?priceEditSnapshot(row):null}catch{return null}
+}

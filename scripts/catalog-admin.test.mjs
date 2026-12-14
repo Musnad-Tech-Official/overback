@@ -146,3 +146,10 @@ test('pricing settings require exact bounded concurrency snapshots; rate identit
  assert.equal(parsePricingEditSnapshot('currencies','{"enabled":"true"}'),null);
  assert.equal(parsePricingEditSnapshot('delivery','{"name_ar":"حي","active":true,"fee_yer":"-1"}'),null);
 });
+
+import {priceEditSnapshot,parsePriceEditSnapshot} from '../apps/dashboard/src/lib/catalog-admin.ts';
+test('single region price edit token validates exact price and active state',()=>{
+ assert.deepEqual(priceEditSnapshot({price_yer:'12500',active:false}),{price_yer:'12500',active:false});
+ assert.deepEqual(parsePriceEditSnapshot('{"price_yer":"12500","active":true}'),{price_yer:'12500',active:true});
+ for(const raw of [null,'{}','[]','{"price_yer":"0","active":true}','{"price_yer":"12500","active":"true"}','{"price_yer":"12500","active":true,"region_id":"unexpected"}'])assert.equal(parsePriceEditSnapshot(raw),null);
+});
