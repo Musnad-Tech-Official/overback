@@ -705,7 +705,8 @@ try{
  stockMovementFixture=true;
  const movementReport=base+'/inventory/movement-report',movementQuery='from=2026-12-08&to=2026-12-08&kind=damage&page=0';
  await page.goto(movementReport+'?'+movementQuery,{waitUntil:'domcontentloaded'});
- await page.getByText('منتج حركة / متغير تجريبي',{exact:true}).waitFor();
+ const visibleMovement=page.getByText('منتج حركة / متغير تجريبي',{exact:true}).filter({visible:true});
+ await visibleMovement.waitFor();assert.equal(await visibleMovement.count(),1,'Exactly one visible movement record');
  await page.getByRole('link',{name:'تصدير حركات الصفحة CSV',exact:true}).waitFor();
  const movementCsv=await page.request.get(movementReport+'/export?'+movementQuery);
  assert.equal(movementCsv.status(),200);assert.match(movementCsv.headers()['cache-control'],/no-store/);
