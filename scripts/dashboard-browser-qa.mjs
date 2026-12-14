@@ -52,6 +52,9 @@ const qaBanner={id:fixtureId(85),title:'شريحة الاختبار',subtitle:''
 let supplierChanges=0,bannerChanges=0;
 const qaCategory={id:fixtureId(79),name_ar:'تصنيف الاختبار',sort_order:0,active:true};
 let categoryFixture=false,categoryReorders=0,categoryDeletes=0;
+let rateFixture=false,rateAttempts=0,rateWrites=0;
+const rateOriginal='123456789012345.12345678',rateConcurrent='123456789012345.87654321';
+let qaRate={region_id:regionId,currency_code:'SAR',yer_per_unit:rateOriginal,rate_id:fixtureId(177),effective_at:'2026-12-13T00:00:00Z'};
 let categoryRows=[{id:fixtureId(174),name_ar:'تصنيف مرتبط',sort_order:10,active:false},{id:fixtureId(175),name_ar:'تصنيف فارغ',sort_order:20,active:false},{id:fixtureId(176),name_ar:'تصنيف نشط',sort_order:30,active:true}];
 const catalogCodeReads=[];
 const qaProduct={id:fixtureId(80),name_ar:'منتج دورة الحياة',category_id:qaCategory.id,active:true,archived_at:null,image_url:null,description:''};
@@ -192,6 +195,18 @@ const auth=createServer(async(req,res)=>{
   }
   if(req.method==='GET'&&url.pathname==='/rest/v1/payment_destinations'){json(res,200,destinationDeleted?[]:[qaPayment]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_delete_unused_payment_destination'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_destination,qaPayment.id);deleteCalls++;if(deleteBlocked){json(res,200,'referenced');return;}destinationDeleted=true;json(res,200,'deleted');return;}
+  if(rateFixture&&req.method==='GET'&&url.pathname==='/rest/v1/pricing_regions'){json(res,200,[{id:regionId,name_ar:'منطقة الصرف التجريبية',active:true}]);return;}
+  if(rateFixture&&req.method==='GET'&&url.pathname==='/rest/v1/current_exchange_rates'){
+   assert.equal(url.searchParams.get('select'),'region_id,currency_code,yer_per_unit:yer_per_unit::text,rate_id,effective_at');
+   json(res,200,[qaRate]);return;
+  }
+  if(rateFixture&&req.method==='PATCH'&&url.pathname==='/rest/v1/current_exchange_rates'){
+   assert.equal(membershipRole,'owner');assert.equal(url.searchParams.get('region_id'),'eq.'+regionId);assert.equal(url.searchParams.get('currency_code'),'eq.SAR');
+   let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);
+   assert.deepEqual(body,{yer_per_unit:'123456789012345.12345679'});rateAttempts++;
+   if(url.searchParams.get('rate_id')!=='eq.'+qaRate.rate_id){assert.equal(url.searchParams.get('rate_id'),'eq.'+fixtureId(177));json(res,200,null);return;}
+   rateWrites++;qaRate={...qaRate,yer_per_unit:body.yer_per_unit,rate_id:fixtureId(179)};json(res,200,qaRate);return;
+  }
   if(req.method==='GET'&&url.pathname==='/rest/v1/pricing_regions'){json(res,200,manualFixture?[{id:regionId,name_ar:'منطقة الطلب اليدوي',active:true}]:lifecycleFixture?[{id:regionId,name_ar:'منطقة التسعير التجريبية',active:true}]:[]);return;}
   if(req.method==='GET'&&url.pathname==='/rest/v1/currencies'){json(res,200,[{code:'YER',name_ar:'ريال يمني'}]);return;}
   if(req.method==='GET'&&url.pathname==='/rest/v1/catalog_products'){catalogRequests++;if(holdCatalog)await catalogGate;const archive=url.searchParams.get('archived_at'),ids=url.searchParams.get('id'),active=url.searchParams.get('active');json(res,200,lifecycleFixture&&(!ids||ids==='eq.'+qaProduct.id||ids==='in.('+qaProduct.id+')')&&(!active||active==='eq.'+qaProduct.active)&&(!archive||archive==='is.null'&&!qaProduct.archived_at||archive==='not.is.null'&&qaProduct.archived_at)?[qaProduct]:[]);return;}
@@ -965,6 +980,28 @@ try{
  assert.ok(await categoryRecords.getByText('تصنيف مرتبط',{exact:true}).isVisible());
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Category actions mobile overflow');
  categoryFixture=false;
+ // Exact exchange rate edit: actual Next form, stale compare-and-set and retry.
+ rateFixture=true;await page.goto(base+'/catalog?section=rates',{waitUntil:'domcontentloaded'});
+ await page.getByRole('navigation',{name:'إعدادات التسعير والتوصيل',exact:true}).waitFor();
+ const rateRecords=page.locator('.admin-record-list');
+ await rateRecords.getByText(rateOriginal+' ر.ي',{exact:true}).waitFor();
+ await rateRecords.getByRole('link',{name:'تعديل منطقة الصرف التجريبية / SAR',exact:true}).click();
+ const rateInput=page.locator('input[name=yer_per_unit]');await rateInput.waitFor();assert.equal(await rateInput.inputValue(),rateOriginal);
+ assert.deepEqual(JSON.parse(await page.locator('input[name=expected_setting]').inputValue()),{rate_id:fixtureId(177)});
+ await rateInput.fill('123456789012345.12345679');
+ qaRate={...qaRate,yer_per_unit:rateConcurrent,rate_id:fixtureId(178)};
+ await page.getByRole('button',{name:'حفظ التغييرات',exact:true}).click();
+ await page.waitForURL(u=>u.searchParams.get('status')==='settings-stale');
+ assert.equal(rateAttempts,1);assert.equal(rateWrites,0);
+ await rateRecords.getByText(rateConcurrent+' ر.ي',{exact:true}).waitFor();
+ await rateRecords.getByRole('link',{name:'تعديل منطقة الصرف التجريبية / SAR',exact:true}).click();
+ await rateInput.waitFor();assert.equal(await rateInput.inputValue(),rateConcurrent);
+ assert.deepEqual(JSON.parse(await page.locator('input[name=expected_setting]').inputValue()),{rate_id:fixtureId(178)});
+ await rateInput.fill('123456789012345.12345679');await page.getByRole('button',{name:'حفظ التغييرات',exact:true}).click();
+ await page.waitForURL(u=>u.searchParams.get('status')==='saved');assert.equal(rateAttempts,2);assert.equal(rateWrites,1);
+ await rateRecords.getByText('123456789012345.12345679 ر.ي',{exact:true}).waitFor();
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Pricing settings mobile overflow');
+ rateFixture=false;
  // Experience batch 1: actual built UI on isolated fixture data, no live writes.
  await page.goto(base+'/orders',{waitUntil:'domcontentloaded'});
  const search=page.locator('input[name=q]');await search.fill('777111222');await page.getByRole('button',{name:'بحث عن طلب'}).click();

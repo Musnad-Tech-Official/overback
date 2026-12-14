@@ -58,7 +58,9 @@ async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeo
  const stateFilter=params.active==='true'||params.active==='false'?params.active:'',categoryFilter=section==='products'&&validId(params.category??'')?params.category!:'',sortName=params.sort==='name',productFilter=section==='variants'&&validId(params.product??'')?params.product!:'',filterCount=Number(!!stateFilter)+Number(!!categoryFilter)+Number(sortName)+Number(!!productFilter);
  const codeSearch=(section==='products'||section==='variants')&&params.by==='code';
  const orderKey=sortName&&['products','categories','variants','regions','delivery'].includes(section)?'name_ar':section==='currencies'?'code':section==='rates'?'region_id':section==='prices'?'variant_id':categoryManagement?'sort_order':'id';
- let listing=client.from(tables[section]).select('*').order(orderKey);
+ // Cast the exact PostgreSQL decimal before JSON serialization; JS numbers lose precision.
+ const projection=section==='rates'?'region_id,currency_code,yer_per_unit:yer_per_unit::text,rate_id,effective_at':'*';
+ let listing=client.from(tables[section]).select(projection).order(orderKey);
  if(term&&!codeSearch&&['products','categories','variants','regions','delivery'].includes(section))listing=listing.ilike('name_ar','%'+term.replace(/[%_\\]/g,'')+'%');
  if(stateFilter&&section!=='rates')listing=listing.eq(section==='currencies'?'enabled':'active',stateFilter==='true');
  if(lifecycleEnabled)listing=archived?listing.not('archived_at','is',null):listing.is('archived_at',null);
@@ -107,7 +109,7 @@ async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeo
  const summaryStock=(r:Row)=>{const data=summaries.get(s(r,'id'));return data?Number(s(data,'available')).toLocaleString('en-US'):'—'};
  let existing=rows.find(r=>rowKey(r,section)===edit);
  if(edit&&!existing&&!failed){
-  let q=client.from(tables[section]).select('*');const [first,second]=edit.split(':');
+  let q=client.from(tables[section]).select(projection);const [first,second]=edit.split(':');
   if(section==='currencies'&&['YER','SAR','USD'].includes(edit))q=q.eq('code',edit);
   else if(section==='rates'&&validId(first??'')&&['SAR','USD'].includes(second??''))q=q.eq('region_id',first).eq('currency_code',second);
   else if(section==='prices'&&validId(first??'')&&validId(second??''))q=q.eq('variant_id',first).eq('region_id',second);
