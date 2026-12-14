@@ -127,3 +127,22 @@ test('custom import validates full product families, labels and unique identifie
  assert.equal(catalogImportV2Schema.safeParse([p,{...p,variants:[{name_ar:'قياسي',sku:'QA-FIXED',barcode:null}]}]).success,true);
  for(const variants of [[a,{...b,sku:a.sku}],[a,{...a,sku:b.sku}],[a,{name_ar:'قياسي',sku:'QA-FIXED',barcode:null}],[a,{...b,name_ar:'wrong'}],[a,{...b,name_ar:'الوزن: 1kg',custom_attributes:[{name:'الوزن',value:'1kg'}]}]])assert.equal(catalogImportV2Schema.safeParse([{...p,variants}]).success,false);
 });
+
+import {pricingEditSnapshot,parsePricingEditSnapshot,isPricingSetting} from '../apps/dashboard/src/lib/catalog-admin.ts';
+test('pricing settings require exact bounded concurrency snapshots; rate identity is not rounded',()=>{
+ assert.equal(isPricingSetting('products'),false);assert.equal(isPricingSetting('rates'),true);
+ for(const [section,row,expected] of [
+ ['regions',{name_ar:'تعز',active:true,id},{name_ar:'تعز',active:true}],
+ ['delivery',{name_ar:'المدينة',active:true,fee_yer:0},{name_ar:'المدينة',active:true,fee_yer:'0'}],
+ ['currencies',{enabled:false,code:'SAR'},{enabled:false}],
+ ['rates',{rate_id:id,yer_per_unit:'123.12345678'},{rate_id:id}]
+ ]){
+  assert.deepEqual(pricingEditSnapshot(section,row),expected);
+  assert.deepEqual(parsePricingEditSnapshot(section,JSON.stringify(expected)),expected);
+  assert.equal(parsePricingEditSnapshot(section,JSON.stringify({...expected,unexpected:true})),null);
+  assert.equal(parsePricingEditSnapshot(section,null),null);
+ }
+ assert.equal(parsePricingEditSnapshot('rates','{"rate_id":"bad"}'),null);
+ assert.equal(parsePricingEditSnapshot('currencies','{"enabled":"true"}'),null);
+ assert.equal(parsePricingEditSnapshot('delivery','{"name_ar":"حي","active":true,"fee_yer":"-1"}'),null);
+});

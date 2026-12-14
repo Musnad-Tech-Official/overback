@@ -64,3 +64,28 @@ export function parseCatalogMutation(form:FormData):Mutation|null{
  if(!validId(variant_id)||!validId(region_id)||!validActive||!wholeYER.safeParse(price).success)return null;
  return {table,key:get('edit')==='true'?{variant_id,region_id}:undefined,values:{price_yer:price,active,...(get('edit')==='true'?{}:{variant_id,region_id})}};
 }
+
+/** Settings edit concurrency tokens: compare the exact rendered record before overwriting. */
+export function isPricingSetting(section:Section):boolean{return ['regions','currencies','rates','delivery'].includes(section);}
+export function pricingEditSnapshot(section:Section,row:Record<string,unknown>):Record<string,string|boolean>|null{
+ const name=row.name_ar,active=row.active;
+ if(section==='regions'||section==='delivery'){
+  if(typeof name!=='string'||!name.trim()||name.length>100||typeof active!=='boolean')return null;
+  if(section==='regions')return {name_ar:name,active};
+  const fee=deliveryFeeSchema.safeParse(String(row.fee_yer??''));
+  if(!fee.success)return null;
+  return {name_ar:name,active,fee_yer:fee.data};
+ }
+ if(section==='currencies')return typeof row.enabled==='boolean'?{enabled:row.enabled}:null;
+ if(section==='rates')return typeof row.rate_id==='string'&&validId(row.rate_id)?{rate_id:row.rate_id}:null;
+ return null;
+}
+export function parsePricingEditSnapshot(section:Section,raw:FormDataEntryValue|null):Record<string,string|boolean>|null{
+ if(typeof raw!=='string'||raw.length>1000)return null;
+ try{
+  const row=JSON.parse(raw);
+  if(!row||typeof row!=='object'||Array.isArray(row))return null;
+  const snapshot=pricingEditSnapshot(section,row);
+  return snapshot&&Object.keys(row).length===Object.keys(snapshot).length&&Object.keys(snapshot).every(k=>Object.hasOwn(row,k))?snapshot:null;
+ }catch{return null}
+}

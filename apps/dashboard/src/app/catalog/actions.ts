@@ -5,7 +5,7 @@ import {optionKey,parseInitialOptions,parseInitialPricePlan} from '../../lib/pro
 import {customKey,parseCustomOptions,parseInitialCustomOptions} from '../../lib/custom-option-builder';
 import {serverAuth,hasAuthConfig} from '../../lib/server-auth';
 import {resolveStaffAccess} from '../../lib/staff-access';
-import {canManageCatalog,parseCatalogMutation,sectionOf,validId,tables} from '../../lib/catalog-admin';
+import {canManageCatalog,parseCatalogMutation,sectionOf,validId,tables,isPricingSetting,parsePricingEditSnapshot} from '../../lib/catalog-admin';
 export async function saveCatalog(form:FormData){
  const section=sectionOf(form.get('section'));
  const product=String(form.get('return_product')??'');
@@ -15,6 +15,9 @@ export async function saveCatalog(form:FormData){
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!canManageCatalog(access.role))redirect('/');
  const mutation=parseCatalogMutation(form);if(!mutation)redirect(url+'&status=invalid');
+ const settingEdit=!!mutation.key&&isPricingSetting(section);
+ const expectedSetting=settingEdit?parsePricingEditSnapshot(section,form.get('expected_setting')):null;
+ if(settingEdit&&!expectedSetting)redirect(url+'&status=settings-stale');
  const lifecycle=section==='products'&&process.env.OVERBACK_PRODUCT_LIFECYCLE_ENABLED==='true';
  const creatingProduct=section==='products'&&lifecycle&&!mutation.key&&process.env.OVERBACK_PRODUCT_OPTION_BUILDER_ENABLED==='true';
  const custom=parseInitialCustomOptions(form);
@@ -31,13 +34,14 @@ export async function saveCatalog(form:FormData){
   if(regions.error||regions.data?.length!==regionIds.length)redirect(url+'&new=1&status=invalid-regions');
  }
  if(lifecycle){if(mutation.key)delete mutation.values.active;else mutation.values.active=false;}
- let ok=false,duplicate=false,createdProduct:string|null=null;
+ let ok=false,duplicate=false,stale=false,createdProduct:string|null=null;
  try{
   if(mutation.key){
    let query=client.from(mutation.table).update(mutation.values);
    for(const [key,value] of Object.entries(mutation.key))query=query.eq(key,value);
    if(lifecycle)query=query.is('archived_at',null);
-   const result=await query.select().maybeSingle();ok=!result.error&&!!result.data;duplicate=result.error?.code==='23505';
+   if(expectedSetting)for(const [key,value] of Object.entries(expectedSetting))query=query.eq(key,value);
+   const result=await query.select().maybeSingle();ok=!result.error&&!!result.data;duplicate=result.error?.code==='23505';stale=settingEdit&&!result.error&&!result.data;
   }else{
    const result=await client.from(mutation.table).insert(mutation.values).select().single();ok=!result.error&&!!result.data;duplicate=result.error?.code==='23505';if(lifecycle&&ok&&typeof result.data?.id==='string'&&validId(result.data.id))createdProduct=result.data.id;
   }
@@ -81,7 +85,7 @@ export async function saveCatalog(form:FormData){
   }
   redirect('/catalog/products/'+createdProduct+'?status='+status);
  }
- redirect(url+'&status='+(ok?'saved':duplicate?'duplicate-code':'failed'));
+ redirect(url+'&status='+(ok?'saved':duplicate?'duplicate-code':stale?'settings-stale':'failed'));
 }
 
 /** Only visibility changes for ordinary catalog entities; never deletes historical records. */
