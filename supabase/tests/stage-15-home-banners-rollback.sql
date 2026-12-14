@@ -14,7 +14,8 @@ do $$begin
 end$$;
 reset role;
 set local role anon;
-do $$begin
+do $begin
+ begin perform public.overback_delete_inactive_banner('34050000-0000-4000-8000-000000000020','QA draft');raise exception 'anon deletion accepted';exception when insufficient_privilege then null;end;
  if (select array_agg(title order by title) from public.home_banners) is distinct from array['QA published']::text[] then raise exception 'banner public visibility failed';end if;
  begin update public.home_banners set active=true;raise exception 'anon write accepted';exception when insufficient_privilege then null;end;
 end$$;
@@ -22,6 +23,7 @@ reset role;
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000010","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000011"}',true);
 do $$begin
+ begin perform public.overback_delete_inactive_banner('34050000-0000-4000-8000-000000000020','QA draft');raise exception 'customer deletion accepted';exception when insufficient_privilege then null;end;
  if (select count(*) from public.home_banners)<>1 then raise exception 'customer visibility failed';end if;
  begin insert into public.home_banners(title,image_url) values ('bad','https://example.invalid/a.webp');raise exception 'customer banner write allowed';exception when insufficient_privilege then null;end;
 end$$;

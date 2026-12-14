@@ -503,10 +503,10 @@ try{
  await blockedPayment.getByText('لا يمكن تفعيل وجهة التحويل قبل ربطها بحساب مالي نشط يطابق النوع والعملة.',{exact:true}).waitFor();
  assert.equal(await blockedPayment.getByRole('link',{name:'إدارة الربط والحساب المالي',exact:true}).getAttribute('href'),'/payments/accounts/details?dest=0&link='+qaPayment.id);
  await page.goto(base+'/payments',{waitUntil:'domcontentloaded'});
- await page.getByRole('link',{name:'حذف الوسيلة غير المستخدمة',exact:true}).click();
+ await page.getByRole('button',{name:'حذف الوسيلة غير المستخدمة',exact:true}).click();
  const removal=page.getByRole('dialog',{name:'حذف وسيلة دفع'});await removal.waitFor();await removal.getByRole('checkbox').check();await removal.getByRole('button',{name:'تأكيد الحذف',exact:true}).click();
  await page.getByText('هذه الوسيلة مرتبطة بطلب أو حساب مالي. يمكن إبقاؤها غير نشطة، ولا يمكن حذف سجلها.',{exact:true}).waitFor();assert.equal(deleteCalls,1);assert.equal(destinationDeleted,false);
- deleteBlocked=false;await page.getByRole('link',{name:'حذف الوسيلة غير المستخدمة',exact:true}).click();await removal.waitFor();await removal.getByRole('checkbox').check();await removal.getByRole('button',{name:'تأكيد الحذف',exact:true}).click();await page.getByText('تم حذف وسيلة الدفع غير المستخدمة.',{exact:true}).waitFor();assert.equal(deleteCalls,2);assert.equal(destinationDeleted,true);
+ deleteBlocked=false;await page.getByRole('button',{name:'حذف الوسيلة غير المستخدمة',exact:true}).click();await removal.waitFor();await removal.getByRole('checkbox').check();await removal.getByRole('button',{name:'تأكيد الحذف',exact:true}).click();await page.getByText('تم حذف وسيلة الدفع غير المستخدمة.',{exact:true}).waitFor();assert.equal(deleteCalls,2);assert.equal(destinationDeleted,true);
  destinationDeleted=false;
  await page.goto(base+'/promotions?archived=true',{waitUntil:'domcontentloaded'});
  await page.getByText('QA archived campaign',{exact:true}).waitFor();
@@ -603,14 +603,13 @@ try{
  await page.getByLabel('حالة النشر',{exact:true}).selectOption('true');
  await page.getByRole('checkbox',{name:/أؤكد إعدادات القسم/}).check();
  await page.getByRole('button',{name:'حفظ القسم',exact:true}).click();
- await page.waitForFunction(()=>!document.querySelector('button[name="action"][value="remove"]')&&!Array.from(document.querySelectorAll('button')).some(b=>b.textContent==='حذف القسم'));
+ await page.getByRole('button',{name:'حذف القسم',exact:true}).click();const shelfBlocked=page.getByRole('dialog',{name:'حذف القسم'});await shelfBlocked.getByRole('alert').waitFor();assert.equal(await shelfBlocked.getByRole('button',{name:'تأكيد الحذف',exact:true}).count(),0);await shelfBlocked.getByRole('button',{name:'رجوع',exact:true}).click();
  assert.equal(shelfWrites,2);assert.equal(qaShelf.active,true);
  await page.getByLabel('حالة النشر',{exact:true}).selectOption('false');
  await page.getByRole('checkbox',{name:/أؤكد إعدادات القسم/}).check();
  await page.getByRole('button',{name:'حفظ القسم',exact:true}).click();
  await page.getByRole('button',{name:'حذف القسم',exact:true}).waitFor();assert.equal(shelfWrites,3);
- await page.getByRole('checkbox',{name:/أؤكد حذف إعداد القسم/}).check();
- await page.getByRole('button',{name:'حذف القسم',exact:true}).click();
+ await page.getByRole('button',{name:'حذف القسم',exact:true}).click();const shelfRemove=page.getByRole('dialog',{name:'حذف القسم'});await shelfRemove.getByRole('checkbox').check();await shelfRemove.getByRole('button',{name:'تأكيد الحذف',exact:true}).click();
  await page.getByRole('link',{name:'1 · فارغ',exact:true}).waitFor();assert.equal(shelfWrites,4);assert.equal(qaShelf,null);
  shelfFixture=false;
  manualFixture=true;
@@ -965,6 +964,7 @@ try{
  await banners.getByRole('link',{name:'إعادة النشر',exact:true}).waitFor();assert.equal(qaBanner.active,false);assert.equal(bannerChanges,1);
  await banners.getByRole('link',{name:'إعادة النشر',exact:true}).click();const restoreBanner=page.getByRole('dialog',{name:'إعادة النشر'});await restoreBanner.waitFor();await restoreBanner.getByRole('checkbox').check();await restoreBanner.getByRole('button',{name:'تأكيد',exact:true}).click();
  await banners.getByRole('link',{name:'إيقاف النشر',exact:true}).waitFor();assert.equal(qaBanner.active,true);assert.equal(bannerChanges,2);
+ await banners.getByRole('button',{name:'حذف الشريحة',exact:true}).click();const blockedBanner=page.getByRole('dialog',{name:'حذف الشريحة'});await blockedBanner.getByRole('alert').waitFor();assert.equal(await blockedBanner.getByRole('button',{name:'تأكيد الحذف'}).count(),0);await blockedBanner.getByRole('button',{name:'رجوع',exact:true}).click();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Content actions mobile overflow');
  lifecycleFixture=false;
  // Category management: actual client ordering and guarded removal submission.

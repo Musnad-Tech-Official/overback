@@ -85,7 +85,7 @@ async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeo
  const needsRegion=section==='rates'||section==='prices'||section==='delivery'||initialPricing,needsCategory=section==='products'||section==='prices',needsProduct=section==='variants',needsVariant=section==='prices';
  const empty={data:[],error:null};
  // SKU and barcode have unique indexed constraints; exact lookups preserve leading zeroes.
- const lookup=(codeSearch||smartSearch)&&term&&/^[A-Za-z0-9_-]{1,64}$/.test(term)?await Promise.all([
+ const lookup=!(section==='products'&&(create||!!edit))&&(codeSearch||smartSearch)&&term&&/^[A-Za-z0-9_-]{1,64}$/.test(term)?await Promise.all([
   client.from('catalog_variants').select('id,product_id').eq('sku',term).limit(1),
   client.from('catalog_variants').select('id,product_id').eq('barcode',term).limit(1),
  ]):[];
