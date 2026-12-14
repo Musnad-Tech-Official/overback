@@ -112,15 +112,14 @@ async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeo
   (productEditorOnly||codeSearch&&term&&(!matchedIds.length||lookupError)||smartSearch&&!!term&&!term.replace(/[%_\\",()]/g,'').trim()||priceIds!==null&&(!priceIds.length||priceSearchFailed))?Promise.resolve(empty):listing.range(page*50,page*50+50),
   needsRegion?(initialPricing?client.from('pricing_regions').select('id,name_ar,active').eq('active',true).order('name_ar').limit(201):client.from('pricing_regions').select('id,name_ar,active').order('name_ar').limit(1000)):Promise.resolve(empty),
   needsCategory?client.from('catalog_categories').select('id,name_ar,active').order('name_ar').limit(1000):Promise.resolve(empty),
-  needsProduct?client.from('catalog_products').select('id,name_ar,active').order('name_ar').limit(1000):Promise.resolve(empty),
+  needsProduct?(productFilter?client.from('catalog_products').select('id,name_ar,active').eq('id',productFilter):client.from('catalog_products').select('id,name_ar,active').order('name_ar').limit(1000)):Promise.resolve(empty),
   needsVariant&&(create||variantFilter||edit)?(variantFilter||edit&&validId(edit.split(':')[0]??'')?client.from('catalog_variants').select('id,name_ar,sku,active,product_id,catalog_products(name_ar)').eq('id',variantFilter||edit.split(':')[0]!):client.from('catalog_variants').select('id,name_ar,sku,active,product_id,catalog_products(name_ar)').order('sku').limit(1000)):Promise.resolve(empty),
   metricsTask,
  ]);
  let failed=(!productEditorOnly&&lookupError)||priceSearchFailed||[list,regions,categories,products,variants].some(r=>!!r.error);
  const rows=records(list.data).slice(0,50),rs=(regions.data??[]).filter(isRecord),cs=(categories.data??[]).filter(isRecord),ps=(products.data??[]).filter(isRecord);let vs:Row[]=records(variants.data);
  if(section==='prices'){const missing=[...new Set(rows.map(r=>s(r,'variant_id')).filter(validId))].filter(id=>!vs.some(v=>v.id===id));if(missing.length){const related=await client.from('catalog_variants').select('id,name_ar,sku,active,product_id,catalog_products(name_ar)').in('id',missing);if(!related.error)vs=[...vs,...records(related.data)];else failed=true;}}
- const lastCategoryOrder=section==='categories'&&create?await client.from('catalog_categories').select('sort_order').order('sort_order',{ascending:false}).limit(1).maybeSingle():null;
- const categorySummary=categoryManagement&&rows.length?await client.rpc('overback_category_summary',{p_ids:rows.map(r=>s(r,'id'))}):null;
+ const [lastCategoryOrder,categorySummary]=await Promise.all([section==='categories'&&create?client.from('catalog_categories').select('sort_order').order('sort_order',{ascending:false}).limit(1).maybeSingle():Promise.resolve(null),categoryManagement&&rows.length?client.rpc('overback_category_summary',{p_ids:rows.map(r=>s(r,'id'))}):Promise.resolve(null)]);
  const categoryUsage=new Map((Array.isArray(categorySummary?.data)?categorySummary.data.filter(isRecord):[]).map(r=>[s(r,'id'),r]));
  const usage=(r:Row)=>{const info=categoryUsage.get(s(r,'id'));return info?s(info,'product_count')+' منتج · '+s(info,'active_count')+' نشط':'غير متاح';};
  const categoryCanDelete=(r:Row)=>categoryManagement&&r.active===false&&categoryUsage.get(s(r,'id'))?.has_dependencies===false;
