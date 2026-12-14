@@ -343,6 +343,18 @@ try{
    assert.equal(state.shoppingWrites.length,0);
    await noOverflow(page);
  },true);
+ await run('arabic-price-filter',{width:360,height:800},async page=>{
+  await page.goto(base+'/browse?category='+fixtureCategories[0].id);
+  await page.getByTestId('browse-toolbar').getByRole('button',{name:'تصفية',exact:true}).click();
+  const min=page.getByLabel('من',{exact:true}),max=page.getByLabel('إلى',{exact:true});
+  await min.fill('١٢٠٠');await max.fill('۹۰۰');
+  await visible(page,'يجب ألا يتجاوز سعر البداية سعر النهاية.');
+  assert.ok(await page.getByRole('button',{name:'عرض النتائج',exact:true}).isDisabled());
+  await min.fill('٥٠٠');await max.fill('۱۵۰۰');
+  await button(page,'عرض النتائج');
+  await page.waitForURL(url=>url.searchParams.get('min')==='500'&&url.searchParams.get('max')==='1500');
+  await noOverflow(page);
+ },true);
  await run('category-product-toolbar',{width:360,height:800},async page=>{
   await page.goto(base+'/browse?category='+fixtureCategories[0].id);
   const toolbar=page.getByTestId('browse-toolbar');await toolbar.waitFor();await noOverflow(page);
