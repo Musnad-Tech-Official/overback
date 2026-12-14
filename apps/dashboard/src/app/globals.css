@@ -504,3 +504,17 @@ body [data-slot=input-group]:focus-within{box-shadow:0 0 0 2px color-mix(in srgb
 .ob-detail-section dd{margin:0;text-align:end;font-weight:500}
 .ob-detail-section form+form{border-top:1px solid var(--border);padding-top:12px}
 @media(min-width:1100px){.ob-records-table{display:block}.ob-records-cards{display:none}}
+
+/* Pricing matrix: a single native form; mobile stacks region fields inside each option card. */
+.ob-price-matrix-region{display:none}
+.ob-price-matrix td{vertical-align:top}
+@media(max-width:767px){
+ .ob-price-matrix,.ob-price-matrix tbody{display:block;width:100%;min-width:0}
+ .ob-price-matrix thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+ .ob-price-matrix tbody{display:grid;gap:12px}
+ .ob-price-matrix tbody tr{display:grid;gap:8px;min-width:0;border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--card)}
+ .ob-price-matrix tbody td{display:block;min-width:0;width:100%;padding:0;white-space:normal}
+ .ob-price-matrix-title{border-bottom:1px solid var(--border);padding-bottom:8px!important;font-weight:700}
+ .ob-price-matrix-region{display:block}
+ .ob-price-matrix-cell input{width:100%}
+}
