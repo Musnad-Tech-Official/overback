@@ -1,3 +1,4 @@
+import {PageToolbar} from '../../../components/page-toolbar';
 import {Disclosure,DisclosureTrigger,DisclosureContent} from '../../../components/ui/disclosure';
 import {Checkbox} from '../../../components/ui/checkbox';
 import {Textarea} from '../../../components/ui/textarea';
@@ -20,11 +21,12 @@ export default async function StoreInformationPage({searchParams}:{searchParams:
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!['owner','admin'].includes(access.role))redirect('/');
  const p=await searchParams,parsed=storePageSlugSchema.safeParse(p.slug),slug=parsed.success?parsed.data:'about';
- const rows=await manageStorePages(client,access.userId,{action:'list'}).catch(()=>null),row=rows?.find(r=>r.slug===slug);
- const prefsEnabled=process.env.OVERBACK_STORE_PUBLIC_PREFERENCES_ENABLED==='true',prefs=prefsEnabled?await loadStorePublicPreferences(client).catch(()=>null):null;
+ const prefsEnabled=process.env.OVERBACK_STORE_PUBLIC_PREFERENCES_ENABLED==='true';
+ const [rows,prefs]=await Promise.all([manageStorePages(client,access.userId,{action:'list'}).catch(()=>null),prefsEnabled?loadStorePublicPreferences(client).catch(()=>null):Promise.resolve(null)]);
+ const row=rows?.find(r=>r.slug===slug);
  const versions=<><input type="hidden" name="slug" value={slug}/><input type="hidden" name="draft" value={row?.draft_revision??''}/><input type="hidden" name="published" value={row?.published_revision??''}/></>;
  return <AdminShell title="صفحات المتجر والسياسات" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog inventory orders active="content">
- <Button asChild variant="outline"><Link href="/content">العودة إلى المحتوى</Link></Button>
+ <PageToolbar title="صفحات المتجر" description="إدارة المعلومات والسياسات المنشورة للعملاء."><Button asChild size="sm" variant="outline"><Link href="/content">العودة إلى المحتوى</Link></Button></PageToolbar>
  <nav className="module-tabs" aria-label="صفحات المتجر">{Object.entries(labels).map(([key,label])=><Button asChild key={key} variant={slug===key?'default':'outline'}><Link href={'/content/information?slug='+key}>{label}</Link></Button>)}</nav>
  {p.result==='saved'?<Notice>تم تأكيد حفظ العملية.</Notice>:p.result?<Notice error>تعذر تنفيذ العملية. قد تكون النسخة تغيرت؛ راجع المحتوى قبل المحاولة.</Notice>:null}
  {prefsEnabled&&(prefs?<Card className="grid gap-3"><h2 className="font-bold">ترتيب الصفحات في التطبيق</h2><p className="text-sm">تظهر الصفحات المنشورة فقط، حسب الترتيب التالي.</p>{prefs.page_order.map((key,i)=><form key={key} action={updateStorePublicPreferences} className="flex items-center justify-between gap-2 border-b pb-2"><input type="hidden" name="revision" value={prefs.revision}/><input type="hidden" name="page" value={key}/><span>{i+1}. {labels[key]}</span><div className="flex gap-1"><Button name="action" value="up" type="submit" variant="outline" disabled={i===0}>أعلى</Button><Button name="action" value="down" type="submit" variant="outline" disabled={i===prefs.page_order.length-1}>أسفل</Button></div></form>)}<form action={updateStorePublicPreferences} className="grid gap-3"><input type="hidden" name="revision" value={prefs.revision}/><input type="hidden" name="action" value="contacts"/><h2 className="font-bold">التواصل الرسمي</h2><label>البريد الإلكتروني العام<Input name="email" type="email" maxLength={254} defaultValue={prefs.contact_email??''}/></label><label>رقم الهاتف الدولي<Input name="phone" type="tel" placeholder="+967…" maxLength={16} defaultValue={prefs.contact_phone??''}/></label><label><Checkbox name="confirmed" value="yes" required/> أوافق على إظهار بيانات التواصل هذه للزوار.</label><Button type="submit" pendingLabel="جارٍ الحفظ…">حفظ بيانات التواصل</Button></form></Card>:<Notice error>تعذر تحميل إعدادات العرض والتواصل.</Notice>)}
