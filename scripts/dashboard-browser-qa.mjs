@@ -1042,6 +1042,16 @@ try{
  rateFixture=false;
  // Experience batch 1: actual built UI on isolated fixture data, no live writes.
  await page.goto(base+'/orders',{waitUntil:'domcontentloaded'});
+ const orderToolbar=page.locator('[data-slot=page-toolbar]');
+ await orderToolbar.getByRole('heading',{name:'قائمة الطلبات',exact:true}).waitFor();
+ assert.equal(await orderToolbar.count(),1,'One shared orders toolbar');
+ assert.ok(await orderToolbar.getByRole('link',{name:'نقاط البيع',exact:true}).isVisible());
+ const emptyOrderSearch=page.locator('input[name=q]');
+ await emptyOrderSearch.fill('999999999');
+ await page.getByRole('button',{name:'بحث عن طلب'}).click();
+ await page.getByRole('heading',{name:'لا توجد طلبات في هذه الصفحة.',exact:true}).waitFor();
+ await page.getByRole('link',{name:'مسح التصفية',exact:true}).click();
+ await page.getByRole('heading',{name:'طلب '+preparingId.slice(0,8),exact:true}).waitFor();
  const search=page.locator('input[name=q]');await search.fill('777111222');await page.getByRole('button',{name:'بحث عن طلب'}).click();
  await page.getByRole('heading',{name:'طلب '+deliveredId.slice(0,8),exact:true}).waitFor();await until(()=>orderQueries.some(q=>q['address_snapshot->>phone']?.includes('777111222')),'Phone filter');
  await until(async()=>await page.getByRole('heading',{name:'طلب '+preparingId.slice(0,8),exact:true}).count()===0,'Phone results narrowed');
