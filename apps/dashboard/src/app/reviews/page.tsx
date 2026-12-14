@@ -1,3 +1,4 @@
+import {PagePagination} from '../../components/page-pagination';
 import {EmptyState} from '../../components/ui/empty-state';
 import {PageToolbar} from '../../components/page-toolbar';
 import {Checkbox} from '../../components/ui/checkbox';
@@ -34,6 +35,6 @@ async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeo
  <nav className="module-tabs" aria-label="حالة التقييم">{reviewStatusSchema.options.map(s=><Button asChild key={s} variant={s===status?'default':'outline'}><Link href={'/reviews?status='+s} aria-current={s===status?'page':undefined}>{labels[s]}</Link></Button>)}</nav>
  {p.result==='saved'?<Notice>تم تسجيل القرار.</Notice>:p.result?<Notice error>تعذر حفظ القرار. قد يكون العميل عدّل التقييم؛ حدّث القائمة وراجع النص الحالي.</Notice>:null}
  {!data?<Notice error>تعذر تحميل التقييمات. تحقق من الترحيل والاتصال.</Notice>:!data.rows.length?<EmptyState title="لا توجد تقييمات في هذه الحالة." description="ستظهر تقييمات المشترين هنا عند توفرها."/>:data.rows.map(r=><Card key={r.id} className="operation-card grid gap-3"><div className="flex flex-wrap justify-between gap-2"><h2 className="font-bold">{r.product_name}</h2><strong><bdi>{r.rating}/5</bdi></strong></div><p className="whitespace-pre-wrap">{r.body}</p><p>{labels[r.status]} · {new Date(r.created_at).toLocaleDateString('ar-YE',{timeZone:'Asia/Aden'})}</p><form action={reviewDecision} className="grid gap-2"><input type="hidden" name="id" value={r.id}/>{r.revision&&<input type="hidden" name="revision" value={r.revision}/>}<label>سبب القرار<Input name="note" required minLength={3} maxLength={500}/></label><label className="operation-check"><Checkbox name="confirmed" value="yes" required/> راجعت التقييم وفق سياسة النشر.</label><div className="operation-actions">{r.status!=='approved'&&<SubmitButton name="decision" value="approved">نشر</SubmitButton>}{r.status!=='rejected'&&<SubmitButton name="decision" value="rejected" variant="outline">إخفاء</SubmitButton>}</div></form></Card>)}
- <div className="operation-pagination">{page>0&&<Button asChild variant="outline"><Link href={href(page-1)}>السابق</Link></Button>}{data?.more&&<Button asChild variant="outline"><Link href={href(page+1)}>التالي</Link></Button>}</div>
+ <PagePagination page={page} previousHref={page>0?href(page-1):undefined} nextHref={data?.more?href(page+1):undefined}/>
  </>;
 }
