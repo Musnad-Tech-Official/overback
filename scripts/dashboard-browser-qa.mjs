@@ -813,9 +813,9 @@ try{
  lifecycleFixture=true;
  await page.setViewportSize({width:390,height:844});
  await page.goto(base+'/catalog?section=products',{waitUntil:'domcontentloaded'});
- const record=page.locator('.admin-record-list');
+ const record=page.locator('.ob-records-cards');
  // Validate the visible geometry, not only document overflow, before exercising data actions.
- for(const width of [320,360,390,768,1440]){await page.setViewportSize({width,height:844});const toolbar=page.locator('.ob-page-toolbar').first();await toolbar.waitFor();const g=await toolbar.evaluate(el=>{const h=el.querySelector('.ob-page-toolbar-title h2'),a=el.querySelector('.ob-page-toolbar-actions'),b=el.getBoundingClientRect(),t=h.getBoundingClientRect(),x=a.getBoundingClientRect();return {height:b.height,titleWidth:t.width,titleHeight:t.height,overlap:Math.min(t.right,x.right)-Math.max(t.left,x.left),scroll:document.documentElement.scrollWidth,viewport:innerWidth}});assert.ok(g.height<=110&&g.titleWidth>=65&&g.titleHeight<=52&&g.overlap<=1&&g.scroll<=g.viewport+1,'Catalog header geometry '+width+': '+JSON.stringify(g));await page.screenshot({path:join(output,'catalog-products-'+width+'.png')});}await page.setViewportSize({width:390,height:844});
+ for(const width of [320,360,390,768,1440]){await page.setViewportSize({width,height:844});const toolbar=page.locator('.ob-page-toolbar').first();await toolbar.waitFor();const g=await toolbar.evaluate(el=>{const h=el.querySelector('.ob-page-toolbar-title h2'),a=el.querySelector('.ob-page-toolbar-actions'),b=el.getBoundingClientRect(),t=h.getBoundingClientRect(),x=a.getBoundingClientRect();return {height:b.height,titleWidth:t.width,titleHeight:t.height,overlap:Math.min(t.right,x.right)-Math.max(t.left,x.left),scroll:document.documentElement.scrollWidth,viewport:innerWidth}});assert.ok(g.height<=110&&g.titleWidth>=65&&g.titleHeight<=52&&g.overlap<=1&&g.scroll<=g.viewport+1,'Catalog header geometry '+width+': '+JSON.stringify(g));assert.equal(await page.locator('.ob-records-cards').isVisible(),width<1100,'Catalog cards at '+width);assert.equal(await page.locator('.ob-records-table').isVisible(),width>=1100,'Catalog table at '+width);await page.screenshot({path:join(output,'catalog-products-'+width+'.png')});}await page.setViewportSize({width:390,height:844});
  await page.getByLabel('بحث في السجلات',{exact:true}).fill('00123');
  await page.getByRole('button',{name:'بحث',exact:true}).click();
  await page.waitForURL(/q=00123/);await record.getByText(qaProduct.name_ar,{exact:true}).waitFor();
@@ -826,7 +826,7 @@ try{
  assert.ok(catalogCodeReads.some(q=>q.sku==='eq.QA-HISTORIC'));
  await page.getByLabel('بحث في السجلات',{exact:true}).fill('UNKNOWN-CODE');
  await page.getByRole('button',{name:'بحث',exact:true}).click();
- await page.getByText('لا توجد نتائج مطابقة',{exact:true}).waitFor();assert.equal(await record.locator('.admin-record').count(),0);
+ await page.getByText('لا توجد نتائج مطابقة',{exact:true}).waitFor();assert.equal(await record.locator('[data-slot=record-card]').count(),0);
  await page.goto(base+'/catalog?section=products',{waitUntil:'domcontentloaded'});
  await record.getByText(qaProduct.name_ar,{exact:true}).waitFor();
  const productAction=async(label)=>{await record.getByRole('button',{name:'إجراءات '+qaProduct.name_ar,exact:true}).click();const urlBefore=page.url();await page.getByRole('menuitem',{name:label,exact:true}).click();const dialog=page.getByRole('dialog',{name:label,exact:true});await dialog.waitFor();assert.equal(page.url(),urlBefore,'Confirmation must open without route navigation');await dialog.getByRole('checkbox').check();await dialog.getByRole('button',{name:'تأكيد الإجراء',exact:true}).click();};
@@ -1019,7 +1019,7 @@ try{
  // Category management: actual client ordering and guarded removal submission.
  categoryFixture=true;
  await page.goto(base+'/catalog?section=categories',{waitUntil:'domcontentloaded'});
- const categoryRecords=page.locator('.admin-record-list');
+ const categoryRecords=page.locator('.ob-records-cards');
  await categoryRecords.getByText('تصنيف مرتبط',{exact:true}).waitFor();
  const categoryHeader=page.locator('.ob-page-toolbar').first();assert.ok((await categoryHeader.boundingBox()).height<=110,'Category heading must not collapse vertically');
  await page.screenshot({path:join(output,'catalog-categories-390.png')});
@@ -1050,7 +1050,7 @@ try{
  // Exact exchange rate edit: actual Next form, stale compare-and-set and retry.
  rateFixture=true;await page.goto(base+'/catalog?section=rates',{waitUntil:'domcontentloaded'});
  await page.getByRole('navigation',{name:'إعدادات التسعير والتوصيل',exact:true}).waitFor();
- const rateRecords=page.locator('.admin-record-list');
+ const rateRecords=page.locator('.ob-records-cards');
  await rateRecords.getByText(rateOriginal+' ر.ي',{exact:true}).waitFor();
  await rateRecords.getByRole('button',{name:'إجراءات منطقة الصرف التجريبية / SAR',exact:true}).click();await page.getByRole('menuitem',{name:'تعديل',exact:true}).click();
  const rateInput=page.locator('input[name=yer_per_unit]');await rateInput.waitFor();assert.equal(await rateInput.inputValue(),rateOriginal);
