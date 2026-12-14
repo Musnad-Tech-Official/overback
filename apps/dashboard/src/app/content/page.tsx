@@ -43,7 +43,7 @@ async function ModuleBody({client,searchParams,admin}:{admin:boolean;client:Awai
  const failed=[list,products,categories,regions,editing].some(x=>!!x.error)||!rows.success,formMode=!failed&&(!!b||p.new==='1');
  const selectTarget=(name:string,label:string,options:{id:string;name_ar:string;active:boolean}[],value:string|null|undefined)=><label>{label}<Select name={name} defaultValue={value??''}><option value="">بدون تحديد</option>{options.map(o=><option key={o.id} value={o.id}>{o.name_ar}{!o.active?' (غير نشط)':''}</option>)}</Select></label>;
  const stateTarget=rows.success?rows.data.slice(0,30).find(row=>row.id===p.visibility):undefined;
- const stateAction=(row:{id:string;active:boolean})=><Button asChild variant="ghost"><Link href={listHref+'page='+page+'&visibility='+row.id}>{row.active?'إيقاف النشر':'إعادة النشر'}</Link></Button>;
+ const stateAction=(row:{id:string;title:string;active:boolean})=><RemoveRecord label={row.active?'إيقاف النشر':'إعادة النشر'} kind={row.active?'disable':'enable'} record={row.title} description={row.active?'تختفي الشريحة من المتجر دون حذفها.':'يستأنف النشر وفق تاريخ البداية والنهاية والمنطقة.'} action={changeBannerState} fields={{id:row.id,expected:String(row.active)}} confirmLabel="تأكيد" confirmationLabel="أؤكد تغيير حالة النشر."/>;
  const visible=(row:{active:boolean;starts_at:string|null;ends_at:string|null})=>!row.active?'مسودة':row.ends_at&&Date.parse(row.ends_at)<=Date.now()?'منتهي':row.starts_at&&Date.parse(row.starts_at)>Date.now()?'مجدول':'مفعّل';
 
  return <>

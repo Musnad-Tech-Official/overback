@@ -959,11 +959,11 @@ try{
  await suppliers.getByRole('button',{name:'إيقاف المورد',exact:true}).waitFor();assert.equal(supplierChanges,2);
  await page.goto(base+'/content',{waitUntil:'domcontentloaded'});
  const banners=page.locator('.staff-mobile-records');
- await banners.getByRole('link',{name:'إيقاف النشر',exact:true}).click();const stopBanner=page.getByRole('dialog',{name:'إيقاف النشر'});await stopBanner.waitFor();
+ await banners.getByRole('button',{name:'إيقاف النشر',exact:true}).click();const stopBanner=page.getByRole('dialog',{name:'إيقاف النشر'});await stopBanner.waitFor();
  await stopBanner.getByRole('checkbox').check();await stopBanner.getByRole('button',{name:'تأكيد',exact:true}).click();
- await banners.getByRole('link',{name:'إعادة النشر',exact:true}).waitFor();assert.equal(qaBanner.active,false);assert.equal(bannerChanges,1);
- await banners.getByRole('link',{name:'إعادة النشر',exact:true}).click();const restoreBanner=page.getByRole('dialog',{name:'إعادة النشر'});await restoreBanner.waitFor();await restoreBanner.getByRole('checkbox').check();await restoreBanner.getByRole('button',{name:'تأكيد',exact:true}).click();
- await banners.getByRole('link',{name:'إيقاف النشر',exact:true}).waitFor();assert.equal(qaBanner.active,true);assert.equal(bannerChanges,2);
+ await banners.getByRole('button',{name:'إعادة النشر',exact:true}).waitFor();assert.equal(qaBanner.active,false);assert.equal(bannerChanges,1);
+ await banners.getByRole('button',{name:'إعادة النشر',exact:true}).click();const restoreBanner=page.getByRole('dialog',{name:'إعادة النشر'});await restoreBanner.waitFor();await restoreBanner.getByRole('checkbox').check();await restoreBanner.getByRole('button',{name:'تأكيد',exact:true}).click();
+ await banners.getByRole('button',{name:'إيقاف النشر',exact:true}).waitFor();assert.equal(qaBanner.active,true);assert.equal(bannerChanges,2);
  await banners.getByRole('button',{name:'حذف الشريحة',exact:true}).click();const blockedBanner=page.getByRole('dialog',{name:'حذف الشريحة'});await blockedBanner.getByRole('alert').waitFor();assert.equal(await blockedBanner.getByRole('button',{name:'تأكيد الحذف'}).count(),0);await blockedBanner.getByRole('button',{name:'رجوع',exact:true}).click();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Content actions mobile overflow');
  lifecycleFixture=false;
@@ -974,10 +974,10 @@ try{
  await categoryRecords.getByText('تصنيف مرتبط',{exact:true}).waitFor();
  const categoryHeader=page.locator('.ob-page-toolbar').first();assert.ok((await categoryHeader.boundingBox()).height<=110,'Category heading must not collapse vertically');
  await page.screenshot({path:join(output,'catalog-categories-390.png')});
- await categoryRecords.getByRole('button',{name:'إجراءات تصنيف مرتبط',exact:true}).click();await page.getByRole('menuitem',{name:'تعديل',exact:true}).click();
+ const editCategoryUrl=page.url();await categoryRecords.getByRole('button',{name:'إجراءات تصنيف مرتبط',exact:true}).click();await page.getByRole('menuitem',{name:'تعديل',exact:true}).click();assert.equal(page.url(),editCategoryUrl,'Category editor opens locally');
  const categoryDialog=page.getByRole('dialog',{name:'تعديل تصنيف',exact:true});await categoryDialog.waitFor();const switcher=categoryDialog.getByRole('switch',{name:'إظهار التصنيف في المتجر',exact:true});
  for(let state=0;state<2;state++){await switcher.click();await until(async()=>await switcher.evaluate(el=>{const b=el.getBoundingClientRect(),t=el.querySelector('[data-slot=switch-thumb]').getBoundingClientRect();return t.left>=b.left&&t.right<=b.right&&t.top>=b.top&&t.bottom<=b.bottom}),'RTL switch thumb inside track');}
- await page.screenshot({path:join(output,'catalog-category-editor-390.png')});page.once('dialog',d=>d.accept());await categoryDialog.getByRole('link',{name:'إلغاء',exact:true}).click();await categoryRecords.getByText('تصنيف مرتبط',{exact:true}).waitFor();
+ await page.screenshot({path:join(output,'catalog-category-editor-390.png')});page.once('dialog',d=>d.accept());await categoryDialog.getByRole('button',{name:'إلغاء',exact:true}).click();await categoryRecords.getByText('تصنيف مرتبط',{exact:true}).waitFor();
  assert.ok(await categoryRecords.getByText('2 منتج · 0 نشط',{exact:true}).isVisible());
  for(const name of ['تصنيف مرتبط','تصنيف نشط']){await categoryRecords.getByRole('button',{name:'إجراءات '+name,exact:true}).click();await page.getByRole('menuitem',{name:'حذف التصنيف',exact:true}).click();const blocked=page.getByRole('dialog',{name:'حذف التصنيف'});await blocked.getByRole('alert').waitFor();assert.equal(await blocked.getByRole('button',{name:'حذف التصنيف نهائياً'}).count(),0);await blocked.getByRole('button',{name:'رجوع',exact:true}).click();}
  await page.getByText('ترتيب ظهور التصنيفات',{exact:true}).click();

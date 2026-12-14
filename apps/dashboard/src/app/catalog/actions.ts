@@ -15,6 +15,7 @@ export async function saveCatalog(form:FormData){
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!canManageCatalog(access.role))redirect('/');
  const mutation=parseCatalogMutation(form);if(!mutation)redirect(url+'&status=invalid');
+ if(section==='categories'&&!mutation.key&&form.get('auto_sort')==='yes'){const last=await client.from('catalog_categories').select('sort_order').order('sort_order',{ascending:false}).limit(1).maybeSingle();if(last.error)redirect(url+'&status=failed');mutation.values.sort_order=Math.min(100000,Number(last.data?.sort_order??-1)+1);}
  const settingEdit=!!mutation.key&&isPricingSetting(section);
  const expectedSetting=settingEdit?parsePricingEditSnapshot(section,form.get('expected_setting')):null;
  if(settingEdit&&!expectedSetting)redirect(url+'&status=settings-stale');

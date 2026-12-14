@@ -118,6 +118,8 @@ if(!url||!key?.startsWith('sb_publishable_'))throw Error('Missing dashboard prev
 const uid='00000000-0000-4000-8000-000000000000';
 for(const [fn,body] of [
  ['overback_delete_unused_payment_destination',{p_destination:uid}],
+ ['overback_delete_inactive_banner',{p_id:uid,p_expected_title:'contract probe'}],
+ ['overback_delete_unused_product_draft',{p_id:uid,p_expected_active:false,p_expected_archive:null}],
  ['overback_restore_promotion_draft',{p_campaign:uid,p_expected:{}}],
  ['overback_support_ticket_page',{p_staff:true,p_state:null,p_page:0}],
  ['overback_account_erasure_preflight',{p_actor:uid,p_request:uid}],
