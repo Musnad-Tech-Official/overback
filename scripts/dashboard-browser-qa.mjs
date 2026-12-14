@@ -1046,6 +1046,8 @@ try{
  await orderToolbar.getByRole('heading',{name:'قائمة الطلبات',exact:true}).waitFor();
  assert.equal(await orderToolbar.count(),1,'One visible shared orders toolbar');
  assert.ok(await orderToolbar.getByRole('link',{name:'نقاط البيع',exact:true}).isVisible());
+ await page.locator('[data-slot=responsive-records]').waitFor();
+ assert.equal(await page.locator('[data-slot=order-detail]').count(),0,'No hidden order mutation forms in list');
  const originalOrderViewport=page.viewportSize();
  for(const width of [320,390,768,1440]){
   await page.setViewportSize({width,height:844});
@@ -1055,6 +1057,9 @@ try{
    return {titleWidth:title.width,overlap:Math.min(title.right,actions.right)>Math.max(title.left,actions.left)+1&&Math.min(title.bottom,actions.bottom)>Math.max(title.top,actions.top)+1,scrollWidth:document.documentElement.scrollWidth,viewport:innerWidth};
   });
   assert.ok(geometry.titleWidth>=65&&!geometry.overlap&&geometry.scrollWidth<=geometry.viewport+1,'Orders toolbar geometry '+width+': '+JSON.stringify(geometry));
+  assert.equal(await page.locator('.ob-records-cards').isVisible(),width<1100,'Mobile order cards');
+  assert.equal(await page.locator('.ob-records-table').isVisible(),width>=1100,'Desktop order table');
+  await page.screenshot({path:join(output,'orders-list-'+width+'.png')});
  }
  if(originalOrderViewport)await page.setViewportSize(originalOrderViewport);
  await page.locator('[data-slot=page-pagination]').filter({visible:true}).waitFor();
@@ -1066,8 +1071,13 @@ try{
  await page.getByRole('heading',{name:'طلب '+preparingId.slice(0,8),exact:true}).waitFor();
  const search=page.locator('input[name=q]');await search.fill('777111222');await page.getByRole('button',{name:'بحث عن طلب'}).click();
  await page.getByRole('heading',{name:'طلب '+deliveredId.slice(0,8),exact:true}).waitFor();await until(()=>orderQueries.some(q=>q['address_snapshot->>phone']?.includes('777111222')),'Phone filter');
- await until(async()=>await page.getByRole('heading',{name:'طلب '+preparingId.slice(0,8),exact:true}).count()===0,'Phone results narrowed');
- await page.getByRole('heading',{name:'طلب '+deliveredId.slice(0,8),exact:true}).click();
+ await until(async()=>await page.getByRole('heading',{name:'طلب '+preparingId.slice(0,8),exact:true}).filter({visible:true}).count()===0,'Phone results narrowed');
+ await page.getByRole('link',{name:'طلب '+deliveredId.slice(0,8),exact:true}).filter({visible:true}).click();
+ await page.locator('[data-slot=order-detail]').filter({visible:true}).waitFor();
+ assert.equal(await page.locator('[data-slot=responsive-records]').filter({visible:true}).count(),0,'Details do not duplicate list');
+ await page.getByRole('heading',{name:'بيانات العميل',exact:true}).waitFor();
+ await page.getByRole('heading',{name:'الدفع والفاتورة',exact:true}).waitFor();
+ await page.screenshot({path:join(output,'order-detail-delivered.png')});
  await page.getByRole('link',{name:'طلب إرجاع المنتجات'}).click();
  await page.getByRole('button',{name:'تسجيل طلب الإرجاع'}).waitFor();assert.equal(await page.locator('input[name=order]').getAttribute('type'),'hidden');
  await page.getByRole('link',{name:'جزء من الطلب'}).click();const amount=page.locator('input[name="variant:'+variantId+'"]');await amount.waitFor();
