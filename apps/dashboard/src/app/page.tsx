@@ -1,3 +1,4 @@
+import {PanelTop,LayoutGrid,Package,BriefcaseBusiness,ReceiptText} from 'lucide-react';
 import {AuthMark} from '../components/auth-mark';
 import {staffApplicationsEnabled,applicationState} from '../lib/staff-applications';
 import {Suspense} from 'react';
@@ -57,9 +58,11 @@ function MetricPlaceholder({count,label}:{count:number;label:string}){
 }
 async function OverviewMetrics({client,metrics}:{client:SupabaseClient;metrics:Metric[]}){
  const values=await Promise.all(metrics.map(async item=>{try{const {count,error}=await client.from(item.table).select('*',{count:'exact',head:true});return {...item,count:error?null:count}}catch{return {...item,count:null}}}));
- return <>{!!values.length&&<div className="admin-metrics">{values.map((m,i)=><Link key={m.table} href={m.href} className="admin-metric"><div className="flex justify-between items-center gap-1"><span className="admin-metric-label">{m.label}</span><span className="admin-metric-icon" aria-hidden="true"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d={['M3 6h18v14H3z M3 10h18 M9 6v14','M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z','M12 3 3 8v9l9 5 9-5V8z M3 8l9 5 9-5 M12 13v9','M3 7h18v14H3z M8 7V3h8v4','M6 3h12v18l-6-3-6 3z M9 9h6'][i%5]}/></svg></span></div><strong className="admin-metric-value">{m.count===null?'—':new Intl.NumberFormat('ar-YE').format(m.count)}</strong><span className="text-xs text-[var(--brand)]">{m.count===null?'تعذر تحميل العدد · التفاصيل':'التفاصيل ←'}</span></Link>)}</div>}</>;
+ return <>{!!values.length&&<div className="admin-metrics">{values.map((m,i)=><Link key={m.table} href={m.href} className="admin-metric"><div className="flex justify-between items-center gap-1"><span className="admin-metric-label">{m.label}</span><span className="admin-metric-icon" aria-hidden="true"><MetricIcon index={i}/></span></div><strong className="admin-metric-value">{m.count===null?'—':new Intl.NumberFormat('ar-YE').format(m.count)}</strong><span className="text-xs text-[var(--brand)]">{m.count===null?'تعذر تحميل العدد · التفاصيل':'التفاصيل ←'}</span></Link>)}</div>}</>;
 }
 async function PendingOrders({client}:{client:SupabaseClient}){
  const pending=await Promise.resolve(client.from('customer_orders').select('*',{count:'exact',head:true}).eq('status','pending_confirmation')).catch(()=>null);
  return <Card><CardHeader><CardTitle>الطلبات بانتظار التأكيد</CardTitle><CardDescription>طلبات تحتاج إلى مراجعة الإدارة.</CardDescription></CardHeader><strong className="text-4xl tabular-nums">{pending?.error||pending?.count==null?'—':new Intl.NumberFormat('ar-YE').format(pending.count)}</strong><Button asChild variant="outline"><Link href="/orders?status=pending_confirmation">فتح الطلبات</Link></Button></Card>;
 }
+
+function MetricIcon({index}:{index:number}){const Icon=[PanelTop,LayoutGrid,Package,BriefcaseBusiness,ReceiptText][index%5];return <Icon aria-hidden="true" size={17} strokeWidth={1.7}/>;}
