@@ -219,6 +219,8 @@ echo 'Clean accounting cutover contract passed; rolled back.'
 # Push delivery and its unchanged regression run there, after payment notifications and phone auth.
 bash scripts/verify-hosted-commerce-upgrade.sh
 
+bash scripts/verify-catalog-release.sh
+
 bash scripts/verify-accounting-cutover-concurrency.sh
 bash scripts/verify-reservation-concurrency.sh
 
