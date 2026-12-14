@@ -35,6 +35,7 @@ const qaExchange={return_id:fixtureId(91),order_id:deliveredId,desired:'QA repla
 const qaDeletion={id:fixtureId(96),user_id:fixtureId(97),state:'requested',requested_at:'2026-12-07T00:00:00Z',email:'privacy-qa@example.invalid',has_orders:true,has_holds:true,staff_account:false};let deletionReviews=0;
 let qaInformation=null,informationWrites=0;
 let qaShelf=null,shelfWrites=0,shelfFixture=false;
+let posFixtureSale=null,posFixtureQuote=null,posFixtureReturn=null,posFixturePosts=0,posFixtureRefunds=0;
 let manualFixture=false,manualSaved=null,manualAttempts=0,manualQuote=null,manualTransfer=null,manualProof=false,manualUploads=0,manualSubmits=0;
 let applicationState='none',applicationSubmissions=0,decisionRequests=0,releaseDecision;
 let holdUser=false,releaseUser,userGate,userRequests=0;
@@ -128,7 +129,7 @@ const auth=createServer(async(req,res)=>{
    let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.ok(['owner','admin'].includes(membershipRole));assert.equal(p.p_kind,'all');assert.equal(p.p_page,0);
    json(res,200,[{id:fixtureId(197),kind:'category',target:qaCategory.id,target_name:'QA policy category',allowed:true,days:14,refund_delivery:false,updated_at:'2026-12-14T12:00:00Z'}]);return;
   }
-  if(url.pathname!=='/rest/v1/rpc/overback_product_lifecycle'&&url.pathname!=='/rest/v1/rpc/overback_staff_application'&&url.pathname!=='/rest/v1/rpc/overback_delete_unused_payment_destination'&&url.pathname!=='/rest/v1/rpc/overback_restore_promotion_draft'&&url.pathname!=='/rest/v1/rpc/overback_set_coupon_live'&&url.pathname!=='/rest/v1/rpc/overback_link_exchange'&&url.pathname!=='/rest/v1/rpc/overback_exchange_rows'&&url.pathname!=='/rest/v1/rpc/overback_account_deletion'&&url.pathname!=='/rest/v1/rpc/overback_manage_store_information'&&url.pathname!=='/rest/v1/rpc/overback_manage_home_product_sections'&&!(reportFixture&&['/rest/v1/rpc/overback_order_operations_report','/rest/v1/rpc/overback_period_finance_report'].includes(url.pathname))&&!(inventoryExportFixture&&['/rest/v1/rpc/overback_inventory_monitor','/rest/v1/rpc/overback_inventory_reconciliation'].includes(url.pathname))&&!(manualFixture&&['/rest/v1/rpc/overback_manual_order_quote','/rest/v1/rpc/overback_place_manual_order','/rest/v1/rpc/overback_place_manual_transfer','/rest/v1/rpc/overback_manual_transfer_destinations','/rest/v1/rpc/overback_manual_receipt_present','/rest/v1/rpc/overback_submit_manual_transfer'].includes(url.pathname))&&!(manualFixture&&url.pathname.startsWith('/storage/v1/object/payment-receipts/'))&&!(req.method==='PATCH'&&['/rest/v1/catalog_products','/rest/v1/inventory_suppliers','/rest/v1/home_banners'].includes(url.pathname)))req.resume();
+  if(url.pathname!=='/rest/v1/rpc/overback_product_lifecycle'&&url.pathname!=='/rest/v1/rpc/overback_staff_application'&&url.pathname!=='/rest/v1/rpc/overback_delete_unused_payment_destination'&&url.pathname!=='/rest/v1/rpc/overback_restore_promotion_draft'&&url.pathname!=='/rest/v1/rpc/overback_set_coupon_live'&&url.pathname!=='/rest/v1/rpc/overback_link_exchange'&&url.pathname!=='/rest/v1/rpc/overback_exchange_rows'&&url.pathname!=='/rest/v1/rpc/overback_account_deletion'&&url.pathname!=='/rest/v1/rpc/overback_manage_store_information'&&url.pathname!=='/rest/v1/rpc/overback_manage_home_product_sections'&&!(reportFixture&&['/rest/v1/rpc/overback_order_operations_report','/rest/v1/rpc/overback_period_finance_report'].includes(url.pathname))&&!(inventoryExportFixture&&['/rest/v1/rpc/overback_inventory_monitor','/rest/v1/rpc/overback_inventory_reconciliation'].includes(url.pathname))&&!(manualFixture&&['/rest/v1/rpc/overback_pos_quote','/rest/v1/rpc/overback_post_pos_sale','/rest/v1/rpc/overback_receive_pos_return','/rest/v1/rpc/overback_pay_pos_return','/rest/v1/rpc/overback_manual_order_quote','/rest/v1/rpc/overback_place_manual_order','/rest/v1/rpc/overback_place_manual_transfer','/rest/v1/rpc/overback_manual_transfer_destinations','/rest/v1/rpc/overback_manual_receipt_present','/rest/v1/rpc/overback_submit_manual_transfer'].includes(url.pathname))&&!(manualFixture&&url.pathname.startsWith('/storage/v1/object/payment-receipts/'))&&!(req.method==='PATCH'&&['/rest/v1/catalog_products','/rest/v1/inventory_suppliers','/rest/v1/home_banners'].includes(url.pathname)))req.resume();
   if(inventoryExportFixture&&['/rest/v1/rpc/overback_inventory_monitor','/rest/v1/rpc/overback_inventory_reconciliation'].includes(url.pathname)){
    let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.ok(['owner','admin','inventory'].includes(membershipRole));inventoryExportReads++;
    const row={variant_id:variantId,sku:'QA-INV',name_ar:'قياسي',product_name:'=QA inventory'};
@@ -149,6 +150,14 @@ const auth=createServer(async(req,res)=>{
   if(manualFixture&&url.pathname==='/rest/v1/rpc/overback_manual_receipt_present'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_order,manualTransfer?.p_id);json(res,200,manualProof);return;}
   if(manualFixture&&url.pathname.startsWith('/storage/v1/object/payment-receipts/')){assert.equal(url.pathname,'/storage/v1/object/payment-receipts/'+manualTransfer.p_id+'/receipt');assert.equal(manualProof,false);const chunks=[];for await(const chunk of req)chunks.push(chunk);assert.ok(Buffer.concat(chunks).includes(Buffer.from([137,80,78,71,13,10,26,10])));manualUploads++;manualProof=true;json(res,200,{Key:'payment-receipts/'+manualTransfer.p_id+'/receipt'});return;}
   if(manualFixture&&url.pathname==='/rest/v1/rpc/overback_submit_manual_transfer'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_order,manualTransfer.p_id);assert.equal(p.p_reference,'QA-TRANSFER-1');assert.equal(manualProof,true);manualSubmits++;json(res,200,'submitted');return;}
+  if(manualFixture&&url.pathname==='/rest/v1/rpc/overback_pos_quote'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_region,regionId);assert.equal(p.p_currency,'YER');assert.deepEqual(p.p_lines,[{variant_id:variantId,quantity:1}]);posFixtureQuote={region_id:regionId,currency:'YER',rate_id:null,yer_per_unit:'1',lines:[{variant_id:variantId,quantity:1,product_name:'QA manual product',variant_name:'قياسي',unit_yer:'1000',unit_display:'1000'}],total_display:'1000',total_yer:'1000'};json(res,200,posFixtureQuote);return;}
+  if(manualFixture&&url.pathname==='/rest/v1/rpc/overback_post_pos_sale'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_account,fixtureId(110));assert.deepEqual(p.p_quote,posFixtureQuote);assert.equal(p.p_amount,'1000');posFixturePosts++;assert.equal(posFixturePosts,1);posFixtureSale={id:p.p_id,created_at:'2026-12-07T00:00:00Z',region_id:regionId,currency:'YER',amount:'1000',payment_method:'cash',lines:[{variant_id:variantId,quantity:1,product_name:'QA manual product',variant_name:'قياسي',unit_display:'1000'}]};json(res,200,p.p_id);return;}
+  if(manualFixture&&url.pathname==='/rest/v1/rpc/overback_pos_receipt'){json(res,200,posFixtureSale);return;}
+  if(manualFixture&&url.pathname==='/rest/v1/rpc/overback_pos_receipt_queue'){json(res,200,posFixtureSale?[{id:posFixtureSale.id,created_at:posFixtureSale.created_at,region_id:regionId,currency:'YER',amount:'1000',line_count:1}]:[]);return;}
+  if(manualFixture&&url.pathname==='/rest/v1/rpc/overback_pos_return_status'){json(res,200,posFixtureReturn??{sale_id:posFixtureSale.id,return_id:null,status:'none',amount:'1000',currency:'YER',restock:null,cash_label:'QA cash'});return;}
+  if(manualFixture&&url.pathname==='/rest/v1/rpc/overback_pos_return_lots'){json(res,200,[{lot_id:fixtureId(112),variant_id:variantId,lot_code:'QA lot',quantity:1,expired:false}]);return;}
+  if(manualFixture&&url.pathname==='/rest/v1/rpc/overback_receive_pos_return'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_sale,posFixtureSale.id);assert.equal(p.p_restock,true);assert.equal(posFixtureReturn,null);posFixtureReturn={sale_id:posFixtureSale.id,return_id:fixtureId(113),status:'received',amount:'1000',currency:'YER',restock:true,cash_label:'QA cash'};json(res,200,posFixtureReturn.return_id);return;}
+  if(manualFixture&&url.pathname==='/rest/v1/rpc/overback_pay_pos_return'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_sale,posFixtureSale.id);assert.equal(posFixtureReturn.status,'received');posFixtureRefunds++;assert.equal(posFixtureRefunds,1);posFixtureReturn.status='refunded';json(res,200,'refunded');return;}
   if(manualFixture&&url.pathname==='/rest/v1/rpc/overback_pos_cash_options'){json(res,200,{enabled:true,accounts:[{id:fixtureId(110),label:'QA cash',currency_code:'YER'}]});return;}
   if(manualFixture&&url.pathname==='/rest/v1/delivery_areas'){json(res,200,[{id:fixtureId(34),name_ar:'حي الطلب اليدوي',region_id:regionId}]);return;}
   if(manualFixture&&url.pathname==='/rest/v1/catalog_offers'){assert.equal(url.searchParams.get('region_id'),'eq.'+regionId);assert.equal(url.searchParams.get('currency_code'),'eq.YER');json(res,200,[{variant_id:variantId,product_name:'QA manual product',variant_name:'قياسي',display_price:'1000',in_stock:true}]);return;}
@@ -287,7 +296,7 @@ await listen(auth);
 const reservation=createServer();await listen(reservation);const port=reservation.address().port;
 await new Promise(resolve=>reservation.close(resolve));
 const base='http://127.0.0.1:'+port;
-const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_PRODUCT_LIFECYCLE_ENABLED:'true',OVERBACK_CATEGORY_MANAGEMENT_ENABLED:'true',OVERBACK_PRODUCT_OPTION_BUILDER_ENABLED:'true',OVERBACK_CUSTOM_OPTIONS_ENABLED:'true',OVERBACK_CATALOG_IMPORT_ENABLED:'true',OVERBACK_PRODUCT_PRICE_MATRIX_ENABLED:'true',OVERBACK_SESSION_LIST_ENABLED:'true',OVERBACK_ERASURE_PREFLIGHT_ENABLED:'true',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'true',OVERBACK_DISPATCH_TEST_ENABLED:'false',OVERBACK_PAYMENT_LOGOS_ENABLED:'true',OVERBACK_RECEIPT_HASH_ENABLED:'true',OVERBACK_TRANSFER_CORRECTION_ENABLED:'false',OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED:'true',OVERBACK_SPECIALIST_ROLES_ENABLED:'true',OVERBACK_PROMOTIONS_DRAFTS_ENABLED:'true',OVERBACK_PROMOTION_RESTORE_ENABLED:'true',OVERBACK_GROUP_COUPONS_ENABLED:'true',OVERBACK_AUTOMATIC_COUPONS_ENABLED:'true',OVERBACK_LIVE_COUPONS_ENABLED:'true',OVERBACK_REFERRALS_ENABLED:'true',OVERBACK_RETURNS_ENABLED:'true',OVERBACK_WORKSPACE_CONTRACTS_ENABLED:'true',OVERBACK_EXCHANGES_ENABLED:'true',OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED:'true',OVERBACK_STORE_INFORMATION_ENABLED:'true',OVERBACK_HOME_SECTIONS_ENABLED:'true',OVERBACK_POS_ENABLED:'true',OVERBACK_MANUAL_ORDERS_ENABLED:'true',OVERBACK_MANUAL_TRANSFERS_ENABLED:'true',OVERBACK_REPORTS_ENABLED:'true',OVERBACK_INVENTORY_ALERTS_ENABLED:'true',OVERBACK_PURCHASE_PLANS_ENABLED:'true',OVERBACK_INVENTORY_RECONCILIATION_ENABLED:'true',OVERBACK_PARTIAL_RETURNS_ENABLED:'true',OVERBACK_SUPPORT_ENABLED:'true',OVERBACK_REVIEWS_ENABLED:'true',OVERBACK_REVIEW_CONTROLS_ENABLED:'true',OVERBACK_FINANCE_SETUP_ENABLED:'true',OVERBACK_FINANCE_POSTING_ENABLED:'false',OVERBACK_ACCOUNTING_ACTIVATION_ENABLED:'false',NEXT_TELEMETRY_DISABLED:'1'};
+const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_PRODUCT_LIFECYCLE_ENABLED:'true',OVERBACK_CATEGORY_MANAGEMENT_ENABLED:'true',OVERBACK_PRODUCT_OPTION_BUILDER_ENABLED:'true',OVERBACK_CUSTOM_OPTIONS_ENABLED:'true',OVERBACK_CATALOG_IMPORT_ENABLED:'true',OVERBACK_PRODUCT_PRICE_MATRIX_ENABLED:'true',OVERBACK_SESSION_LIST_ENABLED:'true',OVERBACK_ERASURE_PREFLIGHT_ENABLED:'true',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'true',OVERBACK_DISPATCH_TEST_ENABLED:'false',OVERBACK_PAYMENT_LOGOS_ENABLED:'true',OVERBACK_RECEIPT_HASH_ENABLED:'true',OVERBACK_TRANSFER_CORRECTION_ENABLED:'false',OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED:'true',OVERBACK_SPECIALIST_ROLES_ENABLED:'true',OVERBACK_PROMOTIONS_DRAFTS_ENABLED:'true',OVERBACK_PROMOTION_RESTORE_ENABLED:'true',OVERBACK_GROUP_COUPONS_ENABLED:'true',OVERBACK_AUTOMATIC_COUPONS_ENABLED:'true',OVERBACK_LIVE_COUPONS_ENABLED:'true',OVERBACK_REFERRALS_ENABLED:'true',OVERBACK_RETURNS_ENABLED:'true',OVERBACK_WORKSPACE_CONTRACTS_ENABLED:'true',OVERBACK_EXCHANGES_ENABLED:'true',OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED:'true',OVERBACK_STORE_INFORMATION_ENABLED:'true',OVERBACK_HOME_SECTIONS_ENABLED:'true',OVERBACK_POS_ENABLED:'true',OVERBACK_POS_RETURNS_ENABLED:'true',OVERBACK_POS_PARTIAL_RETURNS_ENABLED:'true',OVERBACK_MANUAL_ORDERS_ENABLED:'true',OVERBACK_MANUAL_TRANSFERS_ENABLED:'true',OVERBACK_REPORTS_ENABLED:'true',OVERBACK_INVENTORY_ALERTS_ENABLED:'true',OVERBACK_PURCHASE_PLANS_ENABLED:'true',OVERBACK_INVENTORY_RECONCILIATION_ENABLED:'true',OVERBACK_PARTIAL_RETURNS_ENABLED:'true',OVERBACK_SUPPORT_ENABLED:'true',OVERBACK_REVIEWS_ENABLED:'true',OVERBACK_REVIEW_CONTROLS_ENABLED:'true',OVERBACK_FINANCE_SETUP_ENABLED:'true',OVERBACK_FINANCE_POSTING_ENABLED:'false',OVERBACK_ACCOUNTING_ACTIVATION_ENABLED:'false',NEXT_TELEMETRY_DISABLED:'1'};
 function start(args){return spawn('pnpm',['--filter','@overback/dashboard','exec','next',...args],{env,stdio:['ignore','pipe','pipe'],detached:true});}
 function capture(proc){for(const stream of [proc.stdout,proc.stderr])stream.on('data',chunk=>{logs=(logs+String(chunk)).slice(-200000)});}
 async function until(fn,label,timeout=30000){const end=Date.now()+timeout;while(Date.now()<end){if(await fn())return;await sleep(100)}throw Error(label+' timed out');}
@@ -627,7 +636,7 @@ try{
  shelfFixture=false;
  manualFixture=true;
  // The cashier and manual order share the approved product and quantity UI.
- // Exercise the POS basket without submitting a financial transaction.
+ // Exercise the POS basket and mocked sale/return RPCs; never post to live finance.
  await page.goto(base+'/orders/pos/new',{waitUntil:'domcontentloaded'});
  await page.getByRole('heading',{name:'بيع جديد',exact:true}).waitFor();
  await page.getByLabel('البحث عن المنتج',{exact:true}).fill('QA manual');
@@ -646,6 +655,43 @@ try{
   await page.screenshot({path:join(output,'cashier-'+width+'.png')});
  }
  if(salesViewport)await page.setViewportSize(salesViewport);
+ await page.getByRole('button',{name:'تسعير السلة والتحقق من المخزون',exact:true}).click();
+ await page.getByLabel('صندوق الاستلام',{exact:true}).selectOption(fixtureId(110));
+ await page.getByRole('checkbox',{name:/استلمت كامل المبلغ نقداً/}).check();
+ await page.getByRole('button',{name:'تأكيد البيع وإصدار الإيصال',exact:true}).click();
+ await page.getByRole('heading',{name:'تم تسجيل البيع',exact:true}).waitFor();
+ assert.equal(posFixturePosts,1);
+ await page.getByRole('link',{name:'عرض وطباعة الإيصال',exact:true}).click();
+ const receipt=page.locator('#pos-print-receipt');await receipt.waitFor();
+ await page.getByRole('heading',{name:'فاتورة نقطة البيع',exact:true}).waitFor();
+ await page.screenshot({path:join(output,'pos-receipt-screen.png')});
+ await page.emulateMedia({media:'print'});
+ assert.equal(await page.locator('.admin-header').isVisible(),false,'No dashboard header in print');
+ assert.equal(await page.getByRole('button',{name:'رد المبلغ النقدي',exact:true}).isVisible(),false);
+ assert.ok(await receipt.isVisible(),'Invoice remains visible in print');
+ assert.equal(await receipt.locator('[data-slot=table-container]').evaluate(el=>getComputedStyle(el).overflow),'visible');
+ await page.pdf({path:join(output,'pos-receipt-print.pdf'),format:'A4'});
+ await page.emulateMedia({media:'screen'});
+ await page.getByRole('button',{name:'إرجاع جزء من الفاتورة أو حالة مختلطة',exact:true}).click();
+ const partialPosDialog=page.getByRole('dialog',{name:'إرجاع جزء من الفاتورة أو حالة مختلطة'});
+ await partialPosDialog.waitFor();assert.equal(await partialPosDialog.locator('input[name^="variant:"]').count(),1);
+ await page.keyboard.press('Escape');await partialPosDialog.waitFor({state:'hidden'});
+ assert.equal(posFixtureReturn,null);
+ await page.getByRole('button',{name:'إرجاع كامل الفاتورة',exact:true}).click();
+ const posReturnDialog=page.getByRole('dialog',{name:'إرجاع كامل الفاتورة'});
+ await posReturnDialog.getByLabel('ملاحظات الفحص',{exact:true}).fill('QA return');
+ await posReturnDialog.getByRole('checkbox').check();
+ await posReturnDialog.getByRole('button',{name:'جميع القطع صالحة للبيع',exact:true}).click();
+ await page.getByText('استلمت البضاعة؛ المبلغ بانتظار الرد',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'رد المبلغ النقدي',exact:true}).click();
+ const posRefundDialog=page.getByRole('dialog',{name:'رد المبلغ النقدي'});
+ await posRefundDialog.getByLabel('ملاحظات الصرف',{exact:true}).fill('QA refund');
+ await posRefundDialog.getByRole('checkbox').check();
+ await posRefundDialog.getByRole('button',{name:'تسجيل رد النقد',exact:true}).click();
+ await page.getByText('تم رد المبلغ النقدي',{exact:true}).waitFor();
+ assert.equal(posFixtureRefunds,1);
+ await page.goto(base+'/orders/pos',{waitUntil:'domcontentloaded'});
+ await page.getByRole('link',{name:'فاتورة '+posFixtureSale.id.slice(0,8),exact:true}).filter({visible:true}).waitFor();
  await page.goto(base+'/orders/manual/new',{waitUntil:'domcontentloaded'});
  await page.getByLabel('مصدر الطلب',{exact:true}).selectOption('whatsapp');
  await page.getByLabel('اسم المستلم',{exact:true}).fill('QA manual recipient');
