@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {navigationGroups,commandDestinations} from '../apps/dashboard/src/lib/admin-navigation.ts';
+import {navigationGroups,commandDestinations,mobileDestinations} from '../apps/dashboard/src/lib/admin-navigation.ts';
 const blank={owner:false,catalog:false,inventory:false,orders:false,payments:false,courier:false};
 const f={returns:true,reports:true,support:true,reviews:true,promotions:true,alerts:true,plans:true,reconciliation:true,supplierSettlements:true,manualOrders:true,failedRefunds:true,bulkPrices:true,catalogTransfer:true};
 const paths=(p,features)=>commandDestinations(navigationGroups(p,features)).map(x=>x.href);
@@ -18,3 +18,5 @@ test('store settings have their own role-scoped navigation and unique search des
  }
  for(const role of [{...blank,inventory:true},{...blank,orders:true},{...blank,payments:true},{...blank,courier:true}])assert.ok(settings.every(h=>!paths(role,f).includes(h)));
 });
+
+test('owner mobile navigation prioritizes inventory while staff remains available in sidebar',()=>{const groups=navigationGroups({...blank,owner:true,catalog:true,inventory:true,orders:true,payments:true},f);assert.deepEqual(mobileDestinations(groups,'home').map(i=>i.area),['home','orders','catalog','inventory']);assert.ok(commandDestinations(groups).some(i=>i.href==='/staff'));});

@@ -19,7 +19,7 @@ type Task={label:string;href:string;value:string;icon:Action['icon']};
 const icons={product:Package,order:ShoppingCart,receipt:Truck,pos:Store,payment:Wallet,support:Headset,content:Image,staff:Users,settings:Settings,return:Undo2,report:ChartNoAxesCombined};
 const features=(name:string)=>process.env[name]==='true';
 const format=(v:number|null)=>v===null?'—':nf.format(v);
-const formatDecimal=(v:string)=>new Intl.NumberFormat('ar-YE',{maximumFractionDigits:2}).format(Number(v));
+const formatDecimal=(v:string)=>{if(!/^\d+(?:\.\d+)?$/.test(v))return v;const [whole,fraction]=v.split('.');return nf.format(BigInt(whole!))+(fraction&&/[1-9]/.test(fraction)?'٫'+fraction.replace(/\d/g,d=>'٠١٢٣٤٥٦٧٨٩'[Number(d)]):'')};
 async function exactCount(client:SupabaseClient,table:string,filter?:(q:any)=>any):Promise<number|null>{
  try{const query=client.from(table).select('*',{count:'exact',head:true});const {count,error}=await (filter?filter(query):query);return error?null:count??null}catch{return null}
 }
@@ -47,7 +47,7 @@ export function StoreOverview({client,role,period,readiness}:{client:SupabaseCli
  {reports&&<Suspense fallback={<Loading label="جارٍ تحميل أداء المبيعات"/>}><SalesTrend client={client} range={range}/></Suspense>}
  {orders&&<Suspense fallback={<Loading label="جارٍ تحميل آخر الطلبات"/>}><LatestOrders client={client}/></Suspense>}
  </div>
- {finance&&<div id="launch-readiness"><div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-card p-3"><span className="flex items-center gap-2 text-sm"><Settings size={18}/>جاهزية التشغيل والإعدادات</span><Button asChild size="sm" variant="ghost"><Link href={readiness?'/?period='+selected.key+'#launch-readiness':'/?period='+selected.key+'&readiness=1#launch-readiness'} scroll={false} aria-expanded={readiness}>{readiness?'إخفاء التفاصيل':'عرض التفاصيل'}<ChevronLeft/></Link></Button></div>{readiness&&<Suspense fallback={<Loading label="جارٍ التحقق من جاهزية التشغيل"/>}><LaunchReadiness client={client}/></Suspense>}</div>}
+ {finance&&<div id="launch-readiness"><div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--border)] bg-card p-3"><span className="flex items-center gap-2 text-sm"><Settings size={18}/>جاهزية التشغيل والإعدادات</span><Button asChild size="sm" variant="ghost"><Link href={readiness?'/?period='+selected.key+'#launch-readiness':'/?period='+selected.key+'&readiness=1#launch-readiness'} scroll={false} aria-expanded={readiness}>{readiness?'إخفاء تفاصيل الجاهزية':'عرض تفاصيل الجاهزية'}<ChevronLeft/></Link></Button></div>{readiness&&<Suspense fallback={<Loading label="جارٍ التحقق من جاهزية التشغيل"/>}><LaunchReadiness client={client}/></Suspense>}</div>}
  </div>
 }
 type Report=ReturnType<typeof summarizeOrderOperations>;
@@ -60,7 +60,7 @@ async function OverviewMetrics({client,catalog,inventory,orders,reports,report,r
  orders&&!reports?exactCount(client,'customer_orders',q=>q.gte('created_at',range.from+'T00:00:00+03:00').lt('created_at',new Date(Date.parse(range.to+'T00:00:00+03:00')+86400000).toISOString())):null
  ]);
  const periodHref='/reports?from='+range.from+'&to='+range.to;
- const total=reports?(summary?nf.format(summary.reduce((n,r)=>n+BigInt(r.total),0n)):'—'):format(orderCount);
+ const total=reports?(summary?nf.format(summary.reduce((n,r)=>n+BigInt(r.total),BigInt(0))):'—'):format(orderCount);
  return <div className="ob-overview-metrics">
  {(orders||reports)&&<Metric label="الطلبات" value={total} detail="خلال الفترة المحددة" href={reports?periodHref:'/orders'} Icon={ReceiptText}/>}
  {reports&&<Metric label="قيمة الطلبات المسلّمة" value={summary===null?'—':summary.length?summary.map(r=><div key={r.currency} className="text-sm font-bold"><bdi>{formatDecimal(r.deliveredGross)} {r.currency}</bdi></div>):'٠'} detail="إجمالي قبل الاسترداد" href={periodHref} Icon={Wallet}/>}
@@ -70,7 +70,7 @@ async function OverviewMetrics({client,catalog,inventory,orders,reports,report,r
 }
 async function Tasks({client,orders,finance,alerts,returns,inventory}:{client:SupabaseClient;orders:boolean;finance:boolean;alerts:boolean;returns:boolean;inventory:boolean}){
  const [pending,transfers,stock,returnRows]=await Promise.all([orders?exactCount(client,'customer_orders',q=>q.eq('status','pending_confirmation')):null,finance?exactCount(client,'order_transfers',q=>q.eq('status','submitted')):null,alerts?loadInventoryMonitor(client,'low',0,30).catch(()=>null):null,returns?loadCustomerReturns(client,0,false).catch(()=>null):null]);
- const rows:Task[]=[...(orders?[{label:'طلبات بانتظار التأكيد',href:'/orders?status=pending_confirmation',value:format(pending),icon:'order' as const}]:[]),...(finance?[{label:'تحويلات تحتاج مراجعة',href:'/payments?tab=review&status=submitted',value:format(transfers),icon:'payment' as const}]:[]),...(alerts?[{label:'تنبيهات المخزون',href:'/inventory/alerts?mode=low',value:stock?nf.format(stock.stock.length)+(stock.more?'+':''):'—',icon:'product' as const}]:[]),...(returns?[{label:'متابعة المرتجعات',href:'/returns',value:returnRows?nf.format(returnRows.rows.filter(r=>r.status===(orders?'requested':inventory?'approved':'received')).length)+(returnRows.more?'+':''):'—',icon:'return' as const}]:[])];
+ const rows:Task[]=[...(orders?[{label:'طلبات بانتظار التأكيد',href:'/orders?status=pending_confirmation',value:format(pending),icon:'order' as const}]:[]),...(finance?[{label:'تحويلات تحتاج مراجعة',href:'/payments?tab=review&status=submitted',value:format(transfers),icon:'payment' as const}]:[]),...(alerts?[{label:'تنبيهات المخزون',href:'/inventory/alerts?mode=low',value:stock?nf.format(stock.stock.length)+(stock.more?'+':''):'—',icon:'product' as const}]:[]),...(returns?[{label:'متابعة المرتجعات',href:'/returns',value:returnRows?(returnRows.more?'عرض':nf.format(returnRows.rows.filter(r=>r.status===(orders?'requested':inventory?'approved':'received')).length)):'—',icon:'return' as const}]:[])];
  return <Card className="ob-overview-card"><CardHeader><CardTitle>تحتاج إلى إجراء</CardTitle><CardDescription>المهام حسب صلاحياتك، دون تقييد بالفترة.</CardDescription></CardHeader>{rows.length?rows.map(t=>{const Icon=icons[t.icon];return <Link key={t.href} href={t.href} className="ob-task-row"><Icon aria-hidden="true" size={17}/><span className="flex-1 text-sm">{t.label}</span><Badge variant="secondary">{t.value}</Badge><ChevronLeft aria-hidden="true" size={15}/></Link>}):<CardDescription>لا توجد مهام متابعة متاحة لدورك.</CardDescription>}</Card>
 }
 async function LatestOrders({client}:{client:SupabaseClient}){
@@ -79,11 +79,11 @@ async function LatestOrders({client}:{client:SupabaseClient}){
 }
 async function SalesTrend({client,range}:{client:SupabaseClient;range:Range}){
  // Group by day via the existing authorized aggregate RPC. At most seven independent queries.
- const end=Date.parse(range.to+'T00:00:00Z'),start=Math.max(Date.parse(range.from+'T00:00:00Z'),end-6*86400000);
+ const end=Date.parse(range.to+'T00:00:00Z'),start=end-6*86400000;
  const days=Array.from({length:Math.round((end-start)/86400000)+1},(_,i)=>new Date(start+i*86400000).toISOString().slice(0,10));
  const result=await Promise.all(days.map(day=>loadOrderOperationsReport(client,day,day).then(r=>summarizeOrderOperations(r.rows)).catch(()=>null)));
  const failed=result.some(r=>r===null),currencies=[...new Set(result.flatMap(r=>(r??[]).map(v=>v.currency)))];
- return <Card className="ob-overview-card"><CardHeader><CardTitle>أداء المبيعات</CardTitle><CardDescription>قيمة الطلبات المسلّمة حسب يوم الإنشاء، قبل الاسترداد. آخر {days.length} أيام من الفترة.</CardDescription></CardHeader>{failed?<CardDescription>تعذر تحميل بيانات المخطط.</CardDescription>:!currencies.length?<CardDescription>لا توجد بيانات في الفترة المحددة.</CardDescription>:currencies.map(currency=>{
+ return <Card className="ob-overview-card"><CardHeader><CardTitle>أداء المبيعات</CardTitle><CardDescription>قيمة الطلبات المسلّمة حسب يوم الإنشاء، قبل الاسترداد. آخر 7 أيام حتى نهاية الفترة المختارة.</CardDescription></CardHeader>{failed?<CardDescription>تعذر تحميل بيانات المخطط.</CardDescription>:!currencies.length?<CardDescription>لا توجد بيانات في الفترة المحددة.</CardDescription>:currencies.map(currency=>{
  const values=result.map(r=>Number(r?.find(v=>v.currency===currency)?.deliveredGross??'0')),max=Math.max(1,...values),points=values.map((v,i)=>[days.length===1?160:16+i*288/(days.length-1),92-v/max*72]);
  return <div key={currency} className="grid gap-1"><div className="flex justify-between text-xs text-muted-foreground"><span>{currency}</span><bdi>{formatDecimal(String(Math.max(...values)))}</bdi></div><svg viewBox="0 0 320 105" className="w-full" role="img" aria-label={'مخطط قيمة الطلبات المسلمة '+currency+': '+days.map((d,i)=>d+' '+values[i]).join('، ')}><path d="M16 20H304 M16 56H304 M16 92H304" stroke="var(--border)" fill="none"/>{points.length>1&&<><polygon points={points.map(p=>p.join(',')).join(' ')+' 304,92 16,92'} fill="var(--brand)" opacity=".08"/><polyline points={points.map(p=>p.join(',')).join(' ')} stroke="var(--brand)" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" fill="none"/></>}{points.map((p,i)=><circle key={i} cx={p[0]} cy={p[1]} r="3" fill="var(--brand)"><title>{days[i]}: {values[i]} {currency}</title></circle>)}</svg><div className="flex justify-between text-xs text-muted-foreground"><span>{days[0]?.slice(5)}</span><span>{days.at(-1)?.slice(5)}</span></div></div>
  })}</Card>

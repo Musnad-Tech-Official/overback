@@ -290,3 +290,60 @@ label:has(>[data-slot=checkbox]){display:flex;align-items:center;gap:8px;min-hei
 .admin-content [data-slot=button][data-size=icon],.admin-header [data-slot=button][data-size=icon]{min-height:36px}
 .admin-content [data-slot=button][data-size=icon-lg],.admin-header [data-slot=button][data-size=icon-lg]{min-height:40px}
 @media(pointer:coarse){[data-slot=checkbox],[data-slot=radio-group-item]{min-width:20px;min-height:20px}}
+
+/* Final workspace overrides are intentionally after legacy styles, to prevent competing geometry. */
+.workspace-v3.admin-shell{display:grid;grid-template-columns:248px minmax(0,1fr);align-items:start}
+.workspace-v3.admin-collapsed{grid-template-columns:68px minmax(0,1fr)}
+.workspace-v3 .admin-nav-row[data-active=true],.ob-mobile-drawer .admin-nav-row[data-active=true]{background:color-mix(in srgb,var(--brand) 10%,var(--surface))}
+.workspace-v3 .admin-nav-row[data-active=true] .admin-nav-link,.ob-mobile-drawer .admin-nav-row[data-active=true] .admin-nav-link{color:var(--brand);font-weight:700}
+.workspace-v3 .admin-collapsed .admin-nav-expand{display:none}
+.workspace-v3 .workspace-sidebar{width:auto!important}
+.workspace-v3 .workspace-topbar{display:flex;justify-content:space-between;min-height:60px;position:sticky;top:0;padding:8px 16px}
+.workspace-v3 .workspace-heading h1{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.workspace-v3 .ob-header-actions{flex:none}
+.ob-mobile-drawer{width:min(86vw,320px)!important;max-width:none!important;height:100dvh;max-height:100dvh;gap:0!important}
+.ob-mobile-drawer .ob-drawer-inner{min-height:0;height:100%;overflow:hidden}
+.ob-mobile-drawer .admin-nav{overflow:visible}
+.ob-command-dialog [data-slot=command-input]:focus-visible{outline:0!important;box-shadow:none!important}
+.ob-command-dialog [data-slot=command-list]{max-height:min(52dvh,420px)}
+.ob-overview{display:grid;gap:16px;min-width:0;width:100%;align-content:start}
+.ob-overview-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ob-overview-heading h2,.ob-overview-heading p{margin:0}
+.ob-overview-controls{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ob-overview-controls [data-slot=button]{min-height:36px}
+.ob-overview-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:10px;min-width:0}
+.workspace-v3 .ob-metric{display:grid;gap:8px;padding:12px;border:1px solid var(--border);border-radius:12px;text-decoration:none;color:var(--ink);align-content:start;box-shadow:none}
+.workspace-v3 .ob-metric .admin-metric-value{font-size:22px;line-height:1.25;overflow-wrap:anywhere}
+.workspace-v3 .ob-metric .admin-metric-value>div{font-size:14px;line-height:1.45}
+.workspace-v3 .ob-metric .admin-metric-icon{width:30px;height:30px;border-radius:8px}
+.ob-overview-middle,.ob-overview-bottom{display:grid;gap:12px;min-width:0;align-items:start;grid-template-columns:repeat(2,minmax(0,1fr))}
+.ob-overview-middle:has(> :only-child),.ob-overview-bottom:has(> :only-child){grid-template-columns:minmax(0,1fr)}
+.ob-overview-bottom:empty{display:none}
+.workspace-v3 .ob-overview-card{padding:14px;gap:6px}
+.workspace-v3 .ob-overview-card [data-slot=card-title]{font-size:16px}
+.ob-task-row{display:flex;align-items:center;gap:8px;min-height:44px;padding-block:7px;border-bottom:1px solid var(--border);color:var(--ink);text-decoration:none;min-width:0}
+.ob-task-row:last-child{border:0}
+.ob-task-row>svg{flex:none;color:var(--muted)}
+.ob-task-row:hover{color:var(--brand)}
+.ob-quick-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding-block:8px}
+.ob-quick-action{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;min-width:0;text-decoration:none;color:var(--ink);padding:4px}
+.ob-quick-action>span{display:grid;place-items:center;width:42px;height:42px;border-radius:10px;color:var(--brand);background:color-mix(in srgb,var(--brand) 10%,var(--surface))}
+.ob-quick-action strong{font-size:11px;line-height:1.5;font-weight:500}
+.ob-quick-action:hover>span{background:color-mix(in srgb,var(--brand) 18%,var(--surface))}
+@media(max-width:820px){
+.workspace-v3.admin-shell,.workspace-v3.admin-collapsed{display:block}
+.workspace-v3 .workspace-sidebar{display:none}
+.workspace-v3 .workspace-topbar{padding:6px 8px;min-height:56px}
+.workspace-v3 .workspace-heading h1{font-size:16px}
+.workspace-v3 .workspace-topbar>div:first-child{gap:4px}
+.workspace-v3 .ob-header-actions{gap:0}
+.workspace-v3 .ob-header-icon,.workspace-v3 .admin-command-trigger{width:44px;height:44px}
+.ob-overview{gap:12px}
+.ob-overview-heading{display:grid;gap:10px}
+.ob-overview-controls{justify-content:space-between}
+.ob-overview-controls [data-slot=button]{min-height:44px}
+.ob-overview-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ob-overview-metrics>:last-child:nth-child(odd){grid-column:1/-1}
+.ob-overview-middle,.ob-overview-bottom{grid-template-columns:minmax(0,1fr)}
+.ob-command-dialog{position:fixed;inset:auto 0 0;translate:none!important;transform:none!important;width:100%;max-width:none;max-height:85dvh}
+}
