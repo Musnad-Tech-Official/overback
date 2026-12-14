@@ -402,10 +402,10 @@ try{
  await until(async()=>await page.getByRole('status',{name:'جارٍ تحميل الإحصائيات'}).count()===0,'Metrics pending clears');
  await page.getByRole('button',{name:'بحث في لوحة الإدارة'}).click();
  const command=page.getByRole('dialog',{name:'بحث في لوحة الإدارة'});await command.waitFor();
- await command.getByRole('searchbox',{name:'البحث عن قسم'}).fill('الموردون');await command.getByRole('link',{name:/الموردون/}).waitFor();
- await until(async()=>await command.getByRole('link').count()===1,'Command results filtered');await page.keyboard.press('Escape');await command.waitFor({state:'hidden'});
+ await command.getByRole('combobox',{name:'البحث عن قسم'}).fill('الموردون');await command.getByRole('option',{name:/الموردون/}).waitFor();
+ await until(async()=>await command.getByRole('option').count()===1,'Command results filtered');await page.keyboard.press('Escape');await command.waitFor({state:'hidden'});
  assert.equal(await page.getByRole('button',{name:'بحث في لوحة الإدارة'}).evaluate(el=>document.activeElement===el),true,'Command focus restored');
- await page.getByRole('button',{name:'بحث في لوحة الإدارة'}).click();await command.waitFor();assert.equal(await command.getByRole('searchbox').inputValue(),'');await command.getByRole('button',{name:'إغلاق',exact:true}).click();await command.waitFor({state:'hidden'});
+ await page.getByRole('button',{name:'بحث في لوحة الإدارة'}).click();await command.waitFor();assert.equal(await command.getByRole('combobox').inputValue(),'');await command.getByRole('button',{name:'إغلاق',exact:true}).click();await command.waitFor({state:'hidden'});
  await page.getByRole('button',{name:'فتح القائمة'}).click();const drawer=page.getByRole('dialog',{name:'قائمة الإدارة'});await drawer.waitFor();
  assert.ok(await drawer.getByRole('button',{name:'تثبيت تطبيق الإدارة'}).isVisible(),'Install available after sign-in');
  await drawer.getByRole('button',{name:'توسيع المخزون والمشتريات'}).click();await drawer.getByRole('link',{name:'الموردون',exact:true}).waitFor();await page.keyboard.press('Escape');await drawer.waitFor({state:'hidden'});
@@ -781,7 +781,7 @@ try{
  await page.getByText('لا توجد نتائج مطابقة',{exact:true}).waitFor();assert.equal(await record.locator('.admin-record').count(),0);
  await page.goto(base+'/catalog?section=products',{waitUntil:'domcontentloaded'});
  await record.getByText(qaProduct.name_ar,{exact:true}).waitFor();
- const productAction=async(label)=>{await record.getByRole('button',{name:'إجراءات '+qaProduct.name_ar,exact:true}).click();await record.getByRole('link',{name:label,exact:true}).click();const dialog=page.getByRole('dialog',{name:label,exact:true});await dialog.waitFor();await dialog.getByRole('checkbox').check();await dialog.getByRole('button',{name:'تأكيد الإجراء',exact:true}).click();};
+ const productAction=async(label)=>{await record.getByRole('button',{name:'إجراءات '+qaProduct.name_ar,exact:true}).click();await page.getByRole('menuitem',{name:label,exact:true}).click();const dialog=page.getByRole('dialog',{name:label,exact:true});await dialog.waitFor();await dialog.getByRole('checkbox').check();await dialog.getByRole('button',{name:'تأكيد الإجراء',exact:true}).click();};
  await productAction('إلغاء النشر');await record.getByText('غير منشور',{exact:true}).waitFor();assert.equal(qaProduct.active,false);assert.equal(visibilityChanges,1);
  await productAction('نشر المنتج');await record.getByText('منشور',{exact:true}).waitFor();assert.equal(qaProduct.active,true);assert.equal(visibilityChanges,2);
  await productAction('أرشفة المنتج');await page.waitForURL(/archived=1/);await record.getByText('مؤرشف',{exact:true}).waitFor();assert.equal(qaProduct.active,false);assert.ok(qaProduct.archived_at);assert.equal(visibilityChanges,3);
@@ -904,7 +904,7 @@ try{
  await page.locator('textarea[name=payload]').fill(JSON.stringify(customPayload));
  await page.getByRole('button',{name:'استيراد المسودات',exact:true}).waitFor();
  assert.ok(await page.getByRole('button',{name:'استيراد المسودات',exact:true}).isDisabled());
- await page.locator('input[name=confirmed]').check();
+ await page.locator('[data-slot=checkbox][data-field-name=confirmed]').check();
  await page.getByRole('button',{name:'استيراد المسودات',exact:true}).click();
  await page.getByText('تم إنشاء المسودات.',{exact:true}).waitFor();assert.equal(customImportCalls,1);
  const customExport=await page.request.get(base+'/catalog/transfer/export?page=0');
@@ -918,7 +918,7 @@ try{
  assert.equal(await metrics.locator('[data-slot=card]').filter({hasText:'إجمالي المنتجات'}).locator('strong').innerText(),'1');
  await page.getByRole('button',{name:'إجراءات جماعية',exact:true}).click();
  const batch=page.getByRole('form',{name:'إجراءات المنتجات الجماعية',exact:true});
- await batch.getByLabel(qaProduct.name_ar,{exact:true}).check();
+ await batch.getByRole('checkbox',{name:qaProduct.name_ar,exact:true}).check();
  assert.equal(await batch.getByText('المحدد: 1 / 10',{exact:true}).count(),1);
  await batch.getByRole('checkbox',{name:'أؤكد تنفيذ الإجراء على المنتجات المحددة.',exact:true}).check();
  await batch.getByRole('button',{name:'تنفيذ الإجراء الجماعي',exact:true}).click();
@@ -1020,7 +1020,7 @@ try{
  await page.goto(base+'/orders?order='+preparingId,{waitUntil:'domcontentloaded'});
  const picker=page.getByRole('group',{name:'اختيار المندوب'});await picker.waitFor();const courierSearch=picker.getByRole('textbox',{name:'البحث: اختيار المندوب'});await courierSearch.fill('لا يوجد مطابق');await picker.getByRole('status').waitFor();assert.equal(await picker.getByRole('radio').count(),0);
  await courierSearch.fill('مندوب الاختبار 2');await picker.getByRole('radio',{name:'مندوب الاختبار 2'}).check();
- const assignment=page.locator('form').filter({has:picker});await assignment.locator('input[name=confirmed]').check();await assignment.getByRole('button',{name:'حفظ التعيين'}).click();
+ const assignment=page.locator('form').filter({has:picker});await assignment.locator('[data-slot=checkbox][data-field-name=confirmed]').check();await assignment.getByRole('button',{name:'حفظ التعيين'}).click();
  await page.getByText('تم تحديث الطلب.',{exact:true}).waitFor();assert.equal(assignmentRequests,1);assert.equal(assigned,qaCouriers[1].user_id);
  // Independent preparation remains available if courier lookup is unavailable.
  courierLookupFailure=true;
@@ -1033,7 +1033,7 @@ try{
  const changedPicker=page.getByRole('group',{name:'اختيار المندوب'});await changedPicker.waitFor();
  await changedPicker.getByRole('radio',{name:'مندوب الاختبار 3'}).check();
  const changedAssignment=page.locator('form').filter({has:changedPicker});
- await changedAssignment.locator('input[name=confirmed]').check();await changedAssignment.getByRole('button',{name:'حفظ التعيين'}).click();
+ await changedAssignment.locator('[data-slot=checkbox][data-field-name=confirmed]').check();await changedAssignment.getByRole('button',{name:'حفظ التعيين'}).click();
  await page.getByText('المندوب المحدد لم يعد متاحاً. اختر مندوباً نشطاً آخر.',{exact:true}).waitFor();
  assert.equal(assignmentRequests,2);assert.equal(assigned,qaCouriers[1].user_id);assignmentFailure=false;
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Experience mobile overflow');
@@ -1078,7 +1078,7 @@ try{
  membershipRole='owner';applicationState='pending';await page.goto(base+'/staff/applications',{waitUntil:'domcontentloaded'});
  await page.getByRole('heading',{name:'QA applicant'}).waitFor();
  await page.locator('select[name=role]').selectOption('courier');await page.locator('input[name=note]').fill('QA approval');
- await page.locator('input[name=confirmed]').check();await page.getByRole('button',{name:'قبول وتعيين الدور'}).click();
+ await page.locator('[data-slot=checkbox][data-field-name=confirmed]').check();await page.getByRole('button',{name:'قبول وتعيين الدور'}).click();
  await until(()=>decisionRequests===1&&typeof releaseDecision==='function','Held approval RPC');
  const approve=page.getByRole('button',{name:'جارٍ الاعتماد…'}),reject=page.getByRole('button',{name:'رفض الطلب'});
  await approve.waitFor();assert.ok(await approve.isDisabled());assert.ok(await reject.isDisabled());assert.equal(await reject.getAttribute('aria-busy'),'false');
