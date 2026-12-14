@@ -23,7 +23,7 @@ export function Field({label,style,secureTextEntry=false,error,hint,direction,ic
  const {colors}=useTheme();
  const [visible,setVisible]=useState(false),[focused,setFocused]=useState(false);
  const ltr=direction==='ltr'||direction!=='rtl'&&((secureTextEntry&&!!props.value)||['email-address','phone-pad','number-pad','decimal-pad','numeric'].includes(props.keyboardType??''));
- const fieldColor=error?colors.danger:focused?colors.link:valid?colors.success:colors.border;
+ const fieldColor=error?colors.danger:focused?colors.link:valid?colors.success:colors.fieldBorder;
  useEffect(()=>{if(!props.value||props.editable===false)setVisible(false);},[props.value,props.editable]);
  return <View className="gap-1"><AppText className="text-right text-sm" style={{color:colors.text}}>{label}</AppText>
  <View className="flex-row-reverse items-center border" style={{borderRadius:theme.radius.medium,borderColor:fieldColor,backgroundColor:colors.surface,opacity:props.editable===false?.65:1}}>

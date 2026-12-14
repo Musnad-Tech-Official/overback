@@ -223,3 +223,18 @@ main.ob-page-loading{display:grid;place-items:center;align-content:center;width:
 .catalog-product-editor form{align-items:start}
 .catalog-product-editor textarea{resize:vertical;width:100%}
 @media(max-width:640px){.catalog-page-header>div:last-child{width:100%}.catalog-page-header>div:last-child>[data-slot=button]{flex:1 1 auto}.catalog-toolbar .catalog-search-form{flex-basis:100%}}
+
+/* Keep input boundaries distinct from decorative dividers in both themes. */
+body :is(input:not([type=hidden],[type=checkbox],[type=radio]),textarea,select):not(:focus):not([aria-invalid=true]):enabled {
+  border-color:var(--field-border);
+}
+body :is(input,select,textarea,button,a,[tabindex]):focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 3px;
+}
+body :is(input,textarea,select)[aria-invalid=true] {border-color:var(--danger)}
+@media (max-width: 640px) {
+  body :is(input,select,textarea):enabled {font-size:16px}
+  [role=tablist] {scroll-padding-inline:12px;scrollbar-width:thin}
+  [role=tab] {min-height:44px}
+}

@@ -35,11 +35,12 @@ export function cartTotals(lines:CartLine[],offers:Offer[],currency:'YER'|'SAR'|
 function formatCents(v:bigint,whole:boolean){return whole?(v/100n).toString():(v/100n).toString()+'.'+(v%100n).toString().padStart(2,'0');}
 
 /** Reorder is cart preparation, not a stock reservation or purchase. Preserve existing quantities and skip lines that would exceed limits. */
-export function mergeAvailableOrderLines(existing:CartLine[],requested:CartLine[],offers:readonly Pick<Offer,'variant_id'|'in_stock'>[]){
+export function mergeAvailableOrderLines(existing:CartLine[],requested:CartLine[],offers:readonly (Pick<Offer,'variant_id'|'in_stock'>&{max_quantity:number})[]){
  let lines=cleanCart(existing),added=0,skipped=0;
  for(const row of cleanCart(requested)){
   const before=lines.find(l=>l.variantId===row.variantId)?.quantity??0;
-  if(!offers.some(o=>o.variant_id===row.variantId&&o.in_stock===true)||before+row.quantity>MAX_QUANTITY||(!before&&lines.length>=MAX_LINES)){skipped++;continue;}
+  const offer=offers.find(o=>o.variant_id===row.variantId);
+  if(!offer?.in_stock||!Number.isInteger(offer.max_quantity)||before+row.quantity>Math.min(MAX_QUANTITY,offer.max_quantity)||(!before&&lines.length>=MAX_LINES)){skipped++;continue;}
   lines=changeQuantity(lines,row.variantId,before+row.quantity);added++;
  }
  return {lines,added,skipped};

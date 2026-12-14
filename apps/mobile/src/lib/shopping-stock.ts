@@ -10,9 +10,9 @@ export function shoppingContext(region:string,currency:Currency){
  return ()=>{const state=useCatalogState.getState();return (useAuthStore.getState().session?.user.id??null)===actor&&state.regionId===region&&state.currency===currency};
 }
 /** A cart edit is not a reservation. The checkout server still validates inventory. */
-export async function loadQuantityLimits(client:SupabaseClient,offers:Offer[],region:string,currency:Currency,signal:AbortSignal){
+export async function loadQuantityLimits(client:SupabaseClient,offers:Offer[],region:string,currency:Currency,signal:AbortSignal,checkQuantity=quantityContractEnabled){
  const limits:Record<string,number>={};
- if(!quantityContractEnabled){for(const o of offers)limits[o.variant_id]=o.in_stock===true?MAX_QUANTITY:0;return limits}
+ if(!checkQuantity){for(const o of offers)limits[o.variant_id]=o.in_stock===true?MAX_QUANTITY:0;return limits}
  const ids=[...new Set(offers.map(o=>o.product_id))];
  // Bound concurrent requests; abort together when the TanStack observer changes.
  for(let i=0;i<ids.length;i+=5){

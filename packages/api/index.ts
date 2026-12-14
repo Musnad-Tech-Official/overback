@@ -363,7 +363,14 @@ export async function loadPosReceiptHistory(client:SupabaseClient,page:number){
 export async function searchPosProducts(client:SupabaseClient,input:unknown){
  const v=posSearchInputSchema.parse(input);let q=client.from('catalog_offers').select('variant_id,product_name,variant_name,display_price,in_stock').eq('region_id',v.region_id).eq('currency_code',v.currency);
  if(v.mode==='barcode'){
-  const {data,error}=await client.from('catalog_variants').select('id').eq('barcode',v.search).eq('active',true).maybeSingle();if(error)throw error;if(!data)return {rows:[],more:false};q=q.eq('variant_id',idSchema.parse(data.id));
+  // Exact match only. The schema restricts codes to letters, digits, _ and -.
+  const {data,error}=await client.from('catalog_variants').select('id')
+   .eq('active',true).or('barcode.eq.'+v.search+',sku.eq.'+v.search).limit(2);
+  if(error)throw error;
+  if(!data?.length)return {rows:[],more:false};
+  // A SKU can coincide with another variant's barcode. Never auto-add either.
+  if(data.length>1)return {rows:[],more:false,ambiguous:true};
+  q=q.eq('variant_id',idSchema.parse(data[0]!.id));
  }else{const literal=v.search.replace(/[\\%_]/g,c=>'\\'+c);q=q.ilike('search_text','%'+literal+'%');}
  const {data,error}=await q.order('variant_id').limit(25);if(error)throw error;const rows=posSearchRowSchema.array().max(25).parse(data);return {rows:rows.slice(0,24),more:rows.length>24};
 }

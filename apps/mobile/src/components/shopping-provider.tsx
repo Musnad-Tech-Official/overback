@@ -36,7 +36,7 @@ async function writeGuest(data:ShoppingData,legacyRecovered=useGuest.getState().
  useGuest.setState({...next,legacyRecovered,legacyAvailable:legacyRecovered?false:useGuest.getState().legacyAvailable,hydrated:true,storageError:false});
 }
 async function withGuestLock<T>(fn:()=>Promise<T>){if(guestLock)throw Error('guest busy');guestLock=true;try{return await fn()}finally{guestLock=false}}
-type OfferRef={variant_id:string;in_stock:boolean};
+type OfferRef={variant_id:string;in_stock:boolean;max_quantity:number};
 type Status='loading'|'ready'|'saving'|'pending'|'conflict'|'error';
 export type CartMoveReceipt={row:CartLine;addedFavorite:boolean;expectedFavorites:string[]};
 type ShoppingController={

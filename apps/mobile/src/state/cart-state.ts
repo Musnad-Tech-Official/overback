@@ -2,7 +2,7 @@ import {create} from 'zustand';
 import {persist,createJSONStorage} from 'zustand/middleware';
 import {deviceStorage} from './app-state';
 import {changeQuantity,cleanCart,mergeAvailableOrderLines,type CartLine} from '../lib/cart';
-type State={lines:CartLine[];hydrated:boolean;add:(id:string)=>void;setQuantity:(id:string,quantity:number)=>void;clear:()=>void;restoreMissing:(lines:CartLine[])=>void;addAvailableOrder:(rows:CartLine[],offers:readonly {variant_id:string;in_stock:boolean}[])=>{added:number;skipped:number};markHydrated:()=>void};
+type State={lines:CartLine[];hydrated:boolean;add:(id:string)=>void;setQuantity:(id:string,quantity:number)=>void;clear:()=>void;restoreMissing:(lines:CartLine[])=>void;addAvailableOrder:(rows:CartLine[],offers:readonly {variant_id:string;in_stock:boolean;max_quantity:number}[])=>{added:number;skipped:number};markHydrated:()=>void};
 export const useCartState=create<State>()(persist(set=>({lines:[],hydrated:false,
  add:id=>set(s=>s.hydrated?{lines:changeQuantity(s.lines,id,(s.lines.find(l=>l.variantId===id)?.quantity??0)+1)}:s),
  setQuantity:(id,quantity)=>set(s=>s.hydrated?{lines:changeQuantity(s.lines,id,quantity)}:s),

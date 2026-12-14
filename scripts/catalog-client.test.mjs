@@ -71,7 +71,7 @@ import {emptyComparison,toggleComparison,removeComparison,comparisonAllowed} fro
 test('comparison is opt-in and never mixes categories without explicit replacement',()=>{assert.equal(comparisonAllowed(undefined,'a'),false);assert.equal(comparisonAllowed(['a'],'b'),false);assert.equal(comparisonAllowed(['a'],'a'),true);let s=toggleComparison(emptyComparison(),'1','a');s=toggleComparison(s,'2','a');s=toggleComparison(s,'3','a');assert.deepEqual(toggleComparison(s,'4','a'),s);assert.deepEqual(toggleComparison(s,'5','b'),s);assert.deepEqual(toggleComparison(s,'5','b',true),{categoryId:'b',items:['5']});assert.deepEqual(removeComparison({categoryId:'b',items:['5']},'5'),emptyComparison())});
 
 import {mergeAvailableOrderLines} from '../apps/mobile/src/lib/cart.ts';
-test('reorder preserves existing lines and only adds available quantities within cart limits',()=>{const a='00000000-0000-4000-8000-000000000001',b='00000000-0000-4000-8000-000000000002',c='00000000-0000-4000-8000-000000000003';const existing=[{variantId:a,quantity:98}],rows=[{variantId:a,quantity:2},{variantId:b,quantity:3},{variantId:c,quantity:1}];assert.deepEqual(mergeAvailableOrderLines(existing,rows,[{variant_id:a,in_stock:true},{variant_id:b,in_stock:true},{variant_id:c,in_stock:false}]),{lines:[...existing,{variantId:b,quantity:3}],added:1,skipped:2});assert.deepEqual(existing,[{variantId:a,quantity:98}])});
+test('reorder preserves existing lines and only adds available quantities within cart limits',()=>{const a='00000000-0000-4000-8000-000000000001',b='00000000-0000-4000-8000-000000000002',c='00000000-0000-4000-8000-000000000003';const existing=[{variantId:a,quantity:98}],rows=[{variantId:a,quantity:2},{variantId:b,quantity:3},{variantId:c,quantity:1}];assert.deepEqual(mergeAvailableOrderLines(existing,rows,[{variant_id:a,in_stock:true,max_quantity:99},{variant_id:b,in_stock:true,max_quantity:99},{variant_id:c,in_stock:false,max_quantity:0}]),{lines:[...existing,{variantId:b,quantity:3}],added:1,skipped:2});assert.deepEqual(existing,[{variantId:a,quantity:98}])});
 
 
 import {loadSupportTickets,loadSupportThread,loadArchivedSupport,addressPreferenceKeys} from '../packages/api/index.ts';
@@ -92,7 +92,7 @@ test('default address query keys isolate both account and region',()=>{
  assert.notDeepEqual(addressPreferenceKeys.own(id,id),addressPreferenceKeys.own(id,other));
 });
 
-import {rangeValues,priceAtRatio,nearestThumb,constrainedPrice} from '../apps/mobile/src/lib/price-range.ts';
+import {normalizePriceInput,rangeValues,priceAtRatio,nearestThumb,constrainedPrice} from '../apps/mobile/src/lib/price-range.ts';
 test('dual thumb price range preserves endpoints, currency precision and prevents crossing',()=>{
  assert.deepEqual(rangeValues('','',100,1000),{min:100,max:1000});
  assert.deepEqual(rangeValues('900','200',100,1000),{min:200,max:900});
@@ -133,4 +133,33 @@ test('custom axes select a real in-stock option and preserve compatible values',
  ];
  assert.equal(resolveVariantOption(rows,fields,rows[0],'النكهة','شوكولاتة')?.id,'b');
  assert.equal(resolveVariantOption(rows,fields,rows[1],'الوزن','1kg'),undefined);
+});
+
+test('Arabic and Persian price input preserves decimal digits',()=>{
+ assert.equal(normalizePriceInput(' ١٢٠٠٫٥٠ '),'1200.50');
+ assert.equal(normalizePriceInput('۱۲۳.۴۵'),'123.45');
+ assert.equal(normalizePriceInput('1,200'),'1,200');
+});
+test('repeat purchase checks combined quantity without replacing existing lines',()=>{
+ const existing=[{variantId:id,quantity:1}],requested=[{variantId:id,quantity:3}];
+ for(const max_quantity of [undefined,0,2,3,4]){
+  const r=mergeAvailableOrderLines(existing,requested,[{variant_id:id,in_stock:true,max_quantity}]);
+  assert.equal(r.added,max_quantity===4?1:0);
+  assert.equal(r.lines[0].quantity,max_quantity===4?4:1);
+  assert.equal(existing[0].quantity,1);
+ }
+});
+import {searchPosProducts} from '../packages/api/index.ts';
+test('exact POS scan preserves zeros, refuses ambiguous matches and filters by region',async()=>{
+ const input={mode:'barcode',region_id:id,currency:'YER',search:'00001'};
+ for(const n of [0,1,2]){
+  const filters=[];
+  const client={from(table){return {select(){return this},eq(k,v){filters.push([k,v]);return this},
+   or(value){assert.equal(value,'barcode.eq.00001,sku.eq.00001');return this},
+   order(){return this},limit(){return {data:table==='catalog_variants'?Array(n).fill({id}):[]}}}}};
+  const r=await searchPosProducts(client,input);
+  assert.equal(!!r.ambiguous,n===2);
+  assert.equal(filters.some(([k,v])=>k==='variant_id'&&v===id),n===1);
+  assert.ok(filters.some(([k,v])=>k==='region_id'&&v===id));
+ }
 });

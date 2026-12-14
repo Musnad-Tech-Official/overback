@@ -3,7 +3,7 @@ import {View,Pressable,Platform,type GestureResponderEvent,type ViewProps} from 
 import {AppText} from '../theme/typography';
 import {useTheme} from '../theme/theme-provider';
 import {formatCatalogPrice} from '../lib/catalog';
-import {clamp,rangeValues,priceAtRatio,nearestThumb,constrainedPrice,type PriceThumb} from '../lib/price-range';
+import {normalizePriceInput,clamp,rangeValues,priceAtRatio,nearestThumb,constrainedPrice,type PriceThumb} from '../lib/price-range';
 import type {Currency} from '../state/catalog-state';
 import {Field} from './ui';
 
@@ -35,5 +35,5 @@ function DualPriceTrack({min,max,lower,upper,onMin,onMax,currency}:{min:string;m
 }
 export function CatalogPriceRange({min,max,onMin,onMax,bounds,currency}:{min:string;max:string;onMin:(v:string)=>void;onMax:(v:string)=>void;bounds?:{min_price:string|null;max_price:string|null};currency:Currency}){
  const {colors}=useTheme(),lower=Number(bounds?.min_price),upper=Number(bounds?.max_price),usable=!!bounds?.min_price&&!!bounds?.max_price&&Number.isFinite(lower)&&Number.isFinite(upper)&&upper>lower;
- return <View className="gap-2"><AppText className="text-right" style={{color:colors.text,fontWeight:'700'}}>نطاق السعر ({currency==='YER'?'ر.ي':currency==='SAR'?'ر.س':'دولار'})</AppText>{usable&&<DualPriceTrack min={min} max={max} lower={lower} upper={upper} onMin={onMin} onMax={onMax} currency={currency}/>}<View className="flex-row-reverse gap-2"><View className="flex-1"><Field label="من" value={min} onChangeText={onMin} keyboardType="decimal-pad" maxLength={15}/></View><View className="flex-1"><Field label="إلى" value={max} onChangeText={onMax} keyboardType="decimal-pad" maxLength={15}/></View></View></View>;
+ return <View className="gap-2"><AppText className="text-right" style={{color:colors.text,fontWeight:'700'}}>نطاق السعر ({currency==='YER'?'ر.ي':currency==='SAR'?'ر.س':'دولار'})</AppText>{usable&&<DualPriceTrack min={min} max={max} lower={lower} upper={upper} onMin={onMin} onMax={onMax} currency={currency}/>}<View className="flex-row-reverse gap-2"><View className="flex-1"><Field label="من" value={min} onChangeText={v=>onMin(normalizePriceInput(v))} keyboardType="decimal-pad" maxLength={15}/></View><View className="flex-1"><Field label="إلى" value={max} onChangeText={v=>onMax(normalizePriceInput(v))} keyboardType="decimal-pad" maxLength={15}/></View></View></View>;
 }

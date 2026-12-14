@@ -1,3 +1,6 @@
+export function normalizePriceInput(value:string){
+ return value.trim().replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)%16)).replace(/٫/g,'.');
+}
 export type PriceThumb='min'|'max';
 export const clamp=(n:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,n));
 export function rangeValues(min:string,max:string,lower:number,upper:number){
