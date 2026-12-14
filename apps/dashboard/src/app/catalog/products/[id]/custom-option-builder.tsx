@@ -1,4 +1,5 @@
 'use client';
+import {Checkbox} from '../../../../components/ui/checkbox';
 import {useState} from 'react';
 import {Button} from '../../../../components/ui/button';
 import {Input} from '../../../../components/ui/input';
@@ -16,7 +17,7 @@ export function CustomOptionFields({initial=false,fixedNames=[],regions}:{initia
  {axes.map((axis,i)=><div key={i} className="grid gap-2 rounded-lg border border-[var(--border)] p-3 sm:grid-cols-2"><label>اسم الخاصية {i+1}<Input value={axis.name} readOnly={fixedNames.length>0} maxLength={40} placeholder="مثال: النكهة" onChange={e=>update(i,{name:e.target.value})}/></label><label>قيم الخاصية {i+1}<Input value={axis.values} maxLength={1000} placeholder="فراولة، شوكولاتة" onChange={e=>update(i,{values:e.target.value})}/></label>{!fixedNames.length&&axes.length>1&&<Button type="button" variant="ghost" onClick={()=>{setAxes(old=>old.filter((_,j)=>i!==j));setExcluded([])}}>إزالة الخاصية {i+1}</Button>}</div>)}
  {!fixedNames.length&&<div><Button type="button" variant="outline" disabled={axes.length>=4} onClick={()=>setAxes(old=>[...old,{name:'',values:''}])}>إضافة خاصية مخصصة</Button></div>}
  {result.error&&<p className="text-sm text-[var(--muted)]">{result.error}</p>}
- {result.rows.length>0&&<Table label="الخيارات المخصصة الناتجة"><thead><tr><th>إضافة</th><th>الخيار</th></tr></thead><tbody>{result.rows.map(row=>{const k=customKey(row),checked=!excluded.includes(k);return <tr key={k}><td><input type="checkbox" aria-label={'إضافة '+customName(row)} checked={checked} onChange={e=>setExcluded(old=>e.target.checked?old.filter(x=>x!==k):[...old,k])}/></td><td>{customName(row)}{checked&&<input type="hidden" name="custom_option" value={JSON.stringify(row)}/>}</td></tr>})}</tbody></Table>}
+ {result.rows.length>0&&<Table label="الخيارات المخصصة الناتجة"><thead><tr><th>إضافة</th><th>الخيار</th></tr></thead><tbody>{result.rows.map(row=>{const k=customKey(row),checked=!excluded.includes(k);return <tr key={k}><td><Checkbox aria-label={'إضافة '+customName(row)} checked={checked} onCheckedChange={nextChecked=>setExcluded(old=>(nextChecked===true)?old.filter(x=>x!==k):[...old,k])}/></td><td>{customName(row)}{checked&&<input type="hidden" name="custom_option" value={JSON.stringify(row)}/>}</td></tr>})}</tbody></Table>}
  {initial&&regions!==undefined&&<InitialPriceFields options={selected.map(row=>({key:customKey(row),name:customName(row)}))} regions={regions}/>}
  <p>عدد الخيارات المحددة: {selected.length}</p>{initial?(!selected.length||!!result.error)&&<p role="alert">حدد خيارات صالحة قبل حفظ المنتج.</p>:<div><SubmitButton disabled={!selected.length||!!result.error}>إنشاء الخيارات المخصصة</SubmitButton></div>}
  </div>;

@@ -1,4 +1,5 @@
 'use client';
+import {Checkbox} from '../../../../components/ui/checkbox';
 import {useState} from 'react';
 import {variantAttributeFields,variantAttributeLabels} from '@overback/validation';
 import {blankAxes,buildOptions,optionName,optionKey} from '../../../../lib/product-option-builder';
@@ -19,7 +20,7 @@ export function OptionFields({empty,existing,initial=false,regions,customEnabled
   <p className="text-sm text-[var(--muted)]">أدخل القيم اللازمة فقط، مفصولة بفاصلة. اترك الخصائص غير المطلوبة فارغة.</p>
   <div className="grid gap-3 sm:grid-cols-2">{variantAttributeFields.map(field=><label key={field}>{variantAttributeLabels[field]}<Input value={axes[field]} maxLength={1000} placeholder={{color_ar:'أسود، أبيض',size_ar:'S, M, L',capacity_ar:'128 GB, 256 GB',material_ar:'قطن، كتان'}[field]} onChange={e=>{setAxes(old=>({...old,[field]:e.target.value}));setExcluded([])}}/></label>)}</div>
   {result.error&&<p role="alert" className="text-sm text-[var(--danger)]">{result.error}</p>}
-  {rows.length>0&&<Table label="الخيارات الناتجة"><thead><tr><th>إضافة</th><th>اسم الخيار</th></tr></thead><tbody>{rows.map(row=>{const key=optionKey(row),checked=!excluded.includes(key);return <tr key={key}><td><input type="checkbox" aria-label={'إضافة '+optionName(row)} checked={checked} onChange={e=>setExcluded(old=>e.target.checked?old.filter(x=>x!==key):[...old,key])}/></td><td>{optionName(row)}{checked&&<input type="hidden" name="option" value={JSON.stringify(row)}/>}</td></tr>})}</tbody></Table>}
+  {rows.length>0&&<Table label="الخيارات الناتجة"><thead><tr><th>إضافة</th><th>اسم الخيار</th></tr></thead><tbody>{rows.map(row=>{const key=optionKey(row),checked=!excluded.includes(key);return <tr key={key}><td><Checkbox aria-label={'إضافة '+optionName(row)} checked={checked} onCheckedChange={nextChecked=>setExcluded(old=>(nextChecked===true)?old.filter(x=>x!==key):[...old,key])}/></td><td>{optionName(row)}{checked&&<input type="hidden" name="option" value={JSON.stringify(row)}/>}</td></tr>})}</tbody></Table>}
   {result.rows.length>rows.length&&<p className="text-sm text-[var(--muted)]">تم استبعاد الخيارات الموجودة مسبقاً ({result.rows.length-rows.length}).</p>}
   <p className="text-sm">سيتم إنشاء {selected.length} خيار. تولّد الرموز تلقائياً. لا يتوفر الخيار للبيع دون سعر ومخزون صالحين.</p>
   </>}

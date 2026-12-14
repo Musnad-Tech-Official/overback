@@ -1,4 +1,5 @@
 'use client';
+import {Checkbox} from '../../../../components/ui/checkbox';
 import {useState} from 'react';
 import {Input} from '../../../../components/ui/input';
 import {SubmitButton} from '../../../../components/ui/submit-button';
@@ -15,7 +16,7 @@ export function CustomOptionCorrection({product,variant,page,pairs}:{product:str
  <p className="text-sm text-[var(--muted)]">للمسودات التي لم تُنشر ولم ترتبط بسعر أو مخزون أو طلب أو عرض. أسماء الخصائص ومعرّف الخيار والرمز لا تتغير.</p>
  {pairs.map((p,i)=><label key={p.name}>قيمة {p.name}<Input name="value" value={values[i]??''} required maxLength={80} onChange={e=>{setValues(old=>old.map((v,j)=>i===j?e.target.value:v));setConfirmed(false)}}/></label>)}
  {proposed?<p className="text-sm">الاسم بعد التصحيح: {customName(proposed[0]!)}</p>:<p role="alert">أدخل قيماً صالحة واسم خيار لا يتجاوز 120 حرفاً.</p>}
- <label className="operation-check"><input type="checkbox" name="confirmed" value="yes" required checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> راجعت القيم الجديدة.</label>
+ <label className="operation-check"><Checkbox name="confirmed" value="yes" required checked={confirmed} onCheckedChange={nextChecked=>setConfirmed((nextChecked===true))}/> راجعت القيم الجديدة.</label>
  <div><SubmitButton disabled={!changed||!confirmed}>حفظ تصحيح الخيار</SubmitButton></div>
  </form></details>;
 }
