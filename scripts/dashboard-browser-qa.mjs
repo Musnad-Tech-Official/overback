@@ -748,12 +748,13 @@ try{
  inventoryLookupFixture=true;
  await page.setViewportSize({width:390,height:844});
  await page.goto(base+'/inventory?tab=balances',{waitUntil:'domcontentloaded'});
- await page.locator('.staff-mobile-records').getByText('منتج خارج أول ألف / متغير قديم · QA-HISTORIC',{exact:true}).waitFor();
- const balanceRecord=page.locator('.staff-mobile-records').locator('article').first();assert.equal(await balanceRecord.getByText('المحجوز',{exact:true}).count(),1);assert.equal(await balanceRecord.getByText('متاح مخزنيًا للبيع',{exact:true}).count(),1);
+ await page.locator('.ob-records-cards').getByText('منتج خارج أول ألف / متغير قديم · QA-HISTORIC',{exact:true}).waitFor();
+ const balanceRecord=page.locator('.ob-records-cards').locator('[data-slot=record-card]').first();assert.equal(await balanceRecord.getByText('المحجوز',{exact:true}).count(),1);assert.equal(await balanceRecord.getByText('متاح مخزنيًا للبيع',{exact:true}).count(),1);
+ for(const width of [320,390,1440]){await page.setViewportSize({width,height:844});assert.equal(await page.locator('.ob-records-cards').isVisible(),width<1100);assert.equal(await page.locator('.ob-records-table').isVisible(),width>=1100);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Inventory viewport '+width);await page.screenshot({path:join(output,'inventory-balances-'+width+'.png')});}await page.setViewportSize({width:390,height:844});
  await page.getByRole('button',{name:'أقسام المخزون والمشتريات'}).click();await page.getByRole('menuitem',{name:'الدفعات والجرد',exact:true}).click();await page.getByRole('button',{name:'تعديل بالجرد',exact:true}).first().click();const countDialog=page.getByRole('dialog',{name:'جرد الدفعة أو تسجيل تالف'});await countDialog.waitFor();await countDialog.getByLabel('العملية',{exact:true}).selectOption('damage');await countDialog.getByLabel('كمية التالف',{exact:true}).fill('3');assert.equal(await countDialog.locator('input[name=counted_quantity]').inputValue(),'25');await countDialog.getByLabel('كمية التالف',{exact:true}).fill('29');assert.ok(await countDialog.getByRole('button',{name:'تأكيد الحركة'}).isDisabled());await page.keyboard.press('Escape');await countDialog.waitFor({state:'hidden'});
  assert.ok(inventoryLookupReads.some(r=>r.path.endsWith('catalog_variants')&&r.id==='in.('+variantId+')'));
  await page.goto(base+'/inventory?tab=receipts',{waitUntil:'domcontentloaded'});
- await page.locator('.staff-mobile-records').getByText(qaSupplier.name_ar,{exact:true}).waitFor();
+ await page.locator('.ob-records-cards').getByText(qaSupplier.name_ar,{exact:true}).waitFor();
  assert.ok(inventoryLookupReads.some(r=>r.path.endsWith('purchase_receipts')&&r.order==='received_at.desc,id.asc'));
  assert.ok(inventoryLookupReads.some(r=>r.path.endsWith('inventory_suppliers')&&r.id==='in.('+qaSupplier.id+')'));
  await page.getByRole('button',{name:'تصفية المورد والتاريخ'}).click();const receiptFilter=page.getByRole('dialog',{name:'تصفية المورد والتاريخ'});await receiptFilter.getByLabel('من تاريخ').fill('2026-12-08');await receiptFilter.getByLabel('إلى تاريخ').fill('2026-12-08');await receiptFilter.getByRole('button',{name:'تطبيق التصفية'}).click();await until(()=>inventoryLookupReads.some(r=>r.path.endsWith('purchase_receipts')&&r.received.includes('gte.2026-12-07T21:00:00.000Z')&&r.received.includes('lt.2026-12-08T21:00:00.000Z')),'Receipt date filter uses Aden boundaries');
@@ -1031,7 +1032,7 @@ try{
  assert.ok(await staffEdit.locator('input[name=email]').getAttribute('readonly')!==null);
  await page.goto(base+'/inventory?tab=suppliers',{waitUntil:'domcontentloaded'});
  await page.getByRole('navigation',{name:'مسار الصفحة'}).getByText('الموردون',{exact:true}).waitFor();
- const suppliers=page.locator('.staff-mobile-records');
+ const suppliers=page.locator('.ob-records-cards');
  await suppliers.getByRole('button',{name:'إيقاف المورد',exact:true}).click();
  const stopSupplier=page.getByRole('dialog',{name:'إيقاف المورد'});await stopSupplier.waitFor();
  await stopSupplier.getByRole('checkbox').check();await stopSupplier.getByRole('button',{name:'تأكيد الإيقاف',exact:true}).click();
