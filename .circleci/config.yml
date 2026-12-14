@@ -193,7 +193,7 @@ jobs:
             const pr = process.env.REPORT_PR;
             const sha = process.env.EXPECTED_SHA;
             if (repo !== "Musnad-Tech-Official/overback" ||
-                !["2","4"].includes(pr) ||
+                !["2","4","8"].includes(pr) ||
                 !/^[a-f0-9]{40}$/.test(sha)) throw new Error("Invalid pipeline identity");
             let rc = "255", stage = "Report capture unavailable", job = "", captureError = true;
             try {
@@ -467,6 +467,19 @@ workflows:
           filters:
             branches:
               only: [feat/dashboard-unification, feat/dashboard-orders-ui, feat/dashboard-sales-ui, feat/dashboard-pos-receipt-ui]
+      - report-to-github:
+          name: report-pos-receipt-dashboard-qa
+          mode: dashboard-browser-qa
+          subdirectory: dashboard-qa/
+          report_pr: "8"
+          context: GITHUB_REPORT_TOKEN
+          requires:
+            - dashboard-browser-qa:
+                - success
+                - failed
+          filters:
+            branches:
+              only: feat/dashboard-pos-receipt-ui
   commerce-readiness:
     jobs:
       - verify:
