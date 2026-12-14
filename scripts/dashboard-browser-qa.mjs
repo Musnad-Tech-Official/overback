@@ -781,7 +781,7 @@ try{
  await page.getByText('لا توجد نتائج مطابقة',{exact:true}).waitFor();assert.equal(await record.locator('.admin-record').count(),0);
  await page.goto(base+'/catalog?section=products',{waitUntil:'domcontentloaded'});
  await record.getByText(qaProduct.name_ar,{exact:true}).waitFor();
- const productAction=async(label)=>{await record.getByRole('button',{name:'إجراءات '+qaProduct.name_ar,exact:true}).click();await page.getByRole('menuitem',{name:label,exact:true}).click();const dialog=page.getByRole('dialog',{name:label,exact:true});await dialog.waitFor();await dialog.getByRole('checkbox').check();await dialog.getByRole('button',{name:'تأكيد الإجراء',exact:true}).click();};
+ const productAction=async(label)=>{await record.getByRole('button',{name:'إجراءات '+qaProduct.name_ar,exact:true}).click();const urlBefore=page.url();await page.getByRole('menuitem',{name:label,exact:true}).click();const dialog=page.getByRole('dialog',{name:label,exact:true});await dialog.waitFor();assert.equal(page.url(),urlBefore,'Confirmation must open without route navigation');await dialog.getByRole('checkbox').check();await dialog.getByRole('button',{name:'تأكيد الإجراء',exact:true}).click();};
  await productAction('إلغاء النشر');await record.getByText('غير منشور',{exact:true}).waitFor();assert.equal(qaProduct.active,false);assert.equal(visibilityChanges,1);
  await productAction('نشر المنتج');await record.getByText('منشور',{exact:true}).waitFor();assert.equal(qaProduct.active,true);assert.equal(visibilityChanges,2);
  await productAction('أرشفة المنتج');await page.waitForURL(/archived=1/);await record.getByText('مؤرشف',{exact:true}).waitFor();assert.equal(qaProduct.active,false);assert.ok(qaProduct.archived_at);assert.equal(visibilityChanges,3);

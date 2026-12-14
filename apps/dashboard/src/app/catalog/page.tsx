@@ -104,17 +104,18 @@ async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeo
   client.from('catalog_products').select('id',{count:'exact',head:true}).is('archived_at',null).eq('active',false),
   client.from('catalog_products').select('id',{count:'exact',head:true}).not('archived_at','is',null),
  ]):Promise.resolve([]);
+ const productEditorOnly=section==='products'&&(create||!!edit);
  const [list,regions,categories,products,variants,metrics]=await Promise.all([
-  (codeSearch&&term&&(!matchedIds.length||lookupError)||smartSearch&&!!term&&!term.replace(/[%_\\",()]/g,'').trim()||priceIds!==null&&(!priceIds.length||priceSearchFailed))?Promise.resolve(empty):listing.range(page*50,page*50+50),
+  (productEditorOnly||codeSearch&&term&&(!matchedIds.length||lookupError)||smartSearch&&!!term&&!term.replace(/[%_\\",()]/g,'').trim()||priceIds!==null&&(!priceIds.length||priceSearchFailed))?Promise.resolve(empty):listing.range(page*50,page*50+50),
   needsRegion?(initialPricing?client.from('pricing_regions').select('id,name_ar,active').eq('active',true).order('name_ar').limit(201):client.from('pricing_regions').select('id,name_ar,active').order('name_ar').limit(1000)):Promise.resolve(empty),
   needsCategory?client.from('catalog_categories').select('id,name_ar,active').order('name_ar').limit(1000):Promise.resolve(empty),
   needsProduct?(productFilter?client.from('catalog_products').select('id,name_ar,active').eq('id',productFilter):client.from('catalog_products').select('id,name_ar,active').order('name_ar').limit(1000)):Promise.resolve(empty),
-  needsVariant?(variantFilter?client.from('catalog_variants').select('id,name_ar,sku,active,product_id,catalog_products(name_ar)').eq('id',variantFilter):client.from('catalog_variants').select('id,name_ar,sku,active,product_id,catalog_products(name_ar)').order('sku').limit(1000)):Promise.resolve(empty),
+  needsVariant&&(create||variantFilter||edit)?(variantFilter||edit&&validId(edit.split(':')[0]??'')?client.from('catalog_variants').select('id,name_ar,sku,active,product_id,catalog_products(name_ar)').eq('id',variantFilter||edit.split(':')[0]!):client.from('catalog_variants').select('id,name_ar,sku,active,product_id,catalog_products(name_ar)').order('sku').limit(1000)):Promise.resolve(empty),
   metricsTask,
  ]);
- const failed=lookupError||priceSearchFailed||[list,regions,categories,products,variants].some(r=>!!r.error);
+ let failed=(!productEditorOnly&&lookupError)||priceSearchFailed||[list,regions,categories,products,variants].some(r=>!!r.error);
  const rows=records(list.data).slice(0,50),rs=(regions.data??[]).filter(isRecord),cs=(categories.data??[]).filter(isRecord),ps=(products.data??[]).filter(isRecord);let vs:Row[]=records(variants.data);
- if(section==='prices'){const missing=[...new Set(rows.map(r=>s(r,'variant_id')).filter(validId))].filter(id=>!vs.some(v=>v.id===id));if(missing.length){const related=await client.from('catalog_variants').select('id,name_ar,sku,active,product_id,catalog_products(name_ar)').in('id',missing);if(!related.error)vs=[...vs,...records(related.data)];}}
+ if(section==='prices'){const missing=[...new Set(rows.map(r=>s(r,'variant_id')).filter(validId))].filter(id=>!vs.some(v=>v.id===id));if(missing.length){const related=await client.from('catalog_variants').select('id,name_ar,sku,active,product_id,catalog_products(name_ar)').in('id',missing);if(!related.error)vs=[...vs,...records(related.data)];else failed=true;}}
  const lastCategoryOrder=section==='categories'&&create?await client.from('catalog_categories').select('sort_order').order('sort_order',{ascending:false}).limit(1).maybeSingle():null;
  const categorySummary=categoryManagement&&rows.length?await client.rpc('overback_category_summary',{p_ids:rows.map(r=>s(r,'id'))}):null;
  const categoryUsage=new Map((Array.isArray(categorySummary?.data)?categorySummary.data.filter(isRecord):[]).map(r=>[s(r,'id'),r]));
@@ -124,7 +125,7 @@ async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeo
  const summariesEnabled=lifecycleEnabled&&process.env.OVERBACK_PRODUCT_SUMMARY_ENABLED==='true';
  const counts=metrics.map(m=>!m.error&&typeof m.count==='number'?m.count:null);
  const total=counts.length===3&&counts.every(n=>n!==null)?counts.reduce<number>((sum,n)=>sum+(n??0),0):null;
- const summaryResult=summariesEnabled&&rows.length?await client.rpc('overback_catalog_product_summary',{p_ids:rows.map(r=>s(r,'id'))}):null;
+ const summaryResult=summariesEnabled&&rows.length&&!productEditorOnly?await client.rpc('overback_catalog_product_summary',{p_ids:rows.map(r=>s(r,'id'))}):null;
  const summaries=new Map((Array.isArray(summaryResult?.data)?summaryResult.data.filter(isRecord):[]).map(r=>[s(r,'id'),r]));
  const summaryPrice=(r:Row)=>{const data=summaries.get(s(r,'id')),lo=s(data,'price_min'),hi=s(data,'price_max');if(!data)return '—';if(!lo)return 'غير مسعّر';return Number(lo).toLocaleString('en-US')+(hi!==lo?' – '+Number(hi).toLocaleString('en-US'):'')+' ر.ي'};
  const summaryStock=(r:Row)=>{const data=summaries.get(s(r,'id'));return data?Number(s(data,'available')).toLocaleString('en-US'):'—'};
@@ -136,7 +137,7 @@ async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeo
   else if(section==='prices'&&validId(first??'')&&validId(second??''))q=q.eq('variant_id',first).eq('region_id',second);
   else if(!['currencies','rates','prices'].includes(section)&&validId(edit))q=q.eq('id',edit);
   else q=q.limit(0);
-  const {data}=await q.maybeSingle();const record:unknown=data;if(isRecord(record))existing=record;
+  const {data,error}=await q.maybeSingle();if(error)failed=true;const record:unknown=data;if(isRecord(record))existing=record;
  }
  const duplicateSource=section==='products'&&create&&!edit&&validId(params.copy??'')?await client.from('catalog_products').select('*').eq('id',params.copy!).maybeSingle():null;
  const duplicateRow=isRecord(duplicateSource?.data)?duplicateSource.data:undefined,formSource=existing??duplicateRow;
@@ -178,7 +179,7 @@ async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeo
  const fullEditor=section==='products'&&canForm,EditorFrame=fullEditor?ProductEditorPanel:RouteDialog;
  return <>
  {workspace&&<Button asChild variant="outline"><Link href={'/catalog/products/'+workspace}>العودة لإدارة المنتج</Link></Button>}
- {!fullEditor&&!isPricingSetting(section)&&<nav aria-label="أقسام إدارة الكتالوج" className="ob-catalog-nav">{(['products','categories','variants','prices'] as const).map(n=><Button key={n} asChild size="sm" variant={n===section?'default':'ghost'}><Link href={'/catalog?section='+n} aria-current={n===section?'page':undefined}>{n==='variants'?'الخيارات':n==='prices'?'الأسعار':sectionLabels[n]}</Link></Button>)}</nav>}
+ {!fullEditor&&!isPricingSetting(section)&&<nav aria-label="أقسام إدارة الكتالوج" className="ob-catalog-nav">{(['products','categories','variants','prices'] as const).map(n=><Button key={n} asChild size="sm" variant={n===section?'default':'ghost'}><Link href={'/catalog?section='+n} prefetch={null} warm aria-current={n===section?'page':undefined}>{n==='variants'?'الخيارات':n==='prices'?'الأسعار':sectionLabels[n]}</Link></Button>)}</nav>}
  {!fullEditor&&isPricingSetting(section)&&<Card className="grid gap-3"><CatalogPageHeader title="إعدادات المتجر" description="مناطق الأسعار والعملات والصرف ورسوم التوصيل مستقلة عن أسعار المنتجات."/><nav aria-label="إعدادات التسعير والتوصيل" className="flex flex-wrap gap-2">{sections.filter(isPricingSetting).map(n=><Button key={n} asChild variant={n===section?'default':'outline'}><Link href={'/catalog?section='+n} aria-current={n===section?'page':undefined}>{sectionLabels[n]}</Link></Button>)}</nav><Notice>{section==='regions'?'تحدد منطقة التسعير الأسعار التي تظهر للعميل. لا يؤدي إنشاؤها إلى نسخ أسعار منطقة أخرى.':section==='currencies'?'الريال اليمني هو العملة الأساسية ولا يمكن تعطيله. إتاحة عملة أجنبية تتطلب سعر صرف في منطقة العميل.':section==='rates'?'أدخل عدد الريالات اليمنية مقابل وحدة واحدة من العملة الأجنبية. يحفظ النظام تاريخ الصرف ولا يغيّر أسعار الطلبات السابقة.':'رسوم التوصيل بالريال اليمني؛ الصفر يعني توصيلاً مجانياً. ترتبط كل منطقة توصيل بمنطقة تسعير ثابتة.'}</Notice></Card>}
  {editing&&section==='prices'&&!priceSnapshot&&<Notice error>تعذر التحقق من السعر الحالي. حدّث الصفحة قبل التعديل.</Notice>}{editing&&isPricingSetting(section)&&!settingSnapshot&&<Notice error>تعذر التحقق من نسخة إعدادات السجل، أعد تحميل الصفحة قبل التعديل.</Notice>}
  {typeof params.status==='string'&&Object.hasOwn(messages,params.status)&&<><StatusToast message={messages[params.status]!} error={!['saved','visibility-saved',...lifecycleSuccess].includes(params.status)}/>{!['saved','visibility-saved',...lifecycleSuccess].includes(params.status)&&<Notice error>{messages[params.status]}</Notice>}</>}

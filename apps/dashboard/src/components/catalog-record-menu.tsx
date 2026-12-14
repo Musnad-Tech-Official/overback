@@ -1,5 +1,6 @@
 'use client';
-import {useState} from 'react';
+import {useEffect,useState} from 'react';
+import {useSearchParams} from 'next/navigation';
 import {EllipsisVertical,Pencil,Eye,EyeOff,Archive,Trash2,Settings2,Tag,Boxes,Barcode,ArrowUpDown,Copy} from 'lucide-react';
 import {Button} from './ui/button';
 import Link from './ui/pending-link';
@@ -14,8 +15,9 @@ const commands={visibility:changeCatalogVisibility,product:manageProductLifecycl
 export type CatalogConfirmation={description:string;record:string;command?:keyof typeof commands;fields?:Record<string,string>;submitLabel?:string;blocked?:string};
 export type CatalogAction={label:string;href:string;icon:keyof typeof icons;danger?:boolean;confirm?:CatalogConfirmation};
 export function CatalogRecordMenu({label,actions}:{label:string;actions:CatalogAction[]}){
- const [selected,setSelected]=useState<CatalogAction|null>(null);
+ const [selected,setSelected]=useState<CatalogAction|null>(null),query=useSearchParams().toString();
+ useEffect(()=>setSelected(null),[query]);
  const confirmation=selected?.confirm;
- return <><DropdownMenu dir="rtl"><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" type="button" className="ob-record-menu" aria-label={label}><EllipsisVertical/></Button></DropdownMenuTrigger><DropdownMenuContent align="end" className="min-w-44">{actions.map((a,i)=>{const Icon=icons[a.icon];return <div key={a.label+'|'+a.href}>{a.danger&&i>0&&<DropdownMenuSeparator/>}{a.confirm?<DropdownMenuItem className={a.danger?'text-destructive':undefined} onSelect={()=>setSelected(a)}><Icon/>{a.label}</DropdownMenuItem>:<DropdownMenuItem asChild className={a.danger?'text-destructive':undefined}><Link href={a.href}><Icon/>{a.label}</Link></DropdownMenuItem>}</div>})}</DropdownMenuContent></DropdownMenu>
+ return <><DropdownMenu dir="rtl"><DropdownMenuTrigger asChild><Button variant="ghost" size="icon" type="button" className="ob-record-menu" aria-label={label}><EllipsisVertical/></Button></DropdownMenuTrigger><DropdownMenuContent align="end" className="min-w-44">{actions.map((a,i)=>{const Icon=icons[a.icon];return <div key={a.label+'|'+a.href}>{a.danger&&i>0&&<DropdownMenuSeparator/>}{a.confirm?<DropdownMenuItem className={a.danger?'text-destructive':undefined} onSelect={()=>setSelected(a)}><Icon/>{a.label}</DropdownMenuItem>:<DropdownMenuItem asChild className={a.danger?'text-destructive':undefined}><Link href={a.href} warm><Icon/>{a.label}</Link></DropdownMenuItem>}</div>})}</DropdownMenuContent></DropdownMenu>
  <Dialog open={!!confirmation} title={selected?.label??'إجراء السجل'} onClose={()=>setSelected(null)}>{confirmation&&<div className="grid gap-3"><strong>{confirmation.record}</strong><p className="text-sm text-muted-foreground">{confirmation.description}</p>{confirmation.blocked?<><p role="alert" className="text-sm text-destructive">{confirmation.blocked}</p><Button type="button" variant="outline" onClick={()=>setSelected(null)}>رجوع</Button></>:confirmation.command&&<form action={commands[confirmation.command]} className="grid gap-3">{Object.entries(confirmation.fields??{}).map(([name,value])=><input key={name} type="hidden" name={name} value={value}/>)}<label className="operation-check"><Checkbox name="confirmed" value="yes" required/>أؤكد الإجراء.</label><div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={()=>setSelected(null)}>إلغاء</Button><SubmitButton variant={selected?.danger?'danger':undefined}>{confirmation.submitLabel??'تأكيد الإجراء'}</SubmitButton></div></form>}</div>}</Dialog></>;
 }
