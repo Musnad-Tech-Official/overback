@@ -287,7 +287,7 @@ await listen(auth);
 const reservation=createServer();await listen(reservation);const port=reservation.address().port;
 await new Promise(resolve=>reservation.close(resolve));
 const base='http://127.0.0.1:'+port;
-const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_PRODUCT_LIFECYCLE_ENABLED:'true',OVERBACK_CATEGORY_MANAGEMENT_ENABLED:'true',OVERBACK_PRODUCT_OPTION_BUILDER_ENABLED:'true',OVERBACK_CUSTOM_OPTIONS_ENABLED:'true',OVERBACK_CATALOG_IMPORT_ENABLED:'true',OVERBACK_PRODUCT_PRICE_MATRIX_ENABLED:'true',OVERBACK_SESSION_LIST_ENABLED:'true',OVERBACK_ERASURE_PREFLIGHT_ENABLED:'true',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'true',OVERBACK_DISPATCH_TEST_ENABLED:'false',OVERBACK_PAYMENT_LOGOS_ENABLED:'true',OVERBACK_RECEIPT_HASH_ENABLED:'true',OVERBACK_TRANSFER_CORRECTION_ENABLED:'false',OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED:'true',OVERBACK_SPECIALIST_ROLES_ENABLED:'true',OVERBACK_PROMOTIONS_DRAFTS_ENABLED:'true',OVERBACK_PROMOTION_RESTORE_ENABLED:'true',OVERBACK_GROUP_COUPONS_ENABLED:'true',OVERBACK_AUTOMATIC_COUPONS_ENABLED:'true',OVERBACK_LIVE_COUPONS_ENABLED:'true',OVERBACK_REFERRALS_ENABLED:'true',OVERBACK_RETURNS_ENABLED:'true',OVERBACK_WORKSPACE_CONTRACTS_ENABLED:'true',OVERBACK_EXCHANGES_ENABLED:'true',OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED:'true',OVERBACK_STORE_INFORMATION_ENABLED:'true',OVERBACK_HOME_SECTIONS_ENABLED:'true',OVERBACK_MANUAL_ORDERS_ENABLED:'true',OVERBACK_MANUAL_TRANSFERS_ENABLED:'true',OVERBACK_REPORTS_ENABLED:'true',OVERBACK_INVENTORY_ALERTS_ENABLED:'true',OVERBACK_PURCHASE_PLANS_ENABLED:'true',OVERBACK_INVENTORY_RECONCILIATION_ENABLED:'true',OVERBACK_PARTIAL_RETURNS_ENABLED:'true',OVERBACK_SUPPORT_ENABLED:'true',OVERBACK_REVIEWS_ENABLED:'true',OVERBACK_REVIEW_CONTROLS_ENABLED:'true',OVERBACK_FINANCE_SETUP_ENABLED:'true',OVERBACK_FINANCE_POSTING_ENABLED:'false',OVERBACK_ACCOUNTING_ACTIVATION_ENABLED:'false',NEXT_TELEMETRY_DISABLED:'1'};
+const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_PRODUCT_LIFECYCLE_ENABLED:'true',OVERBACK_CATEGORY_MANAGEMENT_ENABLED:'true',OVERBACK_PRODUCT_OPTION_BUILDER_ENABLED:'true',OVERBACK_CUSTOM_OPTIONS_ENABLED:'true',OVERBACK_CATALOG_IMPORT_ENABLED:'true',OVERBACK_PRODUCT_PRICE_MATRIX_ENABLED:'true',OVERBACK_SESSION_LIST_ENABLED:'true',OVERBACK_ERASURE_PREFLIGHT_ENABLED:'true',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'true',OVERBACK_DISPATCH_TEST_ENABLED:'false',OVERBACK_PAYMENT_LOGOS_ENABLED:'true',OVERBACK_RECEIPT_HASH_ENABLED:'true',OVERBACK_TRANSFER_CORRECTION_ENABLED:'false',OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED:'true',OVERBACK_SPECIALIST_ROLES_ENABLED:'true',OVERBACK_PROMOTIONS_DRAFTS_ENABLED:'true',OVERBACK_PROMOTION_RESTORE_ENABLED:'true',OVERBACK_GROUP_COUPONS_ENABLED:'true',OVERBACK_AUTOMATIC_COUPONS_ENABLED:'true',OVERBACK_LIVE_COUPONS_ENABLED:'true',OVERBACK_REFERRALS_ENABLED:'true',OVERBACK_RETURNS_ENABLED:'true',OVERBACK_WORKSPACE_CONTRACTS_ENABLED:'true',OVERBACK_EXCHANGES_ENABLED:'true',OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED:'true',OVERBACK_STORE_INFORMATION_ENABLED:'true',OVERBACK_HOME_SECTIONS_ENABLED:'true',OVERBACK_POS_ENABLED:'true',OVERBACK_MANUAL_ORDERS_ENABLED:'true',OVERBACK_MANUAL_TRANSFERS_ENABLED:'true',OVERBACK_REPORTS_ENABLED:'true',OVERBACK_INVENTORY_ALERTS_ENABLED:'true',OVERBACK_PURCHASE_PLANS_ENABLED:'true',OVERBACK_INVENTORY_RECONCILIATION_ENABLED:'true',OVERBACK_PARTIAL_RETURNS_ENABLED:'true',OVERBACK_SUPPORT_ENABLED:'true',OVERBACK_REVIEWS_ENABLED:'true',OVERBACK_REVIEW_CONTROLS_ENABLED:'true',OVERBACK_FINANCE_SETUP_ENABLED:'true',OVERBACK_FINANCE_POSTING_ENABLED:'false',OVERBACK_ACCOUNTING_ACTIVATION_ENABLED:'false',NEXT_TELEMETRY_DISABLED:'1'};
 function start(args){return spawn('pnpm',['--filter','@overback/dashboard','exec','next',...args],{env,stdio:['ignore','pipe','pipe'],detached:true});}
 function capture(proc){for(const stream of [proc.stdout,proc.stderr])stream.on('data',chunk=>{logs=(logs+String(chunk)).slice(-200000)});}
 async function until(fn,label,timeout=30000){const end=Date.now()+timeout;while(Date.now()<end){if(await fn())return;await sleep(100)}throw Error(label+' timed out');}
@@ -626,6 +626,26 @@ try{
  await page.getByRole('link',{name:'1 · فارغ',exact:true}).waitFor();assert.equal(shelfWrites,4);assert.equal(qaShelf,null);
  shelfFixture=false;
  manualFixture=true;
+ // The cashier and manual order share the approved product and quantity UI.
+ // Exercise the POS basket without submitting a financial transaction.
+ await page.goto(base+'/orders/pos/new',{waitUntil:'domcontentloaded'});
+ await page.getByRole('heading',{name:'بيع جديد',exact:true}).waitFor();
+ await page.getByLabel('البحث عن المنتج',{exact:true}).fill('QA manual');
+ await page.getByRole('button',{name:'بحث',exact:true}).click();
+ await page.getByRole('button',{name:'إضافة للسلة',exact:true}).click();
+ const cashierBasket=page.locator('[data-slot=sale-basket]');
+ await cashierBasket.getByText('QA manual product',{exact:true}).waitFor();
+ await cashierBasket.getByRole('button',{name:'زيادة الكمية',exact:true}).click();
+ await cashierBasket.getByRole('button',{name:'إنقاص الكمية',exact:true}).click();
+ assert.ok(await page.getByRole('button',{name:'تسعير السلة والتحقق من المخزون',exact:true}).isEnabled());
+ assert.equal(await page.getByRole('button',{name:'تأكيد البيع وإصدار الإيصال',exact:true}).count(),0,'No posting before authoritative quote');
+ const salesViewport=page.viewportSize();
+ for(const width of [320,390,1440]){
+  await page.setViewportSize({width,height:844});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Cashier viewport '+width);
+  await page.screenshot({path:join(output,'cashier-'+width+'.png')});
+ }
+ if(salesViewport)await page.setViewportSize(salesViewport);
  await page.goto(base+'/orders/manual/new',{waitUntil:'domcontentloaded'});
  await page.getByLabel('مصدر الطلب',{exact:true}).selectOption('whatsapp');
  await page.getByLabel('اسم المستلم',{exact:true}).fill('QA manual recipient');
@@ -635,6 +655,15 @@ try{
  await page.getByLabel('بحث المنتجات',{exact:true}).fill('QA manual');
  await page.getByRole('button',{name:'بحث',exact:true}).click();
  await page.getByRole('button',{name:'إضافة',exact:true}).click();
+ const manualBasket=page.locator('[data-slot=sale-basket]');
+ await manualBasket.getByText('QA manual product',{exact:true}).waitFor();
+ await manualBasket.getByRole('button',{name:'زيادة الكمية',exact:true}).click();
+ await manualBasket.getByRole('button',{name:'إنقاص الكمية',exact:true}).click();
+ await page.getByLabel('طريقة الدفع',{exact:true}).selectOption('transfer');
+ await page.getByLabel('حساب التحويل',{exact:true}).selectOption(qaPayment.id);
+ await manualBasket.getByText('QA manual product',{exact:true}).waitFor();
+ await page.getByLabel('طريقة الدفع',{exact:true}).selectOption('cash');
+ await manualBasket.getByText('QA manual product',{exact:true}).waitFor();
  await page.getByRole('button',{name:'احتساب السعر ورسوم التوصيل',exact:true}).click();
  await page.getByRole('checkbox',{name:/راجعت البيانات وأكدت الطلب/}).check();
  await page.getByRole('button',{name:'إنشاء الطلب وحجز المخزون',exact:true}).click();
