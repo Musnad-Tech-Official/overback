@@ -28,3 +28,19 @@ export function InventoryNavigation({active}:{active:string}){
  if(process.env.OVERBACK_RETURNS_ENABLED==='true')items.push({key:'returns',label:'استلام المرتجعات',href:'/returns',group:'عمليات مرتبطة'});
  return <WorkspaceNavigation label="المخزون والمشتريات" active={active} items={items}/>
 }
+
+export function FinanceNavigation({active}:{active:string}){
+ const items:WorkspaceLink[]=[
+ {key:'review',label:'مراجعة الحوالات',href:'/payments?tab=review&status=submitted',group:'المدفوعات'},
+ {key:'destinations',label:'البنوك والمحافظ',href:'/payments',group:'المدفوعات'},
+ {key:'collections',label:'تحصيل المندوبين',href:'/payments/collections',group:'المدفوعات'},
+ {key:'accounts',label:'الحسابات المالية',href:'/payments/accounts',group:'المحاسبة'},
+ {key:'details',label:'الأرصدة وربط الدفع',href:'/payments/accounts/details',group:'المحاسبة'},
+ {key:'trial',label:'ميزان المراجعة',href:'/payments/trial-balance',group:'المحاسبة'},
+ {key:'opening',label:'التسويات الافتتاحية',href:'/payments/opening',group:'المحاسبة'},
+ ];
+ if(process.env.OVERBACK_SUPPLIER_SETTLEMENTS_ENABLED==='true')items.push({key:'suppliers',label:'حسابات الموردين',href:'/payments/suppliers',group:'المحاسبة'});
+ if(process.env.OVERBACK_FAILED_PREPAID_REFUNDS_ENABLED==='true')items.push({key:'refunds',label:'استرداد الطلبات غير المسلمة',href:'/payments/failed-refunds',group:'العمليات المرتبطة'});
+ if(process.env.OVERBACK_RETURNS_ENABLED==='true')items.push({key:'returns',label:'المرتجعات والاسترداد',href:'/returns',group:'العمليات المرتبطة'});
+ return <WorkspaceNavigation label="المالية والمحاسبة" active={active} items={items}/>;
+}
