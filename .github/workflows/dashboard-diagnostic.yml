@@ -1,0 +1,38 @@
+name: Dashboard diagnostic
+# Temporary diagnostic only; CircleCI remains the release gate.
+on:
+  push:
+    branches: [feat/03-auth-rbac]
+    paths:
+      - '.github/workflows/dashboard-diagnostic.yml'
+      - 'apps/dashboard/**'
+      - 'packages/**'
+      - 'scripts/dashboard-browser-qa.mjs'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+permissions:
+  contents: read
+concurrency:
+  group: dashboard-diagnostic
+  cancel-in-progress: true
+jobs:
+  source-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.22.0'
+      - name: Check browser test syntax
+        run: node --check scripts/dashboard-browser-qa.mjs
+      - name: Install pinned package manager
+        run: npm install --global --no-audit --no-fund pnpm@12.26.0
+      - name: Install committed lockfile
+        run: pnpm install --frozen-lockfile
+      - name: TypeScript
+        run: pnpm typecheck
+      - name: UI architecture audit
+        run: node scripts/ui-architecture-audit.mjs
