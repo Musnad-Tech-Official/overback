@@ -35,3 +35,10 @@ No dependencies, SQL, permissions, deployment or production data changed. Build,
 - e13f2c3: barcode print controls use shadcn Card/Badge/Button/NativeSelect/Input and copy +/- controls; unchanged Code 128 encoder, physical barcode size and print-only sheet.
 - 4297faf: retain explicit by=code during debounced search, consistent with preserved query fields.
 - Still unqualified: build/typecheck, browser regressions (file replacement/clear, bulk filtered edits, barcode printing and exact-code search), visual parity, storefront integration. No tests, migrations or publication in this batch. Next inventory workspace and remaining catalog acceptance; continue isolated branch and preserve existing deployment head.
+
+## Inventory and purchasing candidate — 2026-12-15
+- 835eb66: inventory balances use shared shadcn cards for explicitly page-scoped counts, unavailable availability remains unknown, direct per-variant actions for lots/count, movement history and receipt; supplier edit fetch uses validated ID independently of list pagination, displays missing record notice. Existing role and RLS constraints unchanged.
+- 7b7d2a3: count/damage form uses Card, Badge, Notice and Button for current balance and calculated result; blocks invalid submit; preserves expected quantity, request ID and existing guarded action.
+- 07a1de1: shared receipt/plan line accepts Arabic and Persian digits and Arabic decimal separator; inline errors for invalid quantity or cost; shadcn total card; existing BigInt accounting and bounds unchanged.
+- 099397e: supplier detail direct edit link; 509ca5a and e968c11: receipt and purchase-plan submission guards mirror existing readiness conditions.
+- Still pending: alerts, reconciliation, purchase plan details and receipt details review; browser/TypeScript/build, authenticated inventory and storefront propagation acceptance and measured latency. No new SQL, no production mutations, no publication.
