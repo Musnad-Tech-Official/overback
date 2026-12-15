@@ -526,7 +526,7 @@ try{
  await page.getByText('تمت استعادة الحملة كمسودة. راجعها واعتمدها من جديد قبل تطبيق الخصم.',{exact:true}).waitFor();
  assert.equal(restoreCalls,1);assert.equal(qaCampaign.archived,false);assert.equal(qaCampaign.preview_enabled,false);
  await page.goto(base+'/promotions?archived=true',{waitUntil:'domcontentloaded'});
- await page.getByText('لا توجد حملات بعد.',{exact:true}).waitFor();
+ await page.getByText('لا توجد حملات في هذه الصفحة.',{exact:true}).waitFor();
  assert.equal(referralSummaryCalls,0,'Referral report is loaded on demand');
  await page.getByRole('link',{name:'عرض تقرير الإحالات',exact:true}).click();
  await page.getByText('عملاء استلموا طلباً',{exact:true}).waitFor();
@@ -536,11 +536,17 @@ try{
  await page.getByRole('link',{name:'عرض تقرير الإحالات',exact:true}).waitFor();
  qaCampaign.preview_enabled=true;qaCampaign.preview_approved_by=qaUser.id;qaCampaign.preview_approved_at='2026-12-08T00:00:00Z';
  await page.goto(base+'/promotions',{waitUntil:'domcontentloaded'});
- await page.getByRole('checkbox',{name:/تأكيد اعتماد الكوبون الفعلي/}).check();
  await page.getByRole('button',{name:'اعتماد الكوبون',exact:true}).click();
+ const approveCoupon=page.getByRole('dialog',{name:'اعتماد الكوبون',exact:true});await approveCoupon.waitFor();
+ assert.equal(couponLiveWrites,0,'Opening coupon approval must not mutate');
+ await approveCoupon.getByRole('checkbox',{name:/تأكيد اعتماد الكوبون الفعلي/}).check();
+ await approveCoupon.getByRole('button',{name:'اعتماد الكوبون',exact:true}).click();
  await page.getByText(/معتمد للتطبيق ضمن الفترة/).waitFor();assert.equal(couponLiveWrites,1);assert.equal(couponLive,true);
- await page.getByRole('checkbox',{name:/تأكيد إيقاف الكوبون الفعلي/}).check();
  await page.getByRole('button',{name:'إيقاف الكوبون',exact:true}).click();
+ const stopCoupon=page.getByRole('dialog',{name:'إيقاف الكوبون',exact:true});await stopCoupon.waitFor();
+ assert.equal(couponLiveWrites,1,'Opening coupon stop dialog must not mutate');
+ await stopCoupon.getByRole('checkbox',{name:/تأكيد إيقاف الكوبون الفعلي/}).check();
+ await stopCoupon.getByRole('button',{name:'إيقاف الكوبون',exact:true}).click();
  await page.getByRole('button',{name:'اعتماد الكوبون',exact:true}).waitFor();assert.equal(couponLiveWrites,2);assert.equal(couponLive,false);
  await page.goto(base+'/promotions?new=1',{waitUntil:'domcontentloaded'});
  const newCampaignDialog=page.getByRole('dialog',{name:'إضافة حملة'});await newCampaignDialog.waitFor();
@@ -1250,8 +1256,11 @@ try{
  // Owner decision: lock both actions while only the chosen submitter displays loading.
  membershipRole='owner';applicationState='pending';await page.goto(base+'/staff/applications',{waitUntil:'domcontentloaded'});
  await page.getByRole('heading',{name:'QA applicant'}).waitFor();
- await page.locator('select[name=role]').selectOption('courier');await page.locator('input[name=note]').fill('QA approval');
- await page.locator('[data-slot=checkbox][data-field-name=confirmed]').check();await page.getByRole('button',{name:'قبول وتعيين الدور'}).click();
+ await page.getByRole('button',{name:'مراجعة طلب الانضمام',exact:true}).click();
+ const applicationReview=page.getByRole('dialog',{name:'مراجعة طلب الانضمام',exact:true});await applicationReview.waitFor();
+ assert.equal(decisionRequests,0,'Opening staff review must not grant access');
+ await applicationReview.locator('select[name=role]').selectOption('courier');await applicationReview.locator('input[name=note]').fill('QA approval');
+ await applicationReview.locator('[data-slot=checkbox][data-field-name=confirmed]').check();await applicationReview.getByRole('button',{name:'قبول وتعيين الدور'}).click();
  await until(()=>decisionRequests===1&&typeof releaseDecision==='function','Held approval RPC');
  const approve=page.getByRole('button',{name:'جارٍ الاعتماد…'}),reject=page.getByRole('button',{name:'رفض الطلب'});
  await approve.waitFor();assert.ok(await approve.isDisabled());assert.ok(await reject.isDisabled());assert.equal(await reject.getAttribute('aria-busy'),'false');
