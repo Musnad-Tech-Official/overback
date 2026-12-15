@@ -75,3 +75,12 @@ No dependencies, SQL, permissions, deployment or production data changed. Build,
 - 2f3dec7: shared partial return quantities use shadcn Card/Badge/Button and Lucide controls with original bounds and field names.
 - c5a74d6: failed prepaid refunds queue streams under Suspense; clearer original account/amount/status; cancellation and refund confirmation moved into shared operation dialogs. Existing actual payment confirmation and backend guards unchanged. Cancellation still uses order ID when not entered via a scoped link; replace with authorized order selection in finance follow-up, without expanding accountant access.
 - Next: finance and payments, followed by delivery, content, support, staff and reports. No tests/build/browser/production mutations or deployment in this batch. Visual parity, end-to-end returns, partial POS return, exchange and refund acceptance remain unverified.
+
+## Finance and accounting candidate — 2026-12-15
+- 35f65eb: shared shadcn FinanceNavigation using existing WorkspaceNavigation, with feature gates for supplier settlements, failed refunds and returns. Applied across transfer review/destinations, accounts, account details, collections, trial balance, opening and suppliers (8265a00..5125fdc).
+- a556fb3: collection queue uses Suspense after shell; preserves settled/unsettled filter; shadcn cards, status and operation dialog; sole matching cash drawer preselected, actual received amount and confirmation still required. Existing actions unchanged.
+- b110150: finance subaccount list uses responsive shared records and bounded pagination; opening preview and account creation headings clarified.
+- c665bb7: transfer review page summary/status/amount cards, direct order lookup ignores status filter, missing edited destination notice and bounded pagination; receipt hash/correction, verification and rejection safeguards unchanged.
+- 9053ae5: trial balance streams under Suspense, uses shared responsive records and shadcn totals, preserves exact BigInt ledger arithmetic, debit/credit checks and report caveats.
+- Remaining finance work: detailed account balances/linking, opening proposal forms, supplier statements and settlement UX; authorized order selection for prepaid cancellation; failed refund page navigation consistency. Then delivery, marketing, service, staff and reports.
+- No build, CI, browser, authenticated financial acceptance, production mutations or deployment. Visual parity and latency improvements not measured.
