@@ -107,3 +107,11 @@ No dependencies, SQL, permissions, deployment or production data changed. Build,
 - 8a5831f: campaigns show discount value, timing and approval status in shadcn cards, confirmation dialogs for preview/live approval, simulator in operation dialog, bounded pagination and preserved filters. Existing automatic code generation and backend snapshots remain.
 - 3cbc063: reviews use rating stars, moderation status and shared confirmation dialog; existing versioned moderation decision unchanged.
 - Next support/customer service, staff and settings, reports, integrated acceptance and actual missing pickup flow. No build/typecheck/CI/browser, no publish, no production writes. Verify banner destination switching, publish/delete and store rendering, section ordering, info draft/publish, actual coupon checkout and moderation on the app; no visual parity or measured speed claim.
+
+## Support, staff and personal settings candidate — 2026-12-15
+- 9cb2ccc: shared shadcn ticket cards and RTL conversation layout, attachment link, reply and guarded closure; list state/page retained on opening ticket, admin-only marketing navigation and order link unchanged. No real-time delivery or reopening added.
+- 5d2b525: staff directory and audit trail use shared ResponsiveRecords, status badges and count cards; owner-only directory/mutations, protected owner membership and existing audit retained.
+- 57b9ef5: pending staff applications loaded under Suspense; shared cards and review dialog retain identity review, role selection and accept/reject confirmation.
+- 3225234: account erasure request queue streams under Suspense, clearly distinguishes review from deletion and marks associated orders/holds. Read-only preflight and owner-only review preserved. Actual erasure fulfillment remains separate and incomplete.
+- c29115a: account security uses shared PasswordInput, operation dialogs and session list under Suspense, existing password change, other-session revocation and PWA/theme actions preserved.
+- Remaining: reports and auth screens review, consistency cleanup, actual pickup flow, account erasure completion and integrated acceptance. No tests/build/deployment/production mutations; no verified pixel parity or measured latency.
