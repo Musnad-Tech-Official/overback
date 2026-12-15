@@ -115,3 +115,11 @@ No dependencies, SQL, permissions, deployment or production data changed. Build,
 - 3225234: account erasure request queue streams under Suspense, clearly distinguishes review from deletion and marks associated orders/holds. Read-only preflight and owner-only review preserved. Actual erasure fulfillment remains separate and incomplete.
 - c29115a: account security uses shared PasswordInput, operation dialogs and session list under Suspense, existing password change, other-session revocation and PWA/theme actions preserved.
 - Remaining: reports and auth screens review, consistency cleanup, actual pickup flow, account erasure completion and integrated acceptance. No tests/build/deployment/production mutations; no verified pixel parity or measured latency.
+
+## Reports and authentication candidate — 2026-12-15
+- f7b9a4c: operations and financial reports use shared shadcn Card, PageToolbar, ResponsiveRecords and EmptyState; separate currencies and period ledger arithmetic, 90-day validation, CSV download scopes and authorization retained.
+- e44de32: password recovery follows shared login style, separates request and code/password confirmation, preserves generic responses against enumeration and existing OTP/password actions.
+- dc1c1ed, ecc8f5d, 351728f: registration, membership status and login share existing AuthMark, notices, pending actions and theme control; authentication and role guards unchanged.
+- 959ca02: linked banner CTA required and defaults to existing suggested text, matching homeBannerSchema; no CTA submitted for no-link banner.
+- Spot source review checked opening snapshot, transfer status, return status, dispatch and stock movement schema fields and existing integer/exact decimal semantics. This is not a compiler or runtime check.
+- Next phase: qualify the accumulated candidate with actual TypeScript/build/tests (use a non-deploying check path; do not promote the branch without explicit authorization), fix resulting defects, audit duplicated controls/styles/role-specific navigation and complete end-to-end integration gaps. Store pickup and actual privacy erasure still unimplemented; authenticated acceptance and visual parity unverified. No CI, build or browser run in this batch, no production changes or deployment.
