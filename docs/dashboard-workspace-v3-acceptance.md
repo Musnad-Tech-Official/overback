@@ -68,3 +68,10 @@ No dependencies, SQL, permissions, deployment or production data changed. Build,
 - 4b4fb16: order detail section shortcuts and verified total emphasis.
 - 3687e39: POS receipt uses shared shadcn table primitives, structured return status card, preserves existing return forms and print-only behavior.
 - Next: customer returns/exchanges/policies, POS return workflow review, finance and payments. All source changes still require build/typecheck/browser, print and authenticated acceptance. No production database changes, no publication, no measured speed or visual parity claimed.
+
+## Returns, exchanges and failed refunds candidate — 2026-12-15
+- 8c419bf: returns list uses page-scoped shadcn status cards, structured refund totals and role/state-specific confirmation text. New return uses order number where available and responsive product records. Exchange and policy pagination use bounded shared controls. Failed policy-target loading disables submission. Existing mutation and role guards retained.
+- 05bcf79: return policy form requires a target and fresh explicit confirmation after editing allowed/days/delivery fields; existing expected updated_at and guarded server action unchanged.
+- 2f3dec7: shared partial return quantities use shadcn Card/Badge/Button and Lucide controls with original bounds and field names.
+- c5a74d6: failed prepaid refunds queue streams under Suspense; clearer original account/amount/status; cancellation and refund confirmation moved into shared operation dialogs. Existing actual payment confirmation and backend guards unchanged. Cancellation still uses order ID when not entered via a scoped link; replace with authorized order selection in finance follow-up, without expanding accountant access.
+- Next: finance and payments, followed by delivery, content, support, staff and reports. No tests/build/browser/production mutations or deployment in this batch. Visual parity, end-to-end returns, partial POS return, exchange and refund acceptance remain unverified.
