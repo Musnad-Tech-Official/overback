@@ -50,3 +50,11 @@ No dependencies, SQL, permissions, deployment or production data changed. Build,
 - a794ff5: purchase order details use shadcn cards and responsive records for requested/received/remaining quantities and original/current approved costs; existing approval, partial receipt, closure and cost revision actions unchanged.
 - 5262b5d: purchase history separates original and received totals, state and quick links to receipt and revision records.
 - Remaining inventory acceptance: dispatch, movement report and lookup usability review; real authenticated operations and integration, visual parity, typecheck/build and browser regression. No production mutations or deployment. Next orders and POS after inventory outstanding review.
+
+## Inventory completion candidate and sales start — 2026-12-15
+- e774759: receipt lookup cancels in-flight requests and clears stale results when search text/field changes; shadcn result buttons select directly, existing select and explicit bounded search retained. No API changes.
+- c7c9d58: dispatch queue streamed under Suspense, shadcn Card/Badge and shared responsive records for order lines, shared bounded pagination; existing dispatch/return confirmations, feature gate and mutations unchanged.
+- 6ed9e42, 9ac52e1: movement report quick Aden date ranges, page-scoped directional counts, signed quantity badges, exact integer comparisons with BigInt constructor; export scope unchanged.
+- acea377: orders list quick status links retaining search, page-scoped metrics and payment method column, existing order transition safeguards unchanged.
+- 97b12a4: POS receipt history streamed with page-scoped counts and currency-separated exact totals; feature gate retained.
+- Inventory presentation pass now covers the planned screens; acceptance remains pending. Continue order details/actions, manual orders, POS new sale and receipt, then returns/exchanges. No CI, browser or authenticated integration checks run; no measured performance or pixel parity established, no deploy, no database modifications.
