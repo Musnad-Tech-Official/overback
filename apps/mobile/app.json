@@ -6,17 +6,46 @@
     "scheme": "overback",
     "userInterfaceStyle": "automatic",
     "plugins": [
-      "expo-router"
+      "expo-router",
+      "expo-font",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/brand/splash-icon.png",
+          "imageWidth": 180,
+          "resizeMode": "contain",
+          "backgroundColor": "#673DE6",
+          "dark": {
+            "image": "./assets/brand/splash-icon.png",
+            "backgroundColor": "#673DE6"
+          }
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "يستخدم أوفر باك الصور التي تختارها لإرفاق إيصال التحويل أو صورة في محادثة الدعم.",
+          "cameraPermission": "يستخدم أوفر باك الكاميرا عند اختيار التقاط صورة لإرفاقها بطلب أو محادثة دعم.",
+          "microphonePermission": false
+        }
+      ]
     ],
     "ios": {
       "bundleIdentifier": "com.musnadtech.overback"
     },
     "android": {
-      "package": "com.musnadtech.overback"
+      "package": "com.musnadtech.overback",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/brand/adaptive-icon.png",
+        "monochromeImage": "./assets/brand/adaptive-monochrome.png",
+        "backgroundColor": "#673DE6"
+      }
     },
     "web": {
       "bundler": "metro",
-      "output": "static"
-    }
+      "output": "static",
+      "favicon": "./assets/brand/favicon.png"
+    },
+    "icon": "./assets/brand/icon.png"
   }
 }

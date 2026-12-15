@@ -22,5 +22,11 @@ for (const [name, create] of [['Expo', mobile], ['Dashboard', dashboard]]) {
   assert.equal(result.status, 404, name + ' Data API returned unexpected status');
   assert.equal(result.error?.code, 'PGRST205', name + ' Data API returned unexpected code');
   console.log(name + ' public client reached Data API (expected missing relation)');
+  for(const [table,columns] of [['pricing_regions','id,name_ar'],['catalog_categories','id,name_ar'],['currencies','code'],['catalog_offers','variant_id,display_price']]){
+    const read=await client.from(table).select(columns).limit(1).abortSignal(AbortSignal.timeout(20000));
+    assert.equal(read.status,200,name+' live '+table+' read failed');
+    assert.equal(read.error,null);
+    console.log(name+' live '+table+' read passed');
+  }
 }
-console.log('Supabase public connectivity smoke passed; user auth and business queries are not tested.');
+console.log('Supabase public connectivity smoke passed; live public catalog reads checked; authenticated Dashboard writes are not tested.');

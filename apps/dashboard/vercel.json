@@ -1,0 +1,8 @@
+{
+  "framework": "nextjs",
+  "buildCommand": "pnpm --filter @overback/dashboard build",
+  "installCommand": "pnpm install --frozen-lockfile",
+  "regions": [
+    "bom1"
+  ]
+}
