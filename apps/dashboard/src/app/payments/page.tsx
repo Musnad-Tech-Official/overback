@@ -1,3 +1,4 @@
+import {FinanceNavigation} from '../../components/workspace-navigation';
 import {PagePagination} from '../../components/page-pagination';
 import {EmptyState} from '../../components/ui/empty-state';
 import {PageToolbar} from '../../components/page-toolbar';
@@ -55,7 +56,7 @@ async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeo
  const href=(n:number)=>'/payments?'+(review?'tab=review&':'')+'page='+n+(review&&filter.success?'&status='+filter.data:'')+(review&&order.success?'&order='+order.data:'')+(overdue?'&age=overdue':'');
 
  return <>
- <nav aria-label="أقسام المدفوعات" className="module-tabs"><Button asChild variant={!review?'default':'outline'}><Link href="/payments" aria-current={!review?'page':undefined}>حسابات التحويل</Link></Button><Button asChild variant={review?'default':'outline'}><Link href="/payments?tab=review&status=submitted" aria-current={review?'page':undefined}>مراجعة التحويلات</Link></Button><Button asChild variant="outline"><Link href="/payments/accounts">الحسابات المالية</Link></Button><Button asChild variant="outline"><Link href="/payments/collections">تحصيل المندوبين</Link></Button></nav>
+ <FinanceNavigation active={review?'review':'destinations'}/>
  <Card className="grid gap-3"><div><h2 className="font-bold">{review?'مراجعة الإيصالات':'إعداد وسائل التحويل'}</h2><p className="text-sm text-[var(--muted)]">{review?'راجع طلبات التحويل وتحقق من وصول الأموال قبل الاعتماد.':'أكمل الإعداد بالترتيب؛ لا يلزم تسجيل حركة مالية لإنشاء وجهة.'}</p></div>
  {!review&&<ol aria-label="خطوات إعداد التحويل" className="grid gap-2 sm:grid-cols-3">{[['1','إضافة وجهة','اسم البنك وبيانات التحويل والشعار.'],['2','ربط الحساب المالي','اختر حساباً مطابقاً وتحقق من حالته.'],['3','التفعيل','أعد فتح الوجهة وفعّلها للعملاء.']].map(([n,label,desc])=><li key={n} className="flex min-w-0 items-start gap-3 rounded-xl border border-[var(--border)] p-3"><span className="grid size-8 shrink-0 place-items-center rounded-lg bg-[var(--bg)] font-bold text-[var(--brand)]">{n}</span><div><strong className="text-sm">{label}</strong><p className="text-xs text-[var(--muted)]">{desc}</p></div></li>)}</ol>}
  <div className="flex flex-wrap gap-2">{!review&&<Button asChild variant="outline"><Link href="/payments/accounts/details">الأرصدة وربط الدفع</Link></Button>}<Button asChild variant="outline"><Link href="/payments/opening">عرض المتطلبات وخطوات التجهيز</Link></Button></div>
