@@ -58,3 +58,13 @@ No dependencies, SQL, permissions, deployment or production data changed. Build,
 - acea377: orders list quick status links retaining search, page-scoped metrics and payment method column, existing order transition safeguards unchanged.
 - 97b12a4: POS receipt history streamed with page-scoped counts and currency-separated exact totals; feature gate retained.
 - Inventory presentation pass now covers the planned screens; acceptance remains pending. Continue order details/actions, manual orders, POS new sale and receipt, then returns/exchanges. No CI, browser or authenticated integration checks run; no measured performance or pixel parity established, no deploy, no database modifications.
+
+## Orders and POS presentation pass — 2026-12-15
+- 1125db4: shared SaleBasket/SaleSearchResults shadcn cards/buttons/badges show quantities already selected, quantity cap and direct line removal. Same callback adjusts totals and invalidates quote.
+- c60921a: cashier selects a supported default currency, confirms before clearing a nonempty basket for region/currency changes, selects a single eligible cash drawer after verified quote, resets search after success and emphasizes verified amount. Existing session lease, pending-reference recovery and server stock/accounting validation retained.
+- 1299068: manual orders guard context changes, show destination loading state, select a sole transfer destination, reset search after success and structure verified quote total and delivery costs. Existing recovery and guarded mutations retained.
+- 3563192, e6c217f: cashier/manual settings reads run under Suspense after shell; configuration and role checks unchanged.
+- 4fccd16: manual receipt upload uses shadcn cards and matching 2 MiB/type client validation; server signature/size/type checks still authoritative.
+- 4b4fb16: order detail section shortcuts and verified total emphasis.
+- 3687e39: POS receipt uses shared shadcn table primitives, structured return status card, preserves existing return forms and print-only behavior.
+- Next: customer returns/exchanges/policies, POS return workflow review, finance and payments. All source changes still require build/typecheck/browser, print and authenticated acceptance. No production database changes, no publication, no measured speed or visual parity claimed.
