@@ -193,7 +193,7 @@ jobs:
             const pr = process.env.REPORT_PR;
             const sha = process.env.EXPECTED_SHA;
             if (repo !== "Musnad-Tech-Official/overback" ||
-                !["2","4"].includes(pr) ||
+                !["2","4","13"].includes(pr) ||
                 !/^[a-f0-9]{40}$/.test(sha)) throw new Error("Invalid pipeline identity");
             let rc = "255", stage = "Report capture unavailable", job = "", captureError = true;
             try {
@@ -653,7 +653,7 @@ workflows:
             branches:
               only: feat/final-product-closure
 
-  # Isolated candidate checks: no deployment, approval, reporting context or production mutation.
+  # Isolated candidate checks: no deployment or production mutation. Only the existing no-checkout redacted reporter receives its reporting context.
   dashboard-workspace-v3-qualification:
     jobs:
       - verify:
@@ -671,6 +671,58 @@ workflows:
               only: feat/dashboard-workspace-v3-redesign
       - dashboard-browser-qa:
           requires: [verify]
+          filters:
+            branches:
+              only: feat/dashboard-workspace-v3-redesign
+
+      - report-to-github:
+          name: report-v3-verify
+          mode: dashboard-v3-code-gate
+          report_pr: "13"
+          context: GITHUB_REPORT_TOKEN
+          requires:
+            - verify:
+                - success
+                - failed
+          filters:
+            branches:
+              only: feat/dashboard-workspace-v3-redesign
+      - report-to-github:
+          name: report-v3-commerce-sql
+          mode: dashboard-v3-commerce-sql
+          report_pr: "13"
+          subdirectory: commerce-sql/
+          context: GITHUB_REPORT_TOKEN
+          requires:
+            - commerce-sql-qa:
+                - success
+                - failed
+          filters:
+            branches:
+              only: feat/dashboard-workspace-v3-redesign
+      - report-to-github:
+          name: report-v3-web-browser
+          mode: dashboard-v3-web-browser
+          report_pr: "13"
+          subdirectory: web-qa/
+          context: GITHUB_REPORT_TOKEN
+          requires:
+            - web-browser-qa:
+                - success
+                - failed
+          filters:
+            branches:
+              only: feat/dashboard-workspace-v3-redesign
+      - report-to-github:
+          name: report-v3-dashboard-browser
+          mode: dashboard-v3-dashboard-browser
+          report_pr: "13"
+          subdirectory: dashboard-qa/
+          context: GITHUB_REPORT_TOKEN
+          requires:
+            - dashboard-browser-qa:
+                - success
+                - failed
           filters:
             branches:
               only: feat/dashboard-workspace-v3-redesign
