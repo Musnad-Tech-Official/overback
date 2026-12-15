@@ -652,3 +652,25 @@ workflows:
           filters:
             branches:
               only: feat/final-product-closure
+
+  # Isolated candidate checks: no deployment, approval, reporting context or production mutation.
+  dashboard-workspace-v3-qualification:
+    jobs:
+      - verify:
+          filters:
+            branches:
+              only: feat/dashboard-workspace-v3-redesign
+      - commerce-sql-qa:
+          filters:
+            branches:
+              only: feat/dashboard-workspace-v3-redesign
+      - web-browser-qa:
+          requires: [verify]
+          filters:
+            branches:
+              only: feat/dashboard-workspace-v3-redesign
+      - dashboard-browser-qa:
+          requires: [verify]
+          filters:
+            branches:
+              only: feat/dashboard-workspace-v3-redesign
