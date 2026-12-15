@@ -3,7 +3,7 @@ import {Checkbox} from '../../../../components/ui/checkbox';
 import {useEffect,useRef,useState,type FormEvent} from 'react';
 import Link from 'next/link';
 import {Button} from '../../../../components/ui/button';
-import {Card,CardHeader,CardTitle} from '../../../../components/ui/card';
+import {Card,CardHeader,CardTitle,CardDescription,CardContent} from '../../../../components/ui/card';
 import {SaleBasket,SaleSearchResults} from '../../../../components/sale-basket';
 import {Search,ScanBarcode,ShoppingBasket,ReceiptText} from 'lucide-react';
 import {Input} from '../../../../components/ui/input';
@@ -20,7 +20,7 @@ type Props={userId:string;regions:{id:string;name_ar:string}[];currencies:{code:
 type Line=SearchResult&{quantity:number};
 const money=(n:string)=>ledgerDisplay(ledgerMicros(n));
 export function Cashier({userId,regions,currencies,accounts}:Props){
- const [region,setRegion]=useState(regions[0]?.id??''),[currency,setCurrency]=useState<Currency>(currencies.find(c=>c.code==='YER')?.code??currencies[0]?.code??'YER');
+ const [region,setRegion]=useState(regions[0]?.id??''),[currency,setCurrency]=useState<Currency>(currencies.find(c=>c.code==='YER'&&accounts.some(a=>a.currency_code===c.code))?.code??currencies.find(c=>accounts.some(a=>a.currency_code===c.code))?.code??currencies[0]?.code??'YER');
  const [mode,setMode]=useState<'name'|'barcode'>('name'),[search,setSearch]=useState(''),[results,setResults]=useState<SearchResult[]>([]),[more,setMore]=useState(false),[lines,setLines]=useState<Line[]>([]);
  const [quote,setQuote]=useState<Quote|null>(null),[drawer,setDrawer]=useState(''),[confirmed,setConfirmed]=useState(false),[pending,setPending]=useState<Pending|null>(null),[receipt,setReceipt]=useState(''),[busy,setBusy]=useState(false),[ready,setReady]=useState(false),[message,setMessage]=useState('');
  const lock=useRef(false),scanInput=useRef<HTMLInputElement>(null);
@@ -43,11 +43,11 @@ export function Cashier({userId,regions,currencies,accounts}:Props){
  function invalidate(){setQuote(null);setDrawer('');setConfirmed(false)}
  function add(row:SearchResult){if(!row.in_stock)return;setLines(prev=>{const found=prev.find(l=>l.variant_id===row.variant_id);if(found)return prev.map(l=>l.variant_id===row.variant_id?{...l,quantity:Math.min(99,l.quantity+1)}:l);return prev.length<30?[...prev,{...row,quantity:1}]:prev});invalidate()}
  function adjust(id:string,delta:number){setLines(prev=>prev.map(l=>l.variant_id===id?{...l,quantity:Math.min(99,l.quantity+delta)}:l).filter(l=>l.quantity>0));invalidate()}
- function resetSelection(r:string,c:Currency){setRegion(r);setCurrency(c);setLines([]);setResults([]);setMore(false);invalidate();setMessage('')}
+ function resetSelection(r:string,c:Currency){if(r===region&&c===currency)return;if(lines.length&&!window.confirm('تغيير المنطقة أو العملة يفرغ السلة لأن الأسعار تختلف. هل تريد المتابعة؟'))return;setRegion(r);setCurrency(c);setLines([]);setResults([]);setMore(false);invalidate();setMessage('')}
  async function find(e:FormEvent){e.preventDefault();if(blocked||lock.current||!search.trim())return;lock.current=true;setBusy(true);setMessage('');setResults([]);setMore(false);
  try{const r=await findCounterProducts({region_id:region,currency,mode,search});if(!r.ok){setMessage(r.error);return}if('ambiguous' in r&&r.ambiguous){setMessage('الرمز يطابق أكثر من خيار. ابحث بالاسم وحدد الخيار الصحيح.');return}setResults(r.rows);setMore(r.more);if(mode==='barcode'&&r.rows.length===1&&r.rows[0]?.in_stock){add(r.rows[0]);setSearch('')}else if(!r.rows.length)setMessage('لا توجد نتائج مطابقة.')}catch{setMessage('تعذر الاتصال بالخادم.')}finally{lock.current=false;setBusy(false);requestAnimationFrame(()=>scanInput.current?.focus())}}
  async function price(){if(blocked||lock.current||!lines.length)return;lock.current=true;setBusy(true);setMessage('');invalidate();
- try{const r=await quoteCounterSale({region_id:region,currency,lines:lines.map(l=>({variant_id:l.variant_id,quantity:l.quantity}))});if(r.ok)setQuote(r.quote);else setMessage(r.error)}catch{setMessage('تعذر تسعير السلة.')}finally{lock.current=false;setBusy(false)}}
+ try{const r=await quoteCounterSale({region_id:region,currency,lines:lines.map(l=>({variant_id:l.variant_id,quantity:l.quantity}))});if(r.ok){setQuote(r.quote);const options=accounts.filter(a=>a.currency_code===r.quote.currency);if(options.length===1)setDrawer(options[0]!.id)}else setMessage(r.error)}catch{setMessage('تعذر تسعير السلة.')}finally{lock.current=false;setBusy(false)}}
  async function submit(sale:Pending){const lease=leaseRef.current;if(lock.current||!lease?.isActive())return;lock.current=true;setBusy(true);setMessage('');
  try{ // Save before any network request. Never generate a new ID on uncertain response.
   const existing=localStorage.getItem(storageKey);
@@ -62,7 +62,7 @@ export function Cashier({userId,regions,currencies,accounts}:Props){
  const eligible=accounts.filter(a=>a.currency_code===currency);
  return <div className="grid gap-4">
  {message&&<Notice error>{message}</Notice>}
- {receipt?<Card className="grid gap-3"><CardHeader className="p-0"><CardTitle className="flex items-center gap-2"><ReceiptText aria-hidden="true" className="size-5"/>تم تسجيل البيع</CardTitle></CardHeader><Button asChild><Link href={'/orders/pos/receipt/'+receipt}>عرض وطباعة الإيصال</Link></Button><Button variant="outline" onClick={()=>{setReceipt('');setLines([]);invalidate();setMessage('')}}>بيع جديد</Button></Card>:pending?<Card className="grid gap-3"><Notice>هناك عملية لم تتأكد نتيجتها. لا تستلم مبلغاً إضافياً. أعد المحاولة بنفس المرجع للتحقق من تسجيلها.</Notice><p className="break-all">المرجع: <bdi>{pending.id}</bdi></p><p>{money(pending.amount)} {pending.currency}</p><Button disabled={busy||!ready} onClick={()=>void submit(pending)}>{busy?'جاري التحقق...':'إعادة محاولة العملية نفسها'}</Button><Button asChild variant="outline"><Link href={'/orders/pos/receipt/'+pending.id}>فحص الإيصال المسجل</Link></Button></Card>:<>
+ {receipt?<Card className="grid gap-3"><CardHeader className="p-0"><CardTitle className="flex items-center gap-2"><ReceiptText aria-hidden="true" className="size-5"/>تم تسجيل البيع</CardTitle></CardHeader><Button asChild><Link href={'/orders/pos/receipt/'+receipt}>عرض وطباعة الإيصال</Link></Button><Button variant="outline" onClick={()=>{setReceipt('');setLines([]);setResults([]);setSearch('');setMore(false);invalidate();setMessage('')}}>بيع جديد</Button></Card>:pending?<Card className="grid gap-3"><Notice>هناك عملية لم تتأكد نتيجتها. لا تستلم مبلغاً إضافياً. أعد المحاولة بنفس المرجع للتحقق من تسجيلها.</Notice><p className="break-all">المرجع: <bdi>{pending.id}</bdi></p><p>{money(pending.amount)} {pending.currency}</p><Button disabled={busy||!ready} onClick={()=>void submit(pending)}>{busy?'جاري التحقق...':'إعادة محاولة العملية نفسها'}</Button><Button asChild variant="outline"><Link href={'/orders/pos/receipt/'+pending.id}>فحص الإيصال المسجل</Link></Button></Card>:<>
  <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
  <Card className="grid content-start gap-4">
  <CardHeader className="p-0"><CardTitle className="flex items-center gap-2 text-base"><ScanBarcode aria-hidden="true" className="size-5"/>البحث عن المنتجات</CardTitle></CardHeader>
@@ -71,11 +71,11 @@ export function Cashier({userId,regions,currencies,accounts}:Props){
  {more&&<Notice>تم عرض 24 نتيجة. ضيّق البحث لإظهار المنتجات الأخرى.</Notice>}
  <SaleSearchResults rows={results} lines={lines} currency={currency} disabled={blocked} onAdd={add} addLabel="إضافة للسلة"/>
  </Card>
- <Card className="grid content-start gap-3"><CardHeader className="p-0"><CardTitle className="flex items-center gap-2 text-base"><ShoppingBasket aria-hidden="true" className="size-5"/>سلة الكاشير ({lines.length})</CardTitle></CardHeader>
+ <Card className="grid content-start gap-3 lg:sticky lg:top-20 lg:self-start"><CardHeader className="p-0"><CardTitle className="flex items-center gap-2 text-base"><ShoppingBasket aria-hidden="true" className="size-5"/>سلة الكاشير ({lines.length})</CardTitle></CardHeader>
  <SaleBasket lines={lines} currency={currency} disabled={blocked} onAdjust={adjust}/>
  <Button disabled={blocked||!lines.length||!eligible.length} onClick={()=>void price()}>تسعير السلة والتحقق من المخزون</Button>
  {!eligible.length&&<Notice>لا يوجد صندوق نقدي نشط بهذه العملة.</Notice>}
- {quote&&<><Notice>تم التحقق من السعر والمخزون. يعاد التحقق منهما عند تسجيل البيع.</Notice><div className="grid gap-1">{quote.lines.map(l=><div className="flex justify-between gap-2 text-sm" key={l.variant_id}><span>{l.product_name} × {l.quantity}</span><bdi>{ledgerDisplay(ledgerMicros(l.unit_display)*BigInt(l.quantity))}</bdi></div>)}</div><div className="flex justify-between font-bold text-lg"><span>المبلغ المستحق</span><bdi>{money(quote.total_display)} {quote.currency}</bdi></div><label>صندوق الاستلام<Select disabled={blocked} value={drawer} onChange={e=>{setDrawer(e.target.value);setConfirmed(false)}}><option value="">اختر الصندوق</option>{eligible.map(a=><option value={a.id} key={a.id}>{a.label}</option>)}</Select></label><label className="flex items-center gap-2"><Checkbox disabled={blocked} checked={confirmed} onCheckedChange={nextChecked=>setConfirmed((nextChecked===true))}/>استلمت كامل المبلغ نقداً بالعملة المحددة.</label><Button disabled={blocked||!drawer||!confirmed} onClick={start}>تأكيد البيع وإصدار الإيصال</Button></>}
+ {quote&&<><Notice>تم التحقق من السعر والمخزون. يعاد التحقق منهما عند تسجيل البيع.</Notice><div className="grid gap-1">{quote.lines.map(l=><div className="flex justify-between gap-2 text-sm" key={l.variant_id}><span>{l.product_name} × {l.quantity}</span><bdi>{ledgerDisplay(ledgerMicros(l.unit_display)*BigInt(l.quantity))}</bdi></div>)}</div><Card className="bg-muted/30"><CardHeader><CardDescription>المبلغ المستحق بعد التحقق</CardDescription><CardTitle className="text-2xl tabular-nums"><bdi>{money(quote.total_display)} {quote.currency}</bdi></CardTitle></CardHeader><CardContent className="text-xs text-muted-foreground">الدفع نقدًا بالعملة المحددة.</CardContent></Card><label>صندوق الاستلام<Select disabled={blocked} value={drawer} onChange={e=>{setDrawer(e.target.value);setConfirmed(false)}}><option value="">اختر الصندوق</option>{eligible.map(a=><option value={a.id} key={a.id}>{a.label}</option>)}</Select></label><label className="flex items-center gap-2"><Checkbox disabled={blocked} checked={confirmed} onCheckedChange={nextChecked=>setConfirmed((nextChecked===true))}/>استلمت كامل المبلغ نقداً بالعملة المحددة.</label><Button disabled={blocked||!drawer||!confirmed} onClick={start}>تأكيد البيع وإصدار الإيصال</Button></>}
  </Card></div></>}
  </div>
 }
