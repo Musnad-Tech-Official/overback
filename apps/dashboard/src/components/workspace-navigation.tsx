@@ -44,3 +44,13 @@ export function FinanceNavigation({active}:{active:string}){
  if(process.env.OVERBACK_RETURNS_ENABLED==='true')items.push({key:'returns',label:'المرتجعات والاسترداد',href:'/returns',group:'العمليات المرتبطة'});
  return <WorkspaceNavigation label="المالية والمحاسبة" active={active} items={items}/>;
 }
+
+export function MarketingNavigation({active,admin=true}:{active:string;admin?:boolean}){
+ const items:WorkspaceLink[]=[{key:'banners',label:'بنرات الرئيسية',href:'/content',group:'المحتوى'}];
+ if(admin&&process.env.OVERBACK_HOME_SECTIONS_ENABLED==='true')items.push({key:'sections',label:'أقسام الرئيسية',href:'/content/sections',group:'المحتوى'});
+ if(admin&&process.env.OVERBACK_STORE_INFORMATION_ENABLED==='true')items.push({key:'information',label:'صفحات المتجر',href:'/content/information',group:'المحتوى'});
+ if(admin&&process.env.OVERBACK_PROMOTIONS_DRAFTS_ENABLED==='true')items.push({key:'promotions',label:'العروض والكوبونات',href:'/promotions',group:'التسويق'});
+ if(admin&&process.env.OVERBACK_REVIEWS_ENABLED==='true')items.push({key:'reviews',label:'تقييمات المنتجات',href:'/reviews',group:'العملاء'});
+ if(admin&&process.env.OVERBACK_SUPPORT_ENABLED==='true')items.push({key:'support',label:'خدمة العملاء',href:'/support',group:'العملاء'});
+ return items.length>1?<WorkspaceNavigation label="المحتوى والتسويق" active={active} items={items}/>:null;
+}
