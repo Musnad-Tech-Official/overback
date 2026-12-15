@@ -767,6 +767,7 @@ try{
  await page.getByLabel('الكمية',{exact:true}).fill('3');
  await page.getByLabel('تكلفة الوحدة بالريال اليمني',{exact:true}).fill('123.4567');
  await until(async()=>await page.locator('[data-slot=purchase-total]').textContent()==='370.3701 ر.ي','Purchase cost 370.3701 ر.ي');
+ assert.ok(await page.getByRole('button',{name:'تأكيد استلام المشتريات',exact:true}).isDisabled(),'Receipt needs supplier and reference even with valid quantity and cost');
  await page.getByRole('button',{name:'إضافة بند',exact:true}).click();
  const lotCodes=await page.locator('input[name=lot_code]').evaluateAll(inputs=>inputs.map(input=>input.value));assert.equal(new Set(lotCodes).size,2);
  assert.ok(await page.getByRole('button',{name:'تأكيد استلام المشتريات',exact:true}).isDisabled());
@@ -821,7 +822,17 @@ try{
  const firstPlanLine=page.locator('[data-slot=purchase-line]').first();
  await firstPlanLine.getByLabel('الكمية',{exact:true}).fill('5');
  await firstPlanLine.getByLabel('تكلفة الوحدة المتوقعة (ر.ي)',{exact:true}).fill('10.005');
+ const secondPlanLine=page.locator('[data-slot=purchase-line]').nth(1);
+ await secondPlanLine.getByLabel('طريقة البحث عن متغير المنتج للبند 2',{exact:true}).selectOption('barcode');
+ await secondPlanLine.getByLabel('بحث متغير المنتج للبند 2',{exact:true}).fill('00123');
+ await secondPlanLine.getByRole('button',{name:'بحث عن متغير المنتج للبند 2',exact:true}).click();
+ await secondPlanLine.getByLabel('متغير المنتج للبند 2',{exact:true}).selectOption(variantId);
+ await secondPlanLine.getByLabel('الكمية',{exact:true}).fill('1');
+ await secondPlanLine.getByLabel('تكلفة الوحدة المتوقعة (ر.ي)',{exact:true}).fill('10');
+ await page.getByText('الخيار نفسه مكرر. اجمع الكميات في بند واحد أو اختر خيارًا مختلفًا.',{exact:true}).waitFor();
+ assert.ok(await page.getByRole('button',{name:'حفظ أمر شراء مسودة',exact:true}).isDisabled(),'Do not submit duplicate variants');
  await page.getByRole('button',{name:'إزالة البند 2',exact:true}).click();
+ assert.ok(await page.getByRole('button',{name:'حفظ أمر شراء مسودة',exact:true}).isEnabled(),'Removing duplicate restores valid plan');
  await until(async()=>await page.locator('[data-slot=purchase-total]').textContent()==='50.025 ر.ي','Purchase cost 50.025 ر.ي');
  await page.screenshot({path:join(output,'purchase-plan-create-390.png')});
  receiptSearchFixture=false;inventoryLookupFixture=false;
