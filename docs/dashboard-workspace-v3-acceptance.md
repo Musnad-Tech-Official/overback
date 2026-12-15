@@ -22,3 +22,9 @@ No dependencies, SQL, permissions, deployment or production data changed. Build,
 4. Orders/manual order/POS/receipts/returns and policies; delivery/courier; payment review and financial accounts, trial balance, collections, opening, supplier accounts, failed refunds.
 5. Content/sections/information/promotions/reviews/support/privacy, staff/access/applications/account, reports/auth and full integration.
 6. Batch CI and deployment only when approved; verify exact SHA and both browser suites, SQL, deployment report, authenticated acceptance and measured performance.
+
+## Catalog candidate — 2026-12-15
+- e2af953: direct product edit and copy source reads run in the same Promise.all as independent lookup reads; retain existing RLS, errors and no-list editor behavior. Search/filter forms retain code-search mode and workspace return context. Hide transfer tool when disabled. No database or API changes.
+- 7cfef6f: product creation step summary and review use the existing shadcn Card, CardHeader, CardContent, Badge and Button; clear stale step error when returning; confirm dirty cancel callback. Preserve wizard validation and draft/publish workflow.
+- 5c83b91: product details expose direct shadcn buttons for data/photos, options and regional prices, with anchor fallback when the matrix is unavailable. Existing protected lifecycle actions unchanged.
+- Next: verify TypeScript/build and browser QA of add/edit/copy, search/filter context, variant/pricing, labels, bulk/transfer and storefront propagation; continue catalog list UX and safe actions before inventory. No CI/deployment run in this batch, no measured improvement or live acceptance claimed.
