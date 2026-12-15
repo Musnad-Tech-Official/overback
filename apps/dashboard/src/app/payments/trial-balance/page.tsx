@@ -1,3 +1,4 @@
+import {FinanceNavigation} from '../../../components/workspace-navigation';
 import {Table} from '../../../components/ui/table';
 import Link from '../../../components/ui/pending-link';
 import {redirect} from 'next/navigation';
@@ -22,7 +23,7 @@ export default async function TrialBalancePage(){
  const revenue=data?.accounts.filter(a=>a.class==='revenue').reduce((sum,a)=>sum+ledgerMicros(a.credit_yer)-ledgerMicros(a.debit_yer),BigInt(0))??BigInt(0);
  const expense=data?.accounts.filter(a=>a.class==='expense').reduce((sum,a)=>sum+ledgerMicros(a.debit_yer)-ledgerMicros(a.credit_yer),BigInt(0))??BigInt(0);
  return <AdminShell title="ميزان المراجعة" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog={access.role!=='accountant'} inventory={access.role!=='accountant'} orders={access.role!=='accountant'} payments active="payments">
- <nav className="module-tabs"><Button asChild variant="outline"><Link href="/payments">المدفوعات</Link></Button><Button asChild variant="outline"><Link href="/payments/collections">تحصيل المندوبين</Link></Button><Button asChild><Link href="/payments/trial-balance">ميزان المراجعة</Link></Button></nav>
+ <FinanceNavigation active="trial"/>
  <Notice>تقرير تراكمي بالريال اليمني للقيود المرحلة فقط. الأرصدة الافتتاحية والربط التلقائي بالعمليات لم تكتمل؛ لا يمثل التقرير المركز المالي الفعلي.</Notice>
  {!data?<Notice error>تعذر تحميل ميزان المراجعة. تحقق من الصلاحيات وتطبيق ترحيل المحاسبة.</Notice>:<>
  {data.journal_count==='0'&&<Notice>لا توجد قيود محاسبية مرحلة بعد. الأصفار لا تعني عدم وجود مخزون أو التزامات.</Notice>}
