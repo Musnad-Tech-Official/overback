@@ -1,7 +1,6 @@
 import {StoreOverview} from '../components/store-overview';
 import {AuthMark} from '../components/auth-mark';
 import {Notice} from '../components/ui/notice';
-import {ThemeSwitch} from '../components/theme-switch';
 import {staffApplicationsEnabled,applicationState} from '../lib/staff-applications';
 import {PasswordInput} from '../components/ui/password-input';
 import {AdminShell} from '../components/admin-shell';
@@ -32,7 +31,6 @@ export default async function Home({searchParams}:{searchParams:Promise<{status?
   const message=access.kind==='denied'?'هذا الحساب غير مخول للوصول إلى لوحة الإدارة.':typeof status==='string'&&Object.hasOwn(messages,status)?messages[status]:null;
   return <main className="login-page"><section className="login-panel" aria-labelledby="login-title">
     <header className="login-heading"><AuthMark/><span className="login-brand-name">أوفر باك</span><h1 id="login-title">تسجيل الدخول</h1><p>أدخل بيانات حسابك للوصول إلى لوحة الإدارة.</p></header>
-    <div className="flex justify-end"><ThemeSwitch compact/></div>
     {status==='staff-confirmed'&&<Notice>تم تأكيد البريد. سجّل الدخول لاستكمال طلب الانضمام.</Notice>}{message&&<Notice error>{message}</Notice>}
     {access.kind==='denied'?<form action={logout} className="login-form"><Button type="submit" pendingLabel="جارٍ تسجيل الخروج…">تسجيل الخروج</Button></form>:<>
     <form action={login} className="login-form">
