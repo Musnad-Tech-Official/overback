@@ -634,7 +634,7 @@ try{
  await page.getByRole('button',{name:'حفظ القسم',exact:true}).click();
  await waitForShelfRevision(3);assert.equal(qaShelf.active,false);
  await page.getByRole('button',{name:'حذف القسم',exact:true}).click();const shelfRemove=page.getByRole('dialog',{name:'حذف القسم'});await shelfRemove.getByRole('checkbox').check();await shelfRemove.getByRole('button',{name:'تأكيد الحذف',exact:true}).click();
- await page.getByRole('link',{name:'1 · فارغ',exact:true}).waitFor();assert.equal(shelfWrites,4);assert.equal(qaShelf,null);
+ const emptyShelf=page.getByRole('navigation',{name:'ترتيب الأقسام'}).locator('a[href="/content/sections?slot=1"]');await emptyShelf.getByText('فارغ',{exact:true}).first().waitFor();assert.equal(await emptyShelf.getAttribute('aria-current'),'page');assert.equal(await page.getByLabel('عنوان القسم',{exact:true}).inputValue(),'');assert.equal(await page.getByRole('button',{name:'حذف القسم',exact:true}).count(),0);assert.equal(shelfWrites,4);assert.equal(qaShelf,null);
  shelfFixture=false;
  manualFixture=true;
  // The cashier and manual order share the approved product and quantity UI.
