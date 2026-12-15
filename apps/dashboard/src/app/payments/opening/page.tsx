@@ -1,3 +1,4 @@
+import {FinanceNavigation} from '../../../components/workspace-navigation';
 import {Disclosure,DisclosureTrigger,DisclosureContent} from '../../../components/ui/disclosure';
 import {Checkbox} from '../../../components/ui/checkbox';
 import {Table} from '../../../components/ui/table';
@@ -41,7 +42,7 @@ async function ModuleBody({client,role,searchParams}:{client:Awaited<ReturnType<
  if(enabled&&p.new==='1'&&accounts){try{const lists=await Promise.all((['SAR','USD'] as const).filter(c=>accounts!.some(a=>a.currency_code===c)).map(c=>loadOpeningRates(client,c)));rates=lists.flatMap(l=>l.rows);rateLimit=lists.some(l=>l.more)}catch{}}
 
  return <>
- <nav className="module-tabs"><Button asChild variant="outline"><Link href="/payments/accounts">الحسابات المالية</Link></Button><Button asChild variant="outline"><Link href="/payments/trial-balance">ميزان المراجعة</Link></Button><Button asChild><Link href={root}>التسويات الافتتاحية</Link></Button></nav>
+ <FinanceNavigation active="opening"/>
  <Card className="grid gap-3"><h2 className="font-bold">خطوات تجهيز الشراء</h2><ol className="list-decimal ps-5 space-y-2"><li>راجع <Link className="underline" href="/payments/accounts">الحسابات المالية</Link> وسجل الصناديق لكل عملة وحسابات الموردين.</li><li>طابق المخزون والأرصدة مع المستندات الفعلية، ثم أعد التسوية الافتتاحية.</li><li>اعتماد وترحيل التسوية من المالك بعد مراجعة الإثباتات.</li><li>من <Link className="underline" href="/payments/accounts/details">الأرصدة وربط الدفع</Link> فعّل الحسابات المطلوبة واربط وجهات التحويل الصحيحة.</li><li>اعتمد بدء المحاسبة بعد زوال جميع الموانع، ثم اختبر الدفع والتوصيل قبل إطلاق الشراء.</li></ol></Card>
  <Notice>الاعتماد لا يرحّل قيداً مالياً. الترحيل إجراء مستقل للمالك بعد إثبات مصادر التمويل والالتزامات والأرصدة.</Notice>
  {!enabled&&<Notice>الإعداد والاعتماد معطلان في هذه النسخة.</Notice>}
