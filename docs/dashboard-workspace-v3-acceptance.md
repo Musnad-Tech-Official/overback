@@ -42,3 +42,11 @@ No dependencies, SQL, permissions, deployment or production data changed. Build,
 - 07a1de1: shared receipt/plan line accepts Arabic and Persian digits and Arabic decimal separator; inline errors for invalid quantity or cost; shadcn total card; existing BigInt accounting and bounds unchanged.
 - 099397e: supplier detail direct edit link; 509ca5a and e968c11: receipt and purchase-plan submission guards mirror existing readiness conditions.
 - Still pending: alerts, reconciliation, purchase plan details and receipt details review; browser/TypeScript/build, authenticated inventory and storefront propagation acceptance and measured latency. No new SQL, no production mutations, no publication.
+
+## Inventory alerts, reconciliation and purchase details — 2026-12-15
+- d5e3375: alert summaries explicitly scoped to current page, shadcn Card and Button, active navigation aria-current, direct balance/lot/receipt links, threshold editor current values. Threshold mutation and concurrency guards unchanged.
+- 259f905: reconciliation page summary and direct lot/count and balance investigation links; decimal zero comparison recognizes 0.0 as well as 0. No automatic repair or mutation.
+- 80d8f24: receipt detail uses shared ResponsiveRecords for supplier returns, independent returns pagination included in Suspense key, anchor navigation and original cost emphasis. Existing financial return safeguards unchanged.
+- a794ff5: purchase order details use shadcn cards and responsive records for requested/received/remaining quantities and original/current approved costs; existing approval, partial receipt, closure and cost revision actions unchanged.
+- 5262b5d: purchase history separates original and received totals, state and quick links to receipt and revision records.
+- Remaining inventory acceptance: dispatch, movement report and lookup usability review; real authenticated operations and integration, visual parity, typecheck/build and browser regression. No production mutations or deployment. Next orders and POS after inventory outstanding review.
