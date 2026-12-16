@@ -40,6 +40,7 @@ let applicationState='none',applicationSubmissions=0,decisionRequests=0,releaseD
 let holdUser=false,releaseUser,userGate,userRequests=0;
 let readinessRequests=0,openingFixture=false,financeAccountRequests=0,createdFinanceAccount=null;
 let heldModule='',moduleRequests=0,moduleGate,releaseModule;
+let promotionRegionReads=0;
 let holdMetrics=false,releaseMetrics,metricsGate,metricRequests=0;
 let holdCatalog=false,releaseCatalog,catalogGate,catalogRequests=0,catalogMetricRequests=0;
 let lifecycleFixture=false,visibilityChanges=0;
@@ -161,12 +162,12 @@ const auth=createServer(async(req,res)=>{
   if(url.pathname==='/rest/v1/rpc/overback_account_deletion'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_expected_actor,qaUser.id);assert.equal(membershipRole,'owner');if(p.p_action==='list'){json(res,200,[qaDeletion]);return;}assert.equal(p.p_action,'review');assert.equal(p.p_request,qaDeletion.id);deletionReviews++;qaDeletion.state='reviewing';json(res,200,{state:'reviewing'});return;}
   if(url.pathname==='/rest/v1/rpc/overback_exchange_rows'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_actor,qaUser.id);assert.equal(p.p_staff,true);json(res,200,[qaExchange]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_link_exchange'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_return,qaExchange.return_id);exchangeLinkCalls++;if(p.p_replacement!==fixtureId(92)){json(res,400,{message:'exchange_replacement_ineligible',code:'22023'});return;}qaExchange.replacement_order_id=p.p_replacement;qaExchange.status='completed';json(res,200,true);return;}
-  if(req.method==='GET'&&url.pathname==='/rest/v1/customer_orders'){const q=url.searchParams;orderQueries.push(Object.fromEntries(q));let rows=qaOrders.slice();for(const [key,field] of [['address_snapshot->>recipient','recipient'],['address_snapshot->>phone','phone']]){const term=q.get(key);if(term)rows=rows.filter(o=>o.address_snapshot[field].includes(term.replace(/^ilike\./,'').replace(/[%*]/g,'')));}const status=q.get('status');if(status)rows=rows.filter(o=>o.status===status.slice(3));const customer=q.get('customer_id');if(customer)rows=rows.filter(o=>o.customer_id===customer.slice(3));const ids=q.getAll('id');for(const id of ids){if(id.startsWith('eq.'))rows=rows.filter(o=>o.id===id.slice(3));if(id.startsWith('gte.'))rows=rows.filter(o=>o.id>=id.slice(4));if(id.startsWith('lte.'))rows=rows.filter(o=>o.id<=id.slice(4));}json(res,200,rows);return;}
+  if(req.method==='GET'&&url.pathname==='/rest/v1/customer_orders'){const q=url.searchParams;orderQueries.push(Object.fromEntries(q));let rows=qaOrders.slice();if(/^id,status,created_at(?:,order_number)?$/.test(q.get('select')??'')){const fields=q.get('select').split(',');json(res,200,rows.slice().sort((a,b)=>b.created_at.localeCompare(a.created_at)||b.id.localeCompare(a.id)).slice(0,Number(q.get('limit')??'0')).map(row=>Object.fromEntries(fields.filter(k=>Object.hasOwn(row,k)).map(k=>[k,row[k]]))));return;}for(const [key,field] of [['address_snapshot->>recipient','recipient'],['address_snapshot->>phone','phone']]){const term=q.get(key);if(term)rows=rows.filter(o=>o.address_snapshot[field].includes(term.replace(/^ilike\./,'').replace(/[%*]/g,'')));}const status=q.get('status');if(status)rows=rows.filter(o=>o.status===status.slice(3));const customer=q.get('customer_id');if(customer)rows=rows.filter(o=>o.customer_id===customer.slice(3));const ids=q.getAll('id');for(const id of ids){if(id.startsWith('eq.'))rows=rows.filter(o=>o.id===id.slice(3));if(id.startsWith('gte.'))rows=rows.filter(o=>o.id>=id.slice(4));if(id.startsWith('lte.'))rows=rows.filter(o=>o.id<=id.slice(4));}json(res,200,rows);return;}
   if(url.pathname==='/rest/v1/rpc/overback_list_couriers'){if(courierLookupFailure){json(res,503,{message:'QA courier lookup unavailable'});return;}json(res,200,qaCouriers);return;}
   if(url.pathname==='/rest/v1/delivery_assignments'){json(res,200,assigned?[{order_id:preparingId,courier_id:assigned,assigned_at:'2026-12-07T00:00:00Z'}]:[]);return;}
   if(['/rest/v1/rpc/overback_opening_preview','/rest/v1/rpc/overback_accounting_readiness'].includes(url.pathname)){readinessRequests++;if(openingFixture){json(res,200,url.pathname.endsWith('opening_preview')?{currency:'YER',inventory_value_yer:'0',inventory_rows:'0',purchase_receipt_count:'0',journal_count:'0',subaccount_count:'1',opening_posted:false}:{enabled:false,ready:false,opening_proposal_id:null,blockers:[]});return;}json(res,400,{message:'Intentional QA unavailable'});return;}
   if(url.pathname==='/rest/v1/rpc/overback_opening_proposals'){json(res,200,[]);return;}
-  if(url.pathname==='/rest/v1/rpc/overback_finance_subaccounts'){financeAccountRequests++;json(res,200,[{id:fixtureId(71),kind:'cash',label:'صندوق الاختبار',identity_key:'qa-cash',currency_code:'YER',supplier_id:null,control_code:'1100',created_at:'2026-12-07T00:00:00Z'}]);return;}
+  if(url.pathname==='/rest/v1/rpc/overback_finance_subaccounts'){financeAccountRequests++;if(url.pathname===heldModule){moduleRequests++;await moduleGate;}json(res,200,[{id:fixtureId(71),kind:'cash',label:'صندوق الاختبار',identity_key:'qa-cash',currency_code:'YER',supplier_id:null,control_code:'1100',created_at:'2026-12-07T00:00:00Z'}]);return;}
   if(['/rest/v1/rpc/overback_support_ticket_page','/rest/v1/rpc/overback_review_moderation_page','/rest/v1/rpc/overback_review_moderation_page_v2'].includes(url.pathname)){moduleRequests++;if(url.pathname===heldModule)await moduleGate;json(res,200,[]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_customer_return_queue'){json(res,200,[]);return;}
   if(url.pathname==='/auth/v1/user'){json(res,200,qaUser);return;}
@@ -183,7 +184,7 @@ const auth=createServer(async(req,res)=>{
   if(groupFixture&&req.method==='PATCH'&&url.pathname==='/rest/v1/promotion_campaigns'){
    let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(membershipRole,'owner');assert.equal(url.searchParams.get('id'),'eq.'+qaCampaign.id);assert.ok(Array.isArray(p.group_requirements));groupWrites++;Object.assign(qaCampaign,p,{preview_enabled:false,preview_approved_by:null,preview_approved_at:null});json(res,200,{id:qaCampaign.id});return;
   }
-  if(req.method==='GET'&&url.pathname==='/rest/v1/promotion_campaigns'){const state=url.searchParams.get('archived');json(res,200,!state||state==='eq.'+qaCampaign.archived?[qaCampaign]:[]);return;}
+  if(req.method==='GET'&&url.pathname==='/rest/v1/promotion_campaigns'){if(url.pathname===heldModule){moduleRequests++;await moduleGate;}const state=url.searchParams.get('archived');json(res,200,!state||state==='eq.'+qaCampaign.archived?[qaCampaign]:[]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_coupon_live_ids'){json(res,200,couponLive?[qaCampaign.id]:[]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_set_coupon_live'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(membershipRole,'owner');assert.equal(p.p_campaign,qaCampaign.id);assert.deepEqual(p.p_expected,qaCampaign);assert.equal(qaCampaign.preview_enabled,true);assert.equal(p.p_enabled,!couponLive);couponLiveWrites++;couponLive=p.p_enabled;json(res,200,couponLive);return;}
   if(url.pathname==='/rest/v1/rpc/overback_restore_promotion_draft'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_campaign,qaCampaign.id);assert.deepEqual(p.p_expected,qaCampaign);restoreCalls++;qaCampaign.archived=false;json(res,200,'restored');return;}
@@ -216,7 +217,7 @@ const auth=createServer(async(req,res)=>{
    if(url.searchParams.get('rate_id')!=='eq.'+qaRate.rate_id){assert.equal(url.searchParams.get('rate_id'),'eq.'+fixtureId(177));json(res,200,null);return;}
    rateWrites++;qaRate={...qaRate,yer_per_unit:body.yer_per_unit,rate_id:fixtureId(179)};json(res,200,qaRate);return;
   }
-  if(req.method==='GET'&&url.pathname==='/rest/v1/pricing_regions'){json(res,200,manualFixture?[{id:regionId,name_ar:'منطقة الطلب اليدوي',active:true}]:lifecycleFixture?[{id:regionId,name_ar:'منطقة التسعير التجريبية',active:true}]:[]);return;}
+  if(req.method==='GET'&&url.pathname==='/rest/v1/pricing_regions'){promotionRegionReads++;json(res,200,manualFixture?[{id:regionId,name_ar:'منطقة الطلب اليدوي',active:true}]:lifecycleFixture?[{id:regionId,name_ar:'منطقة التسعير التجريبية',active:true}]:[]);return;}
   if(req.method==='GET'&&url.pathname==='/rest/v1/currencies'){json(res,200,[{code:'YER',name_ar:'ريال يمني'}]);return;}
   if(req.method==='GET'&&url.pathname==='/rest/v1/catalog_products'){catalogRequests++;if(holdCatalog)await catalogGate;const archive=url.searchParams.get('archived_at'),ids=url.searchParams.get('id'),active=url.searchParams.get('active'),term=url.searchParams.get('name_ar'),or=url.searchParams.get('or');const matchesName=!term||qaProduct.name_ar.includes(term.replace(/^ilike\./,'').replace(/[%*]/g,''));const matchesOr=!or||or.includes(qaProduct.id);json(res,200,lifecycleFixture&&matchesName&&matchesOr&&(!ids||ids==='eq.'+qaProduct.id||ids==='in.('+qaProduct.id+')')&&(!active||active==='eq.'+qaProduct.active)&&(!archive||archive==='is.null'&&!qaProduct.archived_at||archive==='not.is.null'&&qaProduct.archived_at)?[qaProduct]:[]);return;}
   if(lifecycleFixture&&url.pathname==='/rest/v1/rpc/overback_product_lifecycle'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_id,qaProduct.id);assert.equal(p.p_expected_active,qaProduct.active);assert.equal(p.p_expected_archive,qaProduct.archived_at);const actions={publish:'published',unpublish:'unpublished',archive:'archived',restore:'restored'};assert.ok(actions[p.p_action]);qaProduct.active=p.p_action==='publish';qaProduct.archived_at=p.p_action==='archive'?'2026-12-13T08:00:00+00:00':null;visibilityChanges++;json(res,200,actions[p.p_action]);return;}
@@ -411,6 +412,13 @@ try{
  holdMetrics=false;releaseMetrics();
  await until(async()=>await page.locator('.admin-metric-value').count()===4,'All metrics visible');
  await until(async()=>await page.getByRole('status',{name:'جارٍ تحميل الإحصائيات'}).count()===0,'Metrics pending clears');
+ const recentCard=page.locator('[data-slot=card]').filter({has:page.getByRole('heading',{name:'آخر الطلبات',exact:true})});
+ await recentCard.getByRole('link',{name:/طلب /}).first().waitFor();
+ assert.equal(await recentCard.locator('a[href^="/orders?order="]').count(),qaOrders.length);
+ assert.ok(await recentCard.locator('a[href="/orders?order='+preparingId+'"]').isVisible());
+ const recentQueries=orderQueries.filter(q=>/^id,status,created_at(?:,order_number)?$/.test(q.select??''));
+ assert.ok(recentQueries.length>0,'Overview fetches only recent order summary columns');
+ assert.ok(recentQueries.every(q=>q.limit==='4'&&q.order==='created_at.desc,id.desc'),'Overview request bounded to four newest rows');
  await page.getByRole('button',{name:'بحث في لوحة الإدارة'}).click();
  const command=page.getByRole('dialog',{name:'بحث في لوحة الإدارة'});await command.waitFor();
  await command.getByRole('combobox',{name:'البحث عن قسم'}).fill('الموردون');await command.getByRole('option',{name:/الموردون/}).waitFor();
@@ -425,6 +433,23 @@ try{
  await page.setViewportSize({width:360,height:780});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'360px overflow');
  await page.setViewportSize({width:768,height:1024});assert.ok(await bar.isVisible());assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Tablet overflow');
  await page.setViewportSize({width:1440,height:900});await bar.waitFor({state:'hidden'});assert.ok(await page.locator('.admin-sidebar').isVisible());assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Desktop overflow');
+ // Approved desktop geometry: fixed compact sidebar and self-contained command trigger.
+ for(const width of [320,390,768,1024,1440]){
+  await page.setViewportSize({width,height:900});
+  const geometry=await page.locator('.workspace-topbar').evaluate(header=>{
+   const search=header.querySelector('.admin-command-trigger'),box=search.getBoundingClientRect();
+   const children=[...header.querySelector('.ob-header-actions').children].filter(el=>el.getClientRects().length>0);
+   const rects=children.map(el=>el.getBoundingClientRect());
+   const overlap=rects.some((a,i)=>rects.slice(i+1).some(b=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1));
+   const contents=[...search.children].filter(el=>el.getClientRects().length>0).map(el=>el.getBoundingClientRect());
+   const contained=contents.every(r=>r.left>=box.left-1&&r.right<=box.right+1);
+   const sidebar=document.querySelector('.workspace-sidebar');
+   return {sidebar:sidebar.getBoundingClientRect().width,search:box.width,contained,overlap,scroll:document.documentElement.scrollWidth,viewport:innerWidth};
+  });
+  assert.ok(!geometry.overlap&&geometry.contained&&geometry.scroll<=width+1,'Header geometry '+width+': '+JSON.stringify(geometry));
+  if(width>=1024){assert.ok(Math.abs(geometry.sidebar-190)<=1,'Approved sidebar width');assert.ok(geometry.search>=179,'Desktop command width');}
+  await page.screenshot({path:join(output,'workspace-header-'+width+'.png')});
+ }
  // Hold catalog data, not auth. The module header and navigation must arrive before its list.
  await page.setViewportSize({width:390,height:844});
  const beforeCatalog=catalogRequests,beforeCatalogMetrics=catalogMetricRequests;holdCatalog=true;catalogGate=new Promise(resolve=>{releaseCatalog=resolve});
@@ -449,9 +474,19 @@ try{
  openingFixture=true;const beforeAccounts=financeAccountRequests;
  await page.goto(base+'/payments/opening',{waitUntil:'domcontentloaded'});await page.getByText('لا توجد تسويات في هذه الصفحة.',{exact:true}).waitFor();
  assert.equal(financeAccountRequests,beforeAccounts,'Draft-only accounts are not requested on overview');
- await page.getByRole('link',{name:'إعداد مسودة',exact:true}).click();const draft=page.getByRole('dialog',{name:'إعداد تسوية افتتاحية'});await draft.waitFor();await draft.getByText('صندوق الاختبار (YER)',{exact:true}).waitFor();
+ await page.getByRole('link',{name:'إعداد مسودة',exact:true}).click();const draft=page.getByRole('dialog',{name:'إعداد تسوية افتتاحية'});await draft.waitFor();const openingAccount=draft.locator('[data-slot=card]').filter({has:page.getByRole('heading',{name:'صندوق الاختبار',exact:true})});await openingAccount.waitFor();await openingAccount.getByText('YER',{exact:true}).waitFor();assert.equal(await openingAccount.locator('input[name=account_id]').inputValue(),fixtureId(71));assert.equal(await openingAccount.locator('input[name=amount]').count(),1);
  assert.equal(financeAccountRequests,beforeAccounts+1,'Draft account load on demand');assert.equal(await draft.getByRole('button',{name:'حفظ المسودة للمراجعة'}).count(),1);
  openingFixture=false;
+ // Slow finance list cannot block the authorized workspace, even when opening preview is unavailable.
+ const beforeFinanceList=moduleRequests;heldModule='/rest/v1/rpc/overback_finance_subaccounts';moduleGate=new Promise(resolve=>{releaseModule=resolve});
+ await page.goto(base+'/payments/accounts',{waitUntil:'commit'});
+ await until(()=>moduleRequests>beforeFinanceList,'Held finance accounts');
+ await page.locator('header.admin-header').getByRole('heading',{name:'الحسابات المالية',exact:true}).waitFor();
+ await page.getByRole('status',{name:'جارٍ تحميل المحتوى'}).waitFor();
+ assert.ok(await page.getByRole('navigation',{name:'التنقل السريع'}).isVisible());
+ heldModule='';releaseModule();
+ await page.getByText('صندوق الاختبار',{exact:true}).filter({visible:true}).waitFor();
+ await page.getByRole('status',{name:'جارٍ تحميل المحتوى'}).waitFor({state:'hidden'});
  await page.goto(base+'/payments/accounts?kind=cash',{waitUntil:'domcontentloaded'});const createAccountDialog=page.getByRole('dialog',{name:'إضافة صندوق نقدي'});await createAccountDialog.waitFor();assert.equal(await createAccountDialog.locator('input[name=identity_key]').count(),0);assert.match(await createAccountDialog.locator('input[name=id]').inputValue(),/^[a-f0-9-]{36}$/);await createAccountDialog.getByText('يُنشأ الرمز الداخلي للحساب تلقائياً عند الحفظ.',{exact:true}).waitFor();await createAccountDialog.getByLabel('اسم الحساب',{exact:true}).fill('QA generated account');await createAccountDialog.getByRole('button',{name:'تسجيل الحساب',exact:true}).click();await page.getByText('تم تسجيل هوية الحساب دون أي رصيد.',{exact:true}).waitFor();assert.equal(createdFinanceAccount.p_label,'QA generated account');
  // Pending transfer review prioritizes old submissions, and overdue is a server-side filter.
  await page.goto(base+'/payments?tab=review&status=submitted',{waitUntil:'domcontentloaded'});
@@ -483,7 +518,7 @@ try{
  await page.goto(base+'/payments',{waitUntil:'domcontentloaded'});
  const setupSteps=page.getByRole('list',{name:'خطوات إعداد التحويل'});await setupSteps.waitFor();
  assert.equal(await setupSteps.getByRole('listitem').count(),3);
- await page.getByRole('link',{name:'+ إضافة حساب',exact:true}).click();
+ await page.getByRole('link',{name:'إضافة حساب',exact:true}).click();
  const addPayment=page.getByRole('dialog',{name:'إضافة حساب تحويل'});await addPayment.waitFor();
  await addPayment.getByRole('button',{name:'رفع الشعار',exact:true}).waitFor();
  assert.equal(await addPayment.locator('input[name=logo_path]').inputValue(),'');
@@ -519,14 +554,24 @@ try{
  await page.getByText('هذه الوسيلة مرتبطة بطلب أو حساب مالي. يمكن إبقاؤها غير نشطة، ولا يمكن حذف سجلها.',{exact:true}).waitFor();assert.equal(deleteCalls,1);assert.equal(destinationDeleted,false);
  deleteBlocked=false;await page.getByRole('button',{name:'حذف الوسيلة غير المستخدمة',exact:true}).click();await removal.waitFor();await removal.getByRole('checkbox').check();await removal.getByRole('button',{name:'تأكيد الحذف',exact:true}).click();await page.getByText('تم حذف وسيلة الدفع غير المستخدمة.',{exact:true}).waitFor();assert.equal(deleteCalls,2);assert.equal(destinationDeleted,true);
  destinationDeleted=false;
- await page.goto(base+'/promotions?archived=true',{waitUntil:'domcontentloaded'});
+ // Campaign list must not block the authorized shell or preload editor-only regions.
+ const campaignReadsBefore=moduleRequests,regionReadsBefore=promotionRegionReads;
+ heldModule='/rest/v1/promotion_campaigns';moduleGate=new Promise(resolve=>{releaseModule=resolve});
+ await page.goto(base+'/promotions?archived=true',{waitUntil:'commit'});
+ await until(()=>moduleRequests>campaignReadsBefore,'Held promotion list');
+ await page.locator('header.admin-header').getByRole('heading',{name:'العروض والكوبونات',exact:true}).waitFor();
+ await page.getByRole('status',{name:'جارٍ تحميل المحتوى'}).waitFor();
+ assert.ok(await page.getByRole('navigation',{name:'التنقل السريع'}).isVisible(),'Promotion shell remains interactive');
+ heldModule='';releaseModule();
+ await page.getByText('QA archived campaign',{exact:true}).waitFor();
+ assert.equal(promotionRegionReads,regionReadsBefore,'Campaign list does not fetch pricing regions');
  await page.getByText('QA archived campaign',{exact:true}).waitFor();
  await page.getByRole('checkbox',{name:/تأكيد استعادة الحملة كمسودة/}).check();
  await page.getByRole('button',{name:'استعادة المسودة',exact:true}).click();
  await page.getByText('تمت استعادة الحملة كمسودة. راجعها واعتمدها من جديد قبل تطبيق الخصم.',{exact:true}).waitFor();
  assert.equal(restoreCalls,1);assert.equal(qaCampaign.archived,false);assert.equal(qaCampaign.preview_enabled,false);
  await page.goto(base+'/promotions?archived=true',{waitUntil:'domcontentloaded'});
- await page.getByText('لا توجد حملات بعد.',{exact:true}).waitFor();
+ await page.getByText('لا توجد حملات في هذه الصفحة.',{exact:true}).waitFor();
  assert.equal(referralSummaryCalls,0,'Referral report is loaded on demand');
  await page.getByRole('link',{name:'عرض تقرير الإحالات',exact:true}).click();
  await page.getByText('عملاء استلموا طلباً',{exact:true}).waitFor();
@@ -536,14 +581,22 @@ try{
  await page.getByRole('link',{name:'عرض تقرير الإحالات',exact:true}).waitFor();
  qaCampaign.preview_enabled=true;qaCampaign.preview_approved_by=qaUser.id;qaCampaign.preview_approved_at='2026-12-08T00:00:00Z';
  await page.goto(base+'/promotions',{waitUntil:'domcontentloaded'});
- await page.getByRole('checkbox',{name:/تأكيد اعتماد الكوبون الفعلي/}).check();
  await page.getByRole('button',{name:'اعتماد الكوبون',exact:true}).click();
+ const approveCoupon=page.getByRole('dialog',{name:'اعتماد الكوبون',exact:true});await approveCoupon.waitFor();
+ assert.equal(couponLiveWrites,0,'Opening coupon approval must not mutate');
+ await approveCoupon.getByRole('checkbox',{name:/تأكيد اعتماد الكوبون الفعلي/}).check();
+ await approveCoupon.getByRole('button',{name:'اعتماد الكوبون',exact:true}).click();
  await page.getByText(/معتمد للتطبيق ضمن الفترة/).waitFor();assert.equal(couponLiveWrites,1);assert.equal(couponLive,true);
- await page.getByRole('checkbox',{name:/تأكيد إيقاف الكوبون الفعلي/}).check();
  await page.getByRole('button',{name:'إيقاف الكوبون',exact:true}).click();
+ const stopCoupon=page.getByRole('dialog',{name:'إيقاف الكوبون',exact:true});await stopCoupon.waitFor();
+ assert.equal(couponLiveWrites,1,'Opening coupon stop dialog must not mutate');
+ await stopCoupon.getByRole('checkbox',{name:/تأكيد إيقاف الكوبون الفعلي/}).check();
+ await stopCoupon.getByRole('button',{name:'إيقاف الكوبون',exact:true}).click();
  await page.getByRole('button',{name:'اعتماد الكوبون',exact:true}).waitFor();assert.equal(couponLiveWrites,2);assert.equal(couponLive,false);
+ const beforeCampaignEditorRegions=promotionRegionReads;
  await page.goto(base+'/promotions?new=1',{waitUntil:'domcontentloaded'});
  const newCampaignDialog=page.getByRole('dialog',{name:'إضافة حملة'});await newCampaignDialog.waitFor();
+ assert.ok(promotionRegionReads>beforeCampaignEditorRegions,'Campaign editor loads regions on demand');
  const generatedCode=newCampaignDialog.locator('input[name=code]');const firstCode=await generatedCode.inputValue();assert.match(firstCode,/^OB-[A-F0-9]{12}$/);
  await newCampaignDialog.getByRole('button',{name:'توليد رمز',exact:true}).click();await until(async()=>await generatedCode.inputValue()!==firstCode,'Regenerated coupon code');assert.match(await generatedCode.inputValue(),/^OB-[A-F0-9]{12}$/);
  const startDate=await newCampaignDialog.locator('input[name=starts_at]').inputValue(),endDate=await newCampaignDialog.locator('input[name=ends_at]').inputValue();assert.equal(Date.parse(endDate+':00+03:00')-Date.parse(startDate+':00+03:00'),7*86400000);
@@ -586,11 +639,15 @@ try{
  assert.equal(exchangeLinkCalls,2);assert.equal(qaExchange.status,'completed');qaOrders.splice(2);
  await page.goto(base+'/account-requests',{waitUntil:'domcontentloaded'});
  await page.getByText(qaDeletion.email,{exact:true}).waitFor();
- await page.getByText(/توجد طلبات مرتبطة.*توجد حجوزات مرتبطة/).waitFor();
- await page.getByRole('checkbox',{name:/أؤكد بدء المراجعة فقط/}).check();
+ await page.getByText('طلبات مرتبطة',{exact:true}).waitFor();
+ await page.getByText('حجوزات مرتبطة',{exact:true}).waitFor();
  await page.getByRole('button',{name:'بدء المراجعة',exact:true}).click();
+ const privacyReview=page.getByRole('dialog',{name:'بدء المراجعة',exact:true});await privacyReview.waitFor();
+ assert.equal(deletionReviews,0,'Opening the review dialog must not mutate the request');
+ await privacyReview.getByRole('checkbox',{name:/أؤكد بدء المراجعة فقط/}).check();
+ await privacyReview.getByRole('button',{name:'بدء المراجعة',exact:true}).click();
  await page.getByText('تم تسجيل بدء المراجعة.',{exact:true}).waitFor();assert.equal(deletionReviews,1);
- await page.getByRole('heading',{name:'قيد المراجعة',exact:true}).waitFor();
+ await page.getByText('قيد المراجعة',{exact:true}).waitFor();
  await page.getByRole('link',{name:'فحص البيانات المرتبطة',exact:true}).click();await page.getByText('الطلبات والسجلات المرتبطة: توجد بيانات',{exact:true}).waitFor();await page.getByText('استخدامات الكوبونات: لم تُوجد بيانات ضمن الفحص',{exact:true}).waitFor();
  membershipRole='sales';await page.goto(base+'/account-requests',{waitUntil:'domcontentloaded'});await page.waitForURL(base+'/');assert.equal(deletionReviews,1);membershipRole='owner';
  await page.goto(base+'/content/information?slug=privacy',{waitUntil:'domcontentloaded'});
@@ -624,7 +681,7 @@ try{
  await page.getByRole('button',{name:'حفظ القسم',exact:true}).click();
  await waitForShelfRevision(3);assert.equal(qaShelf.active,false);
  await page.getByRole('button',{name:'حذف القسم',exact:true}).click();const shelfRemove=page.getByRole('dialog',{name:'حذف القسم'});await shelfRemove.getByRole('checkbox').check();await shelfRemove.getByRole('button',{name:'تأكيد الحذف',exact:true}).click();
- await page.getByRole('link',{name:'1 · فارغ',exact:true}).waitFor();assert.equal(shelfWrites,4);assert.equal(qaShelf,null);
+ const emptyShelf=page.getByRole('navigation',{name:'ترتيب الأقسام'}).locator('a[href="/content/sections?slot=1"]');await emptyShelf.getByText('فارغ',{exact:true}).first().waitFor();assert.equal(await emptyShelf.getAttribute('aria-current'),'page');assert.equal(await page.getByLabel('عنوان القسم',{exact:true}).inputValue(),'');assert.equal(await page.getByRole('button',{name:'حذف القسم',exact:true}).count(),0);assert.equal(shelfWrites,4);assert.equal(qaShelf,null);
  shelfFixture=false;
  manualFixture=true;
  // The cashier and manual order share the approved product and quantity UI.
@@ -636,8 +693,10 @@ try{
  await page.getByRole('button',{name:'إضافة للسلة',exact:true}).click();
  const cashierBasket=page.locator('[data-slot=sale-basket]');
  await cashierBasket.getByText('QA manual product',{exact:true}).waitFor();
- await cashierBasket.getByRole('button',{name:'زيادة الكمية',exact:true}).click();
- await cashierBasket.getByRole('button',{name:'إنقاص الكمية',exact:true}).click();
+ await cashierBasket.getByRole('button',{name:/^زيادة كمية QA manual product /}).click();
+ await cashierBasket.getByText('1 أصناف · 2 قطع',{exact:true}).waitFor();
+ await cashierBasket.getByRole('button',{name:/^إنقاص كمية QA manual product /}).click();
+ await cashierBasket.getByText('1 أصناف · 1 قطع',{exact:true}).waitFor();
  assert.ok(await page.getByRole('button',{name:'تسعير السلة والتحقق من المخزون',exact:true}).isEnabled());
  assert.equal(await page.getByRole('button',{name:'تأكيد البيع وإصدار الإيصال',exact:true}).count(),0,'No posting before authoritative quote');
  const salesViewport=page.viewportSize();
@@ -658,8 +717,10 @@ try{
  await page.getByRole('button',{name:'إضافة',exact:true}).click();
  const manualBasket=page.locator('[data-slot=sale-basket]');
  await manualBasket.getByText('QA manual product',{exact:true}).waitFor();
- await manualBasket.getByRole('button',{name:'زيادة الكمية',exact:true}).click();
- await manualBasket.getByRole('button',{name:'إنقاص الكمية',exact:true}).click();
+ await manualBasket.getByRole('button',{name:/^زيادة كمية QA manual product /}).click();
+ await manualBasket.getByText('1 أصناف · 2 قطع',{exact:true}).waitFor();
+ await manualBasket.getByRole('button',{name:/^إنقاص كمية QA manual product /}).click();
+ await manualBasket.getByText('1 أصناف · 1 قطع',{exact:true}).waitFor();
  await page.getByLabel('طريقة الدفع',{exact:true}).selectOption('transfer');
  await page.getByLabel('حساب التحويل',{exact:true}).selectOption(qaPayment.id);
  await manualBasket.getByText('QA manual product',{exact:true}).waitFor();
@@ -747,14 +808,24 @@ try{
  assert.equal(stockMovementReads,movementBefore);membershipRole='owner';stockMovementFixture=false;
  inventoryLookupFixture=true;
  await page.setViewportSize({width:390,height:844});
+ const assertSingleResponsiveRecords=async(p,width)=>{
+  const list=p.locator('.ob-records-list');await list.waitFor();
+  const state=await list.evaluate(el=>{
+   const table=el.querySelector('table'),rows=[...el.querySelectorAll('[data-record-id]')];
+   return {tables:el.querySelectorAll('table').length,ids:rows.map(r=>r.getAttribute('data-record-id')),display:rows[0]?getComputedStyle(rows[0]).display:null,role:table?.getAttribute('role')};
+  });
+  assert.equal(state.tables,1,'One table at '+width);assert.equal(state.role,'table');
+  assert.equal(new Set(state.ids).size,state.ids.length,'No duplicate records at '+width);
+  if(state.ids.length)assert.equal(state.display,width<1100?'grid':'table-row','Responsive row geometry at '+width);
+ };
  await page.goto(base+'/inventory?tab=balances',{waitUntil:'domcontentloaded'});
- await page.locator('.ob-records-cards').getByText('منتج خارج أول ألف / متغير قديم · QA-HISTORIC',{exact:true}).waitFor();
- const balanceRecord=page.locator('.ob-records-cards').locator('[data-slot=record-card]').first();assert.equal(await balanceRecord.getByText('المحجوز',{exact:true}).count(),1);assert.equal(await balanceRecord.getByText('متاح مخزنيًا للبيع',{exact:true}).count(),1);
- for(const width of [320,390,1440]){await page.setViewportSize({width,height:844});assert.equal(await page.locator('.ob-records-cards').isVisible(),width<1100);assert.equal(await page.locator('.ob-records-table').isVisible(),width>=1100);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Inventory viewport '+width);await page.screenshot({path:join(output,'inventory-balances-'+width+'.png')});}await page.setViewportSize({width:390,height:844});
+ await page.locator('.ob-records-list').getByText('منتج خارج أول ألف / متغير قديم · QA-HISTORIC',{exact:true}).waitFor();
+ const balanceRecord=page.locator('.ob-records-list').locator('[data-record-id]').first();assert.equal(await balanceRecord.getByText('المحجوز',{exact:true}).count(),1);assert.equal(await balanceRecord.getByText('متاح مخزنيًا للبيع',{exact:true}).count(),1);
+ for(const width of [320,390,1440]){await page.setViewportSize({width,height:844});await assertSingleResponsiveRecords(page,width);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Inventory viewport '+width);await page.screenshot({path:join(output,'inventory-balances-'+width+'.png')});}await page.setViewportSize({width:390,height:844});
  await page.getByRole('button',{name:'أقسام المخزون والمشتريات'}).click();await page.getByRole('menuitem',{name:'الدفعات والجرد',exact:true}).click();await page.getByRole('button',{name:'تعديل بالجرد',exact:true}).first().click();const countDialog=page.getByRole('dialog',{name:'جرد الدفعة أو تسجيل تالف'});await countDialog.waitFor();await countDialog.getByLabel('العملية',{exact:true}).selectOption('damage');await countDialog.getByLabel('كمية التالف',{exact:true}).fill('3');assert.equal(await countDialog.locator('input[name=counted_quantity]').inputValue(),'25');await countDialog.getByLabel('كمية التالف',{exact:true}).fill('29');assert.ok(await countDialog.getByRole('button',{name:'تأكيد الحركة'}).isDisabled());await page.keyboard.press('Escape');await countDialog.waitFor({state:'hidden'});
  assert.ok(inventoryLookupReads.some(r=>r.path.endsWith('catalog_variants')&&r.id==='in.('+variantId+')'));
  await page.goto(base+'/inventory?tab=receipts',{waitUntil:'domcontentloaded'});
- await page.locator('.ob-records-cards').getByText(qaSupplier.name_ar,{exact:true}).waitFor();
+ await page.locator('.ob-records-list').getByText(qaSupplier.name_ar,{exact:true}).waitFor();
  assert.ok(inventoryLookupReads.some(r=>r.path.endsWith('purchase_receipts')&&r.order==='received_at.desc,id.asc'));
  assert.ok(inventoryLookupReads.some(r=>r.path.endsWith('inventory_suppliers')&&r.id==='in.('+qaSupplier.id+')'));
  await page.getByRole('button',{name:'تصفية المورد والتاريخ'}).click();const receiptFilter=page.getByRole('dialog',{name:'تصفية المورد والتاريخ'});await receiptFilter.getByLabel('من تاريخ').fill('2026-12-08');await receiptFilter.getByLabel('إلى تاريخ').fill('2026-12-08');await receiptFilter.getByRole('button',{name:'تطبيق التصفية'}).click();await until(()=>inventoryLookupReads.some(r=>r.path.endsWith('purchase_receipts')&&r.received.includes('gte.2026-12-07T21:00:00.000Z')&&r.received.includes('lt.2026-12-08T21:00:00.000Z')),'Receipt date filter uses Aden boundaries');
@@ -840,9 +911,9 @@ try{
  lifecycleFixture=true;
  await page.setViewportSize({width:390,height:844});
  await page.goto(base+'/catalog?section=products',{waitUntil:'domcontentloaded'});
- const record=page.locator('.ob-records-cards');
+ const record=page.locator('.ob-records-list');
  // Validate the visible geometry, not only document overflow, before exercising data actions.
- for(const width of [320,360,390,768,1440]){await page.setViewportSize({width,height:844});const toolbar=page.locator('.ob-page-toolbar').first();await toolbar.waitFor();const g=await toolbar.evaluate(el=>{const h=el.querySelector('.ob-page-toolbar-title h2'),a=el.querySelector('.ob-page-toolbar-actions'),b=el.getBoundingClientRect(),t=h.getBoundingClientRect(),x=a.getBoundingClientRect();return {height:b.height,titleWidth:t.width,titleHeight:t.height,overlap:Math.min(t.right,x.right)-Math.max(t.left,x.left),scroll:document.documentElement.scrollWidth,viewport:innerWidth}});assert.ok(g.height<=110&&g.titleWidth>=65&&g.titleHeight<=52&&g.overlap<=1&&g.scroll<=g.viewport+1,'Catalog header geometry '+width+': '+JSON.stringify(g));assert.equal(await page.locator('.ob-records-cards').isVisible(),width<1100,'Catalog cards at '+width);assert.equal(await page.locator('.ob-records-table').isVisible(),width>=1100,'Catalog table at '+width);await page.screenshot({path:join(output,'catalog-products-'+width+'.png')});}await page.setViewportSize({width:390,height:844});
+ for(const width of [320,360,390,768,1440]){await page.setViewportSize({width,height:844});const toolbar=page.locator('.ob-page-toolbar').first();await toolbar.waitFor();const g=await toolbar.evaluate(el=>{const h=el.querySelector('.ob-page-toolbar-title h2'),a=el.querySelector('.ob-page-toolbar-actions'),b=el.getBoundingClientRect(),t=h.getBoundingClientRect(),x=a.getBoundingClientRect();return {height:b.height,titleWidth:t.width,titleHeight:t.height,overlap:Math.min(t.right,x.right)-Math.max(t.left,x.left),scroll:document.documentElement.scrollWidth,viewport:innerWidth}});assert.ok(g.height<=110&&g.titleWidth>=65&&g.titleHeight<=52&&g.overlap<=1&&g.scroll<=g.viewport+1,'Catalog header geometry '+width+': '+JSON.stringify(g));await assertSingleResponsiveRecords(page,width);await page.screenshot({path:join(output,'catalog-products-'+width+'.png')});}await page.setViewportSize({width:390,height:844});
  await page.getByLabel('بحث في السجلات',{exact:true}).fill('00123');
  await page.getByRole('button',{name:'بحث',exact:true}).click();
  await page.waitForURL(/q=00123/);await record.getByText(qaProduct.name_ar,{exact:true}).waitFor();
@@ -853,9 +924,17 @@ try{
  assert.ok(catalogCodeReads.some(q=>q.sku==='eq.QA-HISTORIC'));
  await page.getByLabel('بحث في السجلات',{exact:true}).fill('UNKNOWN-CODE');
  await page.getByRole('button',{name:'بحث',exact:true}).click();
- await page.getByText('لا توجد نتائج مطابقة',{exact:true}).waitFor();assert.equal(await record.locator('[data-slot=record-card]').count(),0);
+ await page.getByText('لا توجد نتائج مطابقة',{exact:true}).waitFor();assert.equal(await record.locator('[data-record-id]').count(),0);
  await page.goto(base+'/catalog?section=products',{waitUntil:'domcontentloaded'});
  await record.getByText(qaProduct.name_ar,{exact:true}).waitFor();
+ // Mobile density is a release requirement: one list surface, not a stack of full record cards.
+ const compactRows=record.locator('[data-record-id]');
+ assert.equal(await record.getByRole('table').count(),1,'One shared semantic records table');
+ const compactProduct=compactRows.filter({has:page.getByRole('heading',{name:qaProduct.name_ar,exact:true})});
+ assert.equal(await compactProduct.count(),1,'One mobile product row');
+ const compactGeometry=await compactProduct.evaluate(el=>({height:el.getBoundingClientRect().height,fields:el.querySelectorAll('.ob-record-field').length,buttons:el.querySelectorAll('button').length,linkHeight:el.querySelector('a')?.getBoundingClientRect().height??0}));
+ assert.ok(compactGeometry.height<=180&&compactGeometry.fields>=2&&compactGeometry.buttons===1&&compactGeometry.linkHeight>=44,'Compact product row preserves fields and one action menu: '+JSON.stringify(compactGeometry));
+ await page.screenshot({path:join(output,'catalog-compact-list-390.png')});
  const productAction=async(label)=>{await record.getByRole('button',{name:'إجراءات '+qaProduct.name_ar,exact:true}).click();const urlBefore=page.url();await page.getByRole('menuitem',{name:label,exact:true}).click();const dialog=page.getByRole('dialog',{name:label,exact:true});await dialog.waitFor();assert.equal(page.url(),urlBefore,'Confirmation must open without route navigation');await dialog.getByRole('checkbox').check();await dialog.getByRole('button',{name:'تأكيد الإجراء',exact:true}).click();};
  await productAction('إلغاء النشر');await record.getByText('غير منشور',{exact:true}).waitFor();assert.equal(qaProduct.active,false);assert.equal(visibilityChanges,1);
  await productAction('نشر المنتج');await record.getByText('منشور',{exact:true}).waitFor();assert.equal(qaProduct.active,true);assert.equal(visibilityChanges,2);
@@ -1049,7 +1128,9 @@ try{
  }
 
  await page.goto(base+'/staff',{waitUntil:'domcontentloaded'});
- await page.locator('.staff-mobile-records').getByRole('link',{name:'إدارة العضوية',exact:true}).click();
+ const staffRecord=page.locator('.ob-records-list table[aria-label="الموظفون"] [data-record-id]').filter({has:page.getByRole('heading',{name:qaStaff.email,exact:true})});
+ await staffRecord.waitFor();assert.equal(await staffRecord.count(),1,'Exactly one mobile staff record for the selected employee');
+ await staffRecord.getByRole('link',{name:'إدارة العضوية',exact:true}).click();
  const staffEdit=page.getByRole('dialog',{name:'إدارة العضوية'});await staffEdit.waitFor();
  assert.equal(await staffEdit.locator('input[name=email]').inputValue(),qaStaff.email);
  assert.equal(await staffEdit.locator('select[name=role]').inputValue(),qaStaff.role);
@@ -1057,7 +1138,7 @@ try{
  assert.ok(await staffEdit.locator('input[name=email]').getAttribute('readonly')!==null);
  await page.goto(base+'/inventory?tab=suppliers',{waitUntil:'domcontentloaded'});
  await page.getByRole('navigation',{name:'مسار الصفحة'}).getByText('الموردون',{exact:true}).waitFor();
- const suppliers=page.locator('.ob-records-cards');
+ const suppliers=page.locator('.ob-records-list');
  await suppliers.getByRole('button',{name:'إيقاف المورد',exact:true}).click();
  const stopSupplier=page.getByRole('dialog',{name:'إيقاف المورد'});await stopSupplier.waitFor();
  await stopSupplier.getByRole('checkbox').check();await stopSupplier.getByRole('button',{name:'تأكيد الإيقاف',exact:true}).click();
@@ -1066,7 +1147,8 @@ try{
  const restoreSupplier=page.getByRole('dialog',{name:'إعادة تفعيل المورد'});await restoreSupplier.waitFor();await restoreSupplier.getByRole('checkbox').check();await restoreSupplier.getByRole('button',{name:'تأكيد إعادة التفعيل',exact:true}).click();
  await suppliers.getByRole('button',{name:'إيقاف المورد',exact:true}).waitFor();assert.equal(supplierChanges,2);
  await page.goto(base+'/content',{waitUntil:'domcontentloaded'});
- const banners=page.locator('.staff-mobile-records');
+ const banners=page.locator('[data-slot=card]').filter({has:page.getByRole('heading',{name:qaBanner.title,exact:true})}).filter({hasNot:page.locator('[data-slot=card]')});
+ await banners.waitFor();assert.equal(await banners.count(),1,'Exactly one banner card for the selected banner');
  await banners.getByRole('button',{name:'إيقاف النشر',exact:true}).click();const stopBanner=page.getByRole('dialog',{name:'إيقاف النشر'});await stopBanner.waitFor();
  await stopBanner.getByRole('checkbox').check();await stopBanner.getByRole('button',{name:'تأكيد',exact:true}).click();
  await banners.getByRole('button',{name:'إعادة النشر',exact:true}).waitFor();assert.equal(qaBanner.active,false);assert.equal(bannerChanges,1);
@@ -1078,14 +1160,14 @@ try{
  // Category management: actual client ordering and guarded removal submission.
  categoryFixture=true;
  await page.goto(base+'/catalog?section=categories',{waitUntil:'domcontentloaded'});
- const categoryRecords=page.locator('.ob-records-cards');
+ const categoryRecords=page.locator('.ob-records-list');
  await categoryRecords.getByText('تصنيف مرتبط',{exact:true}).waitFor();
  const categoryHeader=page.locator('.ob-page-toolbar').first();assert.ok((await categoryHeader.boundingBox()).height<=110,'Category heading must not collapse vertically');
  await page.screenshot({path:join(output,'catalog-categories-390.png')});
  const editCategoryUrl=page.url();await categoryRecords.getByRole('button',{name:'إجراءات تصنيف مرتبط',exact:true}).click();await page.getByRole('menuitem',{name:'تعديل',exact:true}).click();assert.equal(page.url(),editCategoryUrl,'Category editor opens locally');
  const categoryDialog=page.getByRole('dialog',{name:'تعديل تصنيف',exact:true});await categoryDialog.waitFor();const switcher=categoryDialog.getByRole('switch',{name:'إظهار التصنيف في المتجر',exact:true});
  for(let state=0;state<2;state++){await switcher.click();await until(async()=>await switcher.evaluate(el=>{const b=el.getBoundingClientRect(),t=el.querySelector('[data-slot=switch-thumb]').getBoundingClientRect();return t.left>=b.left&&t.right<=b.right&&t.top>=b.top&&t.bottom<=b.bottom}),'RTL switch thumb inside track');}
- await page.screenshot({path:join(output,'catalog-category-editor-390.png')});page.once('dialog',d=>d.accept());await categoryDialog.getByRole('button',{name:'إلغاء',exact:true}).click();await categoryRecords.getByText('تصنيف مرتبط',{exact:true}).waitFor();
+ await page.screenshot({path:join(output,'catalog-category-editor-390.png')});page.once('dialog',d=>d.accept());await categoryDialog.getByRole('button',{name:'إلغاء',exact:true}).click();await categoryDialog.waitFor({state:'hidden'});await categoryRecords.getByText('تصنيف مرتبط',{exact:true}).waitFor();
  assert.ok(await categoryRecords.getByText('2 منتج · 0 نشط',{exact:true}).isVisible());
  for(const name of ['تصنيف مرتبط','تصنيف نشط']){await categoryRecords.getByRole('button',{name:'إجراءات '+name,exact:true}).click();await page.getByRole('menuitem',{name:'حذف التصنيف',exact:true}).click();const blocked=page.getByRole('dialog',{name:'حذف التصنيف'});await blocked.getByRole('alert').waitFor();assert.equal(await blocked.getByRole('button',{name:'حذف التصنيف نهائياً'}).count(),0);await blocked.getByRole('button',{name:'رجوع',exact:true}).click();}
  await page.getByText('ترتيب ظهور التصنيفات',{exact:true}).click();
@@ -1109,7 +1191,7 @@ try{
  // Exact exchange rate edit: actual Next form, stale compare-and-set and retry.
  rateFixture=true;await page.goto(base+'/catalog?section=rates',{waitUntil:'domcontentloaded'});
  await page.getByRole('navigation',{name:'إعدادات التسعير والتوصيل',exact:true}).waitFor();
- const rateRecords=page.locator('.ob-records-cards');
+ const rateRecords=page.locator('.ob-records-list');
  await rateRecords.getByText(rateOriginal+' ر.ي',{exact:true}).waitFor();
  await rateRecords.getByRole('button',{name:'إجراءات منطقة الصرف التجريبية / SAR',exact:true}).click();await page.getByRole('menuitem',{name:'تعديل',exact:true}).click();
  const rateInput=page.locator('input[name=yer_per_unit]');await rateInput.waitFor();assert.equal(await rateInput.inputValue(),rateOriginal);
@@ -1145,12 +1227,22 @@ try{
    return {titleWidth:title.width,overlap:Math.min(title.right,actions.right)>Math.max(title.left,actions.left)+1&&Math.min(title.bottom,actions.bottom)>Math.max(title.top,actions.top)+1,scrollWidth:document.documentElement.scrollWidth,viewport:innerWidth};
   });
   assert.ok(geometry.titleWidth>=65&&!geometry.overlap&&geometry.scrollWidth<=geometry.viewport+1,'Orders toolbar geometry '+width+': '+JSON.stringify(geometry));
-  assert.equal(await page.locator('.ob-records-cards').isVisible(),width<1100,'Mobile order cards');
-  assert.equal(await page.locator('.ob-records-table').isVisible(),width>=1100,'Desktop order table');
+  await assertSingleResponsiveRecords(page,width);
   await page.screenshot({path:join(output,'orders-list-'+width+'.png')});
  }
  if(originalOrderViewport)await page.setViewportSize(originalOrderViewport);
  await page.locator('[data-slot=page-pagination]').filter({visible:true}).waitFor();
+ // Filter dialog includes every state; the compact search must preserve it.
+ await page.getByRole('button',{name:'الفلاتر',exact:true}).click();
+ const orderFilter=page.getByRole('dialog',{name:'تصفية السجلات',exact:true});
+ await orderFilter.getByRole('combobox').selectOption('delivered');
+ await orderFilter.getByRole('button',{name:'تطبيق الفلاتر',exact:true}).click();
+ await page.waitForURL(u=>u.searchParams.get('status')==='delivered');
+ await orderFilter.waitFor({state:'hidden'});
+ await page.getByRole('heading',{name:'طلب '+deliveredId.slice(0,8),exact:true}).waitFor();
+ await until(()=>orderQueries.some(q=>q.status==='eq.delivered'),'Order status filter reached backend');
+ await page.getByRole('navigation',{name:'حالات الطلبات السريعة'}).getByRole('link',{name:'الكل',exact:true}).click();
+ await page.waitForURL(u=>!u.searchParams.get('status'));
  const emptyOrderSearch=page.locator('input[name=q]');
  await emptyOrderSearch.fill('999999999');
  await page.getByRole('button',{name:'بحث عن طلب'}).click();
@@ -1242,8 +1334,11 @@ try{
  // Owner decision: lock both actions while only the chosen submitter displays loading.
  membershipRole='owner';applicationState='pending';await page.goto(base+'/staff/applications',{waitUntil:'domcontentloaded'});
  await page.getByRole('heading',{name:'QA applicant'}).waitFor();
- await page.locator('select[name=role]').selectOption('courier');await page.locator('input[name=note]').fill('QA approval');
- await page.locator('[data-slot=checkbox][data-field-name=confirmed]').check();await page.getByRole('button',{name:'قبول وتعيين الدور'}).click();
+ await page.getByRole('button',{name:'مراجعة طلب الانضمام',exact:true}).click();
+ const applicationReview=page.getByRole('dialog',{name:'مراجعة طلب الانضمام',exact:true});await applicationReview.waitFor();
+ assert.equal(decisionRequests,0,'Opening staff review must not grant access');
+ await applicationReview.locator('select[name=role]').selectOption('courier');await applicationReview.locator('input[name=note]').fill('QA approval');
+ await applicationReview.locator('[data-slot=checkbox][data-field-name=confirmed]').check();await applicationReview.getByRole('button',{name:'قبول وتعيين الدور'}).click();
  await until(()=>decisionRequests===1&&typeof releaseDecision==='function','Held approval RPC');
  const approve=page.getByRole('button',{name:'جارٍ الاعتماد…'}),reject=page.getByRole('button',{name:'رفض الطلب'});
  await approve.waitFor();assert.ok(await approve.isDisabled());assert.ok(await reject.isDisabled());assert.equal(await reject.getAttribute('aria-busy'),'false');

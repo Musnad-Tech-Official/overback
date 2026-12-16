@@ -292,7 +292,7 @@ label:has(>[data-slot=checkbox]){display:flex;align-items:center;gap:8px;min-hei
 @media(pointer:coarse){[data-slot=checkbox],[data-slot=radio-group-item]{min-width:20px;min-height:20px}}
 
 /* Final workspace overrides are intentionally after legacy styles, to prevent competing geometry. */
-.workspace-v3.admin-shell{display:grid;grid-template-columns:248px minmax(0,1fr);align-items:start}
+.workspace-v3.admin-shell{--workspace-sidebar-width:190px;display:grid;grid-template-columns:var(--workspace-sidebar-width) minmax(0,1fr);align-items:start}
 .workspace-v3.admin-collapsed{grid-template-columns:68px minmax(0,1fr)}
 .workspace-v3 .admin-nav-row[data-active=true],.ob-mobile-drawer .admin-nav-row[data-active=true]{background:color-mix(in srgb,var(--brand) 10%,var(--surface))}
 .workspace-v3 .admin-nav-row[data-active=true] .admin-nav-link,.ob-mobile-drawer .admin-nav-row[data-active=true] .admin-nav-link{color:var(--brand);font-weight:700}
@@ -300,7 +300,24 @@ label:has(>[data-slot=checkbox]){display:flex;align-items:center;gap:8px;min-hei
 .workspace-v3 .workspace-sidebar{width:auto!important}
 .workspace-v3 .workspace-topbar{display:flex;justify-content:space-between;min-height:60px;position:sticky;top:0;padding:8px 16px}
 .workspace-v3 .workspace-heading h1{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.workspace-v3 .ob-header-actions{flex:none}
+.workspace-v3 .ob-header-actions{flex:none;min-width:0;gap:4px}
+.workspace-v3 .ob-header-actions>button{flex-shrink:0}
+.workspace-v3 .ob-header-actions .admin-command-trigger{box-sizing:border-box;overflow:hidden}
+@media(min-width:821px){
+.workspace-v3 .workspace-topbar{min-height:57px;padding:8px 20px}
+.workspace-v3 .workspace-main{padding:18px 22px;gap:16px}
+.workspace-v3 .workspace-sidebar{padding-inline:8px}
+.workspace-v3 .workspace-brand{padding-inline:6px}
+.workspace-v3 .admin-nav .admin-nav-link{padding-inline:8px;gap:7px}
+.workspace-v3 .admin-nav-expand{width:28px;min-width:28px}
+.workspace-v3 .admin-subnav{margin-inline-start:12px;padding-inline-start:6px}
+.workspace-v3 .admin-subnav a{padding-inline:6px}
+}
+@media(min-width:1024px){
+.workspace-v3 .ob-header-actions .admin-command-trigger{width:180px!important;min-width:180px!important;max-width:180px!important;flex:0 0 180px!important;justify-content:flex-start!important;padding-inline:10px!important;gap:6px}
+.workspace-v3 .ob-header-actions .admin-command-trigger span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.workspace-v3 .ob-header-actions .admin-command-trigger kbd{flex:none}
+}
 .ob-mobile-drawer{width:min(86vw,320px)!important;max-width:none!important;height:100dvh;max-height:100dvh;gap:0!important}
 .ob-mobile-drawer .ob-drawer-inner{min-height:0;height:100%;overflow:hidden}
 .ob-mobile-drawer .admin-nav{overflow:visible}
@@ -489,8 +506,7 @@ body [data-slot=input-group]:focus-within{box-shadow:0 0 0 2px color-mix(in srgb
 @media(max-width:640px){.ob-page-toolbar-wrap{grid-template-columns:minmax(0,1fr);align-items:start;gap:8px}.ob-page-toolbar-wrap .ob-page-toolbar-actions{justify-content:flex-start}.ob-page-toolbar-wrap .ob-page-toolbar-actions [data-slot=button]{min-height:44px}}
 
 /* Shared responsive records: the approved card/list pattern, with one visible representation. */
-.ob-records-table{display:none;min-width:0}
-.ob-records-cards{display:grid;gap:12px;min-width:0}
+
 .ob-record-card{min-width:0;overflow-wrap:anywhere}
 .ob-record-card [data-slot=card-header]{padding:0}
 .ob-record-card [data-slot=card-footer] [data-slot=button]{min-height:44px}
@@ -503,7 +519,7 @@ body [data-slot=input-group]:focus-within{box-shadow:0 0 0 2px color-mix(in srgb
 .ob-detail-section dt{color:var(--muted)}
 .ob-detail-section dd{margin:0;text-align:end;font-weight:500}
 .ob-detail-section form+form{border-top:1px solid var(--border);padding-top:12px}
-@media(min-width:1100px){.ob-records-table{display:block}.ob-records-cards{display:none}}
+
 
 /* Pricing matrix: a single native form; mobile stacks region fields inside each option card. */
 .ob-price-matrix-region{display:none}
@@ -517,4 +533,25 @@ body [data-slot=input-group]:focus-within{box-shadow:0 0 0 2px color-mix(in srgb
  .ob-price-matrix-title{border-bottom:1px solid var(--border);padding-bottom:8px!important;font-weight:700}
  .ob-price-matrix-region{display:block}
  .ob-price-matrix-cell input{width:100%}
+}
+
+/* One responsive records table. Keep DOM identity, native semantics and actions on resize. */
+.ob-records-list .ob-record-field-label,.ob-records-list .ob-record-chevron{display:none}
+.ob-records-list .ob-record-field-value{min-width:0;overflow-wrap:anywhere}
+@media(max-width:1099px){
+ .ob-records-list [data-slot=table-container]{overflow-x:visible;min-width:0;background:var(--surface)}
+ .ob-records-list .ob-responsive-table,.ob-records-list [data-slot=table-body]{display:block;width:100%;min-width:0}
+ .ob-records-list [data-slot=table-header]{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+ .ob-records-list .ob-responsive-record{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:6px 12px;padding:10px 12px;min-width:0;border-bottom:1px solid var(--border);border-top:0}
+ .ob-records-list .ob-responsive-record:last-child{border-bottom:0}
+ .ob-records-list .ob-responsive-record:hover{background:transparent}
+ .ob-records-list .ob-responsive-record>td{display:block;min-width:0;max-width:100%;padding:0;white-space:normal;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+ .ob-records-list .ob-record-title,.ob-records-list .ob-record-actions{grid-column:1/-1}
+ .ob-records-list .ob-record-field{display:flex!important;flex-wrap:wrap;align-items:baseline;gap:3px 6px}
+ .ob-records-list .ob-record-field-label{display:inline;color:var(--muted)}
+ .ob-records-list .ob-record-field-value{font-weight:500}
+ .ob-records-list .ob-record-chevron{display:block}
+ .ob-records-list .ob-record-actions[data-mobile-empty=true]{display:none}
+ .ob-records-list .ob-record-actions>div{justify-content:flex-end}
+ .ob-records-list .ob-record-actions [data-slot=button]{min-height:44px}
 }

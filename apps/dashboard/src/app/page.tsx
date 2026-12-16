@@ -1,5 +1,6 @@
 import {StoreOverview} from '../components/store-overview';
 import {AuthMark} from '../components/auth-mark';
+import {Notice} from '../components/ui/notice';
 import {staffApplicationsEnabled,applicationState} from '../lib/staff-applications';
 import {PasswordInput} from '../components/ui/password-input';
 import {AdminShell} from '../components/admin-shell';
@@ -9,19 +10,19 @@ import {Input} from '../components/ui/input';
 import {Button} from '../components/ui/button';
 import { hasAuthConfig, serverAuth } from '../lib/server-auth';
 import { login, logout } from './actions';
-import { resolveStaffAccess, staffRoleLabels } from '../lib/staff-access';
+import { resolveStaffAccess } from '../lib/staff-access';
 export const dynamic = 'force-dynamic';
 
 export default async function Home({searchParams}:{searchParams:Promise<{status?:string|string[];readiness?:string|string[];period?:string|string[]}>}) {
   const {status,readiness,period} = await searchParams;
-  if (!hasAuthConfig()) return <main className="login-page"><section className="login-panel"><AuthMark/><h1>تسجيل الدخول</h1><p className="login-alert" role="alert">إعداد الاتصال غير مكتمل.</p></section></main>;
+  if (!hasAuthConfig()) return <main className="login-page"><section className="login-panel"><AuthMark/><h1>تسجيل الدخول</h1><Notice error>إعداد الاتصال غير مكتمل.</Notice></section></main>;
   const client = await serverAuth();
   const access = await resolveStaffAccess(client);
   if(access.kind==='allowed'){
    if(access.role==='courier')redirect('/courier');
    const catalog=['owner','admin'].includes(access.role),inventory=['owner','admin','inventory'].includes(access.role),orders=['owner','admin','sales'].includes(access.role);
    const finance=['owner','admin','accountant'].includes(access.role);
-   return <AdminShell title="نظرة عامة" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog={catalog} inventory={inventory} orders={orders} payments={finance} active="home">
+   return <AdminShell title="نظرة عامة" role={access.role} owner={access.role==='owner'} catalog={catalog} inventory={inventory} orders={orders} payments={finance} active="home">
     <StoreOverview client={client} role={access.role} period={period} readiness={readiness==='1'}/>
    </AdminShell>;
   }
@@ -30,7 +31,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{status?
   const message=access.kind==='denied'?'هذا الحساب غير مخول للوصول إلى لوحة الإدارة.':typeof status==='string'&&Object.hasOwn(messages,status)?messages[status]:null;
   return <main className="login-page"><section className="login-panel" aria-labelledby="login-title">
     <header className="login-heading"><AuthMark/><span className="login-brand-name">أوفر باك</span><h1 id="login-title">تسجيل الدخول</h1><p>أدخل بيانات حسابك للوصول إلى لوحة الإدارة.</p></header>
-    {status==='staff-confirmed'&&<p role="status">تم تأكيد البريد. سجّل الدخول لاستكمال طلب الانضمام.</p>}{message&&<p role="alert" className="login-alert">{message}</p>}
+    {status==='staff-confirmed'&&<Notice>تم تأكيد البريد. سجّل الدخول لاستكمال طلب الانضمام.</Notice>}{message&&<Notice error>{message}</Notice>}
     {access.kind==='denied'?<form action={logout} className="login-form"><Button type="submit" pendingLabel="جارٍ تسجيل الخروج…">تسجيل الخروج</Button></form>:<>
     <form action={login} className="login-form">
       <div className="login-field"><label htmlFor="login-email">البريد الإلكتروني</label><Input id="login-email" type="email" name="email" required maxLength={254} autoComplete="email" autoCapitalize="none" spellCheck={false} dir="ltr" placeholder="name@example.com"/></div>

@@ -1,5 +1,6 @@
 import {PagePagination} from '../../components/page-pagination';
 import {PageToolbar} from '../../components/page-toolbar';
+import {PageSummary} from '../../components/page-summary';
 import {InventoryNavigation} from '../../components/workspace-navigation';
 import {OperationDialog} from '../../components/operation-dialog';
 import {CountForm} from './count-form';
@@ -10,7 +11,7 @@ import {CompactInfo} from '../../components/inventory-workspace';
 import {Textarea} from '../../components/ui/textarea';
 import {Badge} from '../../components/ui/badge';
 import {EmptyState} from '../../components/ui/empty-state';
-import {Search,Plus,Filter} from 'lucide-react';
+import {Search,Plus,Filter,Boxes,History,PackagePlus} from 'lucide-react';
 import {Checkbox} from '../../components/ui/checkbox';
 import {Suspense} from 'react';
 import {ModuleLoading} from '../../components/module-loading';
@@ -21,13 +22,13 @@ import {AdminShell} from '../../components/admin-shell';
 import {Button} from '../../components/ui/button';
 import {Input} from '../../components/ui/input';
 import {Select} from '../../components/ui/select';
-import {Card} from '../../components/ui/card';
+import {Card,CardHeader,CardTitle,CardDescription} from '../../components/ui/card';
 import {RouteDialog} from '../../components/route-dialog';
 import {SubmitButton} from '../../components/ui/submit-button';
 import {Notice} from '../../components/ui/notice';
 import {ResponsiveRecords} from '../../components/responsive-records';
 import {serverAuth,hasAuthConfig} from '../../lib/server-auth';
-import {resolveStaffAccess,staffRoleLabels} from '../../lib/staff-access';
+import {resolveStaffAccess} from '../../lib/staff-access';
 import {canManageInventory,inventoryTab,receiptDateRange,receiptNamePattern,type InventoryTab} from '../../lib/inventory-admin';
 import {saveSupplier,changeSupplierState,deleteSupplier} from './actions';
 import {RemoveRecord} from '../../components/remove-record';
@@ -50,7 +51,7 @@ export default async function InventoryPage({searchParams}:{searchParams:Promise
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!canManageInventory(access.role))redirect('/');
  const activeTab=inventoryTab((await searchParams).tab);
- return <AdminShell title={titles[activeTab]===titles.lots?"الدفعات والجرد":titles[activeTab]} roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog={['owner','admin'].includes(access.role)} inventory orders={["owner","admin"].includes(access.role)} active="inventory" activeSection={activeTab}><InventoryNavigation active={activeTab}/><Suspense key={JSON.stringify(await searchParams)} fallback={<ModuleLoading/>}><ModuleBody client={client} searchParams={searchParams} allowDelete={['owner','admin'].includes(access.role)&&process.env.OVERBACK_WORKSPACE_CONTRACTS_ENABLED==='true'}/></Suspense></AdminShell>;
+ return <AdminShell title={titles[activeTab]===titles.lots?"الدفعات والجرد":titles[activeTab]} role={access.role} owner={access.role==='owner'} catalog={['owner','admin'].includes(access.role)} inventory orders={["owner","admin"].includes(access.role)} active="inventory" activeSection={activeTab}><InventoryNavigation active={activeTab}/><Suspense key={JSON.stringify(await searchParams)} fallback={<ModuleLoading/>}><ModuleBody client={client} searchParams={searchParams} allowDelete={['owner','admin'].includes(access.role)&&process.env.OVERBACK_WORKSPACE_CONTRACTS_ENABLED==='true'}/></Suspense></AdminShell>;
 }
 async function ModuleBody({client,searchParams,allowDelete}:{client:Awaited<ReturnType<typeof serverAuth>>;searchParams:Parameters<typeof InventoryPage>[0]['searchParams'];allowDelete:boolean}){
  const params=await searchParams,tab=inventoryTab(params.tab),page=/^\d{1,5}$/.test(params.page??'')?Math.min(Number(params.page),10000):0;
@@ -81,7 +82,8 @@ async function ModuleBody({client,searchParams,allowDelete}:{client:Awaited<Retu
  if(tab==='receipts'&&range?.end)listing=listing.lt('received_at',range.end);
  // Resolve only IDs in the current page. Receipt selectors load on demand.
  const empty={data:[],error:null};
- const list=invalidScope||invalidReceiptFilter||receiptScope?empty:await listing.range(page*50,page*50+50);
+ const supplierEditId=tab==='suppliers'&&typeof params.edit==='string'&&idSchema.safeParse(params.edit).success?params.edit:'';
+ const [list,supplierEditResult]=await Promise.all([invalidScope||invalidReceiptFilter||receiptScope?Promise.resolve(empty):listing.range(page*50,page*50+50),supplierEditId?client.from('inventory_suppliers').select('id,name_ar,phone,notes,active').eq('id',supplierEditId).maybeSingle():Promise.resolve(null)]);
  const rows=((list.data??[]) as unknown[]).filter(isRow).slice(0,50);
  const variantIds=[...new Set(rows.map(r=>s(r,'variant_id')).filter(Boolean))];
  const supplierIds=[...new Set(rows.map(r=>s(r,'supplier_id')).filter(Boolean))];
@@ -89,7 +91,7 @@ async function ModuleBody({client,searchParams,allowDelete}:{client:Awaited<Retu
  const [supplierResult,variantResult,availability]=await Promise.all([
   !list.error&&tab==='receipts'&&supplierIds.length?client.from('inventory_suppliers').select('id,name_ar,active').in('id',supplierIds):Promise.resolve(empty),
   !list.error&&['balances','lots','movements'].includes(tab)&&variantIds.length?client.from('catalog_variants').select('id,name_ar,sku,product_id,catalog_products(name_ar)').in('id',variantIds):Promise.resolve(empty),availabilityEnabled&&!list.error?loadInventoryAvailability(client,variantIds).catch(()=>null):Promise.resolve(null)]);
- const fail=!!(list.error||supplierResult.error||variantResult.error);
+ const fail=!!(list.error||supplierResult.error||variantResult.error||supplierEditResult?.error);
  const variantRows=new Map((variantResult.data??[]).filter(isRow).map(r=>[s(r,'id'),r]));
  const supplierRows=new Map((supplierResult.data??[]).filter(isRow).map(r=>[s(r,'id'),r]));
  const variantName=(id:string)=>{const v=variantRows.get(id);if(!v)return id;return (isRow(v.catalog_products)?s(v.catalog_products,'name_ar')+' / ':'')+s(v,'name_ar')+' · '+s(v,'sku')};
@@ -98,7 +100,7 @@ async function ModuleBody({client,searchParams,allowDelete}:{client:Awaited<Retu
  const cells=(row:Row):string[]=>tab==='balances'?balanceCells(row):tab==='receipts'?[s(row,'supplier_reference'),supplierName(s(row,'supplier_id')),number(row.total_yer),date(s(row,'received_at'))]:tab==='movements'?[variantName(s(row,'variant_id')),({receipt:'استلام',stocktake:'جرد',damage:'تالف',order_issue:'صرف طلب',order_return:'إرجاع طلب'} as Record<string,string>)[s(row,'kind')]??s(row,'kind'),number(row.quantity_delta),number(row.value_delta_yer),s(row,'reason'),date(s(row,'created_at'))]:[variantName(s(row,'variant_id')),s(row,'lot_code'),number(row.quantity),s(row,'expires_on')||'—'];
  const lotRequests=new Map(tab==='lots'?rows.map(r=>[s(r,'id'),randomUUID()]):[]);
  const lotCount=(r:Row,requestId:string)=><OperationDialog label="تعديل بالجرد" title="جرد الدفعة أو تسجيل تالف"><CountForm lotId={s(r,'id')} requestId={requestId} expected={s(r,'quantity')} record={variantName(s(r,'variant_id'))+' · '+s(r,'lot_code')}/></OperationDialog>;
- const creating=params.new==='1',editing=tab==='suppliers'&&typeof params.edit==='string'?rows.find(r=>r.id===params.edit):undefined,showForm=(tab==='suppliers'||tab==='receipts')&&(creating||!!editing);
+ const creating=params.new==='1',editing=tab==='suppliers'&&isRow(supplierEditResult?.data)?supplierEditResult.data:undefined,showForm=(tab==='suppliers'||tab==='receipts')&&(creating||!!editing);
  const stateTarget=tab==='suppliers'&&typeof params.visibility==='string'?rows.find(r=>r.id===params.visibility&&typeof r.active==='boolean'):undefined;
  const stateAction=(r:Row)=><RemoveRecord label={r.active===true?'إيقاف المورد':'إعادة التفعيل'} title={r.active===true?'إيقاف المورد':'إعادة تفعيل المورد'} kind={r.active===true?'disable':'enable'} record={s(r,'name_ar')} description={r.active===true?'سيتم إيقاف المورد عن الاستلام الجديد. تبقى فواتيره وأرصدته وحركاته السابقة محفوظة.':'سيصبح المورد متاحاً للعمليات الجديدة وفق صلاحيات النظام.'} action={changeSupplierState} fields={{id:s(r,'id'),expected:String(r.active)}} confirmationLabel="أؤكد تغيير حالة المورد." confirmLabel={r.active===true?'تأكيد الإيقاف':'تأكيد إعادة التفعيل'}/>;
  const supplierDelete=(r:Row)=>allowDelete&&r.active===false?<RemoveRecord label="حذف المورد" record={s(r,'name_ar')} description="يحذف المورد غير النشط إذا لم يرتبط بأي مشتريات أو أوامر شراء أو مرتجعات أو حسابات مالية. وإلا تبقى بياناته محفوظة." action={deleteSupplier} fields={{id:s(r,'id'),name:s(r,'name_ar')}}/>:null;
@@ -108,21 +110,23 @@ async function ModuleBody({client,searchParams,allowDelete}:{client:Awaited<Retu
  {typeof params.status==='string'&&Object.hasOwn(messages,params.status)&&<Notice error={!['saved','supplier-state-saved','supplier-deleted','unchanged'].includes(params.status)}>{messages[params.status]}</Notice>}
  {invalidScope?<Notice error>الخيار المحدد غير متاح أو تعذر التحقق منه. <Link href={'/inventory?tab='+tab}>العودة إلى القائمة</Link></Notice>:invalidReceiptFilter?<Notice error>تحقق من المورد والفترة المحددة. <Link href="/inventory?tab=receipts">مسح الفلاتر</Link></Notice>:fail?<Notice error>تعذر تحميل بيانات المخزون. تحقق من تفعيل الترحيل والاتصال.</Notice>:<>
  {scoped&&selectedVariant&&<Card className="flex flex-wrap gap-2"><strong>{selectedVariant.name}</strong><div className="flex flex-wrap gap-2">{(['balances','lots','movements'] as const).map(t=><Button key={t} asChild variant={tab===t?'default':'outline'}><Link href={'/inventory?tab='+t+'&variant='+selectedVariant.id}>{titles[t]}</Link></Button>)}<Button asChild variant="ghost"><Link href={'/inventory?tab='+tab}>إزالة تصفية الخيار</Link></Button></div></Card>}
+ {tab==='suppliers'&&params.edit&&!editing&&<Notice error>المورد المطلوب للتعديل غير متاح. <Link href={pageHref(page)}>العودة للقائمة</Link></Notice>}
  {tab==='suppliers'&&params.visibility&&!stateTarget&&<Notice error>المورد غير متاح في هذه الصفحة. حدّث القائمة.</Notice>}
  {stateTarget&&!showForm&&<RouteDialog title={stateTarget.active?'إيقاف المورد':'إعادة تفعيل المورد'} closeHref={pageHref(page)}><form action={changeSupplierState} className="grid gap-3"><input type="hidden" name="id" value={s(stateTarget,'id')}/><input type="hidden" name="expected" value={String(stateTarget.active)}/><p className="font-bold">{s(stateTarget,'name_ar')}</p><Notice>{stateTarget.active?'لن يكون المورد متاحاً للاستلام الجديد. تبقى فواتيره وأرصدته وحركاته السابقة محفوظة.':'سيصبح المورد متاحاً للاختيار في العمليات الجديدة حسب صلاحيات وحالة النظام.'}</Notice><label className="flex items-center gap-2"><Checkbox name="confirmed" value="yes" required/>أؤكد تغيير حالة المورد.</label><SubmitButton>{stateTarget.active?'تأكيد الإيقاف':'تأكيد إعادة التفعيل'}</SubmitButton></form></RouteDialog>}
  {tab==='suppliers'&&showForm&&<RouteDialog title={editing?'تعديل مورد':'إضافة مورد'} closeHref={pageHref(page)}><SupplierForm row={editing}/></RouteDialog>}
  {tab==='receipts'&&showForm&&<Card className="grid gap-4"><PageToolbar title="استلام جديد" description="حدد المورد والبنود والكميات والتكلفة الفعلية."><Button asChild size="sm" variant="outline"><Link href="/inventory?tab=receipts">العودة للقائمة</Link></Button></PageToolbar><ReceiptForm requestId={randomUUID()} initialVariant={selectedVariant}/></Card>}
- {(!showForm||tab==='suppliers')&&<Card className="ob-inventory-list grid gap-3"><PageToolbar title={titles[tab]}>{tab==='movements'&&<Button asChild variant="outline"><Link href="/inventory/movement-report">تقرير حركات المخزون</Link></Button>}{(tab==='suppliers'||tab==='receipts')&&<Button asChild><Link href={'/inventory?tab='+tab+'&new=1'}><Plus aria-hidden="true"/>{tab==='suppliers'?'إضافة مورد':'استلام جديد'}</Link></Button>}</PageToolbar>
+ {(!showForm||tab==='suppliers')&&<section className="ob-inventory-list grid min-w-0 gap-3">{(tab==='movements'||tab==='suppliers'||tab==='receipts')&&<PageToolbar title={titles[tab]} pageHeading>{tab==='movements'&&<Button asChild variant="outline"><Link href="/inventory/movement-report">تقرير حركات المخزون</Link></Button>}{(tab==='suppliers'||tab==='receipts')&&<Button asChild><Link href={'/inventory?tab='+tab+'&new=1'}><Plus aria-hidden="true"/>{tab==='suppliers'?'إضافة مورد':'استلام جديد'}</Link></Button>}</PageToolbar>}
  {(tab==='suppliers'||tab==='receipts')&&<form action="/inventory" method="get" className="ob-inventory-search"><input type="hidden" name="tab" value={tab}/><label className="min-w-36 flex-1 text-sm">{tab==='suppliers'?'اسم المورد':'مرجع الفاتورة'}<Input name="q" defaultValue={term} placeholder="بحث…" maxLength={100}/></label>{tab==='receipts'&&<><input type="hidden" name="supplier" value={supplierId}/><input type="hidden" name="from" value={from}/><input type="hidden" name="to" value={to}/></>}{tab==='suppliers'&&<label className="text-sm">الحالة<Select name="active" defaultValue={stateFilter}><option value="">كل الحالات</option><option value="true">نشط</option><option value="false">غير نشط</option></Select></label>}<Button type="submit" variant="outline"><Search aria-hidden="true"/>بحث</Button>{(term||stateFilter||supplierId||from||to)&&<Button asChild variant="ghost"><Link href={'/inventory?tab='+tab}>مسح البحث</Link></Button>}</form>}
  {tab==='receipts'&&<><div className="flex flex-wrap gap-2 items-center">{selectedSupplier&&<Badge variant="outline">{selectedSupplier.name}</Badge>}{(from||to)&&<Badge variant="outline">{from||'البداية'} — {to||'الآن'}</Badge>}<OperationDialog label="تصفية المورد والتاريخ"><form action="/inventory" method="get" className="grid gap-3"><input type="hidden" name="tab" value="receipts"/><input type="hidden" name="q" value={term}/><ReceiptLookup kind="supplier" name="supplier" label="المورد" history required={false} initial={selectedSupplier}/><label>من تاريخ<Input name="from" type="date" defaultValue={from}/></label><label>إلى تاريخ<Input name="to" type="date" defaultValue={to}/></label><Button type="submit">تطبيق التصفية</Button><Button asChild variant="outline"><Link href={'/inventory?tab=receipts'+(term?'&q='+encodeURIComponent(term):'')}>إزالة التصفية</Link></Button></form></OperationDialog></div></>}
+ {tab==='balances'&&rows.length>0&&<PageSummary items={[{label:'أصناف الصفحة',value:rows.length},{label:'نافدة فعليًا',value:rows.filter(r=>Number(r.quantity)===0).length},{label:'متاحة مخزنيًا',value:availabilityEnabled&&availability&&rows.every(r=>availability.get(s(r,'variant_id'))?.available!=null)?rows.filter(r=>Number(availability.get(s(r,'variant_id'))?.available)>0).length:'—'}]}/>}
  {availabilityEnabled&&(availability===null?<Notice error>تعذر قراءة المحجوز والمتاح. لم تُستبدل القيم بأصفار.</Notice>:<CompactInfo>المتاح مخزنيًا يستبعد الحجوزات والدفعات المنتهية والمنتجات غير المنشورة، ولا يضمن وجود سعر لمنطقة العميل.</CompactInfo>)}
  {scoped&&<OperationDialog label="بحث وتصفية حسب المنتج" title="تصفية سجلات المخزون"><form action="/inventory" method="get" className="grid gap-2"><input type="hidden" name="tab" value={tab}/><ReceiptLookup kind="variant" name="variant" label="متغير المنتج" initial={selectedVariant}/><Button type="submit"><Filter aria-hidden="true"/>عرض سجلات المتغير</Button></form></OperationDialog>}
  {rows.length>0&&<ResponsiveRecords label={titles[tab]} titleLabel={tab==='suppliers'?'المورد':headers[0]} columns={tab==='suppliers'?['الهاتف','الحالة']:headers.slice(1)} rows={rows.map(r=>{
  const supplier=tab==='suppliers',values=supplier?[s(r,'name_ar'),s(r,'phone')||'—',r.active===true?'نشط':'غير نشط']:cells(r),labels=supplier?['المورد','الهاتف','الحالة']:headers;
  const id=s(r,tab==='balances'?'variant_id':'id');
  const detailHref=supplier?'/inventory/suppliers/'+encodeURIComponent(id):tab==='receipts'&&process.env.OVERBACK_INVENTORY_ALERTS_ENABLED==='true'?'/inventory/receipts/'+encodeURIComponent(id):undefined;
- return {id,title:values[0]||'—',subtitle:tab==='balances'&&Number(r.quantity)===0?'نافد فعليًا':undefined,fields:values.slice(1).map((v,i)=>({label:labels[i+1],value:supplier&&i===1?<Badge tone={r.active===true?'success':'neutral'}>{v}</Badge>:<bdi>{v||'—'}</bdi>})),detailHref,detailLabel:supplier?'عرض المورد':'عرض التفاصيل',footerActions:supplier?<><Button asChild size="sm" variant="outline"><Link href={pageHref(page)+'&edit='+encodeURIComponent(id)}>تعديل المورد</Link></Button>{stateAction(r)}{supplierDelete(r)}</>:tab==='lots'?lotCount(r,lotRequests.get(id)!):undefined};
+ return {id,title:values[0]||'—',subtitle:tab==='balances'&&Number(r.quantity)===0?'نافد فعليًا':undefined,fields:values.slice(1).map((v,i)=>({label:labels[i+1],value:supplier&&i===1?<Badge tone={r.active===true?'success':'neutral'}>{v}</Badge>:<bdi>{v||'—'}</bdi>})),detailHref,detailLabel:supplier?'عرض المورد':'عرض التفاصيل',footerActions:supplier?<><Button asChild size="sm" variant="outline"><Link href={pageHref(page)+'&edit='+encodeURIComponent(id)}>تعديل المورد</Link></Button>{stateAction(r)}{supplierDelete(r)}</>:tab==='lots'?lotCount(r,lotRequests.get(id)!):tab==='balances'?<><Button asChild size="sm" variant="outline"><Link href={'/inventory?tab=lots&variant='+encodeURIComponent(id)}><Boxes aria-hidden="true"/>الدفعات والجرد</Link></Button><Button asChild size="sm" variant="ghost"><Link href={'/inventory?tab=movements&variant='+encodeURIComponent(id)}><History aria-hidden="true"/>الحركات</Link></Button><Button asChild size="sm" variant="ghost"><Link href={'/inventory?tab=receipts&new=1&variant='+encodeURIComponent(id)}><PackagePlus aria-hidden="true"/>استلام</Link></Button></>:undefined};
  })}/>}
- {!rows.length&&<EmptyState title={term||stateFilter||supplierId||from||to||variantId?'لا توجد سجلات تطابق البحث والفلاتر.':'لا توجد سجلات محفوظة حتى الآن.'} description="يمكنك تغيير التصفية أو الرجوع إلى القسم."/>}<PagePagination page={page} previousHref={page>0?pageHref(page-1):undefined} nextHref={(list.data?.length??0)>50&&page<10000?pageHref(page+1):undefined}/></Card>}
+ {!rows.length&&<EmptyState title={term||stateFilter||supplierId||from||to||variantId?'لا توجد سجلات تطابق البحث والفلاتر.':'لا توجد سجلات محفوظة حتى الآن.'} description="يمكنك تغيير التصفية أو الرجوع إلى القسم."/>}<PagePagination page={page} previousHref={page>0?pageHref(page-1):undefined} nextHref={(list.data?.length??0)>50&&page<10000?pageHref(page+1):undefined}/></section>}
  </>}</>;
 }

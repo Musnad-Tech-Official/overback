@@ -1,0 +1,137 @@
+name: Overback V3 qualification
+on:
+  push:
+    branches: [feat/dashboard-workspace-v3-redesign]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: overback-v3-qa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  qualify:
+    if: github.ref == 'refs/heads/feat/dashboard-workspace-v3-redesign'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      CI: "true"
+      NEXT_TELEMETRY_DISABLED: "1"
+      EXPO_NO_TELEMETRY: "1"
+      OVERBACK_BROWSER_TOOL_DIR: /tmp/overback-browser-tools
+      OVERBACK_BROWSER_ARTIFACTS: /tmp/overback-browser-qa
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24.22.0"
+          package-manager-cache: false
+      - name: Locked dependencies
+        run: |
+          npm install --global --no-audit --no-fund pnpm@12.26.0
+          test "$(pnpm --version)" = "12.26.0"
+          pnpm install --frozen-lockfile
+          git diff --exit-code -- pnpm-lock.yaml
+      - name: TypeScript
+        run: pnpm typecheck
+      - name: Expo pinned SDK compatibility
+        run: EXPO_OFFLINE=1 pnpm --filter @overback/app exec expo install --check
+      - name: Source architecture and unit regressions
+        run: |
+          node --test scripts/release-preflight.test.mjs scripts/release-feature-inventory.test.mjs scripts/verify-release-pair.test.mjs
+          node scripts/release-feature-inventory.mjs > /tmp/overback-release-feature-inventory.json
+          node scripts/release-feature-inventory.mjs --summary
+          node scripts/ui-architecture-audit.mjs
+          node --test scripts/email-auth.test.mjs scripts/push-protocol.test.mjs scripts/customer-profile.test.mjs scripts/staff-access.test.mjs scripts/backend-timing.test.mjs scripts/staff-management.test.mjs scripts/experience-navigation.test.mjs scripts/theme.test.mjs scripts/no-business-mocks.test.mjs scripts/catalog-admin.test.mjs scripts/catalog-client.test.mjs scripts/verify-catalog-preview.test.mjs scripts/shopping-reconcile.test.mjs scripts/inventory-admin.test.mjs scripts/return-quantities.test.mjs scripts/report-export.test.mjs scripts/onboarding-policy.test.mjs scripts/brand-assets.test.mjs
+          node scripts/sync-theme-css.mjs --check
+      - name: Build dashboard and Expo Web
+        env:
+          EXPO_PUBLIC_DESIGN_GALLERY_ENABLED: "true"
+          EXPO_PUBLIC_SUPABASE_URL: https://overback-qa.invalid
+          EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_isolated_browser_fixture
+          EXPO_PUBLIC_EMAIL_OTP_ENABLED: "true"
+          EXPO_PUBLIC_CHECKOUT_TEST_ENABLED: "true"
+          EXPO_PUBLIC_OVERBACK_SUPPORT_ENABLED: "true"
+          EXPO_PUBLIC_OVERBACK_NOTIFICATIONS_ENABLED: "true"
+          EXPO_PUBLIC_OVERBACK_NOTIFICATION_CONTROLS_ENABLED: "true"
+          EXPO_PUBLIC_OVERBACK_REFERRALS_ENABLED: "true"
+          EXPO_PUBLIC_OVERBACK_RETURNS_ENABLED: "true"
+          EXPO_PUBLIC_OVERBACK_EXCHANGES_ENABLED: "true"
+          EXPO_PUBLIC_OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED: "true"
+          EXPO_PUBLIC_OVERBACK_STORE_INFORMATION_ENABLED: "true"
+          EXPO_PUBLIC_OVERBACK_HOME_SECTIONS_ENABLED: "true"
+          EXPO_PUBLIC_OVERBACK_LIVE_COUPONS_ENABLED: "true"
+          EXPO_PUBLIC_OVERBACK_AUTOMATIC_COUPONS_ENABLED: "true"
+          EXPO_PUBLIC_OVERBACK_SESSION_LIST_ENABLED: "true"
+          EXPO_PUBLIC_OVERBACK_PHONE_RECOVERY_ENABLED: "true"
+          EXPO_PUBLIC_OVERBACK_PHONE_SIGNUP_ENABLED: "true"
+          EXPO_PUBLIC_OVERBACK_PHONE_AUTH_ENABLED: "true"
+        run: pnpm build
+      - name: Static web and native splash regression
+        run: |
+          node --test scripts/web-document.test.mjs
+          bash scripts/verify-native-splash.sh
+      - name: Chromium setup
+        id: chromium
+        run: |
+          npm install --prefix "$OVERBACK_BROWSER_TOOL_DIR" --ignore-scripts --no-audit --no-fund playwright@1.64.1
+          "$OVERBACK_BROWSER_TOOL_DIR/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Dashboard browser QA
+        run: node scripts/dashboard-browser-qa.mjs
+      - name: Mobile Web browser QA
+        if: ${{ !cancelled() && steps.chromium.outcome == 'success' }}
+        run: node scripts/onboarding-browser-qa.mjs apps/mobile/dist
+      - name: POS browser QA
+        if: ${{ !cancelled() && steps.chromium.outcome == 'success' }}
+        run: node scripts/pos-session-browser-qa.mjs
+      - name: Release feature inventory
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-feature-inventory
+          path: /tmp/overback-release-feature-inventory.json
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Browser diagnostic artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: v3-browser-qa
+          path: |
+            /tmp/overback-dashboard-browser-qa
+            /tmp/overback-browser-qa
+          if-no-files-found: ignore
+          retention-days: 3
+  sql:
+    if: github.ref == 'refs/heads/feat/dashboard-workspace-v3-redesign'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        script: [verify-catalog-postgres, verify-hosted-commerce-upgrade]
+    services:
+      postgres:
+        image: postgres:17.4
+        env:
+          POSTGRES_DB: overback_qa
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: overback_local_qa
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d overback_qa"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24.22.0"
+          package-manager-cache: false
+      - name: Replay in a fresh disposable PostgreSQL cluster
+        run: bash "scripts/${{ matrix.script }}.sh"

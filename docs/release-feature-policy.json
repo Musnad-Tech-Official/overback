@@ -1,0 +1,235 @@
+{
+  "schema": 1,
+  "note": "Area-level review guide, not authorization, exact RPC linkage, installed migration proof or activation approval. Unclassified flags require manual review.",
+  "groups": [
+    {
+      "area": "catalog",
+      "suffixes": [
+        "PRODUCT_LIFECYCLE_ENABLED",
+        "PRODUCT_SUMMARY_ENABLED",
+        "PRODUCT_PRICE_MATRIX_ENABLED",
+        "PRODUCT_OPTION_BUILDER_ENABLED",
+        "OPTION_LIFECYCLE_ENABLED",
+        "CUSTOM_OPTIONS_ENABLED",
+        "CATEGORY_MANAGEMENT_ENABLED",
+        "SEARCH_V2_ENABLED",
+        "VARIANT_ATTRIBUTES_ENABLED",
+        "VARIANT_PRESENTATION_ENABLED",
+        "HOME_SECTIONS_V2_ENABLED",
+        "CATALOG_IMPORT_ENABLED",
+        "CATALOG_TRANSFER_ENABLED",
+        "BULK_PRICES_ENABLED",
+        "PRODUCT_INFORMATION_ENABLED",
+        "HOME_SIGNALS_ENABLED",
+        "BROWSE_V3_ENABLED",
+        "COMPARISON_ENABLED"
+      ],
+      "roles": "owner/catalog staff; public/customer read projections",
+      "evidence": [
+        "supabase/migrations/20261214082737_qualified_catalog_closure_release.sql",
+        "scripts/verify-catalog-preview.mjs",
+        "scripts/catalog-admin.test.mjs",
+        "scripts/catalog-client.test.mjs"
+      ],
+      "acceptance": "Exact RPC signatures, scoped write/deny, region and currency, simple and variable product, history-safe archive, paired storefront parity."
+    },
+    {
+      "area": "auth-and-staff",
+      "suffixes": [
+        "EMAIL_OTP_ENABLED",
+        "PHONE_SIGNUP_ENABLED",
+        "PHONE_AUTH_ENABLED",
+        "PHONE_RECOVERY_ENABLED",
+        "STAFF_APPLICATIONS_ENABLED",
+        "SPECIALIST_ROLES_ENABLED",
+        "SESSION_LIST_ENABLED",
+        "PASSWORD_CAPABILITY_ENABLED"
+      ],
+      "roles": "anonymous, customer, owner and authorized staff",
+      "evidence": [
+        "supabase/migrations/20261209114402_qualified_verified_phone_customer_access.sql",
+        "supabase/migrations/20261209111937_qualified_account_session_inventory_and_privacy_review.sql",
+        "scripts/staff-access.test.mjs",
+        "scripts/email-auth.test.mjs"
+      ],
+      "acceptance": "Verified provider delivery, session revoke, last-owner guard, role isolation, recovery and rate limits."
+    },
+    {
+      "area": "privacy",
+      "suffixes": [
+        "ACCOUNT_DELETION_REQUESTS_ENABLED",
+        "ERASURE_PREFLIGHT_ENABLED",
+        "PRIVATE_AVATAR_ENABLED",
+        "AVATAR_PRIVACY_ENABLED"
+      ],
+      "roles": "customer self and authorized owner",
+      "evidence": [
+        "supabase/migrations/20261208195420_qualified_privacy_requests_store_information.sql",
+        "supabase/migrations/20261209111937_qualified_account_session_inventory_and_privacy_review.sql"
+      ],
+      "acceptance": "Account A/B isolation, request state vs execution, retention and session revocation; no destructive live tests."
+    },
+    {
+      "area": "inventory",
+      "suffixes": [
+        "INVENTORY_ALERTS_ENABLED",
+        "INVENTORY_RECONCILIATION_ENABLED",
+        "PURCHASE_PLANS_ENABLED",
+        "PURCHASE_PLAN_HISTORY_ENABLED",
+        "SUPPLIER_RETURNS_ENABLED",
+        "INVENTORY_AVAILABILITY_ENABLED"
+      ],
+      "roles": "owner/inventory staff",
+      "evidence": [
+        "supabase/migrations/20261214190419_dashboard_inventory_return_management.sql",
+        "scripts/inventory-admin.test.mjs"
+      ],
+      "acceptance": "Supplier and receipt, partial receive, stock reconciliation, archive/delete restrictions, FEFO, exact quantity and concurrency."
+    },
+    {
+      "area": "orders-and-delivery",
+      "suffixes": [
+        "MANUAL_ORDERS_ENABLED",
+        "ORDER_DISPLAY_ENABLED",
+        "DISPATCH_TEST_ENABLED",
+        "COURIER_WORKSPACE_ENABLED",
+        "DELIVERY_CONTACT_ENABLED",
+        "ORDER_TIMELINE_ENABLED",
+        "ORDER_HISTORICAL_MEDIA_ENABLED"
+      ],
+      "roles": "customer self, sales, warehouse and assigned courier",
+      "evidence": [
+        "supabase/migrations/20261208190719_qualified_manual_orders_live_coupons_referrals.sql",
+        "docs/courier-workspace.md",
+        "docs/order-historical-media-contract.md"
+      ],
+      "acceptance": "State transitions, assigned courier isolation, fulfillment contract, delivery failure and stock/payment reconciliation."
+    },
+    {
+      "area": "payments-and-checkout",
+      "suffixes": [
+        "CHECKOUT_TEST_ENABLED",
+        "PAYMENT_LOGOS_ENABLED",
+        "PAYMENT_DESTINATION_DELETE_ENABLED",
+        "RECEIPT_REPLACEMENTS_ENABLED",
+        "RECEIPT_HASH_ENABLED",
+        "TRANSFER_CORRECTION_ENABLED",
+        "MULTI_TRANSFER_ENABLED",
+        "ADDRESS_EDIT_ENABLED",
+        "ADDRESS_DEFAULT_ENABLED",
+        "ADDRESS_KINDS_ENABLED"
+      ],
+      "roles": "customer self, authorized payment reviewer and owner",
+      "evidence": [
+        "supabase/migrations/20261207211207_stage_11f_customer_checkout_readiness.sql",
+        "supabase/migrations/20261208122659_qualified_customer_receipt_replacements.sql",
+        "supabase/proposals/receipt-verification-hash.sql",
+        "docs/checkout-preview-blocker.md"
+      ],
+      "acceptance": "Authoritative quote, stock hold and idempotency, private receipt, correction dependency, no additional transfer on upload error; no commercial activation from test flag."
+    },
+    {
+      "area": "finance-and-pos",
+      "suffixes": [
+        "FINANCE_SETUP_ENABLED",
+        "FINANCE_DRAFT_SETUP_ENABLED",
+        "FINANCE_POSTING_ENABLED",
+        "ACCOUNTING_ACTIVATION_ENABLED",
+        "POS_ENABLED",
+        "SUPPLIER_SETTLEMENTS_ENABLED",
+        "REPORTS_ENABLED"
+      ],
+      "roles": "owner, scoped accountant and cashier",
+      "evidence": [
+        "supabase/migrations/20261206115615_stage_11a_accounting_ledger.sql",
+        "supabase/migrations/20261206192140_stage_11_accounting_integration.sql",
+        "docs/operational-preflight.md",
+        "scripts/pos-session-browser-qa.mjs"
+      ],
+      "acceptance": "Owner-approved opening balances, exact-currency accounting, ledger/stock reconciliation, reversal and checkout readiness; no live financial activation."
+    },
+    {
+      "area": "returns",
+      "suffixes": [
+        "RETURNS_ENABLED",
+        "PARTIAL_RETURNS_ENABLED",
+        "FAILED_PREPAID_REFUNDS_ENABLED",
+        "EXCHANGES_ENABLED"
+      ],
+      "roles": "customer self, authorized returns and payment staff",
+      "evidence": [
+        "supabase/migrations/20261214190419_dashboard_inventory_return_management.sql",
+        "scripts/return-quantities.test.mjs"
+      ],
+      "acceptance": "Original order and historical amount, partial and full returns, no over-return, inspection, refund and ledger/stock reversal."
+    },
+    {
+      "area": "promotions-and-content",
+      "suffixes": [
+        "PROMOTIONS_DRAFTS_ENABLED",
+        "PROMOTION_RESTORE_ENABLED",
+        "COUPON_PREVIEW_ENABLED",
+        "LIVE_COUPONS_ENABLED",
+        "AUTOMATIC_COUPONS_ENABLED",
+        "GROUP_COUPONS_ENABLED",
+        "REFERRALS_ENABLED",
+        "SHORT_REFERRALS_ENABLED",
+        "STORE_INFORMATION_ENABLED",
+        "HOME_SECTIONS_ENABLED"
+      ],
+      "roles": "content/marketing staff, public read and scoped customer",
+      "evidence": [
+        "supabase/migrations/20261208190719_qualified_manual_orders_live_coupons_referrals.sql",
+        "supabase/migrations/20261208202514_qualified_home_product_sections.sql",
+        "supabase/migrations/20261209113918_qualified_automatic_and_group_coupon_scope.sql"
+      ],
+      "acceptance": "Schedule and target validity, promotion precedence, usage limits and quote consistency; publishing and archive."
+    },
+    {
+      "area": "customer-support-and-inbox",
+      "suffixes": [
+        "REVIEWS_ENABLED",
+        "REVIEW_CONTROLS_ENABLED",
+        "SUPPORT_ENABLED",
+        "SUPPORT_ARCHIVE_ENABLED",
+        "SUPPORT_IMAGES_ENABLED",
+        "SUPPORT_CONVERSATION_SUMMARY_ENABLED",
+        "NOTIFICATIONS_ENABLED",
+        "NOTIFICATION_CONTROLS_ENABLED",
+        "NOTIFICATION_FILTERED_INBOX_ENABLED",
+        "PAYMENT_NOTIFICATIONS_ENABLED",
+        "PUSH_DELIVERY_ENABLED"
+      ],
+      "roles": "customer self and scoped staff",
+      "evidence": [
+        "supabase/migrations/20261208120009_qualified_customer_shopping_addresses_notification_controls.sql",
+        "supabase/migrations/20261208121122_qualified_customer_review_and_support_controls.sql",
+        "docs/native-push-ota-qualification.md"
+      ],
+      "acceptance": "Private attachments and account isolation, own review revision, notification destination, support thread, native push credential/device gate."
+    },
+    {
+      "area": "workspace",
+      "suffixes": [
+        "WORKSPACE_CONTRACTS_ENABLED"
+      ],
+      "roles": "each staff role",
+      "evidence": [
+        "docs/workflow-architecture-audit-2026-12-16.md",
+        "docs/dashboard-workspace-v3-acceptance.md"
+      ],
+      "acceptance": "Server role checks on direct URLs and actions, actual role-specific UI acceptance, no test-only access."
+    },
+    {
+      "area": "development-only",
+      "suffixes": [
+        "DESIGN_GALLERY_ENABLED"
+      ],
+      "roles": "development only",
+      "evidence": [
+        "scripts/no-business-mocks.test.mjs"
+      ],
+      "acceptance": "Keep disabled in production, no mock business data."
+    }
+  ]
+}

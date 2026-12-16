@@ -1,0 +1,5 @@
+# R1: verified role and shared page headings
+
+Candidate based on 92ffe155df942faad86567813cf4b076c7c14977. Administrative page callers pass the server-verified StaffRole identifier rather than the Arabic label. Client navigation permissions derive from the explicit role map, while Arabic labels remain presentation-only and are supplied by the server wrapper. Existing per-page boolean hints remain accepted temporarily for a narrow migration, but are no longer forwarded or used to determine navigation. This is not an authorization change; every page, action and RPC retains existing authorization. The standalone courier and print layouts remain untouched. Focused regression tests cover owner, admin, specialist flags and restricted roles.
+
+In the migrated pages, exact matching PageToolbar headings now use pageHeading mode where the shell already displays that title; distinct subsection titles, descriptions, controls and catalog/orders geometry-sensitive layouts remain unchanged. No visual acceptance or hosted staging qualification is claimed before tests.
