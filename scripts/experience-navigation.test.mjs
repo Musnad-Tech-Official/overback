@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {navigationGroups,commandDestinations,mobileDestinations} from '../apps/dashboard/src/lib/admin-navigation.ts';
+import {navigationGroups,commandDestinations,mobileDestinations,workspaceDestinations} from '../apps/dashboard/src/lib/admin-navigation.ts';
 const blank={owner:false,catalog:false,inventory:false,orders:false,payments:false,courier:false};
 const f={returns:true,reports:true,support:true,reviews:true,promotions:true,alerts:true,plans:true,reconciliation:true,supplierSettlements:true,manualOrders:true,failedRefunds:true,bulkPrices:true,catalogTransfer:true};
 const paths=(p,features)=>commandDestinations(navigationGroups(p,features)).map(x=>x.href);
@@ -29,4 +29,27 @@ test('content and owner-only secondary workflows are discoverable only when enab
  for(const route of ['/content/sections','/content/information','/staff/applications','/account-requests']){assert.ok(paths(owner,enabled).includes(route));assert.ok(!paths(owner,{}).includes(route));}
  for(const route of ['/content/sections','/content/information']){assert.ok(paths(admin,enabled).includes(route));assert.ok(!paths({...blank,content:true},enabled).includes(route));}
  for(const route of ['/staff/applications','/account-requests'])assert.ok(!paths(admin,enabled).includes(route));
+});
+
+test('workspace and sidebar share labels, targets, and feature visibility',()=>{
+ const enabled={...f,homeSections:true,storeInformation:true};
+ const owner={...blank,owner:true,catalog:true,inventory:true,orders:true,payments:true};
+ const items=navigationGroups(owner,enabled).flatMap(g=>g.items);
+ for(const area of ['inventory','payments','content']){
+  const local=workspaceDestinations(area,enabled);
+  const children=items.find(i=>i.area===area).children;
+  for(const item of local.filter(i=>!i.root&&!i.related)){
+   assert.deepEqual(children.find(c=>c.href===item.href),{label:item.label,href:item.href,group:item.group});
+  }
+  assert.equal(new Set(local.map(i=>i.key)).size,local.length);
+  assert.ok(workspaceDestinations(area,{}).every(i=>!i.feature));
+ }
+ assert.equal(workspaceDestinations('payments',enabled).find(i=>i.key==='review').workspaceHref,'/payments?tab=review&status=submitted');
+ assert.deepEqual(workspaceDestinations('content',enabled,false).map(i=>i.key),['banners']);
+});
+test('returns appear once in sidebar for owner and are accessible in related workspaces',()=>{
+ const owner={...blank,owner:true};
+ const all=navigationGroups(owner,f).flatMap(g=>g.items.flatMap(i=>i.children??[]));
+ assert.equal(all.filter(i=>i.href==='/returns').length,1);
+ for(const area of ['inventory','payments'])assert.ok(workspaceDestinations(area,f).some(i=>i.href==='/returns'));
 });

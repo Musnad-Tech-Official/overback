@@ -1,0 +1,9 @@
+# R1 — shared workspace navigation, first implementation slice
+
+Baseline d9d1486aa3e27f7833c8e168686f6612bc056a7f passed isolated qualification 49817493046 (TypeScript, SDK, unit, builds, dashboard/mobile/POS browser, SQL). R0 hosted staging and deployment parity remain open.
+
+Problem: inventory, finance and marketing local navigation separately maintained lists of links, labels and feature flags already present in the sidebar and command search. This made labels diverge and allowed feature visibility drift. The same route could appear more than once under different global sections for an owner with partial permission props.
+
+Implementation: admin-navigation.ts now defines a typed workspace destination registry for inventory, finance and content. Global navigation/search and local navigation derive the same labels, canonical href and enabled features. Related returns remain available locally while global sidebar lists them under the appropriate role's section once. Finance review retains the existing local default submitted filter. A single server feature reader feeds both surfaces. No new routes, business actions, RPC, database changes or permission expansion. The existing Arabic RTL shadcn/Lucide shell, mobile dropdown and responsive layout stay intact. Preserve catalog and other sections pending next slice.
+
+Acceptance: added regression tests for shared labels/paths/flags, owner returns uniqueness, specialist content restriction and existing filter behavior. Existing browser fixtures must still pass. No new visual approval is implied; this is structural consolidation of the existing interface, not the full R1 redesign. Next: inspect role-derived navigation inputs, selected/default route semantics, shared page header and single-render responsive lists; show actual design proposals before changing the approved visual structure.

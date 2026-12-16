@@ -1,4 +1,6 @@
 import Link from './ui/pending-link';
+import {workspaceDestinations,type WorkspaceDestination} from '../lib/admin-navigation';
+import {readNavigationFeatures} from '../lib/admin-navigation-features';
 import {Button} from './ui/button';
 import {DropdownMenu,DropdownMenuContent,DropdownMenuGroup,DropdownMenuItem,DropdownMenuLabel,DropdownMenuSeparator,DropdownMenuTrigger} from './ui/dropdown-menu';
 import {ChevronDown,Check,Package} from 'lucide-react';
@@ -14,43 +16,16 @@ export function WorkspaceNavigation({label,active,items}:{label:string;active:st
   </DropdownMenuContent></DropdownMenu></div>
  </nav>
 }
+function localLinks(items:WorkspaceDestination[]):WorkspaceLink[]{
+ return items.map(({key,label,href,workspaceHref,group})=>({key,label,href:workspaceHref??href,group}));
+}
 export function InventoryNavigation({active}:{active:string}){
- const items:WorkspaceLink[]=[
- {key:'balances',label:'أرصدة المخزون',href:'/inventory?tab=balances',group:'المخزون'},
- {key:'lots',label:'الدفعات والجرد',href:'/inventory?tab=lots',group:'المخزون'},
- {key:'movements',label:'سجل الحركات',href:'/inventory?tab=movements',group:'المخزون'},
- {key:'dispatch',label:'تسليم واستلام الطلبات',href:'/inventory/dispatch',group:'المخزون'},
- ];
- if(process.env.OVERBACK_INVENTORY_ALERTS_ENABLED==='true')items.push({key:'alerts',label:'تنبيهات المخزون',href:'/inventory/alerts',group:'المخزون'});
- if(process.env.OVERBACK_INVENTORY_RECONCILIATION_ENABLED==='true')items.push({key:'reconciliation',label:'مطابقة الأرصدة',href:'/inventory/reconciliation',group:'المخزون'});
- items.push({key:'suppliers',label:'الموردون',href:'/inventory?tab=suppliers',group:'المشتريات'},{key:'receipts',label:'استلام المشتريات',href:'/inventory?tab=receipts',group:'المشتريات'});
- if(process.env.OVERBACK_PURCHASE_PLANS_ENABLED==='true')items.push({key:'plans',label:'أوامر الشراء',href:'/inventory/purchase-plans',group:'المشتريات'});
- if(process.env.OVERBACK_RETURNS_ENABLED==='true')items.push({key:'returns',label:'استلام المرتجعات',href:'/returns',group:'عمليات مرتبطة'});
- return <WorkspaceNavigation label="المخزون والمشتريات" active={active} items={items}/>
+ return <WorkspaceNavigation label="المخزون والمشتريات" active={active} items={localLinks(workspaceDestinations('inventory',readNavigationFeatures()))}/>;
 }
-
 export function FinanceNavigation({active}:{active:string}){
- const items:WorkspaceLink[]=[
- {key:'review',label:'مراجعة الحوالات',href:'/payments?tab=review&status=submitted',group:'المدفوعات'},
- {key:'destinations',label:'البنوك والمحافظ',href:'/payments',group:'المدفوعات'},
- {key:'collections',label:'تحصيل المندوبين',href:'/payments/collections',group:'المدفوعات'},
- {key:'accounts',label:'الحسابات المالية',href:'/payments/accounts',group:'المحاسبة'},
- {key:'details',label:'الأرصدة وربط الدفع',href:'/payments/accounts/details',group:'المحاسبة'},
- {key:'trial',label:'ميزان المراجعة',href:'/payments/trial-balance',group:'المحاسبة'},
- {key:'opening',label:'التسويات الافتتاحية',href:'/payments/opening',group:'المحاسبة'},
- ];
- if(process.env.OVERBACK_SUPPLIER_SETTLEMENTS_ENABLED==='true')items.push({key:'suppliers',label:'حسابات الموردين',href:'/payments/suppliers',group:'المحاسبة'});
- if(process.env.OVERBACK_FAILED_PREPAID_REFUNDS_ENABLED==='true')items.push({key:'refunds',label:'استرداد الطلبات غير المسلمة',href:'/payments/failed-refunds',group:'العمليات المرتبطة'});
- if(process.env.OVERBACK_RETURNS_ENABLED==='true')items.push({key:'returns',label:'المرتجعات والاسترداد',href:'/returns',group:'العمليات المرتبطة'});
- return <WorkspaceNavigation label="المالية والمحاسبة" active={active} items={items}/>;
+ return <WorkspaceNavigation label="المالية والمحاسبة" active={active} items={localLinks(workspaceDestinations('payments',readNavigationFeatures()))}/>;
 }
-
 export function MarketingNavigation({active,admin=true}:{active:string;admin?:boolean}){
- const items:WorkspaceLink[]=[{key:'banners',label:'بنرات الرئيسية',href:'/content',group:'المحتوى'}];
- if(admin&&process.env.OVERBACK_HOME_SECTIONS_ENABLED==='true')items.push({key:'sections',label:'أقسام الرئيسية',href:'/content/sections',group:'المحتوى'});
- if(admin&&process.env.OVERBACK_STORE_INFORMATION_ENABLED==='true')items.push({key:'information',label:'صفحات المتجر',href:'/content/information',group:'المحتوى'});
- if(admin&&process.env.OVERBACK_PROMOTIONS_DRAFTS_ENABLED==='true')items.push({key:'promotions',label:'العروض والكوبونات',href:'/promotions',group:'التسويق'});
- if(admin&&process.env.OVERBACK_REVIEWS_ENABLED==='true')items.push({key:'reviews',label:'تقييمات المنتجات',href:'/reviews',group:'العملاء'});
- if(admin&&process.env.OVERBACK_SUPPORT_ENABLED==='true')items.push({key:'support',label:'خدمة العملاء',href:'/support',group:'العملاء'});
+ const items=localLinks(workspaceDestinations('content',readNavigationFeatures(),admin));
  return items.length>1?<WorkspaceNavigation label="المحتوى والتسويق" active={active} items={items}/>:null;
 }
