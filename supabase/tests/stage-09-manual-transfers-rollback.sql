@@ -76,6 +76,24 @@ end$$;
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
+do $$begin
+ if exists(select from public.customer_orders o where public.overback_can_confirm(o)) then
+   raise exception 'accountant cannot confirm orders';
+ end if;
+end$$;
+reset role;
+update public.staff_memberships set role='sales' where user_id='34050000-0000-4000-8000-000000000090';
+set local role authenticated;
+do $$declare target uuid;begin
+ select order_id into strict target from qa_transfers;
+ if not exists(select from public.customer_orders o where o.id=target and public.overback_can_confirm(o) is false)
+ then raise exception 'sales must wait for submitted proof review';end if;
+ if exists(select from public.order_transfers where order_id=target)
+ then raise exception 'sales should not read transfer details';end if;
+end$$;
+reset role;
+update public.staff_memberships set role='accountant' where user_id='34050000-0000-4000-8000-000000000090';
+set local role authenticated;
 do $$declare o uuid;amount text;begin
  select order_id into strict o from qa_transfers;
  select expected_amount::text into strict amount from public.order_transfers where order_id=o;
@@ -90,7 +108,11 @@ set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
 do $$declare o uuid;begin
  select order_id into strict o from qa_transfers;
+ if not exists(select from public.customer_orders ord where ord.id=o and public.overback_can_confirm(ord))
+ then raise exception 'verified transfer missing from confirmation queue';end if;
  if public.overback_change_order(o,'confirm')<>'confirmed' then raise exception 'verified order confirm failed';end if;
+ if exists(select from public.customer_orders ord where ord.id=o and public.overback_can_confirm(ord))
+ then raise exception 'confirmed order remained in queue';end if;
  begin perform public.overback_change_order(o,'cancel');raise exception 'paid order cancelled';exception when invalid_parameter_value then null;end;
  if exists(select 1 from storage.objects where bucket_id='payment-receipts') then raise exception 'sales receipt access';end if;
 end$$;

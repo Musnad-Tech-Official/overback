@@ -43,7 +43,8 @@
         "STAFF_APPLICATIONS_ENABLED",
         "SPECIALIST_ROLES_ENABLED",
         "SESSION_LIST_ENABLED",
-        "PASSWORD_CAPABILITY_ENABLED"
+        "PASSWORD_CAPABILITY_ENABLED",
+        "EMAIL_CHANGE_ENABLED"
       ],
       "roles": "anonymous, customer, owner and authorized staff",
       "evidence": [
@@ -52,7 +53,7 @@
         "scripts/staff-access.test.mjs",
         "scripts/email-auth.test.mjs"
       ],
-      "acceptance": "Verified provider delivery, session revoke, last-owner guard, role isolation, recovery and rate limits."
+      "acceptance": "Verified provider delivery, session revoke, last-owner guard, role isolation, recovery and rate limits. Confirm address change and session refresh with the configured mail provider."
     },
     {
       "area": "privacy",
@@ -60,14 +61,18 @@
         "ACCOUNT_DELETION_REQUESTS_ENABLED",
         "ERASURE_PREFLIGHT_ENABLED",
         "PRIVATE_AVATAR_ENABLED",
-        "AVATAR_PRIVACY_ENABLED"
+        "AVATAR_PRIVACY_ENABLED",
+        "AVATAR_PRIVACY_REVIEW_ENABLED",
+        "AVATARS_ENABLED"
       ],
       "roles": "customer self and authorized owner",
       "evidence": [
         "supabase/migrations/20261208195420_qualified_privacy_requests_store_information.sql",
-        "supabase/migrations/20261209111937_qualified_account_session_inventory_and_privacy_review.sql"
+        "supabase/migrations/20261209111937_qualified_account_session_inventory_and_privacy_review.sql",
+        "supabase/tests/customer-private-avatar-rollback.sql",
+        "supabase/tests/customer-account-completion-rollback.sql"
       ],
-      "acceptance": "Account A/B isolation, request state vs execution, retention and session revocation; no destructive live tests."
+      "acceptance": "Account A/B isolation, request state vs execution, retention and session revocation; no destructive live tests. Verify avatar ownership and erasure preflight together before enabling uploads."
     },
     {
       "area": "inventory",
@@ -117,16 +122,18 @@
         "MULTI_TRANSFER_ENABLED",
         "ADDRESS_EDIT_ENABLED",
         "ADDRESS_DEFAULT_ENABLED",
-        "ADDRESS_KINDS_ENABLED"
+        "ADDRESS_KINDS_ENABLED",
+        "MANUAL_TRANSFERS_ENABLED"
       ],
       "roles": "customer self, authorized payment reviewer and owner",
       "evidence": [
         "supabase/migrations/20261207211207_stage_11f_customer_checkout_readiness.sql",
         "supabase/migrations/20261208122659_qualified_customer_receipt_replacements.sql",
         "supabase/proposals/receipt-verification-hash.sql",
-        "docs/checkout-preview-blocker.md"
+        "docs/checkout-preview-blocker.md",
+        "supabase/tests/stage-12e4-manual-transfer-rollback.sql"
       ],
-      "acceptance": "Authoritative quote, stock hold and idempotency, private receipt, correction dependency, no additional transfer on upload error; no commercial activation from test flag."
+      "acceptance": "Authoritative quote, stock hold and idempotency, private receipt, correction dependency, no additional transfer on upload error; no commercial activation from test flag. Require manual order access, private proof and separate payment review."
     },
     {
       "area": "finance-and-pos",
@@ -154,14 +161,18 @@
         "RETURNS_ENABLED",
         "PARTIAL_RETURNS_ENABLED",
         "FAILED_PREPAID_REFUNDS_ENABLED",
-        "EXCHANGES_ENABLED"
+        "EXCHANGES_ENABLED",
+        "POS_RETURNS_ENABLED",
+        "POS_PARTIAL_RETURNS_ENABLED"
       ],
       "roles": "customer self, authorized returns and payment staff",
       "evidence": [
         "supabase/migrations/20261214190419_dashboard_inventory_return_management.sql",
-        "scripts/return-quantities.test.mjs"
+        "scripts/return-quantities.test.mjs",
+        "supabase/tests/stage-13g-pos-returns-rollback.sql",
+        "supabase/tests/stage-13i-pos-partial-returns-rollback.sql"
       ],
-      "acceptance": "Original order and historical amount, partial and full returns, no over-return, inspection, refund and ledger/stock reversal."
+      "acceptance": "Original order and historical amount, partial and full returns, no over-return, inspection, refund and ledger/stock reversal. Verify POS payout and lot restoration. Partial returns require base returns and quantity validation."
     },
     {
       "area": "promotions-and-content",
@@ -175,15 +186,17 @@
         "REFERRALS_ENABLED",
         "SHORT_REFERRALS_ENABLED",
         "STORE_INFORMATION_ENABLED",
-        "HOME_SECTIONS_ENABLED"
+        "HOME_SECTIONS_ENABLED",
+        "STORE_PUBLIC_PREFERENCES_ENABLED"
       ],
       "roles": "content/marketing staff, public read and scoped customer",
       "evidence": [
         "supabase/migrations/20261208190719_qualified_manual_orders_live_coupons_referrals.sql",
         "supabase/migrations/20261208202514_qualified_home_product_sections.sql",
-        "supabase/migrations/20261209113918_qualified_automatic_and_group_coupon_scope.sql"
+        "supabase/migrations/20261209113918_qualified_automatic_and_group_coupon_scope.sql",
+        "supabase/tests/store-public-preferences-rollback.sql"
       ],
-      "acceptance": "Schedule and target validity, promotion precedence, usage limits and quote consistency; publishing and archive."
+      "acceptance": "Schedule and target validity, promotion precedence, usage limits and quote consistency; publishing and archive. Check dashboard save and storefront read against the same published preferences."
     },
     {
       "area": "customer-support-and-inbox",
@@ -198,38 +211,46 @@
         "NOTIFICATION_CONTROLS_ENABLED",
         "NOTIFICATION_FILTERED_INBOX_ENABLED",
         "PAYMENT_NOTIFICATIONS_ENABLED",
-        "PUSH_DELIVERY_ENABLED"
+        "PUSH_DELIVERY_ENABLED",
+        "NOTIFICATION_FILTERS_ENABLED",
+        "SUPPORT_SUMMARIES_ENABLED"
       ],
       "roles": "customer self and scoped staff",
       "evidence": [
         "supabase/migrations/20261208120009_qualified_customer_shopping_addresses_notification_controls.sql",
         "supabase/migrations/20261208121122_qualified_customer_review_and_support_controls.sql",
-        "docs/native-push-ota-qualification.md"
+        "docs/native-push-ota-qualification.md",
+        "supabase/tests/customer-support-conversation-summary-rollback.sql",
+        "supabase/tests/checkout-completion-rollback.sql"
       ],
-      "acceptance": "Private attachments and account isolation, own review revision, notification destination, support thread, native push credential/device gate."
+      "acceptance": "Private attachments and account isolation, own review revision, notification destination, support thread, native push credential/device gate. Check filtered pagination and read state across two customers."
     },
     {
       "area": "workspace",
       "suffixes": [
-        "WORKSPACE_CONTRACTS_ENABLED"
+        "WORKSPACE_CONTRACTS_ENABLED",
+        "BACKEND_TIMING_ENABLED"
       ],
       "roles": "each staff role",
       "evidence": [
         "docs/workflow-architecture-audit-2026-12-16.md",
-        "docs/dashboard-workspace-v3-acceptance.md"
+        "docs/dashboard-workspace-v3-acceptance.md",
+        "scripts/backend-timing.test.mjs"
       ],
-      "acceptance": "Server role checks on direct URLs and actions, actual role-specific UI acceptance, no test-only access."
+      "acceptance": "Server role checks on direct URLs and actions, actual role-specific UI acceptance, no test-only access. Use diagnostic timing only after checking that logged fields exclude request data and credentials."
     },
     {
       "area": "development-only",
       "suffixes": [
-        "DESIGN_GALLERY_ENABLED"
+        "DESIGN_GALLERY_ENABLED",
+        "NATIVE_TRANSFER_TEST_ENABLED"
       ],
       "roles": "development only",
       "evidence": [
-        "scripts/no-business-mocks.test.mjs"
+        "scripts/no-business-mocks.test.mjs",
+        "apps/mobile/src/lib/checkout-config.ts"
       ],
-      "acceptance": "Keep disabled in production, no mock business data."
+      "acceptance": "Keep disabled in production, no mock business data. Use isolated devices and a test backend for native proof submission."
     }
   ]
 }

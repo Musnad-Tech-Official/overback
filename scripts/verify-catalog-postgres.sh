@@ -88,6 +88,7 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/migrations/20261206110551_stage_09_manual_transfers.sql \
  -f supabase/migrations/20261207205107_stage_09a_payment_logos.sql \
  -f supabase/proposals/customer-receipt-replacements.sql \
+ -f supabase/migrations/20261216185000_order_confirmation_eligibility.sql \
  -f supabase/tests/stage-09-manual-transfers-rollback.sql \
  -f supabase/migrations/20261208184233_qualified_specialist_staff_roles.sql \
  -f supabase/tests/specialist-staff-roles-rollback.sql \

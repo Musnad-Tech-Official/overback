@@ -43,3 +43,22 @@ test('CLI exits nonzero on missing configuration and zero on valid format', () =
   assert.ok(!good.stdout.includes(key));
   assert.ok(!good.stdout.includes(url));
 });
+
+test('rejects incomplete dashboard features without logging flag values',()=>{
+  for(const [feature,dependency] of [
+    ['TRANSFER_CORRECTION','RECEIPT_HASH'],['MANUAL_TRANSFERS','MANUAL_ORDERS'],
+    ['POS_PARTIAL_RETURNS','POS_RETURNS'],['PARTIAL_RETURNS','RETURNS']
+  ]){
+    const child='OVERBACK_'+feature+'_ENABLED', parent='OVERBACK_'+dependency+'_ENABLED';
+    const env={...config('NEXT_PUBLIC'),[child]:'true',[parent]:'private-invalid-value'};
+    const errors=validatePublicConfig('dashboard',env);
+    assert.deepEqual(errors,[child+' requires '+parent]);
+    assert.deepEqual(validatePublicConfig('dashboard',{...env,[parent]:'true'}),[]);
+    assert.deepEqual(validatePublicConfig('dashboard',{...env,[child]:'false'}),[]);
+  }
+});
+test('web partial returns require the customer returns workflow',()=>{
+  const env={...config('EXPO_PUBLIC'),EXPO_PUBLIC_OVERBACK_PARTIAL_RETURNS_ENABLED:'true'};
+  assert.equal(validatePublicConfig('web',env).length,1);
+  assert.deepEqual(validatePublicConfig('web',{...env,EXPO_PUBLIC_OVERBACK_RETURNS_ENABLED:'true'}),[]);
+});

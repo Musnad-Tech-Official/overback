@@ -168,12 +168,13 @@ export async function loadRecentOrderSummaries(client:SupabaseClient,includeRefe
  const {data,error}=await q;if(error)throw error;
  return recentOrderSummarySchema.array().max(4).parse(data??[]);
 }
-export async function loadOrders(client:SupabaseClient,options:{userId?:string;page:number;status?:ReturnType<typeof codOrderStatusSchema.parse>;includeSource?:boolean;includeReference?:boolean;includeHistoricalMedia?:boolean;orderId?:string;staffSearch?:string;customerStatuses?:ReturnType<typeof codOrderStatusSchema.parse>[];customerReference?:string;customerProduct?:string;customerSort?:'newest'|'oldest'},signal?:AbortSignal){
+export async function loadOrders(client:SupabaseClient,options:{userId?:string;page:number;status?:ReturnType<typeof codOrderStatusSchema.parse>;confirmable?:boolean;includeSource?:boolean;includeReference?:boolean;includeHistoricalMedia?:boolean;orderId?:string;staffSearch?:string;customerStatuses?:ReturnType<typeof codOrderStatusSchema.parse>[];customerReference?:string;customerProduct?:string;customerSort?:'newest'|'oldest'},signal?:AbortSignal){
  const page=Math.max(0,Math.min(10000,Math.trunc(options.page)));
  const size=20;
  let q=client.from('customer_orders').select('id,customer_id,status,payment_method,currency_code,quote,address_snapshot,created_at,customer_order_lines(variant_id,product_name,variant_name,sku,quantity'+(options.includeHistoricalMedia?',historical_image_path':'')+')'+(options.includeSource?',source':'')+(options.includeReference?',order_number':'')+(options.userId&&options.customerProduct?',matched_lines:customer_order_lines!inner(product_name)':'')).order('created_at',{ascending:!!options.userId&&options.customerSort==='oldest'}).order('id',{ascending:!!options.userId&&options.customerSort==='oldest'}).range(page*size,page*size+size);
  if(options.userId)q=q.eq('customer_id',idSchema.parse(options.userId));
  if(options.orderId)q=q.eq('id',idSchema.parse(options.orderId));
+ if(options.confirmable&&!options.userId)q=q.eq('status','pending_confirmation').eq('overback_can_confirm',true);
  if(options.status)q=q.eq('status',codOrderStatusSchema.parse(options.status));
  if(options.userId&&options.customerStatuses?.length)q=q.in('status',codOrderStatusSchema.array().parse(options.customerStatuses));
  if(options.userId&&options.customerReference){const term=options.customerReference.trim().toLowerCase();if(options.includeReference&&/^ob-[1-9][0-9]{0,9}$/.test(term)&&Number(term.slice(3))<=2147483647)q=q.eq('order_number',Number(term.slice(3)));else if(idSchema.safeParse(term).success)q=q.eq('id',term);else if(/^[a-f0-9]{8}$/.test(term))q=q.gte('id',term+'-0000-0000-0000-000000000000').lte('id',term+'-ffff-ffff-ffff-ffffffffffff');else throw Error('invalid order reference');}

@@ -23,6 +23,18 @@ export function validatePublicConfig(app, env) {
     || key === 'sb_publishable_isolated_browser_fixture') {
     errors.push(keyName + ': missing or invalid publishable key (not a secret or QA fixture)');
   }
+  const dependencies = app === 'dashboard' ? [
+    ['TRANSFER_CORRECTION', 'RECEIPT_HASH'],
+    ['MANUAL_TRANSFERS', 'MANUAL_ORDERS'],
+    ['POS_PARTIAL_RETURNS', 'POS_RETURNS'],
+    ['PARTIAL_RETURNS', 'RETURNS']
+  ] : [['PARTIAL_RETURNS', 'RETURNS']];
+  const flag = name => (app === 'dashboard' ? 'OVERBACK_' : 'EXPO_PUBLIC_OVERBACK_') + name + '_ENABLED';
+  for (const [feature, dependency] of dependencies) {
+    if (env[flag(feature)] === 'true' && env[flag(dependency)] !== 'true') {
+      errors.push(flag(feature) + ' requires ' + flag(dependency));
+    }
+  }
   return errors;
 }
 
