@@ -23,7 +23,7 @@ export default async function AccountRequests({searchParams}:{searchParams:Promi
  if(access.kind!=='allowed'||access.role!=='owner')redirect('/');
  const userId=access.userId;
  const p=await searchParams,page=/^\d{1,4}$/.test(p.page??'')?Math.min(Number(p.page),1000):0;
- return <AdminShell title="طلبات حذف الحسابات" roleLabel={staffRoleLabels.owner} owner active="home">
+ return <AdminShell title="طلبات حذف الحسابات" roleLabel={staffRoleLabels.owner} owner active="settings">
  <PageToolbar title="طلبات حذف الحسابات"><Button asChild size="sm" variant="outline"><Link href="/">نظرة عامة</Link></Button></PageToolbar>
  <Suspense key={JSON.stringify(p)} fallback={<ModuleLoading/>}><Requests client={client} userId={userId} page={page} p={p}/></Suspense></AdminShell>;
 }

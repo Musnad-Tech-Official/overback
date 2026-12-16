@@ -20,3 +20,13 @@ test('store settings have their own role-scoped navigation and unique search des
 });
 
 test('owner mobile navigation prioritizes inventory while staff remains available in sidebar',()=>{const groups=navigationGroups({...blank,owner:true,catalog:true,inventory:true,orders:true,payments:true},f);assert.deepEqual(mobileDestinations(groups,'home').map(i=>i.area),['home','orders','catalog','inventory']);assert.ok(commandDestinations(groups).some(i=>i.href==='/staff'));});
+
+// Secondary workflows must be reachable from the same role-scoped navigation and search.
+test('content and owner-only secondary workflows are discoverable only when enabled',()=>{
+ const enabled={...f,homeSections:true,storeInformation:true,staffApplications:true,accountRequests:true};
+ const owner={...blank,owner:true,catalog:true,inventory:true,orders:true,payments:true};
+ const admin={...blank,catalog:true,inventory:true,orders:true,payments:true};
+ for(const route of ['/content/sections','/content/information','/staff/applications','/account-requests']){assert.ok(paths(owner,enabled).includes(route));assert.ok(!paths(owner,{}).includes(route));}
+ for(const route of ['/content/sections','/content/information']){assert.ok(paths(admin,enabled).includes(route));assert.ok(!paths({...blank,content:true},enabled).includes(route));}
+ for(const route of ['/staff/applications','/account-requests'])assert.ok(!paths(admin,enabled).includes(route));
+});
