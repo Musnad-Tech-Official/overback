@@ -425,6 +425,23 @@ try{
  await page.setViewportSize({width:360,height:780});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'360px overflow');
  await page.setViewportSize({width:768,height:1024});assert.ok(await bar.isVisible());assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Tablet overflow');
  await page.setViewportSize({width:1440,height:900});await bar.waitFor({state:'hidden'});assert.ok(await page.locator('.admin-sidebar').isVisible());assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Desktop overflow');
+ // Approved desktop geometry: fixed compact sidebar and self-contained command trigger.
+ for(const width of [320,390,768,1024,1440]){
+  await page.setViewportSize({width,height:900});
+  const geometry=await page.locator('.workspace-topbar').evaluate(header=>{
+   const search=header.querySelector('.admin-command-trigger'),box=search.getBoundingClientRect();
+   const children=[...header.querySelector('.ob-header-actions').children].filter(el=>el.getClientRects().length>0);
+   const rects=children.map(el=>el.getBoundingClientRect());
+   const overlap=rects.some((a,i)=>rects.slice(i+1).some(b=>Math.min(a.right,b.right)-Math.max(a.left,b.left)>1&&Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)>1));
+   const contents=[...search.children].filter(el=>el.getClientRects().length>0).map(el=>el.getBoundingClientRect());
+   const contained=contents.every(r=>r.left>=box.left-1&&r.right<=box.right+1);
+   const sidebar=document.querySelector('.workspace-sidebar');
+   return {sidebar:sidebar.getBoundingClientRect().width,search:box.width,contained,overlap,scroll:document.documentElement.scrollWidth,viewport:innerWidth};
+  });
+  assert.ok(!geometry.overlap&&geometry.contained&&geometry.scroll<=width+1,'Header geometry '+width+': '+JSON.stringify(geometry));
+  if(width>=1024){assert.ok(Math.abs(geometry.sidebar-190)<=1,'Approved sidebar width');assert.ok(geometry.search>=179,'Desktop command width');}
+  await page.screenshot({path:join(output,'workspace-header-'+width+'.png')});
+ }
  // Hold catalog data, not auth. The module header and navigation must arrive before its list.
  await page.setViewportSize({width:390,height:844});
  const beforeCatalog=catalogRequests,beforeCatalogMetrics=catalogMetricRequests;holdCatalog=true;catalogGate=new Promise(resolve=>{releaseCatalog=resolve});

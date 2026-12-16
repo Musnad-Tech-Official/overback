@@ -1,5 +1,5 @@
 /* New workspace system. Scope to admin shell; no effect on login, print, or courier. */
-.workspace-v3.admin-shell{--workspace-radius:12px;--workspace-gap:20px;grid-template-columns:264px minmax(0,1fr);background:var(--bg)}
+.workspace-v3.admin-shell{--workspace-radius:12px;--workspace-gap:20px;grid-template-columns:var(--workspace-sidebar-width,190px) minmax(0,1fr);background:var(--bg)}
 .workspace-v3.admin-collapsed{grid-template-columns:72px minmax(0,1fr)}
 .workspace-v3 .workspace-sidebar{padding:12px 10px;gap:12px;background:var(--surface);border-inline-end:1px solid var(--border)}
 .workspace-v3 .workspace-brand{padding:10px 12px;min-height:68px;border-bottom:1px solid var(--border);border-radius:0}
@@ -29,7 +29,7 @@
 @media(prefers-reduced-motion:reduce){.workspace-v3 *{scroll-behavior:auto}}
 
 /* Overback approved shared workspace: deliberately scoped, including portaled sheet. */
-.workspace-v3.admin-shell{--workspace-gap:16px;grid-template-columns:248px minmax(0,1fr)}
+.workspace-v3.admin-shell{--workspace-gap:16px;grid-template-columns:var(--workspace-sidebar-width,190px) minmax(0,1fr)}
 .workspace-v3.admin-collapsed{grid-template-columns:68px minmax(0,1fr)}
 .workspace-v3 .workspace-sidebar,.ob-mobile-drawer{background:var(--surface);color:var(--ink)}
 .workspace-v3 .workspace-sidebar{height:100dvh;min-height:0;position:sticky;top:0;padding:12px 10px;gap:8px;display:flex;flex-direction:column;overflow:hidden}
