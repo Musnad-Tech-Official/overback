@@ -167,7 +167,7 @@ const auth=createServer(async(req,res)=>{
   if(url.pathname==='/rest/v1/delivery_assignments'){json(res,200,assigned?[{order_id:preparingId,courier_id:assigned,assigned_at:'2026-12-07T00:00:00Z'}]:[]);return;}
   if(['/rest/v1/rpc/overback_opening_preview','/rest/v1/rpc/overback_accounting_readiness'].includes(url.pathname)){readinessRequests++;if(openingFixture){json(res,200,url.pathname.endsWith('opening_preview')?{currency:'YER',inventory_value_yer:'0',inventory_rows:'0',purchase_receipt_count:'0',journal_count:'0',subaccount_count:'1',opening_posted:false}:{enabled:false,ready:false,opening_proposal_id:null,blockers:[]});return;}json(res,400,{message:'Intentional QA unavailable'});return;}
   if(url.pathname==='/rest/v1/rpc/overback_opening_proposals'){json(res,200,[]);return;}
-  if(url.pathname==='/rest/v1/rpc/overback_finance_subaccounts'){financeAccountRequests++;json(res,200,[{id:fixtureId(71),kind:'cash',label:'صندوق الاختبار',identity_key:'qa-cash',currency_code:'YER',supplier_id:null,control_code:'1100',created_at:'2026-12-07T00:00:00Z'}]);return;}
+  if(url.pathname==='/rest/v1/rpc/overback_finance_subaccounts'){financeAccountRequests++;if(url.pathname===heldModule){moduleRequests++;await moduleGate;}json(res,200,[{id:fixtureId(71),kind:'cash',label:'صندوق الاختبار',identity_key:'qa-cash',currency_code:'YER',supplier_id:null,control_code:'1100',created_at:'2026-12-07T00:00:00Z'}]);return;}
   if(['/rest/v1/rpc/overback_support_ticket_page','/rest/v1/rpc/overback_review_moderation_page','/rest/v1/rpc/overback_review_moderation_page_v2'].includes(url.pathname)){moduleRequests++;if(url.pathname===heldModule)await moduleGate;json(res,200,[]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_customer_return_queue'){json(res,200,[]);return;}
   if(url.pathname==='/auth/v1/user'){json(res,200,qaUser);return;}
@@ -477,6 +477,16 @@ try{
  await page.getByRole('link',{name:'إعداد مسودة',exact:true}).click();const draft=page.getByRole('dialog',{name:'إعداد تسوية افتتاحية'});await draft.waitFor();const openingAccount=draft.locator('[data-slot=card]').filter({has:page.getByRole('heading',{name:'صندوق الاختبار',exact:true})});await openingAccount.waitFor();await openingAccount.getByText('YER',{exact:true}).waitFor();assert.equal(await openingAccount.locator('input[name=account_id]').inputValue(),fixtureId(71));assert.equal(await openingAccount.locator('input[name=amount]').count(),1);
  assert.equal(financeAccountRequests,beforeAccounts+1,'Draft account load on demand');assert.equal(await draft.getByRole('button',{name:'حفظ المسودة للمراجعة'}).count(),1);
  openingFixture=false;
+ // Slow finance list cannot block the authorized workspace, even when opening preview is unavailable.
+ const beforeFinanceList=moduleRequests;heldModule='/rest/v1/rpc/overback_finance_subaccounts';moduleGate=new Promise(resolve=>{releaseModule=resolve});
+ await page.goto(base+'/payments/accounts',{waitUntil:'commit'});
+ await until(()=>moduleRequests>beforeFinanceList,'Held finance accounts');
+ await page.locator('header.admin-header').getByRole('heading',{name:'الحسابات المالية',exact:true}).waitFor();
+ await page.getByRole('status',{name:'جارٍ تحميل المحتوى'}).waitFor();
+ assert.ok(await page.getByRole('navigation',{name:'التنقل السريع'}).isVisible());
+ heldModule='';releaseModule();
+ await page.getByText('صندوق الاختبار',{exact:true}).filter({visible:true}).waitFor();
+ await page.getByRole('status',{name:'جارٍ تحميل المحتوى'}).waitFor({state:'hidden'});
  await page.goto(base+'/payments/accounts?kind=cash',{waitUntil:'domcontentloaded'});const createAccountDialog=page.getByRole('dialog',{name:'إضافة صندوق نقدي'});await createAccountDialog.waitFor();assert.equal(await createAccountDialog.locator('input[name=identity_key]').count(),0);assert.match(await createAccountDialog.locator('input[name=id]').inputValue(),/^[a-f0-9-]{36}$/);await createAccountDialog.getByText('يُنشأ الرمز الداخلي للحساب تلقائياً عند الحفظ.',{exact:true}).waitFor();await createAccountDialog.getByLabel('اسم الحساب',{exact:true}).fill('QA generated account');await createAccountDialog.getByRole('button',{name:'تسجيل الحساب',exact:true}).click();await page.getByText('تم تسجيل هوية الحساب دون أي رصيد.',{exact:true}).waitFor();assert.equal(createdFinanceAccount.p_label,'QA generated account');
  // Pending transfer review prioritizes old submissions, and overdue is a server-side filter.
  await page.goto(base+'/payments?tab=review&status=submitted',{waitUntil:'domcontentloaded'});
