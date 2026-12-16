@@ -88,3 +88,10 @@
 .workspace-v3 .ob-header-actions .admin-command-trigger kbd{margin-inline-start:auto;font-size:10px;direction:ltr}
 }
 @media(max-width:820px){.ob-mobile-drawer .admin-subnav [data-slot=sidebar-menu-sub-button]{min-height:44px}}
+
+/* Keep the active parent visible even when its selected child owns aria-current. */
+.workspace-v3 .admin-nav-row[data-active=true],.ob-mobile-drawer .admin-nav-row[data-active=true]{background:color-mix(in srgb,var(--brand) 10%,var(--surface))}
+.workspace-v3 .admin-nav-row[data-active=true] .admin-nav-link,.ob-mobile-drawer .admin-nav-row[data-active=true] .admin-nav-link{color:var(--brand);font-weight:700}
+/* A page heading already rendered in the shell does not need a second title. */
+.ob-page-toolbar-page-heading:not(:has(.ob-page-toolbar-title)){display:flex;justify-content:flex-end;flex-wrap:wrap;min-width:0}
+.ob-page-toolbar-page-heading:not(:has(.ob-page-toolbar-title)) .ob-page-toolbar-actions{margin-inline-start:auto}

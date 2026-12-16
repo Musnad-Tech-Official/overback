@@ -77,3 +77,28 @@ export function commandDestinations(groups:ReturnType<typeof navigationGroups>):
 }
 export function normalizeAdminSearch(value:string){return value.normalize('NFKC').replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').trim().toLowerCase();}
 export function filterDestinations(items:Destination[],query:string){const terms=normalizeAdminSearch(query).split(/\s+/).filter(Boolean);return items.filter(d=>terms.every(term=>normalizeAdminSearch(d.label+' '+d.group).includes(term)));}
+
+type SearchState=Pick<URLSearchParams,'get'|'has'>;
+/** Navigation identity excludes list filters, page number and form state. */
+export function matchesDestination(href:string,pathname:string,params:SearchState,activeSection?:string):boolean{
+ const [path,query]=href.split('?');
+ if(path!==pathname)return false;
+ const target=new URLSearchParams(query);
+ if(query)return [...target].every(([key,value])=>{
+  // The route has already normalized the default/invalid section on the server.
+  if(activeSection&&(key==='section'||key==='tab'))return activeSection===value;
+  return params.get(key)===value;
+ });
+ return !params.has('section')&&!params.has('tab')&&!activeSection;
+}
+export function selectedNavigationChild(item:NavItem|undefined,pathname:string,params:SearchState,activeSection?:string):Destination|undefined{
+ return item?.children?.find(child=>matchesDestination(child.href,pathname,params,activeSection));
+}
+export function selectedMobileDestination(items:NavItem[],active:NavArea,pathname:string,params:SearchState,activeSection?:string):NavItem|undefined{
+ const scoped=items.filter(item=>item.area===active);
+ const exact=scoped.find(item=>matchesDestination(item.href,pathname,params,activeSection));
+ if(exact)return exact;
+ // Select the most specific base route for nested detail pages, e.g. POS receipts.
+ const ancestors=scoped.filter(item=>!item.href.includes('?')&&(pathname===item.href||(item.href!=='/'&&pathname.startsWith(item.href+'/'))));
+ return ancestors.sort((a,b)=>b.href.length-a.href.length)[0]??scoped.find(item=>!item.href.includes('?'));
+}

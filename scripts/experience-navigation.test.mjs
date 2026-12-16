@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {navigationGroups,commandDestinations,mobileDestinations,workspaceDestinations} from '../apps/dashboard/src/lib/admin-navigation.ts';
+import {navigationGroups,commandDestinations,mobileDestinations,workspaceDestinations,matchesDestination,selectedNavigationChild,selectedMobileDestination} from '../apps/dashboard/src/lib/admin-navigation.ts';
 const blank={owner:false,catalog:false,inventory:false,orders:false,payments:false,courier:false};
 const f={returns:true,reports:true,support:true,reviews:true,promotions:true,alerts:true,plans:true,reconciliation:true,supplierSettlements:true,manualOrders:true,failedRefunds:true,bulkPrices:true,catalogTransfer:true};
 const paths=(p,features)=>commandDestinations(navigationGroups(p,features)).map(x=>x.href);
@@ -52,4 +52,24 @@ test('returns appear once in sidebar for owner and are accessible in related wor
  const all=navigationGroups(owner,f).flatMap(g=>g.items.flatMap(i=>i.children??[]));
  assert.equal(all.filter(i=>i.href==='/returns').length,1);
  for(const area of ['inventory','payments'])assert.ok(workspaceDestinations(area,f).some(i=>i.href==='/returns'));
+});
+
+test('default and normalized section routes select exactly their child',()=>{
+ const p={...blank,owner:true,catalog:true,inventory:true,orders:true,payments:true};
+ const items=navigationGroups(p,f).flatMap(g=>g.items);
+ const catalog=items.find(i=>i.area==='catalog'),inventory=items.find(i=>i.area==='inventory');
+ assert.equal(selectedNavigationChild(catalog,'/catalog',new URLSearchParams(),'products').href,'/catalog?section=products');
+ assert.equal(selectedNavigationChild(inventory,'/inventory',new URLSearchParams('tab=invalid'),'balances').href,'/inventory?tab=balances');
+ assert.equal(selectedNavigationChild(inventory,'/inventory',new URLSearchParams('tab=suppliers&q=abc'),'suppliers').href,'/inventory?tab=suppliers');
+ assert.equal(selectedNavigationChild(inventory,'/inventory/suppliers/123',new URLSearchParams(),'suppliers'),undefined);
+ assert.ok(matchesDestination('/payments?tab=review','/payments',new URLSearchParams('tab=review&status=submitted')));
+});
+test('mobile tabs retain specific nested paths and never select a different workspace',()=>{
+ const items=mobileDestinations(navigationGroups({...blank,orders:true},f),'orders');
+ assert.equal(selectedMobileDestination(items,'orders','/orders/pos/receipt/123',new URLSearchParams()).href,'/orders/pos');
+ assert.equal(selectedMobileDestination(items,'orders','/orders',new URLSearchParams('status=pending_confirmation')).href,'/orders');
+ const ownerItems=mobileDestinations(navigationGroups({...blank,owner:true},f),'settings');
+ assert.equal(selectedMobileDestination(ownerItems,'settings','/catalog',new URLSearchParams('section=regions'),'regions'),undefined);
+ const stock=mobileDestinations(navigationGroups({...blank,inventory:true},f),'inventory');
+ assert.equal(selectedMobileDestination(stock,'inventory','/inventory',new URLSearchParams('tab=suppliers'),'suppliers').href,'/inventory?tab=suppliers');
 });
