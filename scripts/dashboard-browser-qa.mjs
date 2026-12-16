@@ -917,6 +917,14 @@ try{
  await page.getByText('لا توجد نتائج مطابقة',{exact:true}).waitFor();assert.equal(await record.locator('[data-slot=record-card]').count(),0);
  await page.goto(base+'/catalog?section=products',{waitUntil:'domcontentloaded'});
  await record.getByText(qaProduct.name_ar,{exact:true}).waitFor();
+ // Mobile density is a release requirement: one list surface, not a stack of full record cards.
+ const compactRows=record.locator('[data-slot=record-card]');
+ assert.equal(await record.locator('[data-slot=card]').count(),1,'One shared mobile records surface');
+ const compactProduct=compactRows.filter({has:page.getByRole('heading',{name:qaProduct.name_ar,exact:true})});
+ assert.equal(await compactProduct.count(),1,'One mobile product row');
+ const compactGeometry=await compactProduct.evaluate(el=>({height:el.getBoundingClientRect().height,fields:el.querySelectorAll('dl>div').length,buttons:el.querySelectorAll('button').length}));
+ assert.ok(compactGeometry.height<=180&&compactGeometry.fields>=2&&compactGeometry.buttons===1,'Compact product row preserves fields and one action menu: '+JSON.stringify(compactGeometry));
+ await page.screenshot({path:join(output,'catalog-compact-list-390.png')});
  const productAction=async(label)=>{await record.getByRole('button',{name:'إجراءات '+qaProduct.name_ar,exact:true}).click();const urlBefore=page.url();await page.getByRole('menuitem',{name:label,exact:true}).click();const dialog=page.getByRole('dialog',{name:label,exact:true});await dialog.waitFor();assert.equal(page.url(),urlBefore,'Confirmation must open without route navigation');await dialog.getByRole('checkbox').check();await dialog.getByRole('button',{name:'تأكيد الإجراء',exact:true}).click();};
  await productAction('إلغاء النشر');await record.getByText('غير منشور',{exact:true}).waitFor();assert.equal(qaProduct.active,false);assert.equal(visibilityChanges,1);
  await productAction('نشر المنتج');await record.getByText('منشور',{exact:true}).waitFor();assert.equal(qaProduct.active,true);assert.equal(visibilityChanges,2);
