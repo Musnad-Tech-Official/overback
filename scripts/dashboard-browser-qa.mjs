@@ -1063,7 +1063,9 @@ try{
  }
 
  await page.goto(base+'/staff',{waitUntil:'domcontentloaded'});
- await page.locator('.staff-mobile-records').getByRole('link',{name:'إدارة العضوية',exact:true}).click();
+ const staffRecord=page.locator('.ob-records-cards[aria-label="الموظفون"] [data-slot=record-card]').filter({has:page.getByRole('heading',{name:qaStaff.email,exact:true})});
+ await staffRecord.waitFor();assert.equal(await staffRecord.count(),1,'Exactly one mobile staff record for the selected employee');
+ await staffRecord.getByRole('link',{name:'إدارة العضوية',exact:true}).click();
  const staffEdit=page.getByRole('dialog',{name:'إدارة العضوية'});await staffEdit.waitFor();
  assert.equal(await staffEdit.locator('input[name=email]').inputValue(),qaStaff.email);
  assert.equal(await staffEdit.locator('select[name=role]').inputValue(),qaStaff.role);
@@ -1080,7 +1082,8 @@ try{
  const restoreSupplier=page.getByRole('dialog',{name:'إعادة تفعيل المورد'});await restoreSupplier.waitFor();await restoreSupplier.getByRole('checkbox').check();await restoreSupplier.getByRole('button',{name:'تأكيد إعادة التفعيل',exact:true}).click();
  await suppliers.getByRole('button',{name:'إيقاف المورد',exact:true}).waitFor();assert.equal(supplierChanges,2);
  await page.goto(base+'/content',{waitUntil:'domcontentloaded'});
- const banners=page.locator('.staff-mobile-records');
+ const banners=page.locator('[data-slot=card]').filter({has:page.getByRole('heading',{name:qaBanner.title,exact:true})}).filter({hasNot:page.locator('[data-slot=card]')});
+ await banners.waitFor();assert.equal(await banners.count(),1,'Exactly one banner card for the selected banner');
  await banners.getByRole('button',{name:'إيقاف النشر',exact:true}).click();const stopBanner=page.getByRole('dialog',{name:'إيقاف النشر'});await stopBanner.waitFor();
  await stopBanner.getByRole('checkbox').check();await stopBanner.getByRole('button',{name:'تأكيد',exact:true}).click();
  await banners.getByRole('button',{name:'إعادة النشر',exact:true}).waitFor();assert.equal(qaBanner.active,false);assert.equal(bannerChanges,1);
