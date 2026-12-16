@@ -937,7 +937,36 @@ try{
  await page.goto(base+'/catalog?section=products',{waitUntil:'domcontentloaded'});
  const record=page.locator('.ob-records-list');
  // Validate the visible geometry, not only document overflow, before exercising data actions.
- for(const width of [320,360,390,768,1440]){await page.setViewportSize({width,height:844});const toolbar=page.locator('.ob-page-toolbar').first();await toolbar.waitFor();const g=await toolbar.evaluate(el=>{const h=el.querySelector('.ob-page-toolbar-title h2'),a=el.querySelector('.ob-page-toolbar-actions'),b=el.getBoundingClientRect(),t=h.getBoundingClientRect(),x=a.getBoundingClientRect();return {height:b.height,titleWidth:t.width,titleHeight:t.height,overlap:Math.min(t.right,x.right)-Math.max(t.left,x.left),scroll:document.documentElement.scrollWidth,viewport:innerWidth}});assert.ok(g.height<=110&&g.titleWidth>=65&&g.titleHeight<=52&&g.overlap<=1&&g.scroll<=g.viewport+1,'Catalog header geometry '+width+': '+JSON.stringify(g));await assertSingleResponsiveRecords(page,width);await page.screenshot({path:join(output,'catalog-products-'+width+'.png')});}await page.setViewportSize({width:390,height:844});
+ const catalogRegion=page.getByRole('region',{name:'سجلات الكتالوج'});
+ const toolbar=catalogRegion.locator('.ob-page-toolbar').first();
+ await toolbar.waitFor();
+ await record.locator('[data-record-id]').first().waitFor();
+ for(const colorScheme of ['dark','light']){
+  await page.emulateMedia({colorScheme});
+  await page.locator('html.'+colorScheme).waitFor();
+  for(const width of [320,360,390,768,1440]){
+   await page.setViewportSize({width,height:844});
+   await assertSingleResponsiveRecords(page,width);
+   const g=await toolbar.evaluate(el=>{
+    const title=el.querySelector('.ob-page-toolbar-title h2').getBoundingClientRect();
+    const actions=el.querySelector('.ob-page-toolbar-actions').getBoundingClientRect();
+    const area=document.querySelector('.ob-catalog-nav').getBoundingClientRect();
+    const list=document.querySelector('.ob-records-list').getBoundingClientRect();
+    const row=document.querySelector('.ob-records-list [data-record-id]').getBoundingClientRect();
+    return {height:el.getBoundingClientRect().height,titleWidth:title.width,titleHeight:title.height,
+     overlap:Math.min(title.right,actions.right)-Math.max(title.left,actions.left),
+     scroll:document.documentElement.scrollWidth,viewport:innerWidth,dir:document.documentElement.dir,
+     area:area.width,list:list.width,firstBottom:row.bottom+scrollY};
+   });
+   const details=colorScheme+' '+width+' '+JSON.stringify(g);
+   assert.ok(g.height<=110&&g.titleWidth>=65&&g.titleHeight<=52&&g.overlap<=1&&g.scroll<=g.viewport+1,'Catalog header geometry '+details);
+   assert.equal(g.dir,'rtl');
+   assert.ok(g.list>=g.area-4,'Catalog list uses available width '+details);
+   assert.ok(g.firstBottom<=760,'First record fits above bottom navigation '+details);
+   await page.screenshot({path:join(output,'catalog-products-'+(colorScheme==='dark'?'dark-':'')+width+'.png')});
+  }
+ }
+ await page.setViewportSize({width:390,height:844});
  await page.getByLabel('بحث في السجلات',{exact:true}).fill('00123');
  await page.getByRole('button',{name:'بحث',exact:true}).click();
  await page.waitForURL(/q=00123/);await record.getByText(qaProduct.name_ar,{exact:true}).waitFor();

@@ -1,7 +1,7 @@
 name: Overback V3 qualification
 on:
   push:
-    branches: [feat/dashboard-workspace-v3-redesign, codex/overback-release-01, codex/overback-release-02]
+    branches: [feat/dashboard-workspace-v3-redesign, codex/overback-release-01, codex/overback-release-02, codex/overback-release-03]
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   qualify:
-    if: github.ref == 'refs/heads/feat/dashboard-workspace-v3-redesign' || github.ref == 'refs/heads/codex/overback-release-01' || github.ref == 'refs/heads/codex/overback-release-02'
+    if: github.ref == 'refs/heads/feat/dashboard-workspace-v3-redesign' || github.ref == 'refs/heads/codex/overback-release-01' || github.ref == 'refs/heads/codex/overback-release-02' || github.ref == 'refs/heads/codex/overback-release-03'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
@@ -43,7 +43,7 @@ jobs:
           node scripts/release-feature-inventory.mjs > /tmp/overback-release-feature-inventory.json
           node scripts/release-feature-inventory.mjs --summary
           node scripts/ui-architecture-audit.mjs
-          node --test scripts/store-overview.test.mjs scripts/order-confirmation.test.mjs scripts/email-auth.test.mjs scripts/push-protocol.test.mjs scripts/customer-profile.test.mjs scripts/staff-access.test.mjs scripts/backend-timing.test.mjs scripts/staff-management.test.mjs scripts/experience-navigation.test.mjs scripts/theme.test.mjs scripts/no-business-mocks.test.mjs scripts/catalog-admin.test.mjs scripts/catalog-client.test.mjs scripts/verify-catalog-preview.test.mjs scripts/shopping-reconcile.test.mjs scripts/inventory-admin.test.mjs scripts/return-quantities.test.mjs scripts/report-export.test.mjs scripts/onboarding-policy.test.mjs scripts/brand-assets.test.mjs
+          node --test scripts/store-overview.test.mjs scripts/order-confirmation.test.mjs scripts/email-auth.test.mjs scripts/push-protocol.test.mjs scripts/customer-profile.test.mjs scripts/staff-access.test.mjs scripts/backend-timing.test.mjs scripts/staff-management.test.mjs scripts/experience-navigation.test.mjs scripts/theme.test.mjs scripts/no-business-mocks.test.mjs scripts/catalog-admin.test.mjs scripts/catalog-rows.test.mjs scripts/catalog-client.test.mjs scripts/verify-catalog-preview.test.mjs scripts/shopping-reconcile.test.mjs scripts/inventory-admin.test.mjs scripts/return-quantities.test.mjs scripts/report-export.test.mjs scripts/onboarding-policy.test.mjs scripts/brand-assets.test.mjs
           node scripts/sync-theme-css.mjs --check
       - name: Build dashboard and Expo Web
         env:
@@ -104,7 +104,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
   sql:
-    if: github.ref == 'refs/heads/feat/dashboard-workspace-v3-redesign' || github.ref == 'refs/heads/codex/overback-release-01' || github.ref == 'refs/heads/codex/overback-release-02'
+    if: github.ref == 'refs/heads/feat/dashboard-workspace-v3-redesign' || github.ref == 'refs/heads/codex/overback-release-01' || github.ref == 'refs/heads/codex/overback-release-02' || github.ref == 'refs/heads/codex/overback-release-03'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     strategy:
