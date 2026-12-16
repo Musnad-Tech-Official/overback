@@ -40,6 +40,7 @@ let applicationState='none',applicationSubmissions=0,decisionRequests=0,releaseD
 let holdUser=false,releaseUser,userGate,userRequests=0;
 let readinessRequests=0,openingFixture=false,financeAccountRequests=0,createdFinanceAccount=null;
 let heldModule='',moduleRequests=0,moduleGate,releaseModule;
+let promotionRegionReads=0;
 let holdMetrics=false,releaseMetrics,metricsGate,metricRequests=0;
 let holdCatalog=false,releaseCatalog,catalogGate,catalogRequests=0,catalogMetricRequests=0;
 let lifecycleFixture=false,visibilityChanges=0;
@@ -183,7 +184,7 @@ const auth=createServer(async(req,res)=>{
   if(groupFixture&&req.method==='PATCH'&&url.pathname==='/rest/v1/promotion_campaigns'){
    let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(membershipRole,'owner');assert.equal(url.searchParams.get('id'),'eq.'+qaCampaign.id);assert.ok(Array.isArray(p.group_requirements));groupWrites++;Object.assign(qaCampaign,p,{preview_enabled:false,preview_approved_by:null,preview_approved_at:null});json(res,200,{id:qaCampaign.id});return;
   }
-  if(req.method==='GET'&&url.pathname==='/rest/v1/promotion_campaigns'){const state=url.searchParams.get('archived');json(res,200,!state||state==='eq.'+qaCampaign.archived?[qaCampaign]:[]);return;}
+  if(req.method==='GET'&&url.pathname==='/rest/v1/promotion_campaigns'){if(url.pathname===heldModule){moduleRequests++;await moduleGate;}const state=url.searchParams.get('archived');json(res,200,!state||state==='eq.'+qaCampaign.archived?[qaCampaign]:[]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_coupon_live_ids'){json(res,200,couponLive?[qaCampaign.id]:[]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_set_coupon_live'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(membershipRole,'owner');assert.equal(p.p_campaign,qaCampaign.id);assert.deepEqual(p.p_expected,qaCampaign);assert.equal(qaCampaign.preview_enabled,true);assert.equal(p.p_enabled,!couponLive);couponLiveWrites++;couponLive=p.p_enabled;json(res,200,couponLive);return;}
   if(url.pathname==='/rest/v1/rpc/overback_restore_promotion_draft'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_campaign,qaCampaign.id);assert.deepEqual(p.p_expected,qaCampaign);restoreCalls++;qaCampaign.archived=false;json(res,200,'restored');return;}
@@ -216,7 +217,7 @@ const auth=createServer(async(req,res)=>{
    if(url.searchParams.get('rate_id')!=='eq.'+qaRate.rate_id){assert.equal(url.searchParams.get('rate_id'),'eq.'+fixtureId(177));json(res,200,null);return;}
    rateWrites++;qaRate={...qaRate,yer_per_unit:body.yer_per_unit,rate_id:fixtureId(179)};json(res,200,qaRate);return;
   }
-  if(req.method==='GET'&&url.pathname==='/rest/v1/pricing_regions'){json(res,200,manualFixture?[{id:regionId,name_ar:'منطقة الطلب اليدوي',active:true}]:lifecycleFixture?[{id:regionId,name_ar:'منطقة التسعير التجريبية',active:true}]:[]);return;}
+  if(req.method==='GET'&&url.pathname==='/rest/v1/pricing_regions'){promotionRegionReads++;json(res,200,manualFixture?[{id:regionId,name_ar:'منطقة الطلب اليدوي',active:true}]:lifecycleFixture?[{id:regionId,name_ar:'منطقة التسعير التجريبية',active:true}]:[]);return;}
   if(req.method==='GET'&&url.pathname==='/rest/v1/currencies'){json(res,200,[{code:'YER',name_ar:'ريال يمني'}]);return;}
   if(req.method==='GET'&&url.pathname==='/rest/v1/catalog_products'){catalogRequests++;if(holdCatalog)await catalogGate;const archive=url.searchParams.get('archived_at'),ids=url.searchParams.get('id'),active=url.searchParams.get('active'),term=url.searchParams.get('name_ar'),or=url.searchParams.get('or');const matchesName=!term||qaProduct.name_ar.includes(term.replace(/^ilike\./,'').replace(/[%*]/g,''));const matchesOr=!or||or.includes(qaProduct.id);json(res,200,lifecycleFixture&&matchesName&&matchesOr&&(!ids||ids==='eq.'+qaProduct.id||ids==='in.('+qaProduct.id+')')&&(!active||active==='eq.'+qaProduct.active)&&(!archive||archive==='is.null'&&!qaProduct.archived_at||archive==='not.is.null'&&qaProduct.archived_at)?[qaProduct]:[]);return;}
   if(lifecycleFixture&&url.pathname==='/rest/v1/rpc/overback_product_lifecycle'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_id,qaProduct.id);assert.equal(p.p_expected_active,qaProduct.active);assert.equal(p.p_expected_archive,qaProduct.archived_at);const actions={publish:'published',unpublish:'unpublished',archive:'archived',restore:'restored'};assert.ok(actions[p.p_action]);qaProduct.active=p.p_action==='publish';qaProduct.archived_at=p.p_action==='archive'?'2026-12-13T08:00:00+00:00':null;visibilityChanges++;json(res,200,actions[p.p_action]);return;}
@@ -543,7 +544,17 @@ try{
  await page.getByText('هذه الوسيلة مرتبطة بطلب أو حساب مالي. يمكن إبقاؤها غير نشطة، ولا يمكن حذف سجلها.',{exact:true}).waitFor();assert.equal(deleteCalls,1);assert.equal(destinationDeleted,false);
  deleteBlocked=false;await page.getByRole('button',{name:'حذف الوسيلة غير المستخدمة',exact:true}).click();await removal.waitFor();await removal.getByRole('checkbox').check();await removal.getByRole('button',{name:'تأكيد الحذف',exact:true}).click();await page.getByText('تم حذف وسيلة الدفع غير المستخدمة.',{exact:true}).waitFor();assert.equal(deleteCalls,2);assert.equal(destinationDeleted,true);
  destinationDeleted=false;
- await page.goto(base+'/promotions?archived=true',{waitUntil:'domcontentloaded'});
+ // Campaign list must not block the authorized shell or preload editor-only regions.
+ const campaignReadsBefore=moduleRequests,regionReadsBefore=promotionRegionReads;
+ heldModule='/rest/v1/promotion_campaigns';moduleGate=new Promise(resolve=>{releaseModule=resolve});
+ await page.goto(base+'/promotions?archived=true',{waitUntil:'commit'});
+ await until(()=>moduleRequests>campaignReadsBefore,'Held promotion list');
+ await page.locator('header.admin-header').getByRole('heading',{name:'العروض والكوبونات',exact:true}).waitFor();
+ await page.getByRole('status',{name:'جارٍ تحميل المحتوى'}).waitFor();
+ assert.ok(await page.getByRole('navigation',{name:'التنقل السريع'}).isVisible(),'Promotion shell remains interactive');
+ heldModule='';releaseModule();
+ await page.getByText('QA archived campaign',{exact:true}).waitFor();
+ assert.equal(promotionRegionReads,regionReadsBefore,'Campaign list does not fetch pricing regions');
  await page.getByText('QA archived campaign',{exact:true}).waitFor();
  await page.getByRole('checkbox',{name:/تأكيد استعادة الحملة كمسودة/}).check();
  await page.getByRole('button',{name:'استعادة المسودة',exact:true}).click();
@@ -572,8 +583,10 @@ try{
  await stopCoupon.getByRole('checkbox',{name:/تأكيد إيقاف الكوبون الفعلي/}).check();
  await stopCoupon.getByRole('button',{name:'إيقاف الكوبون',exact:true}).click();
  await page.getByRole('button',{name:'اعتماد الكوبون',exact:true}).waitFor();assert.equal(couponLiveWrites,2);assert.equal(couponLive,false);
+ const beforeCampaignEditorRegions=promotionRegionReads;
  await page.goto(base+'/promotions?new=1',{waitUntil:'domcontentloaded'});
  const newCampaignDialog=page.getByRole('dialog',{name:'إضافة حملة'});await newCampaignDialog.waitFor();
+ assert.ok(promotionRegionReads>beforeCampaignEditorRegions,'Campaign editor loads regions on demand');
  const generatedCode=newCampaignDialog.locator('input[name=code]');const firstCode=await generatedCode.inputValue();assert.match(firstCode,/^OB-[A-F0-9]{12}$/);
  await newCampaignDialog.getByRole('button',{name:'توليد رمز',exact:true}).click();await until(async()=>await generatedCode.inputValue()!==firstCode,'Regenerated coupon code');assert.match(await generatedCode.inputValue(),/^OB-[A-F0-9]{12}$/);
  const startDate=await newCampaignDialog.locator('input[name=starts_at]').inputValue(),endDate=await newCampaignDialog.locator('input[name=ends_at]').inputValue();assert.equal(Date.parse(endDate+':00+03:00')-Date.parse(startDate+':00+03:00'),7*86400000);
