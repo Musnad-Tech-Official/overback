@@ -2,7 +2,7 @@ import {useEffect,useState} from 'react';
 import {Icon,type IconName} from './icons';
 import {MotionPressable} from './motion';
 import type {ReactNode} from 'react';
-import {ActivityIndicator,Pressable,ScrollView,View,type PressableProps,type TextInputProps} from 'react-native';
+import {ActivityIndicator,ScrollView,View,type PressableProps,type TextInputProps} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {theme} from '@overback/theme';
 import {useTheme} from '../theme/theme-provider';

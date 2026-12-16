@@ -8,7 +8,7 @@ import {useRouter,useLocalSearchParams,useFocusEffect,useNavigation} from 'expo-
 import {storeInformationSlug,accountReturnParams,shopId,browseParams,browseHref,priceBound,attributeBound,brandBound,accountParam,shopPaths,type AccountPage,type BrowseSort} from '../lib/shop-routes';
 import {createPublicClient} from '../lib/supabase';
 import {currencyLabels,stockLabel,formatCatalogPrice,normalizeCatalogSearch,type Offer} from '../lib/catalog';
-import {hydrateCatalog,useCatalogState,type Currency} from '../state/catalog-state';
+import {hydrateCatalog,useCatalogState} from '../state/catalog-state';
 import {useShopping} from './shopping-provider';
 import {MAX_LINES,MAX_QUANTITY} from '../lib/cart';
 import {hydrateRecentlyViewed,useRecentlyViewed} from '../state/recently-viewed';

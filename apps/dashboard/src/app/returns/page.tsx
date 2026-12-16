@@ -30,7 +30,7 @@ import {serverAuth,hasAuthConfig} from '../../lib/server-auth';
 import {resolveStaffAccess} from '../../lib/staff-access';
 import {loadOrders,loadCustomerReturns,loadPartialReturnDetails,loadExchanges} from '@overback/api';
 import {idSchema} from '@overback/validation';
-import {requestReturn,reviewReturn,updateReturnPolicy,requestPartial,inspectPartial,completeExchange} from './actions';
+import {requestReturn,reviewReturn,requestPartial,inspectPartial,completeExchange} from './actions';
 import {returnFailureMessage} from '../../lib/return-feedback';
 export const dynamic='force-dynamic';
 const labels={requested:'بانتظار المراجعة',approved:'بانتظار استلام البضاعة',rejected:'مرفوض',received:'بانتظار دفع الاسترداد',refunded:'تم الاسترداد'};
@@ -39,21 +39,40 @@ export default async function ReturnsPage({searchParams}:{searchParams:Promise<R
  if(!hasAuthConfig()||process.env.OVERBACK_RETURNS_ENABLED!=='true')redirect('/');
  const client=await serverAuth(),access=await resolveStaffAccess(client);if(access.kind!=='allowed'||!['owner','admin','sales','inventory','accountant'].includes(access.role))redirect('/');
  const p=await searchParams;
- const manage=['owner','admin','sales'].includes(access.role),stock=['owner','admin','inventory'].includes(access.role),finance=['owner','admin','accountant'].includes(access.role),policy=['owner','admin'].includes(access.role),page=/^\d{1,5}$/.test(p.page??'')?Math.min(10000,Number(p.page)):0;
- const kind=p.kind==='product'?'product':'category',term=typeof p.q==='string'?p.q.trim().slice(0,80):'',selected=idSchema.safeParse(p.order);
- const partialEnabled=process.env.OVERBACK_PARTIAL_RETURNS_ENABLED==='true',creating=manage&&(p.new==='1'||selected.success),policyView=policy&&p.view==='policy'&&!creating,mode=partialEnabled&&p.mode==='partial'?'partial':'full';
- const exchangeEnabled=manage&&process.env.OVERBACK_EXCHANGES_ENABLED==='true',exchangeView=exchangeEnabled&&p.view==='exchange'&&!creating;
+ const policy=['owner','admin'].includes(access.role);
+ const manage=policy||access.role==='sales';
+ const stock=policy||access.role==='inventory';
+ const finance=policy||access.role==='accountant';
+ const selected=idSchema.safeParse(p.order);
+ const creating=manage&&(p.new==='1'||selected.success);
+ const policyView=policy&&p.view==='policy'&&!creating;
+ const exchangeEnabled=manage&&process.env.OVERBACK_EXCHANGES_ENABLED==='true';
+ const exchangeView=exchangeEnabled&&p.view==='exchange'&&!creating;
+ const view={manage,stock,finance,selected,creating,policyView,exchangeView};
  const navItems:WorkspaceLink[]=[{key:"list",label:"سجل المرتجعات",href:"/returns"},...(manage?[{key:"new",label:"مرتجع جديد",href:"/returns?new=1"}]:[]),...(exchangeEnabled?[{key:"exchange",label:"طلبات الاستبدال",href:"/returns?view=exchange"}]:[]),...(policy?[{key:"policy",label:"سياسات الإرجاع",href:"/returns?view=policy"}]:[])];
  return <AdminShell title={policyView?"سياسات الإرجاع":exchangeView?"طلبات الاستبدال":creating?"مرتجع جديد":"المرتجعات"} role={access.role} owner={access.role==='owner'} catalog={policy} inventory={stock} orders={manage} payments={finance} active={finance&&!manage?'payments':stock&&!manage?'inventory':'orders'}>
- <WorkspaceNavigation label="المرتجعات" active={creating?"new":policyView?"policy":exchangeView?"exchange":"list"} items={navItems}/><Suspense key={JSON.stringify(p)} fallback={<ModuleLoading/>}><ReturnsBody client={client} access={access} p={p}/></Suspense></AdminShell>;
+ <WorkspaceNavigation label="المرتجعات" active={creating?"new":policyView?"policy":exchangeView?"exchange":"list"} items={navItems}/><Suspense key={JSON.stringify(p)} fallback={<ModuleLoading/>}><ReturnsBody client={client} userId={access.userId} p={p} view={view}/></Suspense></AdminShell>;
 }
 
-async function ReturnsBody({client,access,p}:{client:Awaited<ReturnType<typeof serverAuth>>;access:Extract<Awaited<ReturnType<typeof resolveStaffAccess>>,{kind:'allowed'}>;p:ReturnParams}){
- const manage=['owner','admin','sales'].includes(access.role),stock=['owner','admin','inventory'].includes(access.role),finance=['owner','admin','accountant'].includes(access.role),policy=['owner','admin'].includes(access.role),page=/^\d{1,5}$/.test(p.page??'')?Math.min(10000,Number(p.page)):0;
- const kind=p.kind==='product'?'product':'category',term=typeof p.q==='string'?p.q.trim().slice(0,80):'',selected=idSchema.safeParse(p.order);
- const partialEnabled=process.env.OVERBACK_PARTIAL_RETURNS_ENABLED==='true',creating=manage&&(p.new==='1'||selected.success),policyView=policy&&p.view==='policy'&&!creating,mode=partialEnabled&&p.mode==='partial'?'partial':'full';
- const exchangeEnabled=manage&&process.env.OVERBACK_EXCHANGES_ENABLED==='true',exchangeView=exchangeEnabled&&p.view==='exchange'&&!creating;
- const exchanges=exchangeView?await loadExchanges(client,access.userId,null,page,true).catch(()=>null):null;
+type ReturnsView={
+ manage:boolean;stock:boolean;finance:boolean;
+ selected:ReturnType<typeof idSchema.safeParse>;
+ creating:boolean;policyView:boolean;exchangeView:boolean;
+};
+
+async function ReturnsBody({client,userId,p,view}:{
+ client:Awaited<ReturnType<typeof serverAuth>>;
+ userId:string;
+ p:ReturnParams;
+ view:ReturnsView;
+}){
+ const {manage,stock,finance,selected,creating,policyView,exchangeView}=view;
+ const page=/^\d{1,5}$/.test(p.page??'')?Math.min(10000,Number(p.page)):0;
+ const kind=p.kind==='product'?'product':'category';
+ const term=typeof p.q==='string'?p.q.trim().slice(0,80):'';
+ const partialEnabled=process.env.OVERBACK_PARTIAL_RETURNS_ENABLED==='true';
+ const mode=partialEnabled&&p.mode==='partial'?'partial':'full';
+ const exchanges=exchangeView?await loadExchanges(client,userId,null,page,true).catch(()=>null):null;
  const choose=idSchema.safeParse(p.choose),candidatePage=/^\d{1,4}$/.test(p.candidatePage??'')?Number(p.candidatePage):0;
  const selectedExchange=choose.success?exchanges?.rows.find(x=>x.return_id===choose.data&&x.status==='awaiting_replacement'):undefined;
  const original=selectedExchange?await loadOrders(client,{page:0,orderId:selectedExchange.order_id}).then(r=>r.rows.find(o=>o.id===selectedExchange.order_id)).catch(()=>undefined):undefined;

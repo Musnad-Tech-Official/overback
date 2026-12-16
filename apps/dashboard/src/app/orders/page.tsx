@@ -15,7 +15,7 @@ import Link from '../../components/ui/pending-link';
 import {redirect} from 'next/navigation';
 import {AdminShell} from '../../components/admin-shell';
 import {Button} from '../../components/ui/button';
-import {Card, CardHeader, CardTitle, CardContent, CardDescription} from '../../components/ui/card';
+import {Card, CardHeader, CardTitle, CardContent} from '../../components/ui/card';
 import {Input} from '../../components/ui/input';
 import {RecordPicker} from '../../components/ui/record-picker';
 import {Notice} from '../../components/ui/notice';

@@ -1,4 +1,4 @@
-import {Pressable,View,type ImageSourcePropType,Image} from 'react-native';
+import {View,type ImageSourcePropType,Image} from 'react-native';
 import {useEffect,useState,type ReactNode} from 'react';
 import {AppText} from '../theme/typography';
 import {useTheme} from '../theme/theme-provider';

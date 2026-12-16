@@ -5,7 +5,7 @@ import {theme,productGridLayout} from '@overback/theme';
 import {useTheme} from '../theme/theme-provider';
 import {AppText} from '../theme/typography';
 import {Brand,BrandMark} from './brand';
-import {Icon,type IconName} from './icons';
+import {type IconName} from './icons';
 import {IconButton} from './ui';
 const FooterContext=createContext<((node:ReactNode)=>void)|null>(null);
 export function useStoreFooter(node:ReactNode){const set=useContext(FooterContext);useEffect(()=>{if(!set)return;set(node);return()=>set(null)},[set,node]);}

@@ -98,7 +98,7 @@ export function CartView({client,regionId,currency,regionName,chooseRegion,choos
  {priceChanges[line.variantId]&&<View className="flex-row-reverse flex-wrap items-center gap-2"><Price size={12} previous label={formatCatalogPrice(priceChanges[line.variantId]!.before,currency)}/><AppText className="text-sm" style={{color:colors.link,fontWeight:'700'}}>{formatCatalogPrice(priceChanges[line.variantId]!.after,currency)+' للقطعة'}</AppText></View>}{current&&!current.error&&subtotal===null&&<Notice tone="warning">غير متاح للشراء حالياً</Notice>}{quantityContractEnabled&&stock.isSuccess&&offer&&line.quantity>limitFor(offer)&&<Notice tone="warning">{'الكمية المتاحة: '+limitFor(offer)+'، عدّل الكمية قبل المتابعة.'}</Notice>}
  </View>)}
  </View>
- <View className="gap-2 min-w-0" style={{width:width>=850?340:'100%'}}><Surface><SectionHeading title="ملخص الطلب"/><AmountRow label="عدد القطع" value={String(lines.reduce((n,l)=>n+l.quantity,0))}/><AmountRow label="التوصيل" value="يُحسب حسب العنوان"/>
+ <View className="gap-2 min-w-0" style={{width:width>=850?340:'100%'}}><Surface><SectionHeading title="ملخص الطلب"/>{regionId&&regionName&&<AmountRow label="منطقة التسعير" value={regionName}/>}<AmountRow label="عدد القطع" value={String(lines.reduce((n,l)=>n+l.quantity,0))}/><AmountRow label="التوصيل" value="يُحسب حسب العنوان"/>
  {!regionId?label('اختر المنطقة لحساب إجمالي السلة.'):!totals.complete?label('حدّث الأسعار وتحقق من توفر المنتجات.'):null}{!!regionId&&!totals.complete&&<Button label="تحديث الأسعار" variant="outline" disabled={quote.isFetching} onPress={()=>void quote.refetch()}/>}
  </Surface></View></View>
  </>}

@@ -1,6 +1,6 @@
 import Svg,{Circle,Ellipse,G,Path,Rect,Defs,LinearGradient,Stop} from 'react-native-svg';
 import {useTheme} from '../theme/theme-provider';
-import {theme,brandMark} from '@overback/theme';
+import {brandMark} from '@overback/theme';
 export type IntroArt='discover'|'browse'|'delivery'|'start';
 const purple='#673DE6',lime='#D6F75B',ink='#201B32',lavender='#C9B5FF';
 function Bag({x=0,y=0,scale=1}:{x?:number;y?:number;scale?:number}){

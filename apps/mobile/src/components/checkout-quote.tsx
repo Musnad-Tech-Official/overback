@@ -19,7 +19,7 @@ import {useAuthStore} from '../state/app-state';
 import {formatCatalogPrice} from '../lib/catalog';
 import type {CartLine} from '../lib/cart';
 import type {Currency} from '../state/catalog-state';
-import {StoreLayout,Surface,SectionHeading,StickyActionBar} from './store-layout';
+import {StoreLayout,SectionHeading,StickyActionBar} from './store-layout';
 import {Field,Button,Notice} from './ui';
 import {BottomSheet,ConfirmDialog} from './overlays';
 const liveCouponEnabled=process.env.EXPO_PUBLIC_OVERBACK_LIVE_COUPONS_ENABLED==='true';
