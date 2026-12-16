@@ -922,8 +922,8 @@ try{
  assert.equal(await record.locator('[data-slot=card]').count(),1,'One shared mobile records surface');
  const compactProduct=compactRows.filter({has:page.getByRole('heading',{name:qaProduct.name_ar,exact:true})});
  assert.equal(await compactProduct.count(),1,'One mobile product row');
- const compactGeometry=await compactProduct.evaluate(el=>({height:el.getBoundingClientRect().height,fields:el.querySelectorAll('dl>div').length,buttons:el.querySelectorAll('button').length}));
- assert.ok(compactGeometry.height<=180&&compactGeometry.fields>=2&&compactGeometry.buttons===1,'Compact product row preserves fields and one action menu: '+JSON.stringify(compactGeometry));
+ const compactGeometry=await compactProduct.evaluate(el=>({height:el.getBoundingClientRect().height,fields:el.querySelectorAll('dl>div').length,buttons:el.querySelectorAll('button').length,linkHeight:el.querySelector('a')?.getBoundingClientRect().height??0}));
+ assert.ok(compactGeometry.height<=180&&compactGeometry.fields>=2&&compactGeometry.buttons===1&&compactGeometry.linkHeight>=44,'Compact product row preserves fields and one action menu: '+JSON.stringify(compactGeometry));
  await page.screenshot({path:join(output,'catalog-compact-list-390.png')});
  const productAction=async(label)=>{await record.getByRole('button',{name:'إجراءات '+qaProduct.name_ar,exact:true}).click();const urlBefore=page.url();await page.getByRole('menuitem',{name:label,exact:true}).click();const dialog=page.getByRole('dialog',{name:label,exact:true});await dialog.waitFor();assert.equal(page.url(),urlBefore,'Confirmation must open without route navigation');await dialog.getByRole('checkbox').check();await dialog.getByRole('button',{name:'تأكيد الإجراء',exact:true}).click();};
  await productAction('إلغاء النشر');await record.getByText('غير منشور',{exact:true}).waitFor();assert.equal(qaProduct.active,false);assert.equal(visibilityChanges,1);
@@ -1223,6 +1223,17 @@ try{
  }
  if(originalOrderViewport)await page.setViewportSize(originalOrderViewport);
  await page.locator('[data-slot=page-pagination]').filter({visible:true}).waitFor();
+ // Filter dialog includes every state; the compact search must preserve it.
+ await page.getByRole('button',{name:'الفلاتر',exact:true}).click();
+ const orderFilter=page.getByRole('dialog',{name:'تصفية السجلات',exact:true});
+ await orderFilter.getByRole('combobox').selectOption('delivered');
+ await orderFilter.getByRole('button',{name:'تطبيق الفلاتر',exact:true}).click();
+ await page.waitForURL(u=>u.searchParams.get('status')==='delivered');
+ await orderFilter.waitFor({state:'hidden'});
+ await page.getByRole('heading',{name:'طلب '+deliveredId.slice(0,8),exact:true}).waitFor();
+ await until(()=>orderQueries.some(q=>q.status==='eq.delivered'),'Order status filter reached backend');
+ await page.getByRole('navigation',{name:'حالات الطلبات السريعة'}).getByRole('link',{name:'الكل',exact:true}).click();
+ await page.waitForURL(u=>!u.searchParams.get('status'));
  const emptyOrderSearch=page.locator('input[name=q]');
  await emptyOrderSearch.fill('999999999');
  await page.getByRole('button',{name:'بحث عن طلب'}).click();
