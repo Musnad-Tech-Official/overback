@@ -1,6 +1,6 @@
 {
   "framework": "nextjs",
-  "buildCommand": "pnpm --filter @overback/dashboard build",
+  "buildCommand": "pnpm --filter @overback/dashboard exec node ../../scripts/release-preflight.mjs dashboard && pnpm --filter @overback/dashboard build",
   "installCommand": "pnpm install --frozen-lockfile",
   "regions": [
     "bom1"

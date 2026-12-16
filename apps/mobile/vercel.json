@@ -1,6 +1,6 @@
 {
   "framework": null,
-  "buildCommand": "pnpm --filter @overback/app export:web",
+  "buildCommand": "pnpm --filter @overback/app exec node ../../scripts/release-preflight.mjs web && pnpm --filter @overback/app export:web",
   "outputDirectory": "dist",
   "installCommand": "pnpm install --frozen-lockfile",
   "cleanUrls": true
