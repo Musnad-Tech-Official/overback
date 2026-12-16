@@ -39,7 +39,9 @@ jobs:
         run: EXPO_OFFLINE=1 pnpm --filter @overback/app exec expo install --check
       - name: Source architecture and unit regressions
         run: |
-          node --test scripts/release-preflight.test.mjs
+          node --test scripts/release-preflight.test.mjs scripts/release-feature-inventory.test.mjs
+          node scripts/release-feature-inventory.mjs > /tmp/overback-release-feature-inventory.json
+          node scripts/release-feature-inventory.mjs --summary
           node scripts/ui-architecture-audit.mjs
           node --test scripts/email-auth.test.mjs scripts/push-protocol.test.mjs scripts/customer-profile.test.mjs scripts/staff-access.test.mjs scripts/backend-timing.test.mjs scripts/staff-management.test.mjs scripts/experience-navigation.test.mjs scripts/theme.test.mjs scripts/no-business-mocks.test.mjs scripts/catalog-admin.test.mjs scripts/catalog-client.test.mjs scripts/verify-catalog-preview.test.mjs scripts/shopping-reconcile.test.mjs scripts/inventory-admin.test.mjs scripts/return-quantities.test.mjs scripts/report-export.test.mjs scripts/onboarding-policy.test.mjs scripts/brand-assets.test.mjs
           node scripts/sync-theme-css.mjs --check
@@ -83,6 +85,14 @@ jobs:
       - name: POS browser QA
         if: ${{ !cancelled() && steps.chromium.outcome == 'success' }}
         run: node scripts/pos-session-browser-qa.mjs
+      - name: Release feature inventory
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-feature-inventory
+          path: /tmp/overback-release-feature-inventory.json
+          if-no-files-found: ignore
+          retention-days: 7
       - name: Browser diagnostic artifacts
         if: always()
         uses: actions/upload-artifact@v4
