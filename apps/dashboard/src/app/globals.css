@@ -506,8 +506,7 @@ body [data-slot=input-group]:focus-within{box-shadow:0 0 0 2px color-mix(in srgb
 @media(max-width:640px){.ob-page-toolbar-wrap{grid-template-columns:minmax(0,1fr);align-items:start;gap:8px}.ob-page-toolbar-wrap .ob-page-toolbar-actions{justify-content:flex-start}.ob-page-toolbar-wrap .ob-page-toolbar-actions [data-slot=button]{min-height:44px}}
 
 /* Shared responsive records: the approved card/list pattern, with one visible representation. */
-.ob-records-table{display:none;min-width:0}
-.ob-records-cards{display:grid;gap:12px;min-width:0}
+
 .ob-record-card{min-width:0;overflow-wrap:anywhere}
 .ob-record-card [data-slot=card-header]{padding:0}
 .ob-record-card [data-slot=card-footer] [data-slot=button]{min-height:44px}
@@ -520,7 +519,7 @@ body [data-slot=input-group]:focus-within{box-shadow:0 0 0 2px color-mix(in srgb
 .ob-detail-section dt{color:var(--muted)}
 .ob-detail-section dd{margin:0;text-align:end;font-weight:500}
 .ob-detail-section form+form{border-top:1px solid var(--border);padding-top:12px}
-@media(min-width:1100px){.ob-records-table{display:block}.ob-records-cards{display:none}}
+
 
 /* Pricing matrix: a single native form; mobile stacks region fields inside each option card. */
 .ob-price-matrix-region{display:none}
@@ -534,4 +533,25 @@ body [data-slot=input-group]:focus-within{box-shadow:0 0 0 2px color-mix(in srgb
  .ob-price-matrix-title{border-bottom:1px solid var(--border);padding-bottom:8px!important;font-weight:700}
  .ob-price-matrix-region{display:block}
  .ob-price-matrix-cell input{width:100%}
+}
+
+/* One responsive records table. Keep DOM identity, native semantics and actions on resize. */
+.ob-records-list .ob-record-field-label,.ob-records-list .ob-record-chevron{display:none}
+.ob-records-list .ob-record-field-value{min-width:0;overflow-wrap:anywhere}
+@media(max-width:1099px){
+ .ob-records-list [data-slot=table-container]{overflow-x:visible;min-width:0;background:var(--surface)}
+ .ob-records-list .ob-responsive-table,.ob-records-list [data-slot=table-body]{display:block;width:100%;min-width:0}
+ .ob-records-list [data-slot=table-header]{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+ .ob-records-list .ob-responsive-record{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:6px 12px;padding:10px 12px;min-width:0;border-bottom:1px solid var(--border);border-top:0}
+ .ob-records-list .ob-responsive-record:last-child{border-bottom:0}
+ .ob-records-list .ob-responsive-record:hover{background:transparent}
+ .ob-records-list .ob-responsive-record>td{display:block;min-width:0;max-width:100%;padding:0;white-space:normal;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+ .ob-records-list .ob-record-title,.ob-records-list .ob-record-actions{grid-column:1/-1}
+ .ob-records-list .ob-record-field{display:flex!important;flex-wrap:wrap;align-items:baseline;gap:3px 6px}
+ .ob-records-list .ob-record-field-label{display:inline;color:var(--muted)}
+ .ob-records-list .ob-record-field-value{font-weight:500}
+ .ob-records-list .ob-record-chevron{display:block}
+ .ob-records-list .ob-record-actions[data-mobile-empty=true]{display:none}
+ .ob-records-list .ob-record-actions>div{justify-content:flex-end}
+ .ob-records-list .ob-record-actions [data-slot=button]{min-height:44px}
 }

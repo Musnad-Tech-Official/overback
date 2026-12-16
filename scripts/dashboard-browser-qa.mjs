@@ -808,14 +808,24 @@ try{
  assert.equal(stockMovementReads,movementBefore);membershipRole='owner';stockMovementFixture=false;
  inventoryLookupFixture=true;
  await page.setViewportSize({width:390,height:844});
+ const assertSingleResponsiveRecords=async(p,width)=>{
+  const list=p.locator('.ob-records-list');await list.waitFor();
+  const state=await list.evaluate(el=>{
+   const table=el.querySelector('table'),rows=[...el.querySelectorAll('[data-record-id]')];
+   return {tables:el.querySelectorAll('table').length,ids:rows.map(r=>r.getAttribute('data-record-id')),display:rows[0]?getComputedStyle(rows[0]).display:null,role:table?.getAttribute('role')};
+  });
+  assert.equal(state.tables,1,'One table at '+width);assert.equal(state.role,'table');
+  assert.equal(new Set(state.ids).size,state.ids.length,'No duplicate records at '+width);
+  if(state.ids.length)assert.equal(state.display,width<1100?'grid':'table-row','Responsive row geometry at '+width);
+ };
  await page.goto(base+'/inventory?tab=balances',{waitUntil:'domcontentloaded'});
- await page.locator('.ob-records-cards').getByText('منتج خارج أول ألف / متغير قديم · QA-HISTORIC',{exact:true}).waitFor();
- const balanceRecord=page.locator('.ob-records-cards').locator('[data-slot=record-card]').first();assert.equal(await balanceRecord.getByText('المحجوز',{exact:true}).count(),1);assert.equal(await balanceRecord.getByText('متاح مخزنيًا للبيع',{exact:true}).count(),1);
- for(const width of [320,390,1440]){await page.setViewportSize({width,height:844});assert.equal(await page.locator('.ob-records-cards').isVisible(),width<1100);assert.equal(await page.locator('.ob-records-table').isVisible(),width>=1100);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Inventory viewport '+width);await page.screenshot({path:join(output,'inventory-balances-'+width+'.png')});}await page.setViewportSize({width:390,height:844});
+ await page.locator('.ob-records-list').getByText('منتج خارج أول ألف / متغير قديم · QA-HISTORIC',{exact:true}).waitFor();
+ const balanceRecord=page.locator('.ob-records-list').locator('[data-record-id]').first();assert.equal(await balanceRecord.getByText('المحجوز',{exact:true}).count(),1);assert.equal(await balanceRecord.getByText('متاح مخزنيًا للبيع',{exact:true}).count(),1);
+ for(const width of [320,390,1440]){await page.setViewportSize({width,height:844});await assertSingleResponsiveRecords(page,width);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Inventory viewport '+width);await page.screenshot({path:join(output,'inventory-balances-'+width+'.png')});}await page.setViewportSize({width:390,height:844});
  await page.getByRole('button',{name:'أقسام المخزون والمشتريات'}).click();await page.getByRole('menuitem',{name:'الدفعات والجرد',exact:true}).click();await page.getByRole('button',{name:'تعديل بالجرد',exact:true}).first().click();const countDialog=page.getByRole('dialog',{name:'جرد الدفعة أو تسجيل تالف'});await countDialog.waitFor();await countDialog.getByLabel('العملية',{exact:true}).selectOption('damage');await countDialog.getByLabel('كمية التالف',{exact:true}).fill('3');assert.equal(await countDialog.locator('input[name=counted_quantity]').inputValue(),'25');await countDialog.getByLabel('كمية التالف',{exact:true}).fill('29');assert.ok(await countDialog.getByRole('button',{name:'تأكيد الحركة'}).isDisabled());await page.keyboard.press('Escape');await countDialog.waitFor({state:'hidden'});
  assert.ok(inventoryLookupReads.some(r=>r.path.endsWith('catalog_variants')&&r.id==='in.('+variantId+')'));
  await page.goto(base+'/inventory?tab=receipts',{waitUntil:'domcontentloaded'});
- await page.locator('.ob-records-cards').getByText(qaSupplier.name_ar,{exact:true}).waitFor();
+ await page.locator('.ob-records-list').getByText(qaSupplier.name_ar,{exact:true}).waitFor();
  assert.ok(inventoryLookupReads.some(r=>r.path.endsWith('purchase_receipts')&&r.order==='received_at.desc,id.asc'));
  assert.ok(inventoryLookupReads.some(r=>r.path.endsWith('inventory_suppliers')&&r.id==='in.('+qaSupplier.id+')'));
  await page.getByRole('button',{name:'تصفية المورد والتاريخ'}).click();const receiptFilter=page.getByRole('dialog',{name:'تصفية المورد والتاريخ'});await receiptFilter.getByLabel('من تاريخ').fill('2026-12-08');await receiptFilter.getByLabel('إلى تاريخ').fill('2026-12-08');await receiptFilter.getByRole('button',{name:'تطبيق التصفية'}).click();await until(()=>inventoryLookupReads.some(r=>r.path.endsWith('purchase_receipts')&&r.received.includes('gte.2026-12-07T21:00:00.000Z')&&r.received.includes('lt.2026-12-08T21:00:00.000Z')),'Receipt date filter uses Aden boundaries');
@@ -901,9 +911,9 @@ try{
  lifecycleFixture=true;
  await page.setViewportSize({width:390,height:844});
  await page.goto(base+'/catalog?section=products',{waitUntil:'domcontentloaded'});
- const record=page.locator('.ob-records-cards');
+ const record=page.locator('.ob-records-list');
  // Validate the visible geometry, not only document overflow, before exercising data actions.
- for(const width of [320,360,390,768,1440]){await page.setViewportSize({width,height:844});const toolbar=page.locator('.ob-page-toolbar').first();await toolbar.waitFor();const g=await toolbar.evaluate(el=>{const h=el.querySelector('.ob-page-toolbar-title h2'),a=el.querySelector('.ob-page-toolbar-actions'),b=el.getBoundingClientRect(),t=h.getBoundingClientRect(),x=a.getBoundingClientRect();return {height:b.height,titleWidth:t.width,titleHeight:t.height,overlap:Math.min(t.right,x.right)-Math.max(t.left,x.left),scroll:document.documentElement.scrollWidth,viewport:innerWidth}});assert.ok(g.height<=110&&g.titleWidth>=65&&g.titleHeight<=52&&g.overlap<=1&&g.scroll<=g.viewport+1,'Catalog header geometry '+width+': '+JSON.stringify(g));assert.equal(await page.locator('.ob-records-cards').isVisible(),width<1100,'Catalog cards at '+width);assert.equal(await page.locator('.ob-records-table').isVisible(),width>=1100,'Catalog table at '+width);await page.screenshot({path:join(output,'catalog-products-'+width+'.png')});}await page.setViewportSize({width:390,height:844});
+ for(const width of [320,360,390,768,1440]){await page.setViewportSize({width,height:844});const toolbar=page.locator('.ob-page-toolbar').first();await toolbar.waitFor();const g=await toolbar.evaluate(el=>{const h=el.querySelector('.ob-page-toolbar-title h2'),a=el.querySelector('.ob-page-toolbar-actions'),b=el.getBoundingClientRect(),t=h.getBoundingClientRect(),x=a.getBoundingClientRect();return {height:b.height,titleWidth:t.width,titleHeight:t.height,overlap:Math.min(t.right,x.right)-Math.max(t.left,x.left),scroll:document.documentElement.scrollWidth,viewport:innerWidth}});assert.ok(g.height<=110&&g.titleWidth>=65&&g.titleHeight<=52&&g.overlap<=1&&g.scroll<=g.viewport+1,'Catalog header geometry '+width+': '+JSON.stringify(g));await assertSingleResponsiveRecords(page,width);await page.screenshot({path:join(output,'catalog-products-'+width+'.png')});}await page.setViewportSize({width:390,height:844});
  await page.getByLabel('بحث في السجلات',{exact:true}).fill('00123');
  await page.getByRole('button',{name:'بحث',exact:true}).click();
  await page.waitForURL(/q=00123/);await record.getByText(qaProduct.name_ar,{exact:true}).waitFor();
@@ -914,15 +924,15 @@ try{
  assert.ok(catalogCodeReads.some(q=>q.sku==='eq.QA-HISTORIC'));
  await page.getByLabel('بحث في السجلات',{exact:true}).fill('UNKNOWN-CODE');
  await page.getByRole('button',{name:'بحث',exact:true}).click();
- await page.getByText('لا توجد نتائج مطابقة',{exact:true}).waitFor();assert.equal(await record.locator('[data-slot=record-card]').count(),0);
+ await page.getByText('لا توجد نتائج مطابقة',{exact:true}).waitFor();assert.equal(await record.locator('[data-record-id]').count(),0);
  await page.goto(base+'/catalog?section=products',{waitUntil:'domcontentloaded'});
  await record.getByText(qaProduct.name_ar,{exact:true}).waitFor();
  // Mobile density is a release requirement: one list surface, not a stack of full record cards.
- const compactRows=record.locator('[data-slot=record-card]');
- assert.equal(await record.locator('[data-slot=card]').count(),1,'One shared mobile records surface');
+ const compactRows=record.locator('[data-record-id]');
+ assert.equal(await record.getByRole('table').count(),1,'One shared semantic records table');
  const compactProduct=compactRows.filter({has:page.getByRole('heading',{name:qaProduct.name_ar,exact:true})});
  assert.equal(await compactProduct.count(),1,'One mobile product row');
- const compactGeometry=await compactProduct.evaluate(el=>({height:el.getBoundingClientRect().height,fields:el.querySelectorAll('dl>div').length,buttons:el.querySelectorAll('button').length,linkHeight:el.querySelector('a')?.getBoundingClientRect().height??0}));
+ const compactGeometry=await compactProduct.evaluate(el=>({height:el.getBoundingClientRect().height,fields:el.querySelectorAll('.ob-record-field').length,buttons:el.querySelectorAll('button').length,linkHeight:el.querySelector('a')?.getBoundingClientRect().height??0}));
  assert.ok(compactGeometry.height<=180&&compactGeometry.fields>=2&&compactGeometry.buttons===1&&compactGeometry.linkHeight>=44,'Compact product row preserves fields and one action menu: '+JSON.stringify(compactGeometry));
  await page.screenshot({path:join(output,'catalog-compact-list-390.png')});
  const productAction=async(label)=>{await record.getByRole('button',{name:'إجراءات '+qaProduct.name_ar,exact:true}).click();const urlBefore=page.url();await page.getByRole('menuitem',{name:label,exact:true}).click();const dialog=page.getByRole('dialog',{name:label,exact:true});await dialog.waitFor();assert.equal(page.url(),urlBefore,'Confirmation must open without route navigation');await dialog.getByRole('checkbox').check();await dialog.getByRole('button',{name:'تأكيد الإجراء',exact:true}).click();};
@@ -1118,7 +1128,7 @@ try{
  }
 
  await page.goto(base+'/staff',{waitUntil:'domcontentloaded'});
- const staffRecord=page.locator('.ob-records-cards[aria-label="الموظفون"] [data-slot=record-card]').filter({has:page.getByRole('heading',{name:qaStaff.email,exact:true})});
+ const staffRecord=page.locator('.ob-records-list table[aria-label="الموظفون"] [data-record-id]').filter({has:page.getByRole('heading',{name:qaStaff.email,exact:true})});
  await staffRecord.waitFor();assert.equal(await staffRecord.count(),1,'Exactly one mobile staff record for the selected employee');
  await staffRecord.getByRole('link',{name:'إدارة العضوية',exact:true}).click();
  const staffEdit=page.getByRole('dialog',{name:'إدارة العضوية'});await staffEdit.waitFor();
@@ -1128,7 +1138,7 @@ try{
  assert.ok(await staffEdit.locator('input[name=email]').getAttribute('readonly')!==null);
  await page.goto(base+'/inventory?tab=suppliers',{waitUntil:'domcontentloaded'});
  await page.getByRole('navigation',{name:'مسار الصفحة'}).getByText('الموردون',{exact:true}).waitFor();
- const suppliers=page.locator('.ob-records-cards');
+ const suppliers=page.locator('.ob-records-list');
  await suppliers.getByRole('button',{name:'إيقاف المورد',exact:true}).click();
  const stopSupplier=page.getByRole('dialog',{name:'إيقاف المورد'});await stopSupplier.waitFor();
  await stopSupplier.getByRole('checkbox').check();await stopSupplier.getByRole('button',{name:'تأكيد الإيقاف',exact:true}).click();
@@ -1150,7 +1160,7 @@ try{
  // Category management: actual client ordering and guarded removal submission.
  categoryFixture=true;
  await page.goto(base+'/catalog?section=categories',{waitUntil:'domcontentloaded'});
- const categoryRecords=page.locator('.ob-records-cards');
+ const categoryRecords=page.locator('.ob-records-list');
  await categoryRecords.getByText('تصنيف مرتبط',{exact:true}).waitFor();
  const categoryHeader=page.locator('.ob-page-toolbar').first();assert.ok((await categoryHeader.boundingBox()).height<=110,'Category heading must not collapse vertically');
  await page.screenshot({path:join(output,'catalog-categories-390.png')});
@@ -1181,7 +1191,7 @@ try{
  // Exact exchange rate edit: actual Next form, stale compare-and-set and retry.
  rateFixture=true;await page.goto(base+'/catalog?section=rates',{waitUntil:'domcontentloaded'});
  await page.getByRole('navigation',{name:'إعدادات التسعير والتوصيل',exact:true}).waitFor();
- const rateRecords=page.locator('.ob-records-cards');
+ const rateRecords=page.locator('.ob-records-list');
  await rateRecords.getByText(rateOriginal+' ر.ي',{exact:true}).waitFor();
  await rateRecords.getByRole('button',{name:'إجراءات منطقة الصرف التجريبية / SAR',exact:true}).click();await page.getByRole('menuitem',{name:'تعديل',exact:true}).click();
  const rateInput=page.locator('input[name=yer_per_unit]');await rateInput.waitFor();assert.equal(await rateInput.inputValue(),rateOriginal);
@@ -1217,8 +1227,7 @@ try{
    return {titleWidth:title.width,overlap:Math.min(title.right,actions.right)>Math.max(title.left,actions.left)+1&&Math.min(title.bottom,actions.bottom)>Math.max(title.top,actions.top)+1,scrollWidth:document.documentElement.scrollWidth,viewport:innerWidth};
   });
   assert.ok(geometry.titleWidth>=65&&!geometry.overlap&&geometry.scrollWidth<=geometry.viewport+1,'Orders toolbar geometry '+width+': '+JSON.stringify(geometry));
-  assert.equal(await page.locator('.ob-records-cards').isVisible(),width<1100,'Mobile order cards');
-  assert.equal(await page.locator('.ob-records-table').isVisible(),width>=1100,'Desktop order table');
+  await assertSingleResponsiveRecords(page,width);
   await page.screenshot({path:join(output,'orders-list-'+width+'.png')});
  }
  if(originalOrderViewport)await page.setViewportSize(originalOrderViewport);
