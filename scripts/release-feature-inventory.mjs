@@ -83,6 +83,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const snapshot = JSON.parse(readFileSync(resolve(root,'docs/release-env-key-snapshot.json'),'utf8'));
   const policy = JSON.parse(readFileSync(resolve(root,'docs/release-feature-policy.json'),'utf8'));
   const report = collectInventory(files,snapshot,policy);
+  report.sourceSha = execFileSync('git', ['rev-parse','HEAD'], {cwd:root,encoding:'utf8'}).trim();
   if (process.argv.includes('--summary')) console.log(JSON.stringify(report.summary,null,2));
   else console.log(JSON.stringify(report,null,2));
 }

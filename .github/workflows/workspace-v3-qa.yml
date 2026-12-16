@@ -39,7 +39,7 @@ jobs:
         run: EXPO_OFFLINE=1 pnpm --filter @overback/app exec expo install --check
       - name: Source architecture and unit regressions
         run: |
-          node --test scripts/release-preflight.test.mjs scripts/release-feature-inventory.test.mjs
+          node --test scripts/release-preflight.test.mjs scripts/release-feature-inventory.test.mjs scripts/verify-release-pair.test.mjs
           node scripts/release-feature-inventory.mjs > /tmp/overback-release-feature-inventory.json
           node scripts/release-feature-inventory.mjs --summary
           node scripts/ui-architecture-audit.mjs
