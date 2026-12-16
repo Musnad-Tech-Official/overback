@@ -124,3 +124,16 @@ Group exact 6eeacb2 passed full verify, chronological SQL including group transf
 
 ### Functional UI consistency — 2026-12-09
 Exact 2897d8d passed SQL, verify and browser QA, preview approval pending. No redesign or dependency upgrades. Candidate adds generated coupon code (crypto, editable; blank remains non-live draft), seven-day Yemen-local default window, contextual discount field and explicit duplicate-code feedback. Replacement order picker loads on demand, paginates same customer's delivered orders, excludes original; existing RPC remains authoritative (not all displayed options necessarily linkable). Shared mobile UI/auth layout and deletion layout use NativeWind for fixed geometry; dynamic theme values, direction, font weight handling and animation style remain where needed. TanStack native focus initialized and cleaned up, account deletion query consumes cancellation signal; existing server shopping cache/outbox unchanged. CI inventory reports remaining style/controls/technical labels and guards migrated files, not a claim of full migration or universal shadcn implementation. Unit and loopback browser checks authored, not yet run. No hosted data changes; final visual redesign deferred.
+
+## متابعة القبول في 16 ديسمبر 2026
+
+تعكس السطور التاريخية أعلاه وقت تدوينها. تتبع هذه الدفعات العمل الأحدث على طلب الدمج 13 من `95f0d31`. تظل حالة الإطلاق مفتوحة.
+
+| الدفعة | مرجع التغيير | ما ثبت | شرط المتابعة |
+|---|---|---|---|
+| 01 | [bcd357f](release-01.md) · [فحص الفرع](https://github.com/Musnad-Tech-Official/overback/actions/runs/49878096629) | أهلية تأكيد الطلب والطابور والمراجعة ومفاتيح التشغيل | مطابقة القائمة والعداد مع حساب مبيعات في المعاينة |
+| 02 | [a8af094](release-02.md) · [فحص الفرع](https://github.com/Musnad-Tech-Official/overback/actions/runs/49882522068) | عقود PostgreSQL محلية وملخص المبيعات في طلب واحد | 90 ترحيلًا بالفرع مقابل 70 في قراءة الاستضافة. لا تفعيل تلقائي. يلزم قبول الترقية والمخازن ومراجعة البصمة |
+| 03 | [0ec7536](release-03.md) · [فحص الفرع](https://github.com/Musnad-Tech-Official/overback/actions/runs/49884060330) | كتالوج الإدارة RTL على خمسة عروض في الوضعين، 209 اختبارات محلية | اختبار بيانات كثيرة وأجهزة فعلية وبقية الشاشات |
+| 04 | [السلة والمفضلة](release-04.md) | تجربة عميلين في PostgreSQL وPostgREST محليين وتزامن جهازين ودمج صريح للتعديلات المستقلة | تأهيل عميلين على الأجهزة وSecureStore وتأكيد الحساب بعد انقطاع الشبكة في المعاينة. لا قبول تجاري |
+
+تبقى قرارات الأرصدة والسياسات والتغطية والإطلاق بيد المالك. لا يُستنتج من نجاح الاختبار المعزول نصب الترحيلات أو نشر أي تطبيق.

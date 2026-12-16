@@ -1,7 +1,7 @@
 name: Overback V3 qualification
 on:
   push:
-    branches: [feat/dashboard-workspace-v3-redesign, codex/overback-release-01, codex/overback-release-02, codex/overback-release-03]
+    branches: [feat/dashboard-workspace-v3-redesign, codex/overback-release-01, codex/overback-release-02, codex/overback-release-03, codex/overback-release-04]
   workflow_dispatch:
 permissions:
   contents: read
@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   qualify:
-    if: github.ref == 'refs/heads/feat/dashboard-workspace-v3-redesign' || github.ref == 'refs/heads/codex/overback-release-01' || github.ref == 'refs/heads/codex/overback-release-02' || github.ref == 'refs/heads/codex/overback-release-03'
+    if: github.ref == 'refs/heads/feat/dashboard-workspace-v3-redesign' || github.ref == 'refs/heads/codex/overback-release-01' || github.ref == 'refs/heads/codex/overback-release-02' || github.ref == 'refs/heads/codex/overback-release-03' || github.ref == 'refs/heads/codex/overback-release-04'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:
@@ -104,7 +104,7 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
   sql:
-    if: github.ref == 'refs/heads/feat/dashboard-workspace-v3-redesign' || github.ref == 'refs/heads/codex/overback-release-01' || github.ref == 'refs/heads/codex/overback-release-02' || github.ref == 'refs/heads/codex/overback-release-03'
+    if: github.ref == 'refs/heads/feat/dashboard-workspace-v3-redesign' || github.ref == 'refs/heads/codex/overback-release-01' || github.ref == 'refs/heads/codex/overback-release-02' || github.ref == 'refs/heads/codex/overback-release-03' || github.ref == 'refs/heads/codex/overback-release-04'
     runs-on: ubuntu-latest
     timeout-minutes: 12
     strategy:

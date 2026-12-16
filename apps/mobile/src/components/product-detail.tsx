@@ -71,7 +71,7 @@ export function ProductDetail({initial,client,regionName,favorites,onFavorite,on
     toast({message:status==='changed'?'تغيّر سعر المنتج. راجع السعر المحدّث قبل الإضافة.':'تغيّر التوفر أو تعذر التحقق منه. راجع الخيار والكمية قبل الإضافة.',tone:'warning',placement:'top'});return;
    }
    if(!currentContext())return;
-   await shopping.addQuantity(selected.variant_id,quantity);
+   await shopping.addQuantity(selected.variant_id,quantity,existing);
    if(currentContext())toast({message:'أضيفت الكمية إلى السلة',tone:'success',placement:'top'});
   }catch{if(useAuthStore.getState().session?.user.id===actor&&currentContext())toast({message:'لم يتم تأكيد الإضافة. راجع حالة السلة وأعد المحاولة.',tone:'warning',placement:'top'})}
   finally{addLock.current=false;setAdding(false)}

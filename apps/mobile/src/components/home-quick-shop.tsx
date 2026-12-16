@@ -38,7 +38,7 @@ export function HomeQuickShop({offer,client,onClose,onDetails}:{offer:Offer;clie
   const current=useCatalogState.getState();
   if(current.regionId!==offer.region_id||current.currency!==offer.currency_code||useAuthStore.getState().session?.user.id!==(actor??undefined))return;
   lock.current=true;setBusy(true);
-  try{if(enabled){const fresh=await presentation.refetch();if(fresh.isError||(fresh.data?.find(v=>v.id===selected.variant_id)?.max_quantity??0)<existing+quantity||useAuthStore.getState().session?.user.id!==(actor??undefined)||useCatalogState.getState().regionId!==offer.region_id||useCatalogState.getState().currency!==offer.currency_code){toast({message:'تغيّر التوفر. راجع الكمية.',tone:'warning'});return}}await shopping.addQuantity(selected.variant_id,quantity);toast({message:'أضيف المنتج إلى السلة',tone:'success',placement:'top'});onClose()}
+  try{if(enabled){const fresh=await presentation.refetch();if(fresh.isError||(fresh.data?.find(v=>v.id===selected.variant_id)?.max_quantity??0)<existing+quantity||useAuthStore.getState().session?.user.id!==(actor??undefined)||useCatalogState.getState().regionId!==offer.region_id||useCatalogState.getState().currency!==offer.currency_code){toast({message:'تغيّر التوفر. راجع الكمية.',tone:'warning'});return}}await shopping.addQuantity(selected.variant_id,quantity,existing);toast({message:'أضيف المنتج إلى السلة',tone:'success',placement:'top'});onClose()}
   catch{toast({message:'لم يتم تأكيد الإضافة. راجع حالة السلة.',tone:'warning'})}
   finally{lock.current=false;setBusy(false)}
  }

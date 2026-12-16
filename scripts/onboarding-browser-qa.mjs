@@ -488,13 +488,13 @@ try{
  await run('cart-redesign-undo-and-quantity',{width:320,height:640},async (page,state)=>{
   await page.goto(base+'/cart');const footer=page.getByTestId('cart-checkout-footer');await footer.waitFor();await visible(page,'منتج الاختبار 1');
   await page.getByRole('button',{name:'زيادة الكمية',exact:true}).click();
-  await visible(page,'2 قطعة في السلة');assert.equal(state.shopping.cart[0]?.quantity,2);
+  await visible(page,'قطعتان في السلة');assert.equal(state.shopping.cart[0]?.quantity,2);
   await button(page,'إجراءات المنتج');await page.getByRole('button',{name:'إزالة المنتج',exact:true}).click();await visible(page,'سلتك فارغة');
   await button(page,'تراجع');await visible(page,'منتج الاختبار 1');
-  await visible(page,'2 قطعة في السلة');assert.equal(state.shopping.cart[0]?.quantity,2);
+  await visible(page,'قطعتان في السلة');assert.equal(state.shopping.cart[0]?.quantity,2);
   await noOverflow(page);const bounds=await footer.boundingBox();assert.ok(bounds&&bounds.y+bounds.height<=640+1,'Checkout action remains inside viewport');
   await page.screenshot({path:join(artifacts,'cart-redesign-320.png')});
-  assert.equal(state.shoppingWrites.length,3);await page.reload();await visible(page,'2 قطعة في السلة');assert.equal(state.shopping.cart[0]?.quantity,2);
+  assert.equal(state.shoppingWrites.length,3);await page.reload();await visible(page,'قطعتان في السلة');assert.equal(state.shopping.cart[0]?.quantity,2);
  },true);
  await run('favorites-exact-option-and-bulk-actions',{width:360,height:800},async(page,state)=>{
   await page.goto(base+'/favorites');const card=page.getByTestId('store-product-card').filter({hasText:'منتج الاختبار 2'}).first();await card.waitFor();
@@ -678,18 +678,55 @@ try{
   state.forceConflict=true;await page.getByRole('button',{name:'زيادة الكمية',exact:true}).click();
   await visible(page,'تغيرت بيانات الحساب على جهاز آخر. اختر الاحتفاظ بنسخة الخادم ثم أعد التعديلات التي تريدها.');
   assert.equal(state.shopping.cart[0].quantity,4);
+  assert.equal(await page.getByRole('button',{name:'دمج التعديلات'}).count(),0);
   assert.equal(await page.getByRole('button',{name:'إتمام الطلب',exact:true}).isEnabled(),false);
   await button(page,'الاحتفاظ بنسخة الخادم');await button(page,'تأكيد');
   await page.getByRole('button',{name:'إتمام الطلب',exact:true}).waitFor({state:'visible'});
-  await visible(page,'4 قطعة في السلة');assert.equal(state.shoppingWrites.length,1);
+  await visible(page,'4 قطع في السلة');assert.equal(state.shoppingWrites.length,1);
   assert.deepEqual(state.violations,[]);
+ },true);
+ await run('account-shopping-reviewed-merge',{width:320,height:700},async(page,state)=>{
+  await page.goto(base+'/cart');await visible(page,'منتج الاختبار 1');
+  const others=state.shopping.favorites.slice(1);
+  state.shopping={...state.shopping,revision:fid(91),favorites:others};
+  await button(page,'زيادة الكمية');
+  await page.getByRole('button',{name:'دمج التعديلات',exact:true}).waitFor();
+  assert.equal(state.shoppingWrites.length,1);
+  assert.equal(await page.getByRole('button',{name:'إتمام الطلب',exact:true}).isEnabled(),false);
+  assert.equal(await page.getByText(/لم يتم تأكيد تعديل السلة/).count(),0,'No duplicate warning over checkout');
+  const footer=await page.getByTestId('cart-checkout-footer').boundingBox();
+  assert.ok(footer&&footer.y+footer.height<=701);
+  await noOverflow(page);await page.screenshot({path:join(artifacts,'shopping-conflict-320.png')});
+  await button(page,'دمج التعديلات');
+  await visible(page,'مراجعة الدمج');
+  assert.equal(state.shoppingWrites.length,1);
+  await button(page,'تأكيد الدمج');await visible(page,'قطعتان في السلة');
+  assert.deepEqual(state.shopping.favorites,others);assert.equal(state.shoppingWrites.length,2);
+  assert.equal(state.shoppingWrites[1].p_expected,fid(91));
+  assert.notEqual(state.shoppingWrites[0].p_operation,state.shoppingWrites[1].p_operation);
+  await page.reload();await visible(page,'قطعتان في السلة');
+  assert.equal(state.shoppingWrites.length,2);assert.deepEqual(state.violations,[]);
+ },true);
+ await run('account-shopping-review-expired',{width:390,height:800},async(page,state)=>{
+  await page.goto(base+'/cart');await visible(page,'منتج الاختبار 1');
+  state.shopping={...state.shopping,revision:fid(91),favorites:[]};
+  await button(page,'زيادة الكمية');await button(page,'دمج التعديلات');
+  await visible(page,'مراجعة الدمج');
+  state.shopping={...state.shopping,revision:fid(92),cart:[{variantId:fixtureOffers[0].variant_id,quantity:7}]};
+  await button(page,'تأكيد الدمج');
+  await visible(page,'تغيرت بيانات الحساب على جهاز آخر. اختر الاحتفاظ بنسخة الخادم ثم أعد التعديلات التي تريدها.');
+  assert.equal(state.shoppingWrites.length,1);
+  assert.equal(await page.getByRole('button',{name:'دمج التعديلات',exact:true}).count(),0);
+  const queued=await page.evaluate(()=>JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k=>k.startsWith('overback.shopping.pending.v1.')))));
+  assert.equal(queued.write.operation,state.shoppingWrites[0].p_operation);
+  assert.equal(state.shopping.cart[0].quantity,7);assert.deepEqual(state.violations,[]);
  },true);
  await run('account-shopping-lost-reply',{width:360,height:800},async(page,state)=>{
   await page.goto(base+'/cart');await visible(page,'منتج الاختبار 1');
   state.dropShoppingReply=true;await page.getByRole('button',{name:'زيادة الكمية',exact:true}).click();
   await visible(page,'هناك تعديل لم يتم تأكيد حفظه. أعد إرسال العملية نفسها قبل إجراء تعديل جديد.');
   assert.equal(state.shopping.cart[0].quantity,2);assert.equal(state.shoppingWrites.length,1);
-  await button(page,'إعادة مزامنة التعديل');await visible(page,'2 قطعة في السلة');
+  await button(page,'إعادة مزامنة التعديل');await visible(page,'قطعتان في السلة');
   await page.waitForFunction(()=>!Object.keys(localStorage).some(k=>k.startsWith('overback.shopping.pending.v1.')));
   assert.equal(state.shoppingWrites.length,2);assert.equal(state.shoppingWrites[0].p_operation,state.shoppingWrites[1].p_operation);
   assert.equal(state.shopping.cart[0].quantity,2);assert.deepEqual(state.violations,[]);
