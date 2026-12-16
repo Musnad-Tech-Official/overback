@@ -129,7 +129,7 @@
       "evidence": [
         "supabase/migrations/20261207211207_stage_11f_customer_checkout_readiness.sql",
         "supabase/migrations/20261208122659_qualified_customer_receipt_replacements.sql",
-        "supabase/proposals/receipt-verification-hash.sql",
+        "supabase/migrations/20261216191008_receipt_verification_hash.sql",
         "docs/checkout-preview-blocker.md",
         "supabase/tests/stage-12e4-manual-transfer-rollback.sql"
       ],

@@ -1,4 +1,4 @@
--- Native push candidate. Apply after customer-payment-notifications.sql. Poll durable events; do not add external requests to commerce transactions.
+-- Native push candidate. Apply after the payment notification migration. Poll durable events; do not add external requests to commerce transactions.
 -- Every registration is tied to a verified, still-live Auth session. Tokens are private.
 create table overback_private.push_devices(
  id uuid primary key default gen_random_uuid(),

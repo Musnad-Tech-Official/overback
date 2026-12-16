@@ -16,7 +16,7 @@ begin
  return new;
 end $fn$;
 revoke all on function overback_private.require_receipt_verification_hash() from public,anon,authenticated;
-create trigger require_receipt_verification_hash before update on public.order_transfers for each row execute function overback_private.require_receipt_verification_hash();
+-- Enforcement is installed separately in supabase/activation/require_receipt_hash.sql.
 create function overback_private.verify_transfer_with_hash(p_order uuid,p_path text,p_hash text,p_reference text,p_amount text,p_note text)
 returns text language plpgsql volatile security definer set search_path='' as $fn$
 declare o public.customer_orders%rowtype;t public.order_transfers%rowtype;prior overback_private.receipt_verification_hashes%rowtype;result text;

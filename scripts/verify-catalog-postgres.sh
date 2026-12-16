@@ -81,6 +81,7 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/migrations/20261207223707_stage_17a_notification_inbox.sql \
  -f supabase/proposals/customer-notification-controls.sql \
  -f supabase/migrations/20261207223710_stage_18a_order_operations_report.sql \
+ -f supabase/migrations/20261216191100_store_overview.sql \
  -f supabase/tests/stage-17a-18a-operations-rollback.sql \
  -f supabase/tests/catalog-storage-local-bootstrap.sql \
  -f supabase/migrations/20261206004126_stage_15_public_media.sql \
@@ -156,7 +157,7 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/migrations/20261207211204_stage_11e_deferred_accounting_permissions.sql \
  -f supabase/tests/stage-11e-deferred-accounting-permissions.sql \
  -f supabase/migrations/20261207211207_stage_11f_customer_checkout_readiness.sql \
- -f supabase/proposals/stage-11h-draft-account-setup.sql \
+ -f supabase/migrations/20261216191000_stage_11h_draft_account_setup.sql \
  -f supabase/tests/stage-11h-draft-account-setup-rollback.sql \
  -f supabase/tests/stage-11d2a-clean-cutover-rollback.sql \
  -f supabase/tests/stage-11d2b-owner-cutover-rollback.sql \
@@ -178,6 +179,8 @@ psql -X -v ON_ERROR_STOP=1 -c 'begin' \
  -f supabase/tests/stage-13a-delivered-returns-rollback.sql \
  -f supabase/migrations/20261207220712_stage_13b_customer_returns.sql \
  -f supabase/tests/stage-13b-customer-returns-rollback.sql \
+ -f supabase/migrations/20261207223710_stage_18a_order_operations_report.sql \
+ -f supabase/migrations/20261216191100_store_overview.sql \
  -f supabase/tests/stage-11f-online-transfer-lifecycle.sql \
  -f supabase/migrations/20261207220718_stage_13c_failed_prepaid_refunds.sql \
  -f supabase/tests/stage-13c-failed-prepaid-refunds-rollback.sql \

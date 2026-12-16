@@ -99,6 +99,23 @@ reset role;
 set constraints all deferred;
 update public.staff_memberships set role='accountant' where user_id='34050000-0000-4000-8000-000000000090';
 set local role authenticated;
+-- Reconcile each daily delivered total against the existing authorized period report.
+do $trend$
+declare
+ today date := (now() at time zone 'Asia/Aden')::date;
+ overview jsonb := public.overback_store_overview(today,today);
+ expected jsonb;
+begin
+ select jsonb_object_agg(currency,total) into expected from (
+   select e->>'currency_code' currency,
+          coalesce(sum((e->>'gross_order_value')::numeric) filter(where e->>'status'='delivered'),0) total
+   from jsonb_array_elements(public.overback_order_operations_report(today,today)->'rows') e group by 1
+ ) r;
+ if coalesce((expected->>'SAR')::numeric,0)<104 then raise exception 'missing delivered SAR fixture';end if;
+ if (select jsonb_object_agg(e->>'currency_code',(e->>'delivered_gross')::numeric)
+     from jsonb_array_elements(overview->'trend') e where e->>'day'=today::text)
+    is distinct from expected then raise exception 'daily currency reconciliation failed';end if;
+end $trend$;
 do $$declare k uuid:=current_setting('qa.online_transfer_return')::uuid;a uuid:='12e40000-0000-4000-8000-000000000010';begin
  begin perform public.overback_refund_customer_return(k,current_setting('qa.manual_lifecycle_drawer')::uuid,'QA-ONLINE-WRONG','QA wrong account');raise exception 'wrong refund account';exception when invalid_parameter_value then if sqlerrm<>'return_original_account_required' then raise;end if;end;
  if public.overback_refund_customer_return(k,a,'QA-ONLINE-REFUND','QA actual payout')<>'refunded' or public.overback_refund_customer_return(k,a,'QA-ONLINE-REFUND','QA actual payout')<>'refunded' then raise exception 'online prepaid refund replay';end if;

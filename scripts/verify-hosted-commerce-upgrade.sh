@@ -32,6 +32,12 @@ for migration in supabase/migrations/*.sql; do
  [[ "$migration" == "supabase/migrations/20261214082737_qualified_catalog_closure_release.sql" ]] && continue
  [[ "$migration" == "supabase/migrations/20261214174937_guarded_banner_deletion.sql" ]] && continue
  [[ "$migration" == "supabase/migrations/20261214190419_dashboard_inventory_return_management.sql" ]] && continue
+ # These contracts are replayed below around their legacy and upgraded fixtures.
+ # Draft finance setup remains in the initial sequence. The other 17 use explicit positions.
+ if [[ "$migration" == supabase/migrations/202612161910*.sql && "$migration" != *stage_11h_draft_account_setup.sql ]]; then
+   grep -Fqx " -f $migration" "$0" || { echo "Missing staged migration: $migration" >&2; exit 1; }
+   continue
+ fi
  args+=(-f "$migration")
 done
 # Seed only after the full installed schema exists: the catalog fixture uses
@@ -62,7 +68,7 @@ args+=(
  # Verify legacy online transfer and return behavior after both upgrades.
  -f supabase/tests/stage-11f-online-transfer-lifecycle.sql
  -c 'reset role; set constraints all immediate'
- -f supabase/proposals/customer-short-referrals.sql
+ -f supabase/migrations/20261216191001_customer_short_referrals.sql
  -f supabase/tests/stage-14i-referral-attribution-rollback.sql
  -c 'reset role; set constraints all immediate'
  -f supabase/migrations/20261208193945_qualified_customer_exchanges.sql
@@ -85,9 +91,9 @@ args+=(
  -c 'reset role; set constraints all immediate'
  -f supabase/tests/stage-14k-group-coupon-scope-rollback.sql
  -f supabase/proposals/customer-concurrent-transfers.sql
- -f supabase/proposals/customer-order-timeline.sql
+ -f supabase/migrations/20261216191002_customer_order_timeline.sql
  -f supabase/tests/customer-concurrent-transfers-rollback.sql
- -f supabase/proposals/order-historical-media.sql
+ -f supabase/migrations/20261216191003_order_historical_media.sql
  -f supabase/tests/order-historical-media-rollback.sql
  -c 'reset role; set constraints all immediate'
  -f supabase/tests/stage-03d-own-account-sessions-rollback.sql
@@ -131,30 +137,31 @@ args+=(
   -f supabase/proposals/catalog-browse-v3.sql
   -f supabase/tests/catalog-browse-v3-rollback.sql
  -c 'reset role; set constraints all immediate'
- -f supabase/proposals/customer-address-kinds.sql
- -f supabase/proposals/customer-support-images.sql
- -f supabase/proposals/customer-delivery-contact.sql
- -f supabase/proposals/customer-transfer-correction.sql
- -f supabase/proposals/receipt-verification-hash.sql
- -f supabase/proposals/customer-payment-notifications.sql
- -f supabase/proposals/customer-notification-filtered-inbox.sql
- -f supabase/proposals/customer-order-display.sql
- -f supabase/proposals/store-public-preferences.sql
+ -f supabase/migrations/20261216191004_customer_address_kinds.sql
+ -f supabase/migrations/20261216191005_customer_support_images.sql
+ -f supabase/migrations/20261216191006_customer_delivery_contact.sql
+ -f supabase/migrations/20261216191007_customer_transfer_correction.sql
+ -f supabase/migrations/20261216191008_receipt_verification_hash.sql
+ -f supabase/activation/require_receipt_hash.sql
+ -f supabase/migrations/20261216191009_customer_payment_notifications.sql
+ -f supabase/migrations/20261216191010_customer_notification_filtered_inbox.sql
+ -f supabase/migrations/20261216191011_customer_order_display.sql
+ -f supabase/migrations/20261216191012_store_public_preferences.sql
  -f supabase/tests/checkout-completion-rollback.sql
  -f supabase/tests/store-public-preferences-rollback.sql
  -c 'reset role; set constraints all immediate'
  # Push depends on the preceding payment notification proposal and verified phone auth.
- -f supabase/proposals/stage-17b-push-delivery.sql
+ -f supabase/migrations/20261216191013_stage_17b_push_delivery.sql
  -f supabase/tests/stage-17b-push-delivery-rollback.sql
  -c 'reset role; set constraints all immediate'
- -f supabase/proposals/customer-private-avatar.sql
+ -f supabase/migrations/20261216191014_customer_private_avatar.sql
  -f supabase/tests/customer-private-avatar-rollback.sql
  -c 'reset role; set constraints all immediate'
- -f supabase/proposals/customer-password-capability.sql
- -f supabase/proposals/customer-avatar-privacy-review.sql
+ -f supabase/migrations/20261216191015_customer_password_capability.sql
+ -f supabase/migrations/20261216191016_customer_avatar_privacy_review.sql
  -f supabase/tests/customer-account-completion-rollback.sql
  -c 'reset role; set constraints all immediate'
- -f supabase/proposals/customer-support-conversation-summary.sql
+ -f supabase/migrations/20261216191017_customer_support_conversation_summary.sql
  -f supabase/tests/customer-support-conversation-summary-rollback.sql
  -c rollback)
 psql "${args[@]}"

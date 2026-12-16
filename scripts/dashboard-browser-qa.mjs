@@ -130,6 +130,17 @@ const auth=createServer(async(req,res)=>{
    let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.ok(['owner','admin'].includes(membershipRole));assert.equal(p.p_kind,'all');assert.equal(p.p_page,0);
    json(res,200,[{id:fixtureId(197),kind:'category',target:qaCategory.id,target_name:'QA policy category',allowed:true,days:14,refund_delivery:false,updated_at:'2026-12-14T12:00:00Z'}]);return;
   }
+  if(url.pathname==='/rest/v1/rpc/overback_store_overview'){
+   assert.ok(['owner','admin','accountant'].includes(membershipRole));
+   let body='';for await(const chunk of req)body+=chunk;
+   const {p_from:from,p_to:to}=JSON.parse(body);
+   const rows=['YER','SAR'].map((currency_code,i)=>({
+    currency_code,status:'delivered',payment_method:'cash_on_delivery',order_count:'1',gross_order_value:i?'94.25':'5000'
+   }));
+   json(res,200,{report:{from,to,rows},trend:rows.map(row=>({
+    day:to,currency_code:row.currency_code,delivered_gross:row.gross_order_value
+   }))});return;
+  }
   if(url.pathname!=='/rest/v1/rpc/overback_product_lifecycle'&&url.pathname!=='/rest/v1/rpc/overback_staff_application'&&url.pathname!=='/rest/v1/rpc/overback_delete_unused_payment_destination'&&url.pathname!=='/rest/v1/rpc/overback_restore_promotion_draft'&&url.pathname!=='/rest/v1/rpc/overback_set_coupon_live'&&url.pathname!=='/rest/v1/rpc/overback_link_exchange'&&url.pathname!=='/rest/v1/rpc/overback_exchange_rows'&&url.pathname!=='/rest/v1/rpc/overback_account_deletion'&&url.pathname!=='/rest/v1/rpc/overback_manage_store_information'&&url.pathname!=='/rest/v1/rpc/overback_manage_home_product_sections'&&!(reportFixture&&['/rest/v1/rpc/overback_order_operations_report','/rest/v1/rpc/overback_period_finance_report'].includes(url.pathname))&&!(inventoryExportFixture&&['/rest/v1/rpc/overback_inventory_monitor','/rest/v1/rpc/overback_inventory_reconciliation'].includes(url.pathname))&&!(manualFixture&&['/rest/v1/rpc/overback_manual_order_quote','/rest/v1/rpc/overback_place_manual_order','/rest/v1/rpc/overback_place_manual_transfer','/rest/v1/rpc/overback_manual_transfer_destinations','/rest/v1/rpc/overback_manual_receipt_present','/rest/v1/rpc/overback_submit_manual_transfer'].includes(url.pathname))&&!(manualFixture&&url.pathname.startsWith('/storage/v1/object/payment-receipts/'))&&!(req.method==='PATCH'&&['/rest/v1/catalog_products','/rest/v1/inventory_suppliers','/rest/v1/home_banners'].includes(url.pathname)))req.resume();
   if(inventoryExportFixture&&['/rest/v1/rpc/overback_inventory_monitor','/rest/v1/rpc/overback_inventory_reconciliation'].includes(url.pathname)){
    let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.ok(['owner','admin','inventory'].includes(membershipRole));inventoryExportReads++;
@@ -379,6 +390,11 @@ try{
  await page.getByRole('heading',{name:'نظرة عامة',exact:true}).waitFor();
  await page.locator('.admin-metric-value').first().waitFor();
  await until(async()=>await page.getByRole('status',{name:'جارٍ تحميل الإحصائيات'}).count()===0,'First metrics loaded');
+ for(const currency of ['YER','SAR']){
+  const chart=page.getByRole('img',{name:new RegExp('مخطط قيمة الطلبات المسلمة '+currency)});
+  await chart.waitFor();
+  assert.equal(await chart.locator('circle').count(),7);
+ }
  assert.equal(readinessRequests,0,'Collapsed readiness must not trigger backend requests');
  await page.getByRole('link',{name:'عرض تفاصيل الجاهزية'}).click();
  await page.getByText('تعذر التحقق',{exact:true}).waitFor();

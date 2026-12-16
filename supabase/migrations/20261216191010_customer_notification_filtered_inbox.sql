@@ -1,4 +1,4 @@
--- Apply after customer-payment-notifications.sql. No internal actor/reason data.
+-- Apply after the payment notification migration. No internal actor/reason data.
 create function overback_private.notification_inbox_filtered(p_page integer,p_filter text,p_payments boolean)
 returns jsonb language plpgsql stable security definer set search_path='' as $fn$
 declare result jsonb;
