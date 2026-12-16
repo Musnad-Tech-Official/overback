@@ -31,7 +31,7 @@ export async function SalesTrend({report}: {report: Promise<StoreOverviewData | 
                   strokeLinejoin="round" strokeLinecap="round" fill="none"/>
                 {points.map(p => (
                   <circle key={p.day} cx={p.x} cy={p.y} r="3" fill="var(--brand)">
-                    <title>{p.day} · {formatDecimal(p.value)} {currency}</title>
+                    <title>{`${p.day} · ${formatDecimal(p.value)} ${currency}`}</title>
                   </circle>
                 ))}
               </svg>

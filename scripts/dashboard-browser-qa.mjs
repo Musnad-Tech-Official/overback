@@ -390,10 +390,18 @@ try{
  await page.getByRole('heading',{name:'نظرة عامة',exact:true}).waitFor();
  await page.locator('.admin-metric-value').first().waitFor();
  await until(async()=>await page.getByRole('status',{name:'جارٍ تحميل الإحصائيات'}).count()===0,'First metrics loaded');
+ // React server rendering drops multi-child <title> values. Inspect the HTML before hydration too.
+ const overviewHTML=await (await context.request.get(base+'/')).text();
  for(const currency of ['YER','SAR']){
   const chart=page.getByRole('img',{name:new RegExp('مخطط قيمة الطلبات المسلمة '+currency)});
   await chart.waitFor();
   assert.equal(await chart.locator('circle').count(),7);
+  const labels=await chart.locator('circle title').allTextContents();
+  assert.equal(labels.length,7);
+  for(const label of labels){
+   assert.ok(label.endsWith(' '+currency));
+   assert.ok(overviewHTML.includes('<title>'+label+'</title>'),'Server and browser must agree on sales point labels');
+  }
  }
  assert.equal(readinessRequests,0,'Collapsed readiness must not trigger backend requests');
  await page.getByRole('link',{name:'عرض تفاصيل الجاهزية'}).click();
