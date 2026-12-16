@@ -15,7 +15,7 @@ import {Input} from '../../../components/ui/input';
 import {Notice} from '../../../components/ui/notice';
 import Link from '../../../components/ui/pending-link';
 import {serverAuth,hasAuthConfig} from '../../../lib/server-auth';
-import {resolveStaffAccess,staffRoleLabels} from '../../../lib/staff-access';
+import {resolveStaffAccess} from '../../../lib/staff-access';
 import {loadFailedPrepaidRefunds,loadTransferQueue} from '@overback/api';
 import {FinanceNavigation} from '../../../components/workspace-navigation';
 import {recordRefund,cancelPaidOrder} from './actions';
@@ -26,8 +26,8 @@ export default async function FailedRefunds({searchParams}:{searchParams:Promise
  if(!hasAuthConfig()||process.env.OVERBACK_FAILED_PREPAID_REFUNDS_ENABLED!=='true')redirect('/payments');
  const client=await serverAuth(),access=await resolveStaffAccess(client);if(access.kind!=='allowed'||!['owner','admin','accountant'].includes(access.role))redirect('/');
  const p=await searchParams,page=/^\d{1,5}$/.test(p.page??'')?Math.min(10000,Number(p.page)):0;
- return <AdminShell title="استرداد الطلبات غير المسلمة" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog={access.role!=='accountant'} inventory={access.role!=='accountant'} orders={access.role!=='accountant'} payments active="payments">
- <FinanceNavigation active="refunds"/><PageToolbar title="استرداد الطلبات غير المسلمة" description="متابعة رد المبالغ المدفوعة من الحساب الأصلي."><Button asChild variant="outline" size="sm"><Link href="/payments"><ArrowRight aria-hidden="true"/>المدفوعات</Link></Button></PageToolbar>
+ return <AdminShell title="استرداد الطلبات غير المسلمة" role={access.role} owner={access.role==='owner'} catalog={access.role!=='accountant'} inventory={access.role!=='accountant'} orders={access.role!=='accountant'} payments active="payments">
+ <FinanceNavigation active="refunds"/><PageToolbar title="استرداد الطلبات غير المسلمة" pageHeading description="متابعة رد المبالغ المدفوعة من الحساب الأصلي."><Button asChild variant="outline" size="sm"><Link href="/payments"><ArrowRight aria-hidden="true"/>المدفوعات</Link></Button></PageToolbar>
  <Notice>يظهر الطلب المدفوع بالتحويل بعد فشل توصيله واستلامه في المخزن أو إلغائه قبل الشحن. ادفع كامل المبلغ فعلياً من الحساب الأصلي ثم سجل العملية؛ لا ينفذ النظام حوالة تلقائية.</Notice>
  {p.result&&<Notice error={!['saved','cancelled'].includes(p.result)}>{p.result==='saved'?'تم تسجيل الاسترداد.':p.result==='cancelled'?'تم إلغاء الطلب وتحرير الحجز. المبلغ بانتظار الاسترداد.':returnFailureMessage(p.result)}</Notice>}
  <Card className="grid gap-3"><CardHeader><CardTitle className="text-base">إلغاء طلب محوّل قبل الشحن</CardTitle><CardDescription>إجراء مستقل عن دفع الاسترداد.</CardDescription></CardHeader><CardContent><Notice>يمنع الإلغاء خروج الشحنة ويحرر حجز البضاعة. لا تسجل الاسترداد إلا بعد دفع المبلغ فعلياً.</Notice><Suspense key={p.order??'none'} fallback={<ModuleLoading/>}><Cancellation client={client} order={p.order}/></Suspense></CardContent></Card>

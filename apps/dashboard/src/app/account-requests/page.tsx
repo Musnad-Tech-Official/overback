@@ -13,7 +13,7 @@ import {Suspense} from 'react';
 import {ModuleLoading} from '../../components/module-loading';
 import {Notice} from '../../components/ui/notice';
 import {hasAuthConfig,serverAuth} from '../../lib/server-auth';
-import {resolveStaffAccess,staffRoleLabels} from '../../lib/staff-access';
+import {resolveStaffAccess} from '../../lib/staff-access';
 import {accountDeletionQueue,loadAccountErasurePreflight} from '@overback/api';
 import {reviewRequest} from './actions';
 export const dynamic='force-dynamic';
@@ -23,8 +23,8 @@ export default async function AccountRequests({searchParams}:{searchParams:Promi
  if(access.kind!=='allowed'||access.role!=='owner')redirect('/');
  const userId=access.userId;
  const p=await searchParams,page=/^\d{1,4}$/.test(p.page??'')?Math.min(Number(p.page),1000):0;
- return <AdminShell title="طلبات حذف الحسابات" roleLabel={staffRoleLabels.owner} owner active="settings">
- <PageToolbar title="طلبات حذف الحسابات"><Button asChild size="sm" variant="outline"><Link href="/">نظرة عامة</Link></Button></PageToolbar>
+ return <AdminShell title="طلبات حذف الحسابات" role="owner" owner active="settings">
+ <PageToolbar title="طلبات حذف الحسابات" pageHeading><Button asChild size="sm" variant="outline"><Link href="/">نظرة عامة</Link></Button></PageToolbar>
  <Suspense key={JSON.stringify(p)} fallback={<ModuleLoading/>}><Requests client={client} userId={userId} page={page} p={p}/></Suspense></AdminShell>;
 }
 async function Requests({client,userId,page,p}:{client:Awaited<ReturnType<typeof serverAuth>>;userId:string;page:number;p:{page?:string;result?:string;inspect?:string}}){

@@ -30,8 +30,8 @@ export default async function FinanceAccounts({searchParams}:{searchParams:Promi
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!['owner','admin','accountant'].includes(access.role))redirect('/');
  const params=await searchParams;
- return <AdminShell title="الحسابات المالية" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog={access.role!=='accountant'} inventory={access.role!=='accountant'} orders={access.role!=='accountant'} payments active="payments">
- <FinanceNavigation active="accounts"/><PageToolbar title="الحسابات المالية" description="إدارة هويات الصناديق والبنوك والمحافظ والموردين."/>
+ return <AdminShell title="الحسابات المالية" role={access.role} owner={access.role==='owner'} catalog={access.role!=='accountant'} inventory={access.role!=='accountant'} orders={access.role!=='accountant'} payments active="payments">
+ <FinanceNavigation active="accounts"/><PageToolbar title="الحسابات المالية" pageHeading description="إدارة هويات الصناديق والبنوك والمحافظ والموردين."/>
  <Suspense key={JSON.stringify(params)} fallback={<ModuleLoading/>}><AccountsBody client={client} role={access.role} p={params}/></Suspense></AdminShell>;
 }
 async function AccountsBody({client,role,p}:{client:Awaited<ReturnType<typeof serverAuth>>;role:keyof typeof staffRoleLabels;p:Awaited<Parameters<typeof FinanceAccounts>[0]['searchParams']>}){

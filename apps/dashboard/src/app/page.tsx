@@ -10,7 +10,7 @@ import {Input} from '../components/ui/input';
 import {Button} from '../components/ui/button';
 import { hasAuthConfig, serverAuth } from '../lib/server-auth';
 import { login, logout } from './actions';
-import { resolveStaffAccess, staffRoleLabels } from '../lib/staff-access';
+import { resolveStaffAccess } from '../lib/staff-access';
 export const dynamic = 'force-dynamic';
 
 export default async function Home({searchParams}:{searchParams:Promise<{status?:string|string[];readiness?:string|string[];period?:string|string[]}>}) {
@@ -22,7 +22,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{status?
    if(access.role==='courier')redirect('/courier');
    const catalog=['owner','admin'].includes(access.role),inventory=['owner','admin','inventory'].includes(access.role),orders=['owner','admin','sales'].includes(access.role);
    const finance=['owner','admin','accountant'].includes(access.role);
-   return <AdminShell title="نظرة عامة" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog={catalog} inventory={inventory} orders={orders} payments={finance} active="home">
+   return <AdminShell title="نظرة عامة" role={access.role} owner={access.role==='owner'} catalog={catalog} inventory={inventory} orders={orders} payments={finance} active="home">
     <StoreOverview client={client} role={access.role} period={period} readiness={readiness==='1'}/>
    </AdminShell>;
   }

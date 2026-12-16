@@ -14,7 +14,7 @@ import {Badge} from '../../../../components/ui/badge';
 import {EmptyState} from '../../../../components/ui/empty-state';
 import {displayDecimal} from '../../../../lib/display-decimal';
 import {serverAuth,hasAuthConfig} from '../../../../lib/server-auth';
-import {resolveStaffAccess,staffRoleLabels} from '../../../../lib/staff-access';
+import {resolveStaffAccess} from '../../../../lib/staff-access';
 import {canManageInventory} from '../../../../lib/inventory-admin';
 import {idSchema} from '@overback/validation';
 export const dynamic='force-dynamic';
@@ -24,7 +24,7 @@ export default async function SupplierPage({params,searchParams}:{params:Promise
  if(access.kind!=='allowed'||!canManageInventory(access.role))redirect('/');
  const id=idSchema.safeParse((await params).id);if(!id.success)redirect('/inventory?tab=suppliers');
  const p=await searchParams,page=/^\d{1,5}$/.test(p.page??'')?Math.min(10000,Number(p.page)):0;
- return <AdminShell title="تفاصيل المورد" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} inventory active="inventory" activeSection="suppliers"><PageToolbar title="تفاصيل المورد" description="بيانات المورد وسجل الاستلامات المرتبطة به."><Button asChild size="sm" variant="outline"><Link href="/inventory?tab=suppliers"><ArrowRight aria-hidden="true"/>العودة إلى الموردين</Link></Button></PageToolbar><Suspense key={id.data+':'+page} fallback={<ModuleLoading/>}><Details client={client} id={id.data} page={page} finance={['owner','admin'].includes(access.role)&&process.env.OVERBACK_SUPPLIER_SETTLEMENTS_ENABLED==='true'}/></Suspense></AdminShell>
+ return <AdminShell title="تفاصيل المورد" role={access.role} owner={access.role==='owner'} inventory active="inventory" activeSection="suppliers"><PageToolbar title="تفاصيل المورد" pageHeading description="بيانات المورد وسجل الاستلامات المرتبطة به."><Button asChild size="sm" variant="outline"><Link href="/inventory?tab=suppliers"><ArrowRight aria-hidden="true"/>العودة إلى الموردين</Link></Button></PageToolbar><Suspense key={id.data+':'+page} fallback={<ModuleLoading/>}><Details client={client} id={id.data} page={page} finance={['owner','admin'].includes(access.role)&&process.env.OVERBACK_SUPPLIER_SETTLEMENTS_ENABLED==='true'}/></Suspense></AdminShell>
 }
 async function Details({client,id,page,finance}:{client:Awaited<ReturnType<typeof serverAuth>>;id:string;page:number;finance:boolean}){
  const [supplier,receipts]=await Promise.all([client.from('inventory_suppliers').select('id,name_ar,phone,notes,active,created_at').eq('id',id).maybeSingle(),client.from('purchase_receipts').select('id,supplier_reference,total_yer::text,received_at').eq('supplier_id',id).order('received_at',{ascending:false}).order('id').range(page*30,page*30+30)]);

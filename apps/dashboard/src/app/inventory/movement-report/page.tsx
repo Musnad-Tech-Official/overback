@@ -17,7 +17,7 @@ import {Badge} from '../../../components/ui/badge';
 import {ModuleLoading} from '../../../components/module-loading';
 import Link from '../../../components/ui/pending-link';
 import {serverAuth,hasAuthConfig} from '../../../lib/server-auth';
-import {resolveStaffAccess,staffRoleLabels} from '../../../lib/staff-access';
+import {resolveStaffAccess} from '../../../lib/staff-access';
 import {canManageInventory} from '../../../lib/inventory-admin';
 import {adenReportDate} from '../../../lib/report-export';
 import {stockReportParams,stockMovementLabels,loadStockMovementReport,type StockReportParams} from '../../../lib/stock-movement-report';
@@ -30,8 +30,8 @@ export default async function MovementReport({searchParams}:{searchParams:Promis
  if(access.kind!=='allowed'||!canManageInventory(access.role))redirect('/');
  const raw=await searchParams,today=adenReportDate(),from=raw.from??adenReportDate(-6),to=raw.to??today,kind=raw.kind??'all';
  const params=stockReportParams(new URLSearchParams({from,to,kind,page:raw.page??'0'}),today);
- return <AdminShell title="تقرير حركات المخزون" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog={access.role!=='inventory'} inventory orders={access.role!=='inventory'} active="inventory" activeSection="movements">
- <PageToolbar title="تقرير حركات المخزون" description="حدد الفترة ونوع الحركة لعرض التقرير."><Button asChild size="sm" variant="outline"><Link href="/inventory?tab=movements"><ArrowRight aria-hidden="true"/>العودة إلى سجل الحركات</Link></Button></PageToolbar><Card className="grid gap-3"><CompactInfo>الحركات الفعلية بتوقيت عدن، وليست رصيد المخزون أو الربح. قد تظهر قيم سالبة عند الصرف.</CompactInfo>
+ return <AdminShell title="تقرير حركات المخزون" role={access.role} owner={access.role==='owner'} catalog={access.role!=='inventory'} inventory orders={access.role!=='inventory'} active="inventory" activeSection="movements">
+ <PageToolbar title="تقرير حركات المخزون" pageHeading description="حدد الفترة ونوع الحركة لعرض التقرير."><Button asChild size="sm" variant="outline"><Link href="/inventory?tab=movements"><ArrowRight aria-hidden="true"/>العودة إلى سجل الحركات</Link></Button></PageToolbar><Card className="grid gap-3"><CompactInfo>الحركات الفعلية بتوقيت عدن، وليست رصيد المخزون أو الربح. قد تظهر قيم سالبة عند الصرف.</CompactInfo>
  <nav aria-label="فترات التقرير" className="flex flex-wrap gap-2">{[{label:'اليوم',days:0},{label:'آخر 7 أيام',days:-6},{label:'آخر 30 يومًا',days:-29}].map(period=><Button key={period.days} asChild size="sm" variant={from===adenReportDate(period.days)&&to===today?'secondary':'outline'}><Link href={root+'?'+new URLSearchParams({from:adenReportDate(period.days),to:today,kind}).toString()}>{period.label}</Link></Button>)}</nav><form action={root} method="get" className="grid gap-3 sm:grid-cols-4 sm:items-end"><label>من<Input type="date" name="from" defaultValue={from} max={today} required/></label><label>إلى<Input type="date" name="to" defaultValue={to} max={today} required/></label><label>نوع الحركة<Select name="kind" defaultValue={kind}><option value="all">كل الحركات</option>{Object.entries(stockMovementLabels).map(([v,label])=><option value={v} key={v}>{label}</option>)}</Select></label><Button type="submit">عرض التقرير</Button></form></Card>
  {!params?<Notice error>اختر فترة صحيحة لا تتجاوز 90 يوماً ونوع حركة صالحاً.</Notice>:<Suspense key={query(params)} fallback={<ModuleLoading/>}><Body client={client} params={params}/></Suspense>}</AdminShell>;
 }

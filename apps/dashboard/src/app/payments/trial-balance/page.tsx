@@ -8,7 +8,7 @@ import {AdminShell} from '../../../components/admin-shell';
 import {Card,CardHeader,CardTitle,CardDescription} from '../../../components/ui/card';
 import {Notice} from '../../../components/ui/notice';
 import {serverAuth,hasAuthConfig} from '../../../lib/server-auth';
-import {resolveStaffAccess,staffRoleLabels} from '../../../lib/staff-access';
+import {resolveStaffAccess} from '../../../lib/staff-access';
 import {loadTrialBalance} from '@overback/api';
 import {ledgerMicros,ledgerDisplay} from '@overback/validation';
 export const dynamic='force-dynamic';
@@ -17,8 +17,8 @@ export default async function TrialBalancePage(){
  if(!hasAuthConfig())redirect('/');
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!['owner','admin','accountant'].includes(access.role))redirect('/');
- return <AdminShell title="ميزان المراجعة" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog={access.role!=='accountant'} inventory={access.role!=='accountant'} orders={access.role!=='accountant'} payments active="payments">
- <FinanceNavigation active="trial"/><PageToolbar title="ميزان المراجعة" description="عرض القيود المحاسبية المرحلة بالريال اليمني."/><Suspense fallback={<ModuleLoading/>}><Balance client={client}/></Suspense></AdminShell>;
+ return <AdminShell title="ميزان المراجعة" role={access.role} owner={access.role==='owner'} catalog={access.role!=='accountant'} inventory={access.role!=='accountant'} orders={access.role!=='accountant'} payments active="payments">
+ <FinanceNavigation active="trial"/><PageToolbar title="ميزان المراجعة" pageHeading description="عرض القيود المحاسبية المرحلة بالريال اليمني."/><Suspense fallback={<ModuleLoading/>}><Balance client={client}/></Suspense></AdminShell>;
 }
 async function Balance({client}:{client:Awaited<ReturnType<typeof serverAuth>>}){
  let data:Awaited<ReturnType<typeof loadTrialBalance>>|null=null;

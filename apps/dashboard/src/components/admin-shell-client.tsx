@@ -12,16 +12,17 @@ import {useTheme} from 'next-themes';
 import {DropdownMenu,DropdownMenuTrigger,DropdownMenuContent,DropdownMenuLabel,DropdownMenuItem,DropdownMenuSeparator,DropdownMenuRadioGroup,DropdownMenuRadioItem} from './ui/dropdown-menu';
 import {ScrollArea} from './ui/scroll-area';
 import {AdminCommand} from './admin-command';
-import {navigationGroups,commandDestinations,mobileDestinations,selectedNavigationChild,selectedMobileDestination,type NavArea,type NavItem,type NavigationFeatures} from '../lib/admin-navigation';
+import {navigationGroups,commandDestinations,mobileDestinations,navigationPermissions,selectedNavigationChild,selectedMobileDestination,type NavArea,type NavItem,type NavigationFeatures} from '../lib/admin-navigation';
 import {usePathname,useSearchParams} from 'next/navigation';
 import {Button} from './ui/button';
 import {logout} from '../app/actions';
+import type {StaffRole} from '../lib/staff-access';
 type Area=NavArea;
-type Props={title:string;roleLabel:string;owner:boolean;catalog?:boolean;inventory?:boolean;orders?:boolean;payments?:boolean;courier?:boolean;active:Area;activeSection?:string;children:ReactNode;features?:NavigationFeatures};
+type Props={title:string;role:StaffRole;roleLabel:string;active:Area;activeSection?:string;children:ReactNode;features?:NavigationFeatures};
 const glyphs={settings:Settings,courier:Truck,payments:CreditCard,content:Image,home:House,catalog:LayoutGrid,inventory:Package,orders:ReceiptText,staff:Users,account:User,menu:Menu,logout:LogOut,close:X} as const;
 function Glyph({name}:{name:keyof typeof glyphs}){const Icon=glyphs[name];return <Icon aria-hidden="true" size={20} strokeWidth={1.7}/>}
 /** shadcn dashboard-01 / SidebarInset layout adapted to existing RTL theme and authorization. */
-export function AdminShell({title,roleLabel,owner,catalog=false,inventory=false,orders=false,payments=false,courier=false,active,activeSection,children,features}:Props){
+export function AdminShell({title,role,roleLabel,active,activeSection,children,features}:Props){
  const [collapsed,setCollapsed]=useState(false);
  useEffect(()=>{try{setCollapsed(localStorage.getItem('overback.admin.sidebar')==='collapsed')}catch{}},[]);
  const changeSidebar=(open:boolean)=>{setCollapsed(!open);try{localStorage.setItem('overback.admin.sidebar',open?'expanded':'collapsed')}catch{}};
@@ -31,7 +32,7 @@ export function AdminShell({title,roleLabel,owner,catalog=false,inventory=false,
  const openDrawer=(trigger:HTMLElement)=>{drawerTrigger.current=trigger;setMobileOpen(true)};
  useEffect(()=>{const mq=window.matchMedia('(min-width: 821px)');const close=()=>{if(mq.matches)setMobileOpen(false)};mq.addEventListener('change',close);return()=>mq.removeEventListener('change',close)},[]);
  const pathname=usePathname(),params=useSearchParams();
- const rolePermissions=roleLabel==='مالك المتجر'?{owner:true,catalog:true,inventory:true,orders:true,payments:true,courier:false}:roleLabel==='مدير'?{owner:false,catalog:true,inventory:true,orders:true,payments:true,courier:false}:roleLabel==='المخزون'?{owner:false,catalog:false,inventory:true,orders:false,payments:false,courier:false}:roleLabel==='المبيعات'?{owner:false,catalog:false,inventory:false,orders:true,payments:false,courier:false}:roleLabel==='محاسب'?{owner:false,catalog:false,inventory:false,orders:false,payments:true,courier:false}:roleLabel==='الدعم'||roleLabel==='المحتوى'?{owner:false,catalog:false,inventory:false,orders:false,payments:false,courier:false,support:!!features?.specialists&&roleLabel==='الدعم',content:!!features?.specialists&&roleLabel==='المحتوى'}:{owner,catalog,inventory,orders,payments,courier};
+ const rolePermissions=navigationPermissions(role,features);
  const groups=navigationGroups(rolePermissions,features);
  const destinations=commandDestinations(groups);
  const mobileItems=mobileDestinations(groups,active);

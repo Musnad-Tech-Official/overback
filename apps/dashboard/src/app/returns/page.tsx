@@ -27,7 +27,7 @@ import {ReturnReason,ReturnQuantity} from '../../components/ui/return-fields';
 import {Notice} from '../../components/ui/notice';
 import {RecordPicker} from '../../components/ui/record-picker';
 import {serverAuth,hasAuthConfig} from '../../lib/server-auth';
-import {resolveStaffAccess,staffRoleLabels} from '../../lib/staff-access';
+import {resolveStaffAccess} from '../../lib/staff-access';
 import {loadOrders,loadCustomerReturns,loadPartialReturnDetails,loadExchanges} from '@overback/api';
 import {idSchema} from '@overback/validation';
 import {requestReturn,reviewReturn,updateReturnPolicy,requestPartial,inspectPartial,completeExchange} from './actions';
@@ -44,7 +44,7 @@ export default async function ReturnsPage({searchParams}:{searchParams:Promise<R
  const partialEnabled=process.env.OVERBACK_PARTIAL_RETURNS_ENABLED==='true',creating=manage&&(p.new==='1'||selected.success),policyView=policy&&p.view==='policy'&&!creating,mode=partialEnabled&&p.mode==='partial'?'partial':'full';
  const exchangeEnabled=manage&&process.env.OVERBACK_EXCHANGES_ENABLED==='true',exchangeView=exchangeEnabled&&p.view==='exchange'&&!creating;
  const navItems:WorkspaceLink[]=[{key:"list",label:"سجل المرتجعات",href:"/returns"},...(manage?[{key:"new",label:"مرتجع جديد",href:"/returns?new=1"}]:[]),...(exchangeEnabled?[{key:"exchange",label:"طلبات الاستبدال",href:"/returns?view=exchange"}]:[]),...(policy?[{key:"policy",label:"سياسات الإرجاع",href:"/returns?view=policy"}]:[])];
- return <AdminShell title={policyView?"سياسات الإرجاع":exchangeView?"طلبات الاستبدال":creating?"مرتجع جديد":"المرتجعات"} roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog={policy} inventory={stock} orders={manage} payments={finance} active={finance&&!manage?'payments':stock&&!manage?'inventory':'orders'}>
+ return <AdminShell title={policyView?"سياسات الإرجاع":exchangeView?"طلبات الاستبدال":creating?"مرتجع جديد":"المرتجعات"} role={access.role} owner={access.role==='owner'} catalog={policy} inventory={stock} orders={manage} payments={finance} active={finance&&!manage?'payments':stock&&!manage?'inventory':'orders'}>
  <WorkspaceNavigation label="المرتجعات" active={creating?"new":policyView?"policy":exchangeView?"exchange":"list"} items={navItems}/><Suspense key={JSON.stringify(p)} fallback={<ModuleLoading/>}><ReturnsBody client={client} access={access} p={p}/></Suspense></AdminShell>;
 }
 

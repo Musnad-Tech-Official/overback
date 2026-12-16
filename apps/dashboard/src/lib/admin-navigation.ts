@@ -1,3 +1,4 @@
+import type {StaffRole} from './staff-access';
 export type Destination={label:string;href:string;group:string};
 export type NavArea='home'|'staff'|'catalog'|'inventory'|'orders'|'content'|'payments'|'courier'|'account'|'settings';
 type Permissions={owner:boolean;catalog:boolean;inventory:boolean;orders:boolean;payments:boolean;courier:boolean;support?:boolean;content?:boolean};
@@ -101,4 +102,19 @@ export function selectedMobileDestination(items:NavItem[],active:NavArea,pathnam
  // Select the most specific base route for nested detail pages, e.g. POS receipts.
  const ancestors=scoped.filter(item=>!item.href.includes('?')&&(pathname===item.href||(item.href!=='/'&&pathname.startsWith(item.href+'/'))));
  return ancestors.sort((a,b)=>b.href.length-a.href.length)[0]??scoped.find(item=>!item.href.includes('?'));
+}
+
+/** UI visibility only; verified server role is the input, never a translated label. */
+export function navigationPermissions(role:StaffRole,features:NavigationFeatures={}):Permissions{
+ const full=role==='owner'||role==='admin';
+ return {
+  owner:role==='owner',
+  catalog:full,
+  inventory:full||role==='inventory',
+  orders:full||role==='sales',
+  payments:full||role==='accountant',
+  courier:role==='courier',
+  support:features.specialists===true&&role==='support',
+  content:features.specialists===true&&role==='content',
+ };
 }

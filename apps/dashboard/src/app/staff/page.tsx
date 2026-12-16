@@ -29,7 +29,7 @@ export default async function StaffPage({searchParams}:{searchParams:Promise<{st
  const client=await serverAuth();
  const access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||access.role!=='owner')redirect('/');
- return <AdminShell title="إدارة الموظفين" roleLabel={staffRoleLabels[access.role]} owner active="staff"><Suspense key={JSON.stringify(await searchParams)} fallback={<ModuleLoading/>}><ModuleBody client={client} searchParams={searchParams} access={access}/></Suspense></AdminShell>;
+ return <AdminShell title="إدارة الموظفين" role={access.role} owner active="staff"><Suspense key={JSON.stringify(await searchParams)} fallback={<ModuleLoading/>}><ModuleBody client={client} searchParams={searchParams} access={access}/></Suspense></AdminShell>;
 }
 async function ModuleBody({client,searchParams,access}:{access:StaffAccess;client:Awaited<ReturnType<typeof serverAuth>>;searchParams:Parameters<typeof StaffPage>[0]['searchParams']}){
  const directory=await readStaffDirectory(client,access),{status,new:formMode,edit,operation}=await searchParams;
@@ -39,7 +39,7 @@ async function ModuleBody({client,searchParams,access}:{access:StaffAccess;clien
  const names=new Map(directory?.members.map(m=>[m.user_id,m.email??m.user_id])??[]);
 
  return <>
- <PageToolbar title="إدارة الموظفين" description="إدارة العضويات والأدوار دون تعديل عضوية المالك.">{staffApplicationsEnabled()&&<Button asChild variant="outline" size="sm"><Link href="/staff/applications"><Users aria-hidden="true"/>طلبات الانضمام</Link></Button>}</PageToolbar>
+ <PageToolbar title="إدارة الموظفين" pageHeading description="إدارة العضويات والأدوار دون تعديل عضوية المالك.">{staffApplicationsEnabled()&&<Button asChild variant="outline" size="sm"><Link href="/staff/applications"><Users aria-hidden="true"/>طلبات الانضمام</Link></Button>}</PageToolbar>
  {typeof status==='string'&&Object.hasOwn(messages,status)&&<Notice error={!["saved","unchanged"].includes(status)}>{messages[status]}</Notice>}
  {!directory?<Notice error>تعذر تحميل قائمة الموظفين. لا تتوفر عمليات التعديل الآن.</Notice>:<><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{[['إجمالي العضويات',directory.members.length],['نشطة',directory.members.filter(m=>m.active).length],['معطلة',directory.members.filter(m=>!m.active).length]].map(([label,value])=><Card key={String(label)}><CardHeader><CardDescription>{label}</CardDescription><CardTitle className="text-xl tabular-nums">{value}</CardTitle></CardHeader></Card>)}</div>
  {edit&&!selected&&<Notice error>لا يمكن تعديل هذه العضوية من هنا.</Notice>}

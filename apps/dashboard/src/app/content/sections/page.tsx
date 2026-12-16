@@ -13,7 +13,7 @@ import {Input} from '../../../components/ui/input';
 import {Select} from '../../../components/ui/select';
 import {Notice} from '../../../components/ui/notice';
 import {serverAuth,hasAuthConfig} from '../../../lib/server-auth';
-import {resolveStaffAccess,staffRoleLabels} from '../../../lib/staff-access';
+import {resolveStaffAccess} from '../../../lib/staff-access';
 import {manageHomeProductSections} from '@overback/api';
 import {saveHomeSection} from './actions';
 import {RemoveRecord} from '../../../components/remove-record';
@@ -26,8 +26,8 @@ export default async function HomeSectionsPage({searchParams}:{searchParams:Prom
  if(access.kind!=='allowed'||!['owner','admin'].includes(access.role))redirect('/');
  const extended=process.env.OVERBACK_HOME_SECTIONS_V2_ENABLED==='true';
  const p=await searchParams,slot=/^[1-8]$/.test(p.slot??'')?Number(p.slot):1;
- return <AdminShell title="أقسام منتجات الرئيسية" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog inventory orders active="content">
- <MarketingNavigation active="sections"/><PageToolbar title="أقسام منتجات الرئيسية" description="رتّب الأقسام وحدد المنتجات التي تظهر للعملاء."/><Suspense key={slot+':'+(p.result??'')} fallback={<ModuleLoading/>}><Sections client={client} userId={access.userId} slot={slot} result={p.result} extended={extended}/></Suspense></AdminShell>;
+ return <AdminShell title="أقسام منتجات الرئيسية" role={access.role} owner={access.role==='owner'} catalog inventory orders active="content">
+ <MarketingNavigation active="sections"/><PageToolbar title="أقسام منتجات الرئيسية" pageHeading description="رتّب الأقسام وحدد المنتجات التي تظهر للعملاء."/><Suspense key={slot+':'+(p.result??'')} fallback={<ModuleLoading/>}><Sections client={client} userId={access.userId} slot={slot} result={p.result} extended={extended}/></Suspense></AdminShell>;
 }
 async function Sections({client,userId,slot,result,extended}:{client:Awaited<ReturnType<typeof serverAuth>>;userId:string;slot:number;result?:string;extended:boolean}){
  const [rows,categories,regions]=await Promise.all([manageHomeProductSections(client,userId,'list').catch(()=>null),client.from('catalog_categories').select('id,name_ar,active').order('name_ar').limit(1000),client.from('pricing_regions').select('id,name_ar,active').order('name_ar').limit(1000)]),row=rows?.find(r=>r.slot===slot);

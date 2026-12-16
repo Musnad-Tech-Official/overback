@@ -19,7 +19,7 @@ import {ArrowRight,ClipboardList} from 'lucide-react';
 import {Button} from '../../../../components/ui/button';
 import {Notice} from '../../../../components/ui/notice';
 import {serverAuth,hasAuthConfig} from '../../../../lib/server-auth';
-import {resolveStaffAccess,staffRoleLabels} from '../../../../lib/staff-access';
+import {resolveStaffAccess} from '../../../../lib/staff-access';
 import {canManageInventory} from '../../../../lib/inventory-admin';
 import {idSchema} from '@overback/validation';
 import {loadInventoryReceiptDetail,loadSupplierReturns} from '@overback/api';
@@ -30,7 +30,7 @@ export default async function ReceiptDetails({params,searchParams}:{params:Promi
  if(access.kind!=='allowed'||!canManageInventory(access.role))redirect('/');
  const id=idSchema.safeParse((await params).id),p=await searchParams,page=/^\d{1,5}$/.test(p.page??'')?Math.min(Number(p.page),10000):0,returnsPage=/^\d{1,5}$/.test(p.returnsPage??'')?Math.min(Number(p.returnsPage),10000):0;
  if(!id.success)redirect('/inventory?tab=receipts');
- return <AdminShell title="تفاصيل الاستلام" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} inventory active="inventory" activeSection="receipts"><PageToolbar title="تفاصيل الاستلام" description="الفاتورة الأصلية والدفعات والمرتجعات المرتبطة بها."><Button asChild size="sm" variant="outline"><Link href="/inventory?tab=receipts"><ArrowRight aria-hidden="true"/>العودة للاستلامات</Link></Button></PageToolbar><Suspense key={id.data+':'+page+':'+returnsPage+':'+(p.returnResult??'')} fallback={<ModuleLoading/>}><ReceiptBody client={client} id={id.data} page={page} returnsPage={returnsPage} result={p.returnResult} canReturn={['owner','admin'].includes(access.role)}/></Suspense></AdminShell>;
+ return <AdminShell title="تفاصيل الاستلام" role={access.role} owner={access.role==='owner'} inventory active="inventory" activeSection="receipts"><PageToolbar title="تفاصيل الاستلام" pageHeading description="الفاتورة الأصلية والدفعات والمرتجعات المرتبطة بها."><Button asChild size="sm" variant="outline"><Link href="/inventory?tab=receipts"><ArrowRight aria-hidden="true"/>العودة للاستلامات</Link></Button></PageToolbar><Suspense key={id.data+':'+page+':'+returnsPage+':'+(p.returnResult??'')} fallback={<ModuleLoading/>}><ReceiptBody client={client} id={id.data} page={page} returnsPage={returnsPage} result={p.returnResult} canReturn={['owner','admin'].includes(access.role)}/></Suspense></AdminShell>;
 }
 async function ReceiptBody({client,id,page,returnsPage,result,canReturn}:{client:Awaited<ReturnType<typeof serverAuth>>;id:string;page:number;returnsPage:number;result?:string;canReturn:boolean}){
  const [data,returns]=await Promise.all([loadInventoryReceiptDetail(client,id,page).catch(()=>undefined),process.env.OVERBACK_SUPPLIER_RETURNS_ENABLED==='true'?loadSupplierReturns(client,id,returnsPage).catch(()=>null):Promise.resolve(undefined)]);

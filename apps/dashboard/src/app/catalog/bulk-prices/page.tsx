@@ -12,7 +12,7 @@ import {Button} from '../../../components/ui/button';
 import {Select} from '../../../components/ui/select';
 import {Notice} from '../../../components/ui/notice';
 import {serverAuth,hasAuthConfig} from '../../../lib/server-auth';
-import {resolveStaffAccess,staffRoleLabels} from '../../../lib/staff-access';
+import {resolveStaffAccess} from '../../../lib/staff-access';
 import {idSchema,wholeYER} from '@overback/validation';
 export const dynamic='force-dynamic';
 export default async function BulkPricesPage({searchParams}:{searchParams:Promise<{region?:string;page?:string;result?:string}>}){
@@ -25,7 +25,7 @@ export default async function BulkPricesPage({searchParams}:{searchParams:Promis
  const failed=!!regions.error||!!prices.error,rows=(prices.data??[]).slice(0,50);
  const valid=rows.every(r=>idSchema.safeParse(r.variant_id).success&&wholeYER.safeParse(String(r.price_yer)).success);
  const href=(n:number)=>'/catalog/bulk-prices?region='+(region.success?region.data:'')+'&page='+n;
- return <AdminShell title="تعديل أسعار المنطقة" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog inventory orders active="catalog" activeSection="prices">
+ return <AdminShell title="تعديل أسعار المنطقة" role={access.role} owner={access.role==='owner'} catalog inventory orders active="catalog" activeSection="prices">
  <PageToolbar title="تعديل الأسعار بالجملة" description="اختر منطقة التسعير وعدّل الأسعار الموجودة فيها."><Button asChild size="sm" variant="outline"><Link href="/catalog?section=prices"><ArrowRight aria-hidden="true"/>أسعار البيع</Link></Button></PageToolbar>
  <Card><Notice>تعديل الأسعار الموجودة فقط بالريال اليمني. لا يغير سعر الصرف أو حالة النشاط أو أسعار المناطق الأخرى. تحفظ التغييرات دفعة واحدة، وترفض إذا تغير أي سعر منذ تحميل الصفحة.</Notice>
  <Form action="/catalog/bulk-prices" prefetch={false} className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"><label>منطقة التسعير<Select name="region" defaultValue={region.success?region.data:''} required><option value="" disabled>اختر منطقة</option>{(regions.data??[]).map(r=><option key={r.id} value={r.id}>{r.name_ar}{r.active?'':' (غير نشطة)'}</option>)}</Select></label><Button type="submit"><Search aria-hidden="true"/>عرض الأسعار</Button></Form></Card>

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {navigationGroups,commandDestinations,mobileDestinations,workspaceDestinations,matchesDestination,selectedNavigationChild,selectedMobileDestination} from '../apps/dashboard/src/lib/admin-navigation.ts';
+import {navigationGroups,commandDestinations,mobileDestinations,workspaceDestinations,navigationPermissions,matchesDestination,selectedNavigationChild,selectedMobileDestination} from '../apps/dashboard/src/lib/admin-navigation.ts';
 const blank={owner:false,catalog:false,inventory:false,orders:false,payments:false,courier:false};
 const f={returns:true,reports:true,support:true,reviews:true,promotions:true,alerts:true,plans:true,reconciliation:true,supplierSettlements:true,manualOrders:true,failedRefunds:true,bulkPrices:true,catalogTransfer:true};
 const paths=(p,features)=>commandDestinations(navigationGroups(p,features)).map(x=>x.href);
@@ -72,4 +72,18 @@ test('mobile tabs retain specific nested paths and never select a different work
  assert.equal(selectedMobileDestination(ownerItems,'settings','/catalog',new URLSearchParams('section=regions'),'regions'),undefined);
  const stock=mobileDestinations(navigationGroups({...blank,inventory:true},f),'inventory');
  assert.equal(selectedMobileDestination(stock,'inventory','/inventory',new URLSearchParams('tab=suppliers'),'suppliers').href,'/inventory?tab=suppliers');
+});
+
+test('navigation permissions use stable role identifiers, independent of translated labels or caller hints',()=>{
+ const full={...blank,catalog:true,inventory:true,orders:true,payments:true,support:false,content:false};
+ assert.deepEqual(navigationPermissions('owner'),{...full,owner:true});
+ assert.deepEqual(navigationPermissions('admin'),full);
+ for(const [role,permission] of [['sales','orders'],['inventory','inventory'],['accountant','payments'],['courier','courier']]){
+  assert.deepEqual(navigationPermissions(role),{...blank,[permission]:true,support:false,content:false});
+ }
+ assert.equal(navigationPermissions('support',{}).support,false);
+ assert.equal(navigationPermissions('support',{specialists:true}).support,true);
+ assert.equal(navigationPermissions('content',{specialists:true}).content,true);
+ assert.ok(!paths(navigationPermissions('sales'),f).includes('/staff'));
+ assert.ok(!paths(navigationPermissions('inventory'),f).includes('/payments/accounts'));
 });

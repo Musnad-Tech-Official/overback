@@ -8,7 +8,7 @@ import {Suspense} from 'react';
 import {ModuleLoading} from '../../../../components/module-loading';
 import {Notice} from '../../../../components/ui/notice';
 import {serverAuth,hasAuthConfig} from '../../../../lib/server-auth';
-import {resolveStaffAccess,staffRoleLabels} from '../../../../lib/staff-access';
+import {resolveStaffAccess} from '../../../../lib/staff-access';
 import {loadCatalogMeta,loadManualDeliveryAreas,loadPosCashOptions} from '@overback/api';
 import {ManualOrderForm} from './manual-order-form';
 export const dynamic='force-dynamic';
@@ -17,7 +17,7 @@ export default async function NewManualOrder(){
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!['owner','admin','sales'].includes(access.role))redirect('/');
  if(process.env.OVERBACK_MANUAL_ORDERS_ENABLED!=='true')redirect('/orders');
- return <AdminShell title="إنشاء طلب يدوي" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog={access.role!=='sales'} inventory={access.role!=='sales'} orders active="orders">
+ return <AdminShell title="إنشاء طلب يدوي" role={access.role} owner={access.role==='owner'} catalog={access.role!=='sales'} inventory={access.role!=='sales'} orders active="orders">
  <PageToolbar title="طلب جديد" description="سجّل بيانات العميل والمنتجات والتوصيل."><Button asChild size="sm" variant="outline"><Link href="/orders"><ArrowRight aria-hidden="true"/>العودة للطلبات</Link></Button></PageToolbar>
  <Suspense key={access.userId} fallback={<ModuleLoading/>}><ManualOrderBody client={client} userId={access.userId}/></Suspense>
  </AdminShell>

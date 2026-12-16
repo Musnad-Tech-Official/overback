@@ -18,7 +18,7 @@ import {Button} from '../../components/ui/button';
 import {SubmitButton} from '../../components/ui/submit-button';
 import {Notice} from '../../components/ui/notice';
 import {serverAuth,hasAuthConfig} from '../../lib/server-auth';
-import {resolveStaffAccess,staffRoleLabels} from '../../lib/staff-access';
+import {resolveStaffAccess} from '../../lib/staff-access';
 import {idSchema,supportStateSchema} from '@overback/validation';
 import {loadSupportImageIds,loadSupportTickets,loadSupportThread} from '@overback/api';
 import {supportAction} from './actions';
@@ -28,7 +28,7 @@ export default async function SupportPage({searchParams}:{searchParams:Promise<{
  if(!hasAuthConfig()||process.env.OVERBACK_SUPPORT_ENABLED!=='true')redirect('/content');
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!(['owner','admin'].includes(access.role)||access.role==='support'&&process.env.OVERBACK_SPECIALIST_ROLES_ENABLED==='true'))redirect('/');
- return <AdminShell title="خدمة العملاء" roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog={access.role!=='support'} inventory={access.role!=='support'} orders={access.role!=='support'} active="content"><Suspense key={JSON.stringify(await searchParams)} fallback={<ModuleLoading/>}><ModuleBody client={client} searchParams={searchParams} admin={access.role!=='support'}/></Suspense></AdminShell>;
+ return <AdminShell title="خدمة العملاء" role={access.role} owner={access.role==='owner'} catalog={access.role!=='support'} inventory={access.role!=='support'} orders={access.role!=='support'} active="content"><Suspense key={JSON.stringify(await searchParams)} fallback={<ModuleLoading/>}><ModuleBody client={client} searchParams={searchParams} admin={access.role!=='support'}/></Suspense></AdminShell>;
 }
 async function ModuleBody({client,searchParams,admin}:{admin:boolean;client:Awaited<ReturnType<typeof serverAuth>>;searchParams:Parameters<typeof SupportPage>[0]['searchParams']}){
  const p=await searchParams,ticket=idSchema.safeParse(p.ticket),s=supportStateSchema.safeParse(p.state),state=s.success?s.data:'open',page=/^\d{1,5}$/.test(p.page??'')?Math.min(Number(p.page),10000):0;

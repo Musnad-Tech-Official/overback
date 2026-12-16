@@ -38,7 +38,7 @@ import {MediaField} from '../../components/media-field';
 import {Notice} from '../../components/ui/notice';
 import {Badge} from '../../components/ui/badge';
 import {hasAuthConfig,serverAuth} from '../../lib/server-auth';
-import {resolveStaffAccess,staffRoleLabels} from '../../lib/staff-access';
+import {resolveStaffAccess} from '../../lib/staff-access';
 import {canManageCatalog,sections,sectionOf,sectionLabels,tables,validId,isPricingSetting,pricingEditSnapshot,priceEditSnapshot,type Section} from '../../lib/catalog-admin';
 import {saveCatalog,changeCatalogVisibility,manageProductLifecycle,deleteCategory} from './actions';
 export const dynamic='force-dynamic';
@@ -60,7 +60,7 @@ export default async function CatalogPage({searchParams}:{searchParams:Promise<{
  if(!hasAuthConfig())redirect('/');
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!canManageCatalog(access.role))redirect('/');
- return <AdminShell title={sectionLabels[sectionOf((await searchParams).section)]} roleLabel={staffRoleLabels[access.role]} owner={access.role==='owner'} catalog inventory orders active={isPricingSetting(sectionOf((await searchParams).section))?"settings":"catalog"} activeSection={sectionOf((await searchParams).section)}><Suspense key={sectionOf((await searchParams).section)} fallback={<ModuleLoading/>}><ModuleBody client={client} searchParams={searchParams}/></Suspense></AdminShell>;
+ return <AdminShell title={sectionLabels[sectionOf((await searchParams).section)]} role={access.role} owner={access.role==='owner'} catalog inventory orders active={isPricingSetting(sectionOf((await searchParams).section))?"settings":"catalog"} activeSection={sectionOf((await searchParams).section)}><Suspense key={sectionOf((await searchParams).section)} fallback={<ModuleLoading/>}><ModuleBody client={client} searchParams={searchParams}/></Suspense></AdminShell>;
 }
 async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeof serverAuth>>;searchParams:Parameters<typeof CatalogPage>[0]['searchParams']}){
  const params=await searchParams,section=sectionOf(params.section),edit=typeof params.edit==='string'?params.edit:'',page=Math.max(0,Math.min(10000,/^\d{1,5}$/.test(params.page??'')?Number(params.page):0));
