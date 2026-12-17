@@ -96,11 +96,15 @@ export function ledgerMicros(value:string):bigint {
  const result=BigInt(whole!)*BigInt(1000000)+BigInt(fraction.padEnd(6,'0'));
  return negative?-result:result;
 }
-export function ledgerDisplay(value:bigint):string {
+export function ledgerDecimalString(value:bigint):string {
  const abs=value<BigInt(0)?-value:value;
- const whole=(abs/BigInt(1000000)).toString().replace(/\B(?=(\d{3})+(?!\d))/g,',');
+ const whole=(abs/BigInt(1000000)).toString();
  const fraction=(abs%BigInt(1000000)).toString().padStart(6,'0').replace(/0+$/,'');
  return (value<BigInt(0)?'-':'')+whole+(fraction?'.'+fraction:'');
+}
+export function ledgerDisplay(value:bigint):string {
+ const [whole,fraction]=ledgerDecimalString(value).split('.');
+ return whole!.replace(/\B(?=(\d{3})+(?!\d))/g,',')+(fraction?'.'+fraction:'');
 }
 export const ledgerAccountSchema=z.strictObject({code:z.string().regex(/^\d{4}$/),name_ar:z.string().min(1),class:z.enum(['asset','liability','equity','revenue','expense']),debit_yer:ledgerDecimal,credit_yer:ledgerDecimal,balance_yer:ledgerSignedDecimal}).refine(a=>ledgerMicros(a.debit_yer)-ledgerMicros(a.credit_yer)===ledgerMicros(a.balance_yer));
 export const trialBalanceSchema=z.strictObject({currency:z.literal('YER'),journal_count:z.string().regex(/^\d{1,20}$/),accounts:ledgerAccountSchema.array().min(1).max(10000)}).refine(v=>new Set(v.accounts.map(a=>a.code)).size===v.accounts.length);

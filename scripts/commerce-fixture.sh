@@ -26,6 +26,12 @@ args+=(
  -f supabase/tests/stage-13c-failed-prepaid-refunds-rollback.sql
  -f supabase/tests/stage-13d-own-failed-refunds-rollback.sql
  -f supabase/tests/stage-13e-prepaid-cancellation-rollback.sql
+)
+if [[ "${1:-}" == partial-return ]]; then
+ args+=(-f supabase/tests/partial-return-fixture.sql)
+ return 0
+fi
+args+=(
  -f supabase/tests/stage-13f-partial-returns-rollback.sql
  -f supabase/tests/stage-13g-pos-returns-rollback.sql
  -f supabase/tests/stage-13i-pos-partial-returns-rollback.sql

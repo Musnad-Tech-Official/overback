@@ -15,9 +15,21 @@ cleanup(){
 trap cleanup EXIT
 initdb --no-locale --encoding=UTF8 -U postgres -D "$D/data" --auth-local=trust --auth-host=reject >"$D/init"
 pg_ctl -D "$D/data" -l "$D/pglog" -o "-k $D -h '' -c jit=off" start
-source scripts/commerce-fixture.sh
-psql "${args[@]}" -f supabase/tests/corrected-transfer-fixture.sql \
- -c "create table public.qa_target as select current_setting('qa.checkout_correction_order')::uuid as id" \
+case "${1:-}" in
+ partial-return)
+  source scripts/commerce-fixture.sh partial-return
+  args+=(-c 'create table public.qa_target as select id from qa_partial_online')
+  test_file=scripts/partial-return-postgrest.cjs
+  ;;
+ '')
+  source scripts/commerce-fixture.sh refund
+  args+=(-f supabase/tests/corrected-transfer-fixture.sql
+    -c "create table public.qa_target as select current_setting('qa.checkout_correction_order')::uuid as id")
+  test_file=scripts/refund-postgrest.cjs
+  ;;
+ *) echo 'Expected no argument or partial-return' >&2; exit 2 ;;
+esac
+psql "${args[@]}" \
  -c commit > "$D/seed.log" 2>&1 || { tail -8 "$D/seed.log";exit 1; }
 QA_ORDER=$(psql -XAt -c 'select id from public.qa_target')
 PGRST_JWT_SECRET=$(openssl rand -hex 32)
@@ -30,4 +42,4 @@ for i in {1..30}; do
  if curl --noproxy '*' -fsS --unix-socket "$D/api.sock" http://localhost/ >/dev/null 2>&1;then break;fi
  sleep 0.4
 done
-node scripts/refund-postgrest.cjs
+node "$test_file"

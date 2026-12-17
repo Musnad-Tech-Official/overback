@@ -61,3 +61,44 @@ test('prepaid refund readers reject excess fractional value without rounding or 
  }
  assert.equal(ownFailedRefundSchema.safeParse({...queue,amount:'104.000000'}).success,false);
 });
+
+import {summarizeInspection} from '../apps/dashboard/src/lib/partial-inspection.ts';
+import {returnSelection} from '../apps/mobile/src/lib/return-selection.ts';
+
+const detail={
+ lines:[{variant_id:a,quantity:2},{variant_id:b,quantity:1}],
+ lots:[{lot_id:'first',variant_id:a,quantity:2,expired:false},{lot_id:'second',variant_id:a,quantity:1,expired:false},{lot_id:'third',variant_id:b,quantity:1,expired:true}]
+};
+const mixed={first:'1',second:'0',third:'0'};
+test('mixed inspection enforces per-product totals across lots, even if grand total matches',()=>{
+ const valid=summarizeInspection(detail,mixed);
+ assert.equal(valid.valid,true);assert.equal(valid.restock,1);assert.equal(valid.discard,2);
+ const excessive=summarizeInspection(detail,{...mixed,first:'2',second:'1'});
+ assert.equal(excessive.valid,false);assert.equal(excessive.discard,null);assert.equal(excessive.rows[0].excess,true);
+ assert.equal(summarizeInspection(detail,{...mixed,first:'0'}).discard,3);
+});
+test('expired, missing, unknown and inconsistent inspection lots cannot be credited',()=>{
+ for(const input of [{...mixed,third:'1'},{first:'1'}, {...mixed,first:''},{...mixed,second:'2'}, {...mixed,foreign:'0'}])
+  assert.equal(summarizeInspection(detail,input).valid,false);
+ for(const lots of [[],detail.lots.slice(0,2),[...detail.lots,detail.lots[0]]])
+  assert.equal(summarizeInspection({...detail,lots},mixed).valid,false);
+});
+test('customer selection uses exact original unit prices and excludes shipping and full quantities',()=>{
+ const options=[{variant_id:a,quantity:3,unit_display:'0.10'},{variant_id:b,quantity:1,unit_display:'0.20'}];
+ assert.deepEqual(returnSelection(options,{[a]:1,[b]:1},'0.50'),{valid:true,amount:'0.3',lines:[{variant_id:a,quantity:1},{variant_id:b,quantity:1}]});
+ assert.equal(returnSelection(options,{[a]:3,[b]:1},'0.50').valid,false);
+ assert.equal(returnSelection(options,{},'0.50').valid,false);
+ assert.equal(returnSelection(options.slice(1),{[a]:1,[b]:1},'0.50'),null);
+ for(const n of [-1,1.5,4,NaN])assert.equal(returnSelection(options,{[a]:n},'0.50'),null);
+});
+
+import {ledgerDisplay,ledgerDecimalString,ledgerMicros} from '../packages/validation/index.ts';
+import {formatCatalogPrice} from '../packages/utils/index.ts';
+test('four-digit refund totals reach the catalog formatter without pre-inserted grouping separators',()=>{
+ const selection=returnSelection([{variant_id:a,quantity:3,unit_display:'1000.00'}],{[a]:2},'3000');
+ assert.equal(selection.amount,'2000');
+ assert.match(formatCatalogPrice(selection.amount,'YER'),/^2,000 /);
+ const n=ledgerMicros('-123456789.123456');
+ assert.equal(ledgerDecimalString(n),'-123456789.123456');
+ assert.equal(ledgerDisplay(n),'-123,456,789.123456');
+});

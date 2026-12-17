@@ -136,8 +136,22 @@ async function installCommerceFixture(context,firstGuest=false){
   if(endpoint==='overback_support_ticket_thread'){const p=JSON.parse(body??'{}');if(p.p_ticket!==ticket.id||p.p_staff!==false)return fail('support thread mismatch');state.threadReads++;if(state.openThread)return respond({...ticket,state:'open',messages:[{id:fid(82),sender:'customer',body:'رسالة تجريبية',created_at:ticket.created_at}]});return respond({...ticket,messages:[{id:fid(82),sender:'staff',body:'رد الاختبار',created_at:ticket.created_at}]});}
   if(endpoint==='overback_notification_inbox')return respond(state.inbox);
   if(endpoint==='overback_read_notification'){const p=JSON.parse(body??'{}');if(p.p_key!==state.inbox[0]?.event_key)return fail('notification key mismatch');state.notificationReads++;state.inbox=state.inbox.map(n=>({...n,is_read:true}));return respond(true);}
+  if(endpoint==='overback_my_partial_return_options'){
+   if(JSON.parse(body).p_order!==orderId)return fail('wrong return order');
+   return respond(state.partialScenario&&!state.partialStatus?[{variant_id:fixtureOffers[0].variant_id,product_name:'منتج الاختبار',variant_name:'قياسي',quantity:3,unit_display:'1000.00'}]:[]);
+  }
+  if(endpoint==='overback_request_my_partial_return'){
+   const p=JSON.parse(body);state.partialWrites.push(p);
+   if(p.p_order!==orderId||p.p_lines.length!==1||p.p_lines[0].variant_id!==fixtureOffers[0].variant_id||p.p_lines[0].quantity!==2||p.p_reason!=='قطعتان تالفتان')return fail('partial payload mismatch');
+   if(state.partialWrites.length===1&&state.partialScenario==='rejected')return respond({code:'22023',message:'return_policy_ineligible'},400);
+   if(state.partialWrites.length===1&&state.partialScenario==='offline')return route.abort('failed');
+   state.partialStatus='requested';
+   if(state.partialScenario==='lost')return route.abort('failed');
+   return respond(fid(508));
+  }
   if(endpoint==='overback_my_return_summaries'){
    const p=JSON.parse(body??'{}');if(!state.order||!p.p_orders?.includes(orderId))return fail('return summary identity');
+   if(state.partialScenario)return respond([{order_id:orderId,return_id:state.partialStatus?fid(508):null,currency_code:'YER',refund_amount:state.partialStatus?'2000.00':'3000.00',status:state.partialStatus??null,eligible:!state.partialStatus,review_note:null}]);
    return respond([{order_id:orderId,return_id:state.exchange?.return_id??null,currency_code:'YER',refund_amount:'1000',status:state.exchange?'requested':null,eligible:!state.exchange,review_note:null}]);
   }
   if(endpoint==='overback_exchange_rows'){
@@ -608,10 +622,45 @@ try{
   await page.getByText('الأقدم أولاً',{exact:true}).waitFor();await card.waitFor();
   await noOverflow(page);assert.equal(state.shoppingWrites.length,before);assert.deepEqual(state.violations,[]);
  },true);
+ for(const scenario of ['lost','offline','rejected']){
+  await run('partial-return-'+scenario,{width:320,height:800},async(page,state)=>{
+   state.seedDelivered();state.partialScenario=scenario;state.partialWrites=[];
+   state.order.customer_order_lines[0].quantity=3;
+   state.order.quote={...state.order.quote,products_yer:'3000',products_display:'3000',total_display:'3500',total_yer:'3500',lines:state.order.quote.lines.map(line=>({...line,quantity:3}))};
+   await page.goto(base+'/my-shop?section=orders&target='+state.orderId);await button(page,'طلب إرجاع جزئي');
+   await visible(page,'اختر قطعة واحدة على الأقل.');
+   const submit=page.getByRole('button',{name:'تأكيد الإرجاع الجزئي',exact:true});
+   await page.getByLabel('سبب الإرجاع',{exact:true}).fill('قطعتان تالفتان');assert.ok(await submit.isDisabled());
+   for(let n=0;n<3;n++)await button(page,'زيادة الكمية');
+   assert.ok(await submit.isDisabled());await page.getByText(/لإرجاع كل المنتجات/).waitFor();
+   await button(page,'تقليل الكمية');
+   const amount=page.getByText(/المبلغ المتوقع .*دون رسوم التوصيل/);await amount.waitFor();assert.match(await amount.innerText(),/2,000/);
+   await amount.evaluate(el=>el.scrollIntoView({block:'center'}));await noOverflow(page);
+   if(scenario==='lost')await page.screenshot({path:join(artifacts,'return-pick-320.png')});
+   await submit.click();
+   if(scenario==='offline'){
+    await buttonReady(page,'إعادة إرسال الطلب نفسه');
+    assert.equal(await page.getByLabel('سبب الإرجاع',{exact:true}).isEditable(),false);
+    await button(page,'إعادة إرسال الطلب نفسه');
+   }else if(scenario==='rejected'){
+    await page.getByText(/تعذر قبول الإرجاع/).waitFor();
+    await page.getByLabel('سبب الإرجاع',{exact:true}).and(page.locator(':read-write')).waitFor();
+    assert.equal(await page.getByLabel('سبب الإرجاع',{exact:true}).isEditable(),true);await submit.click();
+   }
+   await page.getByText(/المرتجع: بانتظار المراجعة/).waitFor();
+   assert.equal(state.partialWrites.length,scenario==='lost'?1:2);assert.deepEqual(state.partialWrites[0],state.partialWrites.at(-1));
+   state.partialStatus='refunded';await page.reload();await page.getByText(/المرتجع: تم استرداد المبلغ/).waitFor();
+   assert.equal(await page.getByRole('button',{name:'طلب إرجاع جزئي'}).count(),0);await noOverflow(page);assert.deepEqual(state.violations,[]);
+  },true);
+ }
  await run('account-exchange-attribution',{width:320,height:800},async(page,state)=>{
   state.seedDelivered();
   await page.goto(base+'/my-shop?section=orders');
   await page.getByRole('button',{name:'عرض تفاصيل طلب '+state.orderId.slice(0,8),exact:true}).click();
+  await button(page,'طلب استبدال كامل');
+  assert.equal(await page.getByRole('button',{name:'طلب إرجاع جزئي'}).count(),0);
+  await button(page,'إلغاء طلب الاستبدال قبل التسجيل');
+  await buttonReady(page,'طلب إرجاع جزئي');
   await button(page,'طلب استبدال كامل');
   await page.getByLabel('سبب الاستبدال',{exact:true}).fill('QA سبب الاستبدال');
   await page.getByLabel('المنتج البديل المطلوب',{exact:true}).fill('QA المنتج البديل');

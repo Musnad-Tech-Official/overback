@@ -28,6 +28,8 @@ const transferFixtureTime=Date.now();
 const qaTransfer=(id,hours)=>({order_id:fixtureId(id),destination_id:qaPayment.id,destination_snapshot:{kind:qaPayment.kind,provider:qaPayment.provider,beneficiary:qaPayment.beneficiary,account_number:qaPayment.account_number,instructions:qaPayment.instructions,currency_code:'YER',logo_path:null},currency_code:'YER',expected_amount:'1500',status:'submitted',proof_due_at:new Date(transferFixtureTime+3600000).toISOString(),submitted_at:new Date(transferFixtureTime-hours*3600000).toISOString(),reviewed_at:null,receipt_path:null,customer_reference:'QA-'+id,verified_reference:null,verified_amount:null,review_note:null});
 const qaTransferRows=[qaTransfer(212,1),qaTransfer(211,48)],transferQueueReads=[];
 const refundFixture={order_id:fixtureId(291),account_id:fixtureId(292),currency_code:'SAR',amount:'104.000000',account_label:'محفظة الاختبار',created_at:'2026-12-13T10:00:00Z',status:'pending',reference:null};
+let inspectFixture=false,inspectionWrites=0;
+const partialFixture={id:fixtureId(490),order_id:deliveredId,reason:'QA mixed return',currency_code:'SAR',refund_amount:'200.00',created_at:'2026-12-13T10:00:00Z',status:'approved',restock:null,refund_account_id:null};
 let refundWrites=0,refundReads=0;
 let receiptVersionReads=0,receiptVerifyCalls=0;
 let destinationDeleted=false,deleteCalls=0,deleteBlocked=true,qaPaymentAccountState=null;
@@ -182,7 +184,18 @@ const auth=createServer(async(req,res)=>{
   if(url.pathname==='/rest/v1/rpc/overback_opening_proposals'){json(res,200,[]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_finance_subaccounts'){financeAccountRequests++;if(url.pathname===heldModule){moduleRequests++;await moduleGate;}json(res,200,[{id:fixtureId(71),kind:'cash',label:'صندوق الاختبار',identity_key:'qa-cash',currency_code:'YER',supplier_id:null,control_code:'1100',created_at:'2026-12-07T00:00:00Z'}]);return;}
   if(['/rest/v1/rpc/overback_support_ticket_page','/rest/v1/rpc/overback_review_moderation_page','/rest/v1/rpc/overback_review_moderation_page_v2'].includes(url.pathname)){moduleRequests++;if(url.pathname===heldModule)await moduleGate;json(res,200,[]);return;}
-  if(url.pathname==='/rest/v1/rpc/overback_customer_return_queue'){json(res,200,[]);return;}
+  if(url.pathname==='/rest/v1/rpc/overback_customer_return_queue'){json(res,200,inspectFixture?[partialFixture]:[]);return;}
+  if(url.pathname==='/rest/v1/rpc/overback_partial_return_details'){
+   let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);
+   assert.deepEqual(p.p_ids,[partialFixture.id]);
+   const lots=[1,2,3].map(i=>({lot_id:fixtureId(490+i),variant_id:variantId,lot_code:'QA-'+i,quantity:i===1?2:1,expired:i===3}));
+   json(res,200,[{id:partialFixture.id,lines:[{variant_id:variantId,quantity:2,product_name:'منتج الاختبار',variant_name:'قياسي'}],lots:membershipRole==='inventory'?lots:[]}]);return;
+  }
+  if(url.pathname==='/rest/v1/rpc/overback_inspect_partial_return'){
+   let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(membershipRole,'inventory');
+   assert.deepEqual(p,{p_id:partialFixture.id,p_lots:[{lot_id:fixtureId(491),quantity:1}],p_note:'QA mixed'});
+   inspectionWrites++;partialFixture.status='received';json(res,200,'received');return;
+  }
   if(url.pathname==='/auth/v1/user'){json(res,200,qaUser);return;}
   if(url.pathname==='/rest/v1/staff_memberships'){userRequests++;if(holdUser)await userGate;json(res,200,membershipRole?[{role:membershipRole,active:true}]:[]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_staff_application'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw||'{}');if(p.p_action==='list'){json(res,200,applicationState==='pending'?[{user_id:'507eb380-0000-4000-8000-000000000099',full_name:'QA applicant',phone:'777123456',email:'applicant@example.invalid',created_at:'2026-12-07T00:00:00Z',status:'pending'}]:[]);return;}if(p.p_action==='approve'||p.p_action==='reject'){decisionRequests++;await new Promise(resolve=>{releaseDecision=resolve});applicationState=p.p_action==='approve'?'approved':'rejected';json(res,200,{state:applicationState});return;}if(p.p_action==='submit'&&!membershipRole&&applicationState==='none'){applicationSubmissions++;applicationState='pending';}json(res,200,{state:membershipRole?'active':applicationState});return;}
@@ -562,6 +575,30 @@ try{
  assert.equal(refundReads,refundBefore,'Sales staff do not query the refund queue');
  membershipRole='owner';await page.setViewportSize({width:390,height:844});
  console.log('PASS refund approval, verified status, page retention and role isolation');
+ inspectFixture=true;membershipRole='inventory';await page.setViewportSize({width:320,height:800});
+ await page.goto(base+'/returns?page=1');
+ await page.getByRole('button',{name:'فحص المرتجع الجزئي'}).click();
+ const inspectDialog=page.getByRole('dialog',{name:/فحص المرتجع/});
+ const lotField=n=>inspectDialog.getByLabel('الصالح للبيع من دفعة QA-'+n,{exact:true});
+ const inspectSubmit=inspectDialog.getByRole('button',{name:'تسجيل الفحص',exact:true});
+ assert.equal(await lotField(3).isEditable(),false);assert.ok(await inspectSubmit.isDisabled());
+ await lotField(1).fill('2');await lotField(2).fill('1');
+ await inspectDialog.getByText('مجموع الدفعات 3 يتجاوز الكمية المرتجعة 2.',{exact:true}).waitFor();
+ assert.ok(await inspectSubmit.isDisabled());assert.equal(inspectionWrites,0);
+ await lotField(2).fill('0');await inspectDialog.getByRole('checkbox').click();
+ await lotField(1).fill('1');assert.equal(await inspectDialog.getByRole('checkbox').isChecked(),false);
+ await inspectDialog.locator('input[name=note]').fill('QA mixed');
+ await inspectDialog.getByRole('checkbox').click();
+ await inspectDialog.getByText('يعود للمخزون 1',{exact:true}).waitFor();
+ await inspectDialog.getByText('غير صالح للبيع 1',{exact:true}).waitFor();
+ assert.ok(await inspectDialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Inspection overflow');
+ await page.screenshot({path:join(output,'partial-inspection-320.png')});
+ await inspectSubmit.click();await page.getByText('حالة المرتجع الآن · بانتظار دفع الاسترداد',{exact:true}).waitFor();
+ assert.equal(inspectionWrites,1);assert.equal(new URL(page.url()).searchParams.get('page'),'1');
+ await page.reload();await page.getByText('مرتجع جزئي',{exact:true}).waitFor();assert.equal(inspectionWrites,1);
+ assert.equal(await page.getByRole('button',{name:'تسجيل الاسترداد'}).count(),0);
+ console.log('PASS mixed lot ceilings, expiry exclusion, reconfirmation, inspection and refresh');
+ inspectFixture=false;membershipRole='owner';await page.setViewportSize({width:390,height:844});
  // Pending transfer review prioritizes old submissions, and overdue is a server-side filter.
  await page.goto(base+'/payments?tab=review&status=submitted',{waitUntil:'domcontentloaded'});
  await page.getByText('مرجع العميل: QA-211',{exact:true}).waitFor();
