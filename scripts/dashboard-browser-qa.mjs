@@ -22,7 +22,7 @@ const deliveredId='a107eb38-0000-4000-8000-000000000001',preparingId='b107eb38-0
 const qaOrder=(id,status,recipient,phone)=>({id,customer_id:fixtureId(33),status,payment_method:'cash_on_delivery',currency_code:'YER',created_at:'2026-12-07T00:00:00Z',address_snapshot:{address_id:addressId,region_id:regionId,area_id:fixtureId(34),recipient,phone,details:'عنوان الاختبار',area_name:'منطقة الاختبار',region_name:'مدينة الاختبار'},quote:{region_id:regionId,address_id:addressId,currency:'YER',rate_id:null,yer_per_unit:'1',lines:[{variant_id:variantId,quantity:2,unit_yer:'1000',unit_display:'1000'}],products_yer:'2000',delivery_yer:'500',total_yer:'2500',products_display:'2000',delivery_display:'500',total_display:'2500',reserved:false},customer_order_lines:[{variant_id:variantId,product_name:'منتج الاختبار',variant_name:'قياسي',sku:'QA-1',quantity:2}]});
 const qaOrders=[qaOrder(deliveredId,'delivered','عميل المرتجع','777111222'),qaOrder(preparingId,'preparing','عميل التجهيز','777333444')];
 const qaCouriers=Array.from({length:6},(_,i)=>({user_id:fixtureId(40+i),label:'مندوب الاختبار '+(i+1)}));
-let assigned=null,assignmentRequests=0,preparationRequests=0,courierLookupFailure=false,assignmentFailure=false;const orderQueries=[];
+let assigned=null,assignmentRequests=0,preparationRequests=0,courierLookupFailure=false,assignmentFailure=false;const orderQueries=[];let legacyOrders=false;
 const qaPayment={id:'507eb380-0000-4000-8000-000000000077',kind:'wallet',provider:'QA wallet',beneficiary:'QA owner',account_number:'QA-WALLET',currency_code:'YER',region_id:null,instructions:'QA only',active:false,logo_path:'payment-logos/507eb380-0000-4000-8000-000000000078.png'};
 const transferFixtureTime=Date.now();
 const qaTransfer=(id,hours)=>({order_id:fixtureId(id),destination_id:qaPayment.id,destination_snapshot:{kind:qaPayment.kind,provider:qaPayment.provider,beneficiary:qaPayment.beneficiary,account_number:qaPayment.account_number,instructions:qaPayment.instructions,currency_code:'YER',logo_path:null},currency_code:'YER',expected_amount:'1500',status:'submitted',proof_due_at:new Date(transferFixtureTime+3600000).toISOString(),submitted_at:new Date(transferFixtureTime-hours*3600000).toISOString(),reviewed_at:null,receipt_path:null,customer_reference:'QA-'+id,verified_reference:null,verified_amount:null,review_note:null});
@@ -64,6 +64,8 @@ let categoryRows=[{id:fixtureId(174),name_ar:'تصنيف مرتبط',sort_order:
 const catalogCodeReads=[];
 const qaProduct={id:fixtureId(80),name_ar:'منتج دورة الحياة',category_id:qaCategory.id,active:true,archived_at:null,image_url:null,description:''};
 const qaStaff={user_id:fixtureId(83),email:'employee@example.invalid',role:'courier',active:true,created_at:'2026-12-07T00:00:00Z'};
+let courierFixture=null;
+const courierWrites=[];
 let holdCourier=false,releaseCourier,courierGate,courierRequests=0;
 const qaUser={id:'507eb380-0000-4000-8000-000000000001',aud:'authenticated',role:'authenticated',email:'qa@example.invalid',email_confirmed_at:'2026-01-01T00:00:00Z',created_at:'2026-01-01T00:00:00Z',app_metadata:{provider:'email',providers:['email']},user_metadata:{},is_anonymous:false};
 const b64=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
@@ -145,6 +147,11 @@ const auth=createServer(async(req,res)=>{
     day:to,currency_code:row.currency_code,delivered_gross:row.gross_order_value
    }))});return;
   }
+  if(url.pathname==='/rest/v1/rpc/overback_record_delivery'){
+   let raw='';for await(const chunk of req)raw+=chunk;
+   const p=JSON.parse(raw);assert.equal(membershipRole,'courier');assert.equal(p.p_order,courierFixture.order_id);
+   courierWrites.push(p);courierFixture=null;json(res,200,p.p_outcome);return;
+  }
   if(url.pathname!=='/rest/v1/rpc/overback_product_lifecycle'&&url.pathname!=='/rest/v1/rpc/overback_staff_application'&&url.pathname!=='/rest/v1/rpc/overback_delete_unused_payment_destination'&&url.pathname!=='/rest/v1/rpc/overback_restore_promotion_draft'&&url.pathname!=='/rest/v1/rpc/overback_set_coupon_live'&&url.pathname!=='/rest/v1/rpc/overback_link_exchange'&&url.pathname!=='/rest/v1/rpc/overback_exchange_rows'&&url.pathname!=='/rest/v1/rpc/overback_account_deletion'&&url.pathname!=='/rest/v1/rpc/overback_manage_store_information'&&url.pathname!=='/rest/v1/rpc/overback_manage_home_product_sections'&&!(reportFixture&&['/rest/v1/rpc/overback_order_operations_report','/rest/v1/rpc/overback_period_finance_report'].includes(url.pathname))&&!(inventoryExportFixture&&['/rest/v1/rpc/overback_inventory_monitor','/rest/v1/rpc/overback_inventory_reconciliation'].includes(url.pathname))&&!(manualFixture&&['/rest/v1/rpc/overback_manual_order_quote','/rest/v1/rpc/overback_place_manual_order','/rest/v1/rpc/overback_place_manual_transfer','/rest/v1/rpc/overback_manual_transfer_destinations','/rest/v1/rpc/overback_manual_receipt_present','/rest/v1/rpc/overback_submit_manual_transfer'].includes(url.pathname))&&!(manualFixture&&url.pathname.startsWith('/storage/v1/object/payment-receipts/'))&&!(req.method==='PATCH'&&['/rest/v1/catalog_products','/rest/v1/inventory_suppliers','/rest/v1/home_banners'].includes(url.pathname)))req.resume();
   if(inventoryExportFixture&&['/rest/v1/rpc/overback_inventory_monitor','/rest/v1/rpc/overback_inventory_reconciliation'].includes(url.pathname)){
    let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.ok(['owner','admin','inventory'].includes(membershipRole));inventoryExportReads++;
@@ -179,7 +186,9 @@ const auth=createServer(async(req,res)=>{
   if(url.pathname==='/rest/v1/rpc/overback_account_deletion'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_expected_actor,qaUser.id);assert.equal(membershipRole,'owner');if(p.p_action==='list'){json(res,200,[qaDeletion]);return;}assert.equal(p.p_action,'review');assert.equal(p.p_request,qaDeletion.id);deletionReviews++;qaDeletion.state='reviewing';json(res,200,{state:'reviewing'});return;}
   if(url.pathname==='/rest/v1/rpc/overback_exchange_rows'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_actor,qaUser.id);assert.equal(p.p_staff,true);json(res,200,[qaExchange]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_link_exchange'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_return,qaExchange.return_id);exchangeLinkCalls++;if(p.p_replacement!==fixtureId(92)){json(res,400,{message:'exchange_replacement_ineligible',code:'22023'});return;}qaExchange.replacement_order_id=p.p_replacement;qaExchange.status='completed';json(res,200,true);return;}
-  if(req.method==='GET'&&url.pathname==='/rest/v1/customer_orders'){const q=url.searchParams;orderQueries.push(Object.fromEntries(q));let rows=qaOrders.slice();if(/^id,status,created_at(?:,order_number)?$/.test(q.get('select')??'')){const fields=q.get('select').split(',');json(res,200,rows.slice().sort((a,b)=>b.created_at.localeCompare(a.created_at)||b.id.localeCompare(a.id)).slice(0,Number(q.get('limit')??'0')).map(row=>Object.fromEntries(fields.filter(k=>Object.hasOwn(row,k)).map(k=>[k,row[k]]))));return;}for(const [key,field] of [['address_snapshot->>recipient','recipient'],['address_snapshot->>phone','phone']]){const term=q.get(key);if(term)rows=rows.filter(o=>o.address_snapshot[field].includes(term.replace(/^ilike\./,'').replace(/[%*]/g,'')));}const status=q.get('status');if(status)rows=rows.filter(o=>o.status===status.slice(3));const customer=q.get('customer_id');if(customer)rows=rows.filter(o=>o.customer_id===customer.slice(3));const ids=q.getAll('id');for(const id of ids){if(id.startsWith('eq.'))rows=rows.filter(o=>o.id===id.slice(3));if(id.startsWith('gte.'))rows=rows.filter(o=>o.id>=id.slice(4));if(id.startsWith('lte.'))rows=rows.filter(o=>o.id<=id.slice(4));}json(res,200,rows);return;}
+  if(req.method==='GET'&&url.pathname==='/rest/v1/customer_orders'){const q=url.searchParams;orderQueries.push(Object.fromEntries(q));
+   if(legacyOrders&&q.has('overback_can_confirm')){json(res,400,{code:'42703',message:'missing computed field'});return;}
+   let rows=qaOrders.slice();if(/^id,status,created_at(?:,order_number)?$/.test(q.get('select')??'')){const fields=q.get('select').split(',');json(res,200,rows.slice().sort((a,b)=>b.created_at.localeCompare(a.created_at)||b.id.localeCompare(a.id)).slice(0,Number(q.get('limit')??'0')).map(row=>Object.fromEntries(fields.filter(k=>Object.hasOwn(row,k)).map(k=>[k,row[k]]))));return;}for(const [key,field] of [['address_snapshot->>recipient','recipient'],['address_snapshot->>phone','phone']]){const term=q.get(key);if(term)rows=rows.filter(o=>o.address_snapshot[field].includes(term.replace(/^ilike\./,'').replace(/[%*]/g,'')));}const status=q.get('status');if(status)rows=rows.filter(o=>o.status===status.slice(3));const customer=q.get('customer_id');if(customer)rows=rows.filter(o=>o.customer_id===customer.slice(3));const ids=q.getAll('id');for(const id of ids){if(id.startsWith('eq.'))rows=rows.filter(o=>o.id===id.slice(3));if(id.startsWith('gte.'))rows=rows.filter(o=>o.id>=id.slice(4));if(id.startsWith('lte.'))rows=rows.filter(o=>o.id<=id.slice(4));}json(res,200,rows);return;}
   if(url.pathname==='/rest/v1/rpc/overback_list_couriers'){if(courierLookupFailure){json(res,503,{message:'QA courier lookup unavailable'});return;}json(res,200,qaCouriers);return;}
   if(url.pathname==='/rest/v1/delivery_assignments'){json(res,200,assigned?[{order_id:preparingId,courier_id:assigned,assigned_at:'2026-12-07T00:00:00Z'}]:[]);return;}
   if(['/rest/v1/rpc/overback_opening_preview','/rest/v1/rpc/overback_accounting_readiness'].includes(url.pathname)){readinessRequests++;if(openingFixture){json(res,200,url.pathname.endsWith('opening_preview')?{currency:'YER',inventory_value_yer:'0',inventory_rows:'0',purchase_receipt_count:'0',journal_count:'0',subaccount_count:'1',opening_posted:false}:{enabled:false,ready:false,opening_proposal_id:null,blockers:[]});return;}json(res,400,{message:'Intentional QA unavailable'});return;}
@@ -201,8 +210,8 @@ const auth=createServer(async(req,res)=>{
   if(url.pathname==='/auth/v1/user'){json(res,200,qaUser);return;}
   if(url.pathname==='/rest/v1/staff_memberships'){userRequests++;if(holdUser)await userGate;json(res,200,membershipRole?[{role:membershipRole,active:true}]:[]);return;}
   if(url.pathname==='/rest/v1/rpc/overback_staff_application'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw||'{}');if(p.p_action==='list'){json(res,200,applicationState==='pending'?[{user_id:'507eb380-0000-4000-8000-000000000099',full_name:'QA applicant',phone:'777123456',email:'applicant@example.invalid',created_at:'2026-12-07T00:00:00Z',status:'pending'}]:[]);return;}if(p.p_action==='approve'||p.p_action==='reject'){decisionRequests++;await new Promise(resolve=>{releaseDecision=resolve});applicationState=p.p_action==='approve'?'approved':'rejected';json(res,200,{state:applicationState});return;}if(p.p_action==='submit'&&!membershipRole&&applicationState==='none'){applicationSubmissions++;applicationState='pending';}json(res,200,{state:membershipRole?'active':applicationState});return;}
-  if(url.pathname==='/rest/v1/rpc/overback_courier_queue'||url.pathname==='/rest/v1/rpc/overback_courier_workspace_queue'){courierRequests++;if(holdCourier)await courierGate;json(res,200,[]);return;}
-  if(url.pathname==='/rest/v1/rpc/overback_courier_workspace_summary'){json(res,200,{tasks:'0',delivered:'0',custody:[]});return;}
+  if(url.pathname==='/rest/v1/rpc/overback_courier_queue'||url.pathname==='/rest/v1/rpc/overback_courier_workspace_queue'){courierRequests++;if(holdCourier)await courierGate;json(res,200,courierFixture?[courierFixture]:[]);return;}
+  if(url.pathname==='/rest/v1/rpc/overback_courier_workspace_summary'){json(res,200,{tasks:courierFixture?'1':'0',delivered:'0',custody:[]});return;}
   if(url.pathname==='/rest/v1/rpc/overback_referral_summary'){referralSummaryCalls++;json(res,200,{codes:9,claims:5,delivered_customers:3});return;}
   if(groupFixture&&req.method==='GET'&&url.pathname==='/rest/v1/catalog_variants'){
    groupLookupReads++;const q=url.searchParams;
@@ -328,7 +337,7 @@ await listen(auth);
 const reservation=createServer();await listen(reservation);const port=reservation.address().port;
 await new Promise(resolve=>reservation.close(resolve));
 const base='http://127.0.0.1:'+port;
-const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_PRODUCT_LIFECYCLE_ENABLED:'true',OVERBACK_CATEGORY_MANAGEMENT_ENABLED:'true',OVERBACK_PRODUCT_OPTION_BUILDER_ENABLED:'true',OVERBACK_CUSTOM_OPTIONS_ENABLED:'true',OVERBACK_CATALOG_IMPORT_ENABLED:'true',OVERBACK_PRODUCT_PRICE_MATRIX_ENABLED:'true',OVERBACK_BULK_PRICES_ENABLED:'true',OVERBACK_SESSION_LIST_ENABLED:'true',OVERBACK_ERASURE_PREFLIGHT_ENABLED:'true',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'true',OVERBACK_DISPATCH_TEST_ENABLED:'false',OVERBACK_PAYMENT_LOGOS_ENABLED:'true',OVERBACK_RECEIPT_HASH_ENABLED:'true',OVERBACK_TRANSFER_CORRECTION_ENABLED:'false',OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED:'true',OVERBACK_SPECIALIST_ROLES_ENABLED:'true',OVERBACK_PROMOTIONS_DRAFTS_ENABLED:'true',OVERBACK_PROMOTION_RESTORE_ENABLED:'true',OVERBACK_GROUP_COUPONS_ENABLED:'true',OVERBACK_AUTOMATIC_COUPONS_ENABLED:'true',OVERBACK_LIVE_COUPONS_ENABLED:'true',OVERBACK_REFERRALS_ENABLED:'true',OVERBACK_FAILED_PREPAID_REFUNDS_ENABLED:'true',OVERBACK_RETURNS_ENABLED:'true',OVERBACK_WORKSPACE_CONTRACTS_ENABLED:'true',OVERBACK_EXCHANGES_ENABLED:'true',OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED:'true',OVERBACK_STORE_INFORMATION_ENABLED:'true',OVERBACK_HOME_SECTIONS_ENABLED:'true',OVERBACK_POS_ENABLED:'true',OVERBACK_MANUAL_ORDERS_ENABLED:'true',OVERBACK_MANUAL_TRANSFERS_ENABLED:'true',OVERBACK_REPORTS_ENABLED:'true',OVERBACK_INVENTORY_ALERTS_ENABLED:'true',OVERBACK_PURCHASE_PLANS_ENABLED:'true',OVERBACK_INVENTORY_RECONCILIATION_ENABLED:'true',OVERBACK_PARTIAL_RETURNS_ENABLED:'true',OVERBACK_SUPPORT_ENABLED:'true',OVERBACK_REVIEWS_ENABLED:'true',OVERBACK_REVIEW_CONTROLS_ENABLED:'true',OVERBACK_FINANCE_SETUP_ENABLED:'true',OVERBACK_FINANCE_POSTING_ENABLED:'false',OVERBACK_ACCOUNTING_ACTIVATION_ENABLED:'false',NEXT_TELEMETRY_DISABLED:'1'};
+const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_PRODUCT_LIFECYCLE_ENABLED:'true',OVERBACK_CATEGORY_MANAGEMENT_ENABLED:'true',OVERBACK_PRODUCT_OPTION_BUILDER_ENABLED:'true',OVERBACK_CUSTOM_OPTIONS_ENABLED:'true',OVERBACK_CATALOG_IMPORT_ENABLED:'true',OVERBACK_PRODUCT_PRICE_MATRIX_ENABLED:'true',OVERBACK_BULK_PRICES_ENABLED:'true',OVERBACK_SESSION_LIST_ENABLED:'true',OVERBACK_ERASURE_PREFLIGHT_ENABLED:'true',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'true',OVERBACK_DISPATCH_TEST_ENABLED:'true',OVERBACK_PAYMENT_LOGOS_ENABLED:'true',OVERBACK_RECEIPT_HASH_ENABLED:'true',OVERBACK_TRANSFER_CORRECTION_ENABLED:'false',OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED:'true',OVERBACK_SPECIALIST_ROLES_ENABLED:'true',OVERBACK_PROMOTIONS_DRAFTS_ENABLED:'true',OVERBACK_PROMOTION_RESTORE_ENABLED:'true',OVERBACK_GROUP_COUPONS_ENABLED:'true',OVERBACK_AUTOMATIC_COUPONS_ENABLED:'true',OVERBACK_LIVE_COUPONS_ENABLED:'true',OVERBACK_REFERRALS_ENABLED:'true',OVERBACK_FAILED_PREPAID_REFUNDS_ENABLED:'true',OVERBACK_RETURNS_ENABLED:'true',OVERBACK_WORKSPACE_CONTRACTS_ENABLED:'true',OVERBACK_EXCHANGES_ENABLED:'true',OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED:'true',OVERBACK_STORE_INFORMATION_ENABLED:'true',OVERBACK_HOME_SECTIONS_ENABLED:'true',OVERBACK_POS_ENABLED:'true',OVERBACK_MANUAL_ORDERS_ENABLED:'true',OVERBACK_MANUAL_TRANSFERS_ENABLED:'true',OVERBACK_REPORTS_ENABLED:'true',OVERBACK_INVENTORY_ALERTS_ENABLED:'true',OVERBACK_PURCHASE_PLANS_ENABLED:'true',OVERBACK_INVENTORY_RECONCILIATION_ENABLED:'true',OVERBACK_PARTIAL_RETURNS_ENABLED:'true',OVERBACK_SUPPORT_ENABLED:'true',OVERBACK_REVIEWS_ENABLED:'true',OVERBACK_REVIEW_CONTROLS_ENABLED:'true',OVERBACK_FINANCE_SETUP_ENABLED:'true',OVERBACK_FINANCE_POSTING_ENABLED:'false',OVERBACK_ACCOUNTING_ACTIVATION_ENABLED:'false',NEXT_TELEMETRY_DISABLED:'1'};
 function start(args){return spawn('pnpm',['--filter','@overback/dashboard','exec','next',...args],{env,stdio:['ignore','pipe','pipe'],detached:true});}
 function capture(proc){for(const stream of [proc.stdout,proc.stderr])stream.on('data',chunk=>{logs=(logs+String(chunk)).slice(-200000)});}
 async function until(fn,label,timeout=30000){const end=Date.now()+timeout;while(Date.now()<end){if(await fn())return;await sleep(100)}throw Error(label+' timed out');}
@@ -1385,6 +1394,16 @@ try{
  await rateRecords.getByText('123456789012345.12345679 ر.ي',{exact:true}).waitFor();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Pricing settings mobile overflow');
  rateFixture=false;
+ legacyOrders=true;
+ await page.goto(base+'/orders?status=confirmable',{waitUntil:'domcontentloaded'});
+ await page.getByText(/نعرض كل الطلبات المعلّقة/).waitFor();
+ const fallbackQueries=orderQueries.filter(q=>q.status==='eq.pending_confirmation').slice(-2);
+ assert.equal(fallbackQueries.length,2);
+ assert.equal(fallbackQueries[0].overback_can_confirm,'eq.true');
+ assert.equal(fallbackQueries[1].overback_can_confirm,undefined);
+ assert.equal(await page.locator('input[type=hidden][name=status]').first().inputValue(),'pending_confirmation');
+ legacyOrders=false;
+ console.log('PASS missing computed field falls back to a clearly labelled pending queue');
  // Experience batch 1: actual built UI on isolated fixture data, no live writes.
  await page.goto(base+'/orders',{waitUntil:'domcontentloaded'});
  const orderToolbar=page.locator('[data-slot=page-toolbar]').filter({visible:true});
@@ -1490,6 +1509,50 @@ try{
  await page.getByRole('heading',{name:'لا توجد مهام توصيل حالياً'}).waitFor();const courierBar=page.getByRole('navigation',{name:'التنقل السريع'});await courierBar.waitFor();assert.equal(await courierBar.getByRole('link',{name:'مهامي',exact:true}).getAttribute('aria-current'),'page');assert.equal(await courierBar.getByRole('link').count(),4);assert.ok(await page.getByText('قيد التوصيل',{exact:true}).isVisible());const beforeCourier=courierRequests;holdCourier=true;courierGate=new Promise(resolve=>{releaseCourier=resolve});await courierBar.getByRole('link',{name:'العهدة',exact:true}).click();await until(()=>courierRequests>beforeCourier,'Held courier queue');await page.getByRole('status',{name:'جارٍ تحميل المحتوى'}).waitFor();assert.ok(await courierBar.isVisible());holdCourier=false;releaseCourier();await page.getByRole('heading',{name:'إجمالي عهدتك غير المسوّاة'}).waitFor();await courierBar.getByRole('link',{name:'مهامي',exact:true}).click();await page.getByRole('heading',{name:'لا توجد مهام توصيل حالياً'}).waitFor();await page.getByText('إعدادات التطبيق وتثبيته',{exact:true}).click();assert.ok(await page.getByRole('button',{name:'تثبيت تطبيق المندوب'}).isVisible());assert.equal(await page.locator('.admin-sidebar').count(),0);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Courier mobile overflow');
  await page.setViewportSize({width:1440,height:900});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Courier desktop overflow');
+ for(const scenario of ['cod','prepaid','failed']){
+  const failure=scenario==='failed',prepaid=scenario==='prepaid';
+  courierFixture={order_id:fixtureId(901+courierWrites.length),status:'out_for_delivery',area_name:'عدن',recipient:'عميل الاختبار',phone:'777123456',details:'عنوان تجريبي',
+   payment_method:prepaid?'manual_transfer':'cash_on_delivery',currency_code:'SAR',due_at_delivery:prepaid?'0':'304.00',collected_amount:null,settled_at:null,outcome_note:null,issued_at:'2026-12-07T00:00:00Z'};
+  const orderId=courierFixture.order_id;
+  await page.emulateMedia({colorScheme:failure?'dark':'light'});
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(base+'/courier?view=tasks',{waitUntil:'networkidle'});
+  const job=page.locator('.courier-order').first();
+  const action=name=>job.getByRole('button',{name,exact:true});
+  const amount=job.locator('input[name=amount]'),note=job.locator('input[name=note]'),confirm=job.getByRole('checkbox');
+  const submit=action(failure?'تسجيل تعذر التوصيل':'تسجيل التسليم');
+  await action('تأكيد التسليم').click();
+  if(failure){
+   await amount.fill('304');await note.fill('مسودة فقط');await action('رجوع').click();await action('تعذر التوصيل').click();
+   assert.equal(await note.inputValue(),'');
+  }
+  if(failure||prepaid){
+   assert.equal(await amount.getAttribute('type'),'hidden');assert.equal(await amount.inputValue(),'0');
+  }else{
+   await amount.fill('٣٠٣');await job.getByText(/يجب أن يطابق/).waitFor();
+   assert.ok(await submit.isDisabled());await amount.fill('٣٠٤٫٠٠');
+  }
+  const message=failure?'لم يرد العميل':'تسليم كامل';
+  await note.fill(message);await confirm.click();
+  if(scenario==='cod'){
+   await amount.fill('٣٠٥');assert.ok(!(await confirm.isChecked()));assert.ok(await submit.isDisabled());
+   await amount.fill('٣٠٤٫٠٠');await confirm.click();
+  }
+  await note.fill('تغيير الملاحظة');assert.ok(!(await confirm.isChecked()));
+  await note.fill(message);await confirm.click();
+  for(const width of [320,390,768,1440]){
+   await page.setViewportSize({width,height:844});await submit.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'courier overflow '+width);
+   if(width===390)await page.screenshot({path:join(output,'delivery-'+scenario+'.png')});
+  }
+  const n=courierWrites.length;
+  await submit.click();
+  await page.getByText('تم تسجيل نتيجة التوصيل.',{exact:true}).waitFor();
+  assert.equal(courierWrites.length,n+1);
+  assert.deepEqual(courierWrites[n],{p_order:orderId,p_outcome:failure?'delivery_failed':'delivered',p_amount:scenario==='cod'?'304.00':'0',p_note:message});
+  console.log('PASS courier '+scenario+' one submit and four widths');
+ }
+ await page.emulateMedia({colorScheme:'light'});
  // A verified but unapproved session can only see its own application.
  membershipRole=null;applicationState='none';
  await page.setViewportSize({width:390,height:844});await page.goto(base,{waitUntil:'domcontentloaded'});

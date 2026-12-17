@@ -1,4 +1,4 @@
-import {salesConfirmation,transferDecision} from '../../lib/order-confirmation';
+import {loadStaffOrders,salesConfirmation,transferDecision} from '../../lib/order-confirmation';
 import {PagePagination} from '../../components/page-pagination';
 import {Checkbox} from '../../components/ui/checkbox';
 import {PageToolbar} from '../../components/page-toolbar';
@@ -34,10 +34,28 @@ export default async function OrdersPage({searchParams}:{searchParams:Promise<{s
  return <AdminShell title={idSchema.safeParse(params.order).success?"تفاصيل الطلب":"إدارة الطلبات"} role={access.role} active="orders"><Suspense key={JSON.stringify(params)} fallback={<ModuleLoading/>}><ModuleBody client={client} searchParams={searchParams} canReviewPayment={access.role==='owner'||access.role==='admin'} canOpenDispatch={access.role==='owner'||access.role==='admin'}/></Suspense></AdminShell>;
 }
 async function ModuleBody({client,searchParams,canReviewPayment,canOpenDispatch}:{client:Awaited<ReturnType<typeof serverAuth>>;searchParams:Parameters<typeof OrdersPage>[0]['searchParams'];canReviewPayment:boolean;canOpenDispatch:boolean}){
- const p=await searchParams,s=codOrderStatusSchema.safeParse(p.status),status=p.status==='confirmable'?'confirmable':s.success?s.data:undefined,page=/^\d{1,5}$/.test(p.page??'')?Math.min(10000,Number(p.page)):0;
+ const p=await searchParams,s=codOrderStatusSchema.safeParse(p.status),requested=p.status==='confirmable'?'confirmable':s.success?s.data:undefined,page=/^\d{1,5}$/.test(p.page??'')?Math.min(10000,Number(p.page)):0;
  const manualEnabled=process.env.OVERBACK_MANUAL_ORDERS_ENABLED==='true',selected=idSchema.safeParse(p.order),term=typeof p.q==='string'?p.q.trim().slice(0,80):'';
  let data:Awaited<ReturnType<typeof loadOrders>>|null=null;
- try{if(p.order&&!selected.success)data={rows:[],more:false};else data=await loadOrders(client,{page:selected.success?0:page,status:selected.success||status==='confirmable'?undefined:status,confirmable:!selected.success&&status==='confirmable',includeSource:manualEnabled,includeReference:process.env.OVERBACK_ORDER_DISPLAY_ENABLED==='true',orderId:selected.success?selected.data:undefined,staffSearch:selected.success?undefined:term||undefined})}catch{}
+ let status=requested;
+ let pendingOnly=false;
+ try{
+  if(p.order&&!selected.success)data={rows:[],more:false};
+  else {
+   const result=await loadStaffOrders(client,{
+    page:selected.success?0:page,
+    status:selected.success||requested==='confirmable'?undefined:requested,
+    confirmable:!selected.success&&requested==='confirmable',
+    includeSource:manualEnabled,
+    includeReference:process.env.OVERBACK_ORDER_DISPLAY_ENABLED==='true',
+    orderId:selected.success?selected.data:undefined,
+    staffSearch:selected.success?undefined:term||undefined
+   });
+   data=result.data;
+   pendingOnly=result.pendingOnly;
+   if(pendingOnly)status='pending_confirmation';
+  }
+ }catch{}
  // All secondary lookups depend only on the order page, not on each other.
  const transferIds=selected.success?data?.rows.filter(o=>o.payment_method==='manual_transfer'&&o.status==='pending_confirmation').map(o=>o.id)??[]:[];
  const preparationIds=selected.success?data?.rows.filter(o=>['preparing','ready_for_dispatch'].includes(o.status)).map(o=>o.id)??[]:[];
@@ -59,7 +77,8 @@ async function ModuleBody({client,searchParams,canReviewPayment,canOpenDispatch}
  return <>
  {selected.success?<PageToolbar title="تفاصيل الطلب" description="بيانات الطلب والإجراءات المتاحة حسب حالته."><Button asChild size="sm" variant="outline"><Link href={href(page)}><ArrowRight aria-hidden="true"/>عرض جميع الطلبات</Link></Button></PageToolbar>:<>
  <PageToolbar title="قائمة الطلبات"><Button asChild size="sm" variant="outline"><Link href="/orders/pos">نقاط البيع</Link></Button>{returnsEnabled&&<Button asChild size="sm" variant="outline"><Link href="/returns">المرتجعات</Link></Button>}{manualEnabled&&<Button asChild size="sm"><Link href="/orders/manual/new"><Plus aria-hidden="true"/>إنشاء طلب يدوي</Link></Button>}</PageToolbar>
- <nav aria-label="حالات الطلبات السريعة" className="flex min-w-0 items-center gap-1 overflow-x-auto pb-1">{[{value:undefined,label:'الكل'},{value:'confirmable',label:'جاهزة للتأكيد'},{value:'pending_confirmation',label:'كل المعلّقة'},{value:'preparing',label:'قيد التجهيز'},{value:'ready_for_dispatch',label:'جاهزة للشحن'},{value:'out_for_delivery',label:'قيد التوصيل'},{value:'delivered',label:'مكتملة'}].map(item=><Button key={item.value??'all'} asChild size="sm" variant={status===item.value?'secondary':'ghost'} className="min-h-11 shrink-0 whitespace-nowrap"><Link href={statusHref(item.value)} aria-current={status===item.value?'page':undefined}>{item.label}</Link></Button>)}</nav>
+ {pendingOnly&&<Notice>نعرض كل الطلبات المعلّقة لتعذّر تحديد الجاهزة للتأكيد. راجع حالة الدفع في تفاصيل الطلب.</Notice>}
+ <nav aria-label="حالات الطلبات السريعة"  className="flex min-w-0 items-center gap-1 overflow-x-auto pb-1">{[{value:undefined,label:'الكل'},{value:'confirmable',label:'جاهزة للتأكيد'},{value:'pending_confirmation',label:'كل المعلّقة'},{value:'preparing',label:'قيد التجهيز'},{value:'ready_for_dispatch',label:'جاهزة للشحن'},{value:'out_for_delivery',label:'قيد التوصيل'},{value:'delivered',label:'مكتملة'}].map(item=><Button key={item.value??'all'} asChild size="sm" variant={status===item.value?'secondary':'ghost'} className="min-h-11 shrink-0 whitespace-nowrap"><Link href={statusHref(item.value)} aria-current={status===item.value?'page':undefined}>{item.label}</Link></Button>)}</nav>
  <div className="flex min-w-0 items-center gap-2">
   <Form action="/orders" prefetch={false} className="flex min-w-0 flex-1 items-center gap-1">
    {status&&<input type="hidden" name="status" value={status}/>}

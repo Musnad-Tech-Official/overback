@@ -153,3 +153,12 @@ test('single region price edit token validates exact price and active state',()=
  assert.deepEqual(parsePriceEditSnapshot('{"price_yer":"12500","active":true}'),{price_yer:'12500',active:true});
  for(const raw of [null,'{}','[]','{"price_yer":"0","active":true}','{"price_yer":"12500","active":"true"}','{"price_yer":"12500","active":true,"region_id":"unexpected"}'])assert.equal(parsePriceEditSnapshot(raw),null);
 });
+
+import {collectionAmount,sameCollectionAmount} from '../apps/dashboard/src/lib/courier-workspace.ts';
+test('collection accepts Arabic digits and exact fractions without interpreting grouping or rounding',()=>{
+ assert.equal(collectionAmount(' ٣٠٤٫٠٥ '),'304.05');
+ assert.ok(sameCollectionAmount('۳۰۴٫۰','304.00'));
+ assert.ok(sameCollectionAmount('9007199254740993.01','9007199254740993.01'));
+ assert.equal(sameCollectionAmount('9007199254740993.00','9007199254740993.01'),false);
+ for (const invalid of ['','٣٠٤،٠٥','٣٬٠٤٠','304.001','3e2','-1','.5','1,000','∞'])assert.equal(collectionAmount(invalid),null);
+});
