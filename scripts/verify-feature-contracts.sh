@@ -17,6 +17,7 @@ args+=(
  -f supabase/tests/stage-08-delivery-quote-rollback.sql
  -f supabase/tests/stage-11d2a-clean-cutover-rollback.sql
  -f supabase/tests/stage-11d2b-owner-cutover-rollback.sql
+ -f supabase/tests/stage-11f-online-customer-lifecycle.sql
  -f supabase/tests/stage-12a-pos-cash-sale-rollback.sql
  -c 'reset role; set constraints all immediate'
  -f supabase/tests/stage-12e1-manual-orders-rollback.sql
@@ -24,10 +25,25 @@ args+=(
  -c 'reset role; set constraints all immediate'
  -f supabase/tests/stage-12e4-manual-transfer-rollback.sql
  -f supabase/tests/stage-13a-delivered-returns-rollback.sql
- -f supabase/tests/hosted-commerce-upgrade-other-customer.sql
+ -f supabase/tests/stage-13b-customer-returns-rollback.sql
  -f supabase/tests/stage-11f-online-transfer-lifecycle.sql
  -c 'reset role; set constraints all immediate'
+ -f supabase/tests/stage-13c-failed-prepaid-refunds-rollback.sql
+ -f supabase/tests/stage-13d-own-failed-refunds-rollback.sql
+ -f supabase/tests/stage-13e-prepaid-cancellation-rollback.sql
+ -f supabase/tests/stage-13f-partial-returns-rollback.sql
+ -f supabase/tests/stage-13g-pos-returns-rollback.sql
+ -f supabase/tests/stage-13i-pos-partial-returns-rollback.sql
+ -c 'reset role; set constraints all immediate'
  -f supabase/activation/require_receipt_hash.sql
+ -c 'set local qa.single_transfer=on'
+ -f supabase/tests/checkout-completion-rollback.sql
+ # Separate candidate policy, applied only in this disposable transaction.
+ -c 'savepoint multi_policy; set local qa.single_transfer=off'
+ -f supabase/proposals/customer-concurrent-transfers.sql
+ -f supabase/tests/customer-concurrent-transfers-rollback.sql
+ -f supabase/tests/checkout-completion-rollback.sql
+ -c 'rollback to savepoint multi_policy; release savepoint multi_policy'
 )
 psql "${args[@]}" -f supabase/tests/feature-contracts-rollback.sql -c rollback
 echo 'Feature contract replay passed and rolled back.'

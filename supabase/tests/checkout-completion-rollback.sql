@@ -54,20 +54,47 @@ do $test$ declare o uuid:=current_setting('qa.checkout_correction_order')::uuid;
  select id into a from public.customer_addresses where active and address_kind='other' order by created_at limit 1;
  q:=public.overback_checkout_quote(a,'SAR',ls);
  h:=(public.overback_reserve_checkout(gen_random_uuid(),a,'SAR',ls,q)->>'hold_id')::uuid;
+ if current_setting('qa.single_transfer',true)='on' then
+  begin
+   perform public.overback_place_transfer_order(h,'12e40000-0000-4000-8000-000000000011');
+   raise exception 'second transfer accepted under single transfer policy';
+  exception when invalid_parameter_value then
+   if sqlerrm<>'pending_transfer_exists' then raise;end if;
+  end;
+  perform set_config('qa.second_hold',h::text,true);
+ else
  o2:=public.overback_place_transfer_order(h,'12e40000-0000-4000-8000-000000000011');
  insert into storage.objects(bucket_id,name) values('payment-receipts',o2::text||'/receipt');
  perform public.overback_submit_transfer(o2,'QA-CORRECT-SECOND');
  perform set_config('qa.checkout_second_order',o2::text,true);
+ end if;
 end $test$;
 reset role;
 select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
 set local role authenticated;
-do $test$ declare o uuid:=current_setting('qa.checkout_correction_order')::uuid;o2 uuid:=current_setting('qa.checkout_second_order')::uuid;p text:=current_setting('qa.corrected_path');begin
+do $test$ declare o uuid:=current_setting('qa.checkout_correction_order')::uuid;p text:=current_setting('qa.corrected_path');begin
  -- The reviewer must not verify a previously displayed, now superseded receipt.
  begin perform public.overback_verify_transfer_with_hash(o,o::text||'/receipt',repeat('a',64),'QA-CORRECT-FIRST','104','QA stale reviewer');raise exception 'superseded receipt verified';exception when invalid_parameter_value then if sqlerrm<>'receipt_changed' then raise;end if;end;
  begin perform public.overback_review_transfer(o,'verify','QA-CORRECT-NEW','104','QA unregistered proof');raise exception 'verification without hash accepted';exception when invalid_parameter_value then if sqlerrm<>'receipt_hash_required' then raise;end if;end;
  if public.overback_verify_transfer_with_hash(o,p,repeat('b',64),'QA-CORRECT-NEW','104','QA checked funds')<>'verified' or public.overback_verify_transfer_with_hash(o,p,repeat('b',64),'QA-CORRECT-NEW','104','QA checked funds')<>'verified' then raise exception 'hash verification replay';end if;
  begin perform public.overback_verify_transfer_with_hash(o,p,repeat('c',64),'QA-CORRECT-NEW','104','QA changed digest');raise exception 'verified digest overwritten';exception when invalid_parameter_value then if sqlerrm<>'receipt_hash_conflict' then raise;end if;end;
+end $test$;
+-- Under the original policy, the rejected conversion must leave the same hold usable.
+reset role;
+select set_config('request.jwt.claims','{"sub":"38000000-0000-4000-8000-000000000010","role":"authenticated","is_anonymous":false,"session_id":"38000000-0000-4000-8000-000000000011"}',true);
+set local role authenticated;
+do $test$ declare o2 uuid;begin
+ if current_setting('qa.single_transfer',true)='on' then
+  o2:=public.overback_place_transfer_order(current_setting('qa.second_hold')::uuid,'12e40000-0000-4000-8000-000000000011');
+  insert into storage.objects(bucket_id,name) values('payment-receipts',o2::text||'/receipt');
+  perform public.overback_submit_transfer(o2,'QA-CORRECT-SECOND');
+  perform set_config('qa.checkout_second_order',o2::text,true);
+ end if;
+end $test$;
+reset role;
+select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
+set local role authenticated;
+do $test$ declare o2 uuid:=current_setting('qa.checkout_second_order')::uuid;begin
  begin perform public.overback_verify_transfer_with_hash(o2,o2::text||'/receipt',repeat('b',64),'QA-CORRECT-SECOND','104','QA duplicate image');raise exception 'duplicate hash accepted';exception when invalid_parameter_value then if sqlerrm<>'duplicate_receipt_image' then raise;end if;end;
 end $test$;
 reset role;
@@ -105,6 +132,7 @@ do $test$ declare a uuid:=current_setting('qa.checkout_correction_order')::uuid;
  if exists(select 1 from jsonb_array_elements(public.overback_notification_inbox_filtered(0,'all',true)->'rows') x where x->>'target_id'=a::text) then raise exception 'foreign notification exposed';end if;
 end $test$;
 reset role;
+\ir corrected-transfer-refund.sql
 rollback to savepoint qa_checkout_completion;
 release savepoint qa_checkout_completion;
 set constraints all deferred;

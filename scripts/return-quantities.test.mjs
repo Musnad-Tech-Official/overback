@@ -18,3 +18,26 @@ test('invalid values, ids and duplicate fields cannot reach the RPC',()=>{
   assert.throws(()=>parseReturnQuantities(form([['variant:'+a,'1'],['variant:'+a.toUpperCase(),'2']]),'variant:','variant_id'));
   assert.throws(()=>parseReturnQuantities(form([['lot:'+a,new Blob(['1'])]]),'lot:','lot_id'));
 });
+
+import {returnFailure,returnFailureMessage} from '../apps/dashboard/src/lib/return-feedback.ts';
+test('prepaid refunds distinguish ineligible shipments, changed operations and duplicate payout references',()=>{
+ for(const [code,result] of [
+  ['prepaid_cancellation_not_allowed','cancellation-unavailable'],
+  ['allocation_unavailable','cancellation-unavailable'],
+  ['prepaid_cancellation_conflict','operation-conflict'],
+  ['return_refund_conflict','operation-conflict'],
+  ['invalid_return_refund','check-input'],
+  ['return_original_account_required','account-unavailable'],
+  ['refund_reference_already_used','reference-used']
+ ]){
+  assert.equal(returnFailure({message:code}),result);
+  assert.notEqual(returnFailureMessage(result),returnFailureMessage('failed'));
+ }
+});
+test('old success query and arbitrary errors never produce financial confirmation or disclose raw text',()=>{
+ const generic=returnFailureMessage('failed');
+ for(const value of ['saved','cancelled','__proto__','constructor','private ledger exception']){
+  assert.equal(returnFailureMessage(value),generic);
+  assert.equal(returnFailure({message:value}),'failed');
+ }
+});

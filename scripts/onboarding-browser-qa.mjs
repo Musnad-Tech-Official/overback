@@ -208,11 +208,16 @@ async function installCommerceFixture(context,firstGuest=false){
    if(!state.proof||state.status!=='awaiting_proof'||p.p_order!==orderId||p.p_reference!=='QA-123')return fail('invalid or duplicate proof submission');
    state.reference=p.p_reference;state.status='submitted';state.calls.push('submit');return respond(state.status);
   }
+  if(endpoint==='overback_my_failed_refunds'){
+   assert.deepEqual(JSON.parse(body).p_orders,[orderId]);state.refundReads=(state.refundReads??0)+1;
+   if(state.refund==='unavailable')return respond({message:'QA unavailable'},400);
+   return respond(state.refund?[{order_id:orderId,amount:'1500',currency_code:'YER',status:state.refund}]:[]);
+  }
   if(endpoint==='customer_orders'){if(url.searchParams.has('hold_id')&&state.holdLookupFailure){state.holdLookupFailures=(state.holdLookupFailures??0)+1;return respond({message:'QA lookup unavailable',code:'QA503'},503);}if(url.searchParams.has('hold_id'))return respond(state.order&&url.searchParams.get('customer_id')==='eq.'+fixtureUser&&url.searchParams.get('hold_id')==='eq.'+holdId?{id:state.order.id,customer_id:fixtureUser}:null);return respond(state.order&&url.searchParams.get('customer_id')==='eq.'+fixtureUser&&(!url.searchParams.has('id')||url.searchParams.get('id')==='eq.'+orderId)?[state.order]:[]);}
   if(endpoint==='order_transfers'){
    if(url.searchParams.get('select')?.includes('customer_orders!inner'))return respond(state.previousTransfers??[]);
    const {kind,provider,beneficiary,account_number,instructions,currency_code,logo_path}=destination;
-   const transfer={order_id:orderId,destination_id:destinationId,destination_snapshot:{kind,provider,beneficiary,account_number,instructions,currency_code,logo_path},currency_code:'YER',expected_amount:'1500',status:state.status,proof_due_at:new Date(Date.now()+3600000).toISOString(),receipt_path:state.proof?orderId+'/receipt':null,customer_reference:state.reference,verified_reference:null,verified_amount:null,review_note:null};
+   const transfer={order_id:orderId,destination_id:destinationId,destination_snapshot:{kind,provider,beneficiary,account_number,instructions,currency_code,logo_path},currency_code:'YER',expected_amount:'1500',status:state.status,proof_due_at:new Date(Date.now()+3600000).toISOString(),receipt_path:state.proof?orderId+'/receipt':null,customer_reference:state.reference,verified_reference:state.status==='verified'?'QA-123':null,verified_amount:state.status==='verified'?'1500':null,review_note:null};
    return respond(state.order?.payment_method==='manual_transfer'&&url.searchParams.get('order_id')==='eq.'+orderId?[transfer]:[]);
   }
   if(state.hideOffers&&(endpoint==='catalog_offers'||endpoint==='catalog_offers_with_attributes'))return respond([]);
@@ -557,6 +562,31 @@ try{
   state.changedPrice=true;await button(page,'إجراءات');await button(page,'تحديث الأسعار والتوفر');await visible(page,'تغير سعر بعض المنتجات. راجع المجموع الجديد قبل المتابعة.');
   assert.ok(await page.getByRole('button',{name:'إتمام الطلب',exact:true}).isDisabled());await button(page,'اعتماد الأسعار المحدثة');
   const before=[...state.shopping.favorites];await button(page,'إجراءات المنتج');await page.getByRole('button',{name:'نقل إلى المفضلة',exact:true}).click();await visible(page,'سلتك فارغة');await button(page,'تراجع');await visible(page,'منتج الاختبار 1');assert.deepEqual(state.shopping.favorites,before);assert.deepEqual(state.shopping.cart,[{variantId:fixtureOffers[0].variant_id,quantity:1}]);await noOverflow(page);
+ },true);
+ await run('customer-transfer-refund',{width:320,height:800},async(page,state)=>{
+  state.seedDelivered();Object.assign(state.order,{status:'cancelled',payment_method:'manual_transfer'});
+  state.status='verified';state.reference='QA-123';state.proof=true;state.refund='unavailable';
+  await page.goto(base+'/my-shop?section=orders&target='+state.orderId);
+  await visible(page,'تعذر التحقق من حالة الاسترداد. حاول مجددًا.');
+  state.refund='pending';await button(page,'تحديث حالة الاسترداد');await page.getByText(/بانتظار ردّ المبلغ/).waitFor();
+  await visible(page,'هذا الطلب مغلق. لا ترسل أي مبلغ إضافي.');await noOverflow(page);
+  await page.getByText('استرداد الحوالة',{exact:true}).scrollIntoViewIfNeeded();
+  await page.screenshot({path:join(artifacts,'customer-refund-pending-320.png')});
+  state.refund='refunded';await button(page,'تحديث حالة الاسترداد');await page.getByText(/سجّل المتجر ردّ المبلغ/).waitFor();
+  assert.equal(await page.getByRole('button',{name:'تحديث حالة الاسترداد'}).count(),0);
+  assert.ok(state.refundReads>=3);assert.deepEqual(state.violations,[]);
+  await page.goto(base+'/checkout-result?order='+state.orderId);await visible(page,'الطلب مغلق');
+  await page.getByText(/سجّل المتجر ردّ المبلغ/).waitFor();await visible(page,'هذا الطلب مغلق. لا ترسل أي مبلغ إضافي.');
+  await noOverflow(page);await page.screenshot({path:join(artifacts,'customer-refund-saved-320.png')});
+ },true);
+ await run('closed-order-no-payment-prompt',{width:360,height:800},async(page,state)=>{
+  state.seedDelivered();state.order.status='returned_to_warehouse';
+  await page.goto(base+'/checkout-result?order='+state.orderId);await visible(page,'الطلب مغلق');
+  assert.equal(await page.getByText(/ستدفع قيمة طلبك/).count(),0);
+  state.order.payment_method='manual_transfer';state.order.status='cancelled';await page.reload();
+  await visible(page,'هذا الطلب مغلق. لا ترسل أي مبلغ إضافي.');await visible(page,'لا توجد حالة استرداد مؤكدة لهذا الطلب.');
+  assert.equal(await page.getByText(/المبلغ المطلوب تحويله|إرفاق إيصال التحويل|إتمام الدفع/).count(),0);
+  assert.deepEqual(state.calls,[]);assert.deepEqual(state.violations,[]);
  },true);
  await run('compact-order-history-actions',{width:320,height:800},async(page,state)=>{
   state.seedDelivered();

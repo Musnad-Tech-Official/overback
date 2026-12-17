@@ -27,6 +27,8 @@ const qaPayment={id:'507eb380-0000-4000-8000-000000000077',kind:'wallet',provide
 const transferFixtureTime=Date.now();
 const qaTransfer=(id,hours)=>({order_id:fixtureId(id),destination_id:qaPayment.id,destination_snapshot:{kind:qaPayment.kind,provider:qaPayment.provider,beneficiary:qaPayment.beneficiary,account_number:qaPayment.account_number,instructions:qaPayment.instructions,currency_code:'YER',logo_path:null},currency_code:'YER',expected_amount:'1500',status:'submitted',proof_due_at:new Date(transferFixtureTime+3600000).toISOString(),submitted_at:new Date(transferFixtureTime-hours*3600000).toISOString(),reviewed_at:null,receipt_path:null,customer_reference:'QA-'+id,verified_reference:null,verified_amount:null,review_note:null});
 const qaTransferRows=[qaTransfer(212,1),qaTransfer(211,48)],transferQueueReads=[];
+const refundFixture={order_id:fixtureId(291),account_id:fixtureId(292),currency_code:'SAR',amount:'104.00',account_label:'محفظة الاختبار',created_at:'2026-12-13T10:00:00Z',status:'pending',reference:null};
+let refundWrites=0,refundReads=0;
 let receiptVersionReads=0,receiptVerifyCalls=0;
 let destinationDeleted=false,deleteCalls=0,deleteBlocked=true,qaPaymentAccountState=null;
 const qaCampaign={id:fixtureId(86),title:'QA archived campaign',code:'QARESTORE',kind:'percentage',amount:10,minimum_yer:0,region_id:null,starts_at:'2026-12-07T00:00:00Z',ends_at:'2026-12-31T00:00:00Z',max_uses:5,max_per_customer:1,archived:true,preview_enabled:false,preview_approved_by:null,preview_approved_at:null,created_at:'2026-12-07T00:00:00Z'};let restoreCalls=0,referralSummaryCalls=0,couponLive=false,couponLiveWrites=0,groupFixture=false,groupWrites=0,groupLookupReads=0;
@@ -207,6 +209,17 @@ const auth=createServer(async(req,res)=>{
    json(res,200,req.headers.accept?.includes('vnd.pgrst.object')?result:result?[result]:[]);return;
   }
   if(url.pathname==='/rest/v1/rpc/overback_verify_transfer_with_hash'){receiptVerifyCalls++;json(res,400,{message:'QA unexpected verification'});return;}
+  if(url.pathname==='/rest/v1/rpc/overback_failed_prepaid_queue'){
+   refundReads++;assert.ok(['owner','accountant','admin'].includes(membershipRole));
+   let raw='';for await(const chunk of req)raw+=chunk;
+   json(res,200,JSON.parse(raw).p_page===1?[refundFixture]:[]);return;
+  }
+  if(url.pathname==='/rest/v1/rpc/overback_refund_failed_prepaid'){
+   let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);
+   assert.equal(membershipRole,'accountant');
+   assert.deepEqual(p,{p_order:refundFixture.order_id,p_account:refundFixture.account_id,p_reference:'QA-REF-291',p_note:'QA confirmed'});
+   refundWrites++;refundFixture.status='refunded';refundFixture.reference=p.p_reference;json(res,200,'refunded');return;
+  }
   if(req.method==='GET'&&url.pathname==='/rest/v1/order_transfers'&&url.searchParams.get('select')?.includes('submitted_at')){
    assert.ok(['owner','admin','accountant'].includes(membershipRole));const q=url.searchParams;transferQueueReads.push(Object.fromEntries(q));
    let rows=qaTransferRows.slice();if(q.has('status'))rows=rows.filter(t=>'eq.'+t.status===q.get('status'));if(q.has('order_id'))rows=rows.filter(t=>'eq.'+t.order_id===q.get('order_id'));
@@ -300,7 +313,7 @@ await listen(auth);
 const reservation=createServer();await listen(reservation);const port=reservation.address().port;
 await new Promise(resolve=>reservation.close(resolve));
 const base='http://127.0.0.1:'+port;
-const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_PRODUCT_LIFECYCLE_ENABLED:'true',OVERBACK_CATEGORY_MANAGEMENT_ENABLED:'true',OVERBACK_PRODUCT_OPTION_BUILDER_ENABLED:'true',OVERBACK_CUSTOM_OPTIONS_ENABLED:'true',OVERBACK_CATALOG_IMPORT_ENABLED:'true',OVERBACK_PRODUCT_PRICE_MATRIX_ENABLED:'true',OVERBACK_BULK_PRICES_ENABLED:'true',OVERBACK_SESSION_LIST_ENABLED:'true',OVERBACK_ERASURE_PREFLIGHT_ENABLED:'true',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'true',OVERBACK_DISPATCH_TEST_ENABLED:'false',OVERBACK_PAYMENT_LOGOS_ENABLED:'true',OVERBACK_RECEIPT_HASH_ENABLED:'true',OVERBACK_TRANSFER_CORRECTION_ENABLED:'false',OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED:'true',OVERBACK_SPECIALIST_ROLES_ENABLED:'true',OVERBACK_PROMOTIONS_DRAFTS_ENABLED:'true',OVERBACK_PROMOTION_RESTORE_ENABLED:'true',OVERBACK_GROUP_COUPONS_ENABLED:'true',OVERBACK_AUTOMATIC_COUPONS_ENABLED:'true',OVERBACK_LIVE_COUPONS_ENABLED:'true',OVERBACK_REFERRALS_ENABLED:'true',OVERBACK_RETURNS_ENABLED:'true',OVERBACK_WORKSPACE_CONTRACTS_ENABLED:'true',OVERBACK_EXCHANGES_ENABLED:'true',OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED:'true',OVERBACK_STORE_INFORMATION_ENABLED:'true',OVERBACK_HOME_SECTIONS_ENABLED:'true',OVERBACK_POS_ENABLED:'true',OVERBACK_MANUAL_ORDERS_ENABLED:'true',OVERBACK_MANUAL_TRANSFERS_ENABLED:'true',OVERBACK_REPORTS_ENABLED:'true',OVERBACK_INVENTORY_ALERTS_ENABLED:'true',OVERBACK_PURCHASE_PLANS_ENABLED:'true',OVERBACK_INVENTORY_RECONCILIATION_ENABLED:'true',OVERBACK_PARTIAL_RETURNS_ENABLED:'true',OVERBACK_SUPPORT_ENABLED:'true',OVERBACK_REVIEWS_ENABLED:'true',OVERBACK_REVIEW_CONTROLS_ENABLED:'true',OVERBACK_FINANCE_SETUP_ENABLED:'true',OVERBACK_FINANCE_POSTING_ENABLED:'false',OVERBACK_ACCOUNTING_ACTIVATION_ENABLED:'false',NEXT_TELEMETRY_DISABLED:'1'};
+const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_PRODUCT_LIFECYCLE_ENABLED:'true',OVERBACK_CATEGORY_MANAGEMENT_ENABLED:'true',OVERBACK_PRODUCT_OPTION_BUILDER_ENABLED:'true',OVERBACK_CUSTOM_OPTIONS_ENABLED:'true',OVERBACK_CATALOG_IMPORT_ENABLED:'true',OVERBACK_PRODUCT_PRICE_MATRIX_ENABLED:'true',OVERBACK_BULK_PRICES_ENABLED:'true',OVERBACK_SESSION_LIST_ENABLED:'true',OVERBACK_ERASURE_PREFLIGHT_ENABLED:'true',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'true',OVERBACK_DISPATCH_TEST_ENABLED:'false',OVERBACK_PAYMENT_LOGOS_ENABLED:'true',OVERBACK_RECEIPT_HASH_ENABLED:'true',OVERBACK_TRANSFER_CORRECTION_ENABLED:'false',OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED:'true',OVERBACK_SPECIALIST_ROLES_ENABLED:'true',OVERBACK_PROMOTIONS_DRAFTS_ENABLED:'true',OVERBACK_PROMOTION_RESTORE_ENABLED:'true',OVERBACK_GROUP_COUPONS_ENABLED:'true',OVERBACK_AUTOMATIC_COUPONS_ENABLED:'true',OVERBACK_LIVE_COUPONS_ENABLED:'true',OVERBACK_REFERRALS_ENABLED:'true',OVERBACK_FAILED_PREPAID_REFUNDS_ENABLED:'true',OVERBACK_RETURNS_ENABLED:'true',OVERBACK_WORKSPACE_CONTRACTS_ENABLED:'true',OVERBACK_EXCHANGES_ENABLED:'true',OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED:'true',OVERBACK_STORE_INFORMATION_ENABLED:'true',OVERBACK_HOME_SECTIONS_ENABLED:'true',OVERBACK_POS_ENABLED:'true',OVERBACK_MANUAL_ORDERS_ENABLED:'true',OVERBACK_MANUAL_TRANSFERS_ENABLED:'true',OVERBACK_REPORTS_ENABLED:'true',OVERBACK_INVENTORY_ALERTS_ENABLED:'true',OVERBACK_PURCHASE_PLANS_ENABLED:'true',OVERBACK_INVENTORY_RECONCILIATION_ENABLED:'true',OVERBACK_PARTIAL_RETURNS_ENABLED:'true',OVERBACK_SUPPORT_ENABLED:'true',OVERBACK_REVIEWS_ENABLED:'true',OVERBACK_REVIEW_CONTROLS_ENABLED:'true',OVERBACK_FINANCE_SETUP_ENABLED:'true',OVERBACK_FINANCE_POSTING_ENABLED:'false',OVERBACK_ACCOUNTING_ACTIVATION_ENABLED:'false',NEXT_TELEMETRY_DISABLED:'1'};
 function start(args){return spawn('pnpm',['--filter','@overback/dashboard','exec','next',...args],{env,stdio:['ignore','pipe','pipe'],detached:true});}
 function capture(proc){for(const stream of [proc.stdout,proc.stderr])stream.on('data',chunk=>{logs=(logs+String(chunk)).slice(-200000)});}
 async function until(fn,label,timeout=30000){const end=Date.now()+timeout;while(Date.now()<end){if(await fn())return;await sleep(100)}throw Error(label+' timed out');}
@@ -512,6 +525,36 @@ try{
  await page.getByText('صندوق الاختبار',{exact:true}).filter({visible:true}).waitFor();
  await page.getByRole('status',{name:'جارٍ تحميل المحتوى'}).waitFor({state:'hidden'});
  await page.goto(base+'/payments/accounts?kind=cash',{waitUntil:'domcontentloaded'});const createAccountDialog=page.getByRole('dialog',{name:'إضافة صندوق نقدي'});await createAccountDialog.waitFor();assert.equal(await createAccountDialog.locator('input[name=identity_key]').count(),0);assert.match(await createAccountDialog.locator('input[name=id]').inputValue(),/^[a-f0-9-]{36}$/);await createAccountDialog.getByText('يُنشأ الرمز الداخلي للحساب تلقائياً عند الحفظ.',{exact:true}).waitFor();await createAccountDialog.getByLabel('اسم الحساب',{exact:true}).fill('QA generated account');await createAccountDialog.getByRole('button',{name:'تسجيل الحساب',exact:true}).click();await page.getByText('تم تسجيل هوية الحساب دون أي رصيد.',{exact:true}).waitFor();assert.equal(createdFinanceAccount.p_label,'QA generated account');
+ // Verify the financial state against the queue even when opening an old bookmarked completion URL.
+ membershipRole='accountant';
+ await page.setViewportSize({width:320,height:800});
+ const refundsPath=base+'/payments/failed-refunds';
+ await page.goto(refundsPath+'?page=1&result=saved&focus='+refundFixture.order_id,{waitUntil:'domcontentloaded'});
+ await page.getByText('بانتظار الاسترداد',{exact:true}).waitFor();
+ assert.equal(await page.getByText(/تم تسجيل الاسترداد/).count(),0);
+ assert.equal(refundWrites,0);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Refund queue overflow');
+ await page.getByRole('button',{name:'تسجيل الاسترداد المدفوع'}).click();
+ const refundDialog=page.getByRole('dialog',{name:/تسجيل استرداد الطلب/});await refundDialog.waitFor();
+ await refundDialog.getByText('104.00 SAR',{exact:true}).waitFor();
+ await refundDialog.getByText('محفظة الاختبار',{exact:true}).waitFor();
+ assert.ok(await refundDialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'Refund dialog overflow');
+ await refundDialog.locator('input[name=reference]').fill('QA-REF-291');
+ await refundDialog.locator('input[name=note]').fill('QA confirmed');
+ await page.screenshot({path:join(output,'refund-confirm-320.png')});
+ await refundDialog.getByRole('button',{name:'تسجيل الاسترداد',exact:true}).click();
+ assert.equal(refundWrites,0,'No posting before explicit payment confirmation');
+ await refundDialog.getByRole('checkbox').click();
+ await refundDialog.getByRole('button',{name:'تسجيل الاسترداد',exact:true}).click();
+ await page.getByText('QA-REF-291',{exact:true}).waitFor();
+ assert.equal(new URL(page.url()).searchParams.get('page'),'1');
+ assert.equal(refundWrites,1);assert.equal(await page.getByRole('button',{name:'تسجيل الاسترداد المدفوع'}).count(),0);
+ await page.reload();await page.getByText('تم الاسترداد',{exact:true}).waitFor();assert.equal(refundWrites,1);
+ await page.screenshot({path:join(output,'refund-record-320.png')});
+ membershipRole='sales';const refundBefore=refundReads;
+ await page.goto(refundsPath,{waitUntil:'domcontentloaded'});await page.waitForURL(base+'/');
+ assert.equal(refundReads,refundBefore,'Sales staff do not query the refund queue');
+ membershipRole='owner';await page.setViewportSize({width:390,height:844});
+ console.log('PASS refund approval, verified status, page retention and role isolation');
  // Pending transfer review prioritizes old submissions, and overdue is a server-side filter.
  await page.goto(base+'/payments?tab=review&status=submitted',{waitUntil:'domcontentloaded'});
  await page.getByText('مرجع العميل: QA-211',{exact:true}).waitFor();

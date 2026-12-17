@@ -1,9 +1,11 @@
 // Explicit allowlist: never expose database error text or private details to staff.
 const groups:Record<string,readonly string[]>={
+ 'cancellation-unavailable':['prepaid_cancellation_not_allowed','allocation_unavailable','order_unavailable'],
+ 'check-input':['invalid_prepaid_cancellation','invalid_return_refund'],
  'policy-ineligible':['return_policy_ineligible','return_requires_delivery'],
  'quantity-conflict':['return_quantity_exceeded','partial_must_be_less_than_full','invalid_partial_line','invalid_partial_inspection'],
  'state-changed':['return_not_approved','return_not_received','return_unavailable','partial_return_unavailable','partial_inspection_required','failed_prepaid_return_required','return_payment_not_verified','exchange_refund_required'],
- 'operation-conflict':['return_request_conflict','return_review_conflict','return_inspection_conflict','return_refund_conflict','exchange_conflict','exchange_return_exists'],
+ 'operation-conflict':['prepaid_cancellation_conflict','return_request_conflict','return_review_conflict','return_inspection_conflict','return_refund_conflict','exchange_conflict','exchange_return_exists'],
  'stock-conflict':['return_stock_already_reversed','stock_unavailable','return_expired_stock','lot_unavailable','return_stock_issue_missing'],
  'account-unavailable':['return_original_account_required','return_account_unavailable'],
  'insufficient-funds':['return_insufficient_account_balance'],
@@ -18,6 +20,8 @@ export function returnFailure(error:unknown):string{
  return 'failed';
 }
 const messages:Record<string,string>={
+ 'check-input':'راجع الحقول المطلوبة وأكّد العملية قبل الإرسال.',
+ 'cancellation-unavailable':'تعذر إلغاء الطلب. راجع حالة الشحنة وحجز البضاعة قبل المتابعة.',
  'policy-ineligible':'الطلب غير مؤهل للإرجاع حسب حالة التسليم أو السياسة المعتمدة.',
  'quantity-conflict':'الكميات غير مطابقة للكميات المؤهلة للإرجاع. راجع البنود والمرتجعات السابقة.',
  'state-changed':'حالة الطلب أو المرتجع لا تسمح بهذه العملية. حدّث السجل قبل المتابعة.',
