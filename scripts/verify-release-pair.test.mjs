@@ -36,3 +36,19 @@ test('production rejects wrong backend and development gallery',()=>{
  const f=fixture();f.manifest.target='production';f.manifest.apps.web.flags.EXPO_PUBLIC_DESIGN_GALLERY_ENABLED=true;f.actual.web.EXPO_PUBLIC_DESIGN_GALLERY_ENABLED='true';
  const e=verifyReleasePair(f);assert.ok(e.includes('Production backend identity mismatch'));assert.ok(e.includes('web: development gallery prohibited in production'));
 });
+
+test('dashboard cannot request an image the customer has no way to submit',()=>{
+ const f=fixture();
+ const enable=(app,name)=>{
+  f.inventory.entries.push({app,name});
+  f.actual[app][name]='true';
+  f.manifest.apps[app].flags[name]=true;
+ };
+ enable('dashboard','OVERBACK_RECEIPT_HASH_ENABLED');
+ enable('dashboard','OVERBACK_TRANSFER_CORRECTION_ENABLED');
+ assert.deepEqual(verifyReleasePair(f),['dashboard: receipt correction requires web correction support']);
+ enable('web','EXPO_PUBLIC_OVERBACK_TRANSFER_CORRECTION_ENABLED');
+ enable('web','EXPO_PUBLIC_OVERBACK_RECEIPT_REPLACEMENTS_ENABLED');
+ enable('web','EXPO_PUBLIC_CHECKOUT_TEST_ENABLED');
+ assert.deepEqual(verifyReleasePair(f),[]);
+});

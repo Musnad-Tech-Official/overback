@@ -21,6 +21,12 @@ case "${1:-}" in
   export QA_DELIVERY_CASE="$1"
   test_file=scripts/delivery-postgrest.cjs
   ;;
+ receipt-review)
+  source scripts/commerce-fixture.sh refund
+  args+=(-f supabase/tests/corrected-transfer-fixture.sql
+    -c "create table public.qa_target as select current_setting('qa.checkout_second_order')::uuid as id")
+  test_file=scripts/receipt-review-postgrest.cjs
+  ;;
  partial-return)
   command -v python3 >/dev/null
   source scripts/commerce-fixture.sh partial-return
@@ -33,7 +39,7 @@ case "${1:-}" in
     -c "create table public.qa_target as select current_setting('qa.checkout_correction_order')::uuid as id")
   test_file=scripts/refund-postgrest.cjs
   ;;
- *) echo 'Expected no argument, partial-return, delivery, delivery-failed or delivery-baseline' >&2; exit 2 ;;
+ *) echo 'Expected no argument, receipt-review, partial-return, delivery, delivery-failed or delivery-baseline' >&2; exit 2 ;;
 esac
 psql "${args[@]}" \
  -c commit > "$D/seed.log" 2>&1 || { tail -8 "$D/seed.log";exit 1; }

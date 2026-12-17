@@ -32,6 +32,7 @@ for migration in supabase/migrations/*.sql; do
  [[ "$migration" == "supabase/migrations/20261214082737_qualified_catalog_closure_release.sql" ]] && continue
  [[ "$migration" == "supabase/migrations/20261214174937_guarded_banner_deletion.sql" ]] && continue
  [[ "$migration" == "supabase/migrations/20261214190419_dashboard_inventory_return_management.sql" ]] && continue
+ [[ "$migration" == "supabase/migrations/20261217110000_receipt_review_snapshot.sql" ]] && continue
  # These contracts are replayed below around their legacy and upgraded fixtures.
  # Draft finance setup remains in the initial sequence. The other 17 use explicit positions.
  if [[ "$migration" == supabase/migrations/202612161910*.sql && "$migration" != *stage_11h_draft_account_setup.sql ]]; then
@@ -142,6 +143,7 @@ args+=(
  -f supabase/migrations/20261216191006_customer_delivery_contact.sql
  -f supabase/migrations/20261216191007_customer_transfer_correction.sql
  -f supabase/migrations/20261216191008_receipt_verification_hash.sql
+ -f supabase/migrations/20261217110000_receipt_review_snapshot.sql
  -f supabase/activation/require_receipt_hash.sql
  -f supabase/migrations/20261216191009_customer_payment_notifications.sql
  -f supabase/migrations/20261216191010_customer_notification_filtered_inbox.sql

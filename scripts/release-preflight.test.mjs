@@ -62,3 +62,12 @@ test('web partial returns require the customer returns workflow',()=>{
   assert.equal(validatePublicConfig('web',env).length,1);
   assert.deepEqual(validatePublicConfig('web',{...env,EXPO_PUBLIC_OVERBACK_RETURNS_ENABLED:'true'}),[]);
 });
+
+test('a correction request must reach an enabled proof picker',()=>{
+ const env={...config('EXPO_PUBLIC'),EXPO_PUBLIC_OVERBACK_TRANSFER_CORRECTION_ENABLED:'true'};
+ assert.equal(validatePublicConfig('web',env).length,2);
+ env.EXPO_PUBLIC_OVERBACK_RECEIPT_REPLACEMENTS_ENABLED='true';
+ assert.equal(validatePublicConfig('web',env).length,1);
+ env.EXPO_PUBLIC_CHECKOUT_TEST_ENABLED='true';
+ assert.deepEqual(validatePublicConfig('web',env),[]);
+});

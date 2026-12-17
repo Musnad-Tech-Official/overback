@@ -46,6 +46,11 @@ export function verifyReleasePair({manifest,inventory,actual,sourceSha}){
    if(manifest.target==='production'&&name.endsWith('DESIGN_GALLERY_ENABLED')&&expected===true)errors.push(app+': development gallery prohibited in production');
   }
  }
+ // Web may still need to finish outstanding requests after staff creation is disabled.
+ if(actual?.dashboard?.OVERBACK_TRANSFER_CORRECTION_ENABLED==='true'&&
+    actual?.web?.EXPO_PUBLIC_OVERBACK_TRANSFER_CORRECTION_ENABLED!=='true'){
+  errors.push('dashboard: receipt correction requires web correction support');
+ }
  return errors;
 }
 

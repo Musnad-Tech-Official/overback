@@ -19,12 +19,7 @@ import {
   type ShoppingData,
   type ShoppingState,
 } from './shopping-reconcile';
-const operationId = () =>
-  globalThis.crypto?.randomUUID?.() ??
-  'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-    const n = Math.floor(Math.random() * 16);
-    return (c === 'x' ? n : (n & 3) | 8).toString(16);
-  });
+import {operationId} from './operation-id';
 // Mount exactly once, above all account shopping consumers. Not a Zustand cache.
 // A pending write is durable before sending. Never retry a different operation ID
 // after a lost response. No automatic overwrite on conflict.

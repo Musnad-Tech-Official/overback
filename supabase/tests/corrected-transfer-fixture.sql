@@ -28,7 +28,12 @@ update public.staff_memberships set role='accountant',active=true where user_id=
 select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
 set local role authenticated;
 do $test$ declare o uuid:=current_setting('qa.checkout_correction_order')::uuid;begin
+ if public.overback_review_proofs(array[o])->(o::text)->>'state' is distinct from 'original' then raise exception 'original not found'; end if;
  if public.overback_request_transfer_correction(o,'QA unreadable proof') is distinct from true then raise exception 'correction request failed';end if;
+ begin
+  perform public.overback_reject_reviewed_transfer(o,o::text||'/receipt','original','QA old decision');
+  raise exception 'old decision ignored correction request';
+ exception when invalid_parameter_value then if sqlerrm<>'receipt_changed' then raise; end if;end;
  begin perform public.overback_verify_transfer_with_hash(o,o::text||'/receipt',repeat('a',64),'QA-CORRECT-FIRST','104','QA old proof');raise exception 'old proof verified';exception when invalid_parameter_value then if sqlerrm<>'correction_pending' then raise;end if;end;
 end $test$;
 reset role;
@@ -37,6 +42,8 @@ set local role authenticated;
 do $test$ declare t uuid:=current_setting('qa.checkout_support')::uuid;o uuid:=current_setting('qa.checkout_correction_order')::uuid;begin
  begin perform public.overback_support_image_ids(t);raise exception 'foreign attachment list accepted';exception when insufficient_privilege then null;end;
  if exists(select 1 from storage.objects where bucket_id='support-images' and name=t::text||'/'||t::text||'/image') then raise exception 'foreign attachment object exposed';end if;
+ begin perform public.overback_review_proofs(array[o]);raise exception 'review notes exposed';exception when insufficient_privilege then null;end;
+ begin perform public.overback_reject_reviewed_transfer(o,o::text||'/receipt','pending','QA customer');raise exception 'customer rejected payment';exception when insufficient_privilege then null;end;
  begin perform public.overback_transfer_correction_status(o);raise exception 'foreign correction accepted';exception when insufficient_privilege then null;end;
  begin perform public.overback_customer_delivery_contact(o);raise exception 'foreign courier lookup accepted';exception when insufficient_privilege then null;end;
 end $test$;
@@ -73,6 +80,21 @@ reset role;
 select set_config('request.jwt.claims','{"sub":"34050000-0000-4000-8000-000000000090","role":"authenticated","is_anonymous":false,"session_id":"34050000-0000-4000-8000-000000000091"}',true);
 set local role authenticated;
 do $test$ declare o uuid:=current_setting('qa.checkout_correction_order')::uuid;p text:=current_setting('qa.corrected_path');begin
+ if public.overback_review_proofs(array[o])->(o::text)->>'path' is distinct from p then raise exception 'incorrect reviewed proof';end if;
+ begin perform public.overback_review_transfer(o,'reject',null,null,'QA legacy');raise exception 'legacy rejected corrected proof';
+ exception when invalid_parameter_value then if sqlerrm<>'receipt_changed' then raise; end if;end;
+ begin perform public.overback_reject_reviewed_transfer(o,o::text||'/receipt','corrected','QA stale proof');raise exception 'wrong version rejected';
+ exception when invalid_parameter_value then if sqlerrm<>'receipt_changed' then raise; end if;end;
+ begin perform public.overback_reject_reviewed_transfer(o,p,'pending','QA stale status');raise exception 'wrong status rejected';
+ exception when invalid_parameter_value then if sqlerrm<>'receipt_changed' then raise; end if;end;
+ begin perform public.overback_reject_reviewed_transfer(o,p,null,'QA missing status');raise exception 'missing status rejected';
+ exception when invalid_parameter_value then if sqlerrm<>'receipt_changed' then raise; end if;end;
+ begin
+  if public.overback_reject_reviewed_transfer(o,p,'corrected','QA no funds') is distinct from 'rejected' or
+     public.overback_reject_reviewed_transfer(o,p,'corrected','QA no funds') is distinct from 'rejected'
+  then raise exception 'reviewed rejection failed';end if;
+  raise exception 'undo synthetic rejection' using errcode='Q1001';
+ exception when sqlstate 'Q1001' then null;end;
  -- The reviewer must not verify a previously displayed, now superseded receipt.
  begin perform public.overback_verify_transfer_with_hash(o,o::text||'/receipt',repeat('a',64),'QA-CORRECT-FIRST','104','QA stale reviewer');raise exception 'superseded receipt verified';exception when invalid_parameter_value then if sqlerrm<>'receipt_changed' then raise;end if;end;
  begin perform public.overback_review_transfer(o,'verify','QA-CORRECT-NEW','104','QA unregistered proof');raise exception 'verification without hash accepted';exception when invalid_parameter_value then if sqlerrm<>'receipt_hash_required' then raise;end if;end;

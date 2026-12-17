@@ -28,7 +28,11 @@ export function validatePublicConfig(app, env) {
     ['MANUAL_TRANSFERS', 'MANUAL_ORDERS'],
     ['POS_PARTIAL_RETURNS', 'POS_RETURNS'],
     ['PARTIAL_RETURNS', 'RETURNS']
-  ] : [['PARTIAL_RETURNS', 'RETURNS']];
+  ] : [['PARTIAL_RETURNS', 'RETURNS'], ['TRANSFER_CORRECTION', 'RECEIPT_REPLACEMENTS']];
+  if (app === 'web' && env.EXPO_PUBLIC_OVERBACK_TRANSFER_CORRECTION_ENABLED === 'true' &&
+      env.EXPO_PUBLIC_CHECKOUT_TEST_ENABLED !== 'true') {
+    errors.push('EXPO_PUBLIC_OVERBACK_TRANSFER_CORRECTION_ENABLED requires EXPO_PUBLIC_CHECKOUT_TEST_ENABLED');
+  }
   const flag = name => (app === 'dashboard' ? 'OVERBACK_' : 'EXPO_PUBLIC_OVERBACK_') + name + '_ENABLED';
   for (const [feature, dependency] of dependencies) {
     if (env[flag(feature)] === 'true' && env[flag(dependency)] !== 'true') {

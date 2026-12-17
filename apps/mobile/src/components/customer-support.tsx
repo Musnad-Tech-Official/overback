@@ -1,3 +1,4 @@
+import {operationId} from '../lib/operation-id';
 import {useRef,useState,useMemo,useCallback,Fragment} from 'react';
 import {useFocusEffect} from 'expo-router';
 import {Image,View,Pressable} from 'react-native';
@@ -20,7 +21,7 @@ import {ChoiceCard} from './commerce-primitives';
 const topics=['استفسار عن الطلب','مشكلة في الدفع','مشكلة في التوصيل','الإرجاع والاستبدال','موضوع آخر'] as const;
 const supportEnabled=process.env.EXPO_PUBLIC_OVERBACK_SUPPORT_ENABLED==='true';
 const archiveEnabled=process.env.EXPO_PUBLIC_OVERBACK_SUPPORT_ARCHIVE_ENABLED==='true';
-const uuid=()=>globalThis.crypto?.randomUUID?.()??'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const n=Math.floor(Math.random()*16);return(c==='x'?n:(n&3)|8).toString(16)});
+
 export function CustomerSupport({userId,ticketId,orderId,onOrder,onOpenThread,onBack}:{userId:string;ticketId?:string;orderId?:string;onOrder?:(id:string)=>void;onOpenThread?:(id:string)=>void;onBack?:()=>void}){
  const {colors}=useTheme(),qc=useQueryClient(),[selected,setSelected]=useState<string|null>(ticketId??null),[creating,setCreating]=useState(!!orderId&&!ticketId),[subject,setSubject]=useState(orderId?'استفسار عن الطلب '+orderId.slice(0,8):''),[body,setBody]=useState(''),[reply,setReply]=useState(''),[confirm,setConfirm]=useState(false),[filter,setFilter]=useState<'open'|'closed'|'archived'|null>(null),[archiveTarget,setArchiveTarget]=useState<{id:string;archive:boolean}|null>(null),[linkedOrder,setLinkedOrder]=useState(orderId??null),[orderPicker,setOrderPicker]=useState(false);
  const attempt=useRef<{key:string;id:string}|null>(null),lock=useRef(false),archiveLock=useRef(false);
@@ -35,7 +36,7 @@ export function CustomerSupport({userId,ticketId,orderId,onOrder,onOpenThread,on
  const acknowledged=useRef('');
  useFocusEffect(useCallback(()=>{if(!summariesEnabled||!selected||!displayedReplyIds||acknowledged.current===selected+':'+displayedReplyIds)return;let active=true;const key=selected+':'+displayedReplyIds;if(useAuthStore.getState().session?.user.id!==userId)return;void acknowledgeSupportReplies(getAuthClient(),selected,displayedReplyIds.split(',')).then(()=>{if(!active||useAuthStore.getState().session?.user.id!==userId)return;acknowledged.current=key;void qc.invalidateQueries({queryKey:['notifications',userId]});void qc.invalidateQueries({queryKey:['support',userId,'list']})}).catch(()=>{});return()=>{active=false}},[summariesEnabled,selected,displayedReplyIds,userId,qc]));
  const mutation=useMutation({mutationFn:async(action:'open'|'reply'|'close')=>{
-  assertUser();const key=JSON.stringify([action,selected,subject,body,reply,linkedOrder]);if(attempt.current?.key!==key)attempt.current={key,id:uuid()};
+  assertUser();const key=JSON.stringify([action,selected,subject,body,reply,linkedOrder]);if(attempt.current?.key!==key)attempt.current={key,id:operationId()};
   const id=attempt.current.id,client=getAuthClient();
   if(action==='open')return openSupportTicket(client,{id,subject,body,orderId:linkedOrder});
   if(!selected)throw Error('missing ticket');

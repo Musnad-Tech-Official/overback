@@ -31,6 +31,8 @@ const refundFixture={order_id:fixtureId(291),account_id:fixtureId(292),currency_
 let inspectFixture=false,inspectionWrites=0;
 const partialFixture={id:fixtureId(490),order_id:deliveredId,reason:'QA mixed return',currency_code:'SAR',refund_amount:'200.00',created_at:'2026-12-13T10:00:00Z',status:'approved',restock:null,refund_account_id:null};
 let refundWrites=0,refundReads=0;
+let proofState='original';
+const proofReads=[],rejectionAttempts=[];
 let receiptVersionReads=0,receiptVerifyCalls=0;
 let destinationDeleted=false,deleteCalls=0,deleteBlocked=true,qaPaymentAccountState=null;
 const qaCampaign={id:fixtureId(86),title:'QA archived campaign',code:'QARESTORE',kind:'percentage',amount:10,minimum_yer:0,region_id:null,starts_at:'2026-12-07T00:00:00Z',ends_at:'2026-12-31T00:00:00Z',max_uses:5,max_per_customer:1,archived:true,preview_enabled:false,preview_approved_by:null,preview_approved_at:null,created_at:'2026-12-07T00:00:00Z'};let restoreCalls=0,referralSummaryCalls=0,couponLive=false,couponLiveWrites=0,groupFixture=false,groupWrites=0,groupLookupReads=0;
@@ -151,6 +153,21 @@ const auth=createServer(async(req,res)=>{
    let raw='';for await(const chunk of req)raw+=chunk;
    const p=JSON.parse(raw);assert.equal(membershipRole,'courier');assert.equal(p.p_order,courierFixture.order_id);
    courierWrites.push(p);courierFixture=null;json(res,200,p.p_outcome);return;
+  }
+  if(url.pathname==='/rest/v1/rpc/overback_review_proofs'){
+   assert.ok(['owner','admin','accountant'].includes(membershipRole));
+   let raw='';for await(const chunk of req)raw+=chunk;
+   const {p_orders}=JSON.parse(raw);proofReads.push(p_orders);
+   if(proofState==='missing'){json(res,404,{code:'PGRST202',message:'Unavailable on legacy'});return;}
+   json(res,200,Object.fromEntries(p_orders.map(id=>{
+    const row=qaTransferRows.find(t=>t.order_id===id);assert.ok(row);
+    return [id,{state:proofState,path:row.receipt_path,note:proofState==='original'?null:'أعد رفع صورة واضحة يظهر فيها مرجع التحويل.',
+     due_at:proofState==='original'?null:new Date(transferFixtureTime+86400000).toISOString()}];
+   })));return;
+  }
+  if(url.pathname==='/rest/v1/rpc/overback_reject_reviewed_transfer'){
+   let raw='';for await(const chunk of req)raw+=chunk;rejectionAttempts.push(JSON.parse(raw));
+   json(res,400,{code:'22023',message:'receipt_changed'});return;
   }
   if(url.pathname!=='/rest/v1/rpc/overback_product_lifecycle'&&url.pathname!=='/rest/v1/rpc/overback_staff_application'&&url.pathname!=='/rest/v1/rpc/overback_delete_unused_payment_destination'&&url.pathname!=='/rest/v1/rpc/overback_restore_promotion_draft'&&url.pathname!=='/rest/v1/rpc/overback_set_coupon_live'&&url.pathname!=='/rest/v1/rpc/overback_link_exchange'&&url.pathname!=='/rest/v1/rpc/overback_exchange_rows'&&url.pathname!=='/rest/v1/rpc/overback_account_deletion'&&url.pathname!=='/rest/v1/rpc/overback_manage_store_information'&&url.pathname!=='/rest/v1/rpc/overback_manage_home_product_sections'&&!(reportFixture&&['/rest/v1/rpc/overback_order_operations_report','/rest/v1/rpc/overback_period_finance_report'].includes(url.pathname))&&!(inventoryExportFixture&&['/rest/v1/rpc/overback_inventory_monitor','/rest/v1/rpc/overback_inventory_reconciliation'].includes(url.pathname))&&!(manualFixture&&['/rest/v1/rpc/overback_manual_order_quote','/rest/v1/rpc/overback_place_manual_order','/rest/v1/rpc/overback_place_manual_transfer','/rest/v1/rpc/overback_manual_transfer_destinations','/rest/v1/rpc/overback_manual_receipt_present','/rest/v1/rpc/overback_submit_manual_transfer'].includes(url.pathname))&&!(manualFixture&&url.pathname.startsWith('/storage/v1/object/payment-receipts/'))&&!(req.method==='PATCH'&&['/rest/v1/catalog_products','/rest/v1/inventory_suppliers','/rest/v1/home_banners'].includes(url.pathname)))req.resume();
   if(inventoryExportFixture&&['/rest/v1/rpc/overback_inventory_monitor','/rest/v1/rpc/overback_inventory_reconciliation'].includes(url.pathname)){
@@ -337,7 +354,7 @@ await listen(auth);
 const reservation=createServer();await listen(reservation);const port=reservation.address().port;
 await new Promise(resolve=>reservation.close(resolve));
 const base='http://127.0.0.1:'+port;
-const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_PRODUCT_LIFECYCLE_ENABLED:'true',OVERBACK_CATEGORY_MANAGEMENT_ENABLED:'true',OVERBACK_PRODUCT_OPTION_BUILDER_ENABLED:'true',OVERBACK_CUSTOM_OPTIONS_ENABLED:'true',OVERBACK_CATALOG_IMPORT_ENABLED:'true',OVERBACK_PRODUCT_PRICE_MATRIX_ENABLED:'true',OVERBACK_BULK_PRICES_ENABLED:'true',OVERBACK_SESSION_LIST_ENABLED:'true',OVERBACK_ERASURE_PREFLIGHT_ENABLED:'true',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'true',OVERBACK_DISPATCH_TEST_ENABLED:'true',OVERBACK_PAYMENT_LOGOS_ENABLED:'true',OVERBACK_RECEIPT_HASH_ENABLED:'true',OVERBACK_TRANSFER_CORRECTION_ENABLED:'false',OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED:'true',OVERBACK_SPECIALIST_ROLES_ENABLED:'true',OVERBACK_PROMOTIONS_DRAFTS_ENABLED:'true',OVERBACK_PROMOTION_RESTORE_ENABLED:'true',OVERBACK_GROUP_COUPONS_ENABLED:'true',OVERBACK_AUTOMATIC_COUPONS_ENABLED:'true',OVERBACK_LIVE_COUPONS_ENABLED:'true',OVERBACK_REFERRALS_ENABLED:'true',OVERBACK_FAILED_PREPAID_REFUNDS_ENABLED:'true',OVERBACK_RETURNS_ENABLED:'true',OVERBACK_WORKSPACE_CONTRACTS_ENABLED:'true',OVERBACK_EXCHANGES_ENABLED:'true',OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED:'true',OVERBACK_STORE_INFORMATION_ENABLED:'true',OVERBACK_HOME_SECTIONS_ENABLED:'true',OVERBACK_POS_ENABLED:'true',OVERBACK_MANUAL_ORDERS_ENABLED:'true',OVERBACK_MANUAL_TRANSFERS_ENABLED:'true',OVERBACK_REPORTS_ENABLED:'true',OVERBACK_INVENTORY_ALERTS_ENABLED:'true',OVERBACK_PURCHASE_PLANS_ENABLED:'true',OVERBACK_INVENTORY_RECONCILIATION_ENABLED:'true',OVERBACK_PARTIAL_RETURNS_ENABLED:'true',OVERBACK_SUPPORT_ENABLED:'true',OVERBACK_REVIEWS_ENABLED:'true',OVERBACK_REVIEW_CONTROLS_ENABLED:'true',OVERBACK_FINANCE_SETUP_ENABLED:'true',OVERBACK_FINANCE_POSTING_ENABLED:'false',OVERBACK_ACCOUNTING_ACTIVATION_ENABLED:'false',NEXT_TELEMETRY_DISABLED:'1'};
+const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_PRODUCT_LIFECYCLE_ENABLED:'true',OVERBACK_CATEGORY_MANAGEMENT_ENABLED:'true',OVERBACK_PRODUCT_OPTION_BUILDER_ENABLED:'true',OVERBACK_CUSTOM_OPTIONS_ENABLED:'true',OVERBACK_CATALOG_IMPORT_ENABLED:'true',OVERBACK_PRODUCT_PRICE_MATRIX_ENABLED:'true',OVERBACK_BULK_PRICES_ENABLED:'true',OVERBACK_SESSION_LIST_ENABLED:'true',OVERBACK_ERASURE_PREFLIGHT_ENABLED:'true',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'true',OVERBACK_DISPATCH_TEST_ENABLED:'true',OVERBACK_PAYMENT_LOGOS_ENABLED:'true',OVERBACK_RECEIPT_HASH_ENABLED:'true',OVERBACK_TRANSFER_CORRECTION_ENABLED:'true',OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED:'true',OVERBACK_SPECIALIST_ROLES_ENABLED:'true',OVERBACK_PROMOTIONS_DRAFTS_ENABLED:'true',OVERBACK_PROMOTION_RESTORE_ENABLED:'true',OVERBACK_GROUP_COUPONS_ENABLED:'true',OVERBACK_AUTOMATIC_COUPONS_ENABLED:'true',OVERBACK_LIVE_COUPONS_ENABLED:'true',OVERBACK_REFERRALS_ENABLED:'true',OVERBACK_FAILED_PREPAID_REFUNDS_ENABLED:'true',OVERBACK_RETURNS_ENABLED:'true',OVERBACK_WORKSPACE_CONTRACTS_ENABLED:'true',OVERBACK_EXCHANGES_ENABLED:'true',OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED:'true',OVERBACK_STORE_INFORMATION_ENABLED:'true',OVERBACK_HOME_SECTIONS_ENABLED:'true',OVERBACK_POS_ENABLED:'true',OVERBACK_MANUAL_ORDERS_ENABLED:'true',OVERBACK_MANUAL_TRANSFERS_ENABLED:'true',OVERBACK_REPORTS_ENABLED:'true',OVERBACK_INVENTORY_ALERTS_ENABLED:'true',OVERBACK_PURCHASE_PLANS_ENABLED:'true',OVERBACK_INVENTORY_RECONCILIATION_ENABLED:'true',OVERBACK_PARTIAL_RETURNS_ENABLED:'true',OVERBACK_SUPPORT_ENABLED:'true',OVERBACK_REVIEWS_ENABLED:'true',OVERBACK_REVIEW_CONTROLS_ENABLED:'true',OVERBACK_FINANCE_SETUP_ENABLED:'true',OVERBACK_FINANCE_POSTING_ENABLED:'false',OVERBACK_ACCOUNTING_ACTIVATION_ENABLED:'false',NEXT_TELEMETRY_DISABLED:'1'};
 function start(args){return spawn('pnpm',['--filter','@overback/dashboard','exec','next',...args],{env,stdio:['ignore','pipe','pipe'],detached:true});}
 function capture(proc){for(const stream of [proc.stdout,proc.stderr])stream.on('data',chunk=>{logs=(logs+String(chunk)).slice(-200000)});}
 async function until(fn,label,timeout=30000){const end=Date.now()+timeout;while(Date.now()<end){if(await fn())return;await sleep(100)}throw Error(label+' timed out');}
@@ -610,6 +627,7 @@ try{
  assert.equal(await page.getByRole('button',{name:'تسجيل الاسترداد'}).count(),0);
  console.log('PASS mixed lot ceilings, expiry exclusion, reconfirmation, inspection and refresh');
  inspectFixture=false;membershipRole='owner';await page.setViewportSize({width:390,height:844});
+ for(const t of qaTransferRows)t.receipt_path=t.order_id+'/receipt';
  // Pending transfer review prioritizes old submissions, and overdue is a server-side filter.
  await page.goto(base+'/payments?tab=review&status=submitted',{waitUntil:'domcontentloaded'});
  await page.getByText('مرجع العميل: QA-211',{exact:true}).waitFor();
@@ -635,7 +653,38 @@ try{
  await page.getByRole('button',{name:'اعتماد التحويل',exact:true}).click();
  await page.getByText('تغيرت صورة الإثبات. حدّث الصفحة وراجع الصورة الجديدة.',{exact:true}).waitFor();
  assert.ok(receiptVersionReads>=2);assert.equal(receiptVerifyCalls,0);
- staleTransfer.receipt_path=null;
+ assert.ok(proofReads.some(ids=>ids.length===2&&new Set(ids).size===2));
+ const reviewedPath=staleTransfer.receipt_path,reviewUrl=base+'/payments?tab=review&order='+staleTransfer.order_id;
+ proofState='pending';await page.goto(reviewUrl,{waitUntil:'domcontentloaded'});
+ const pendingProof=page.getByText('بانتظار إثبات مصحح',{exact:true});await pendingProof.waitFor();
+ assert.equal(await page.getByText('التحقق من الأموال المستلمة',{exact:true}).count(),0);
+ for(const colorScheme of ['light','dark']){
+  await page.emulateMedia({colorScheme});await page.locator('html.'+colorScheme).waitFor();
+  for(const width of [320,390,768,1440]){
+   await page.setViewportSize({width,height:844});
+   await pendingProof.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'proof overflow '+width);
+   if(width===390)await page.screenshot({path:join(output,'review-'+colorScheme+'.png')});
+  }
+ }
+ await page.emulateMedia({colorScheme:'light'});await page.setViewportSize({width:390,height:844});
+ await page.getByText('رفض التحويل وإلغاء الطلب',{exact:true}).click();
+ await page.getByLabel('سبب الرفض',{exact:true}).fill('QA stale rejection');
+ await page.getByLabel(/تحققت من عدم استلام أي أموال/).check();
+ proofState='corrected';staleTransfer.receipt_path=staleTransfer.order_id+'/receipt-v2';
+ await page.getByRole('button',{name:'رفض التحويل',exact:true}).click();
+ await page.getByText(/تغيّرت حالة الإثبات/).waitFor();
+ const corrected=page.getByText(/استلمنا إثباتًا مصححًا/);await corrected.waitFor();
+ assert.deepEqual(rejectionAttempts,[{p_order:staleTransfer.order_id,p_path:reviewedPath,p_state:'pending',p_note:'QA stale rejection'}]);
+ assert.equal(await page.locator('input[name=reviewed_path]').inputValue(),staleTransfer.receipt_path);
+ assert.equal(await page.getByLabel('سبب الرفض',{exact:true}).inputValue(),'');
+ await corrected.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+ await page.screenshot({path:join(output,'review-corrected.png')});
+ proofState='missing';await page.goto(reviewUrl,{waitUntil:'domcontentloaded'});
+ await page.getByText(/تعذر التحقق من حالة الإثبات/).waitFor();
+ assert.equal(await page.locator('input[name=reviewed_path],input[name=receipt_path]').count(),0);
+ proofState='original';for(const t of qaTransferRows)t.receipt_path=null;
+ console.log('PASS batched proof review, stale rejection, form reset and unavailable contract');
  // Payment logo visibility and saved-path restoration on a real production Next build, isolated mock data only.
  await page.goto(base+'/payments',{waitUntil:'domcontentloaded'});
  const setupSteps=page.getByRole('list',{name:'خطوات إعداد التحويل'});await setupSteps.waitFor();
