@@ -41,3 +41,23 @@ test('old success query and arbitrary errors never produce financial confirmatio
   assert.equal(returnFailure({message:value}),'failed');
  }
 });
+
+import {failedPrepaidRefundRowSchema,ownFailedRefundSchema} from '../packages/validation/index.ts';
+const refund={order_id:a,currency_code:'SAR',status:'pending'};
+const queue={...refund,account_id:b,account_label:'QA',created_at:'2026-12-17T00:00:00Z',reference:null};
+test('staff and buyer read the exact subledger refund without floating point conversion',()=>{
+ for(const [value,expected] of [
+  ['104.000000','104.00'],['0.010000','0.01'],['12.340','12.34'],['12.5','12.5'],
+  ['90071992547409931234.120000','90071992547409931234.12'],['104','104']
+ ]){
+  assert.equal(failedPrepaidRefundRowSchema.parse({...queue,amount:value}).amount,expected);
+  assert.equal(ownFailedRefundSchema.parse({...refund,amount:value}).amount,expected);
+ }
+});
+test('prepaid refund readers reject excess fractional value without rounding or accepting staff fields',()=>{
+ for(const amount of ['1.001000','0.000001','10.990001','104.0000000','0.000000','-1.000000','2e2',104]){
+  assert.equal(failedPrepaidRefundRowSchema.safeParse({...queue,amount}).success,false);
+  assert.equal(ownFailedRefundSchema.safeParse({...refund,amount}).success,false);
+ }
+ assert.equal(ownFailedRefundSchema.safeParse({...queue,amount:'104.000000'}).success,false);
+});

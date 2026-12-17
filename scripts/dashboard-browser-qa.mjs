@@ -27,7 +27,7 @@ const qaPayment={id:'507eb380-0000-4000-8000-000000000077',kind:'wallet',provide
 const transferFixtureTime=Date.now();
 const qaTransfer=(id,hours)=>({order_id:fixtureId(id),destination_id:qaPayment.id,destination_snapshot:{kind:qaPayment.kind,provider:qaPayment.provider,beneficiary:qaPayment.beneficiary,account_number:qaPayment.account_number,instructions:qaPayment.instructions,currency_code:'YER',logo_path:null},currency_code:'YER',expected_amount:'1500',status:'submitted',proof_due_at:new Date(transferFixtureTime+3600000).toISOString(),submitted_at:new Date(transferFixtureTime-hours*3600000).toISOString(),reviewed_at:null,receipt_path:null,customer_reference:'QA-'+id,verified_reference:null,verified_amount:null,review_note:null});
 const qaTransferRows=[qaTransfer(212,1),qaTransfer(211,48)],transferQueueReads=[];
-const refundFixture={order_id:fixtureId(291),account_id:fixtureId(292),currency_code:'SAR',amount:'104.00',account_label:'محفظة الاختبار',created_at:'2026-12-13T10:00:00Z',status:'pending',reference:null};
+const refundFixture={order_id:fixtureId(291),account_id:fixtureId(292),currency_code:'SAR',amount:'104.000000',account_label:'محفظة الاختبار',created_at:'2026-12-13T10:00:00Z',status:'pending',reference:null};
 let refundWrites=0,refundReads=0;
 let receiptVersionReads=0,receiptVerifyCalls=0;
 let destinationDeleted=false,deleteCalls=0,deleteBlocked=true,qaPaymentAccountState=null;
@@ -423,7 +423,14 @@ try{
  await page.getByRole('link',{name:'إخفاء تفاصيل الجاهزية'}).click();
  await page.getByRole('link',{name:'عرض تفاصيل الجاهزية'}).waitFor();
  assert.equal(readinessRequests,2,'Closing readiness must not fetch again');
- await page.goto(base+'/account');await page.getByRole('heading',{name:'جلسات الحساب المسجلة'}).waitFor();await page.getByText('الجلسة الحالية · Windows',{exact:true}).waitFor();await page.goto(base+'/');await page.getByRole('heading',{name:'نظرة عامة',exact:true}).waitFor();
+ await page.goto(base+'/account');
+ // Streamed route fragments can temporarily duplicate text outside the active main.
+ const sessionSection=page.locator('#admin-main:visible section').filter({
+  has:page.getByRole('heading',{name:'جلسات الحساب المسجلة',exact:true})
+ });
+ await sessionSection.getByText('الجلسة الحالية · Windows',{exact:true}).waitFor();
+ assert.equal(await sessionSection.getByText(/^الجلسة الحالية · /).count(),1);
+ await page.goto(base+'/');await page.getByRole('heading',{name:'نظرة عامة',exact:true}).waitFor();
  // Hold membership lookup inside the page, not auth.getClaims in proxy.
  const previousUsers=userRequests;holdUser=true;userGate=new Promise(resolve=>{releaseUser=resolve});
  await page.reload({waitUntil:'commit'});

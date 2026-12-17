@@ -211,7 +211,7 @@ async function installCommerceFixture(context,firstGuest=false){
   if(endpoint==='overback_my_failed_refunds'){
    assert.deepEqual(JSON.parse(body).p_orders,[orderId]);state.refundReads=(state.refundReads??0)+1;
    if(state.refund==='unavailable')return respond({message:'QA unavailable'},400);
-   return respond(state.refund?[{order_id:orderId,amount:'1500',currency_code:'YER',status:state.refund}]:[]);
+   return respond(state.refund?[{order_id:orderId,amount:'1500.000000',currency_code:'YER',status:state.refund}]:[]);
   }
   if(endpoint==='customer_orders'){if(url.searchParams.has('hold_id')&&state.holdLookupFailure){state.holdLookupFailures=(state.holdLookupFailures??0)+1;return respond({message:'QA lookup unavailable',code:'QA503'},503);}if(url.searchParams.has('hold_id'))return respond(state.order&&url.searchParams.get('customer_id')==='eq.'+fixtureUser&&url.searchParams.get('hold_id')==='eq.'+holdId?{id:state.order.id,customer_id:fixtureUser}:null);return respond(state.order&&url.searchParams.get('customer_id')==='eq.'+fixtureUser&&(!url.searchParams.has('id')||url.searchParams.get('id')==='eq.'+orderId)?[state.order]:[]);}
   if(endpoint==='order_transfers'){

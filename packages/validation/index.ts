@@ -169,9 +169,15 @@ export const returnPolicyInputSchema=z.strictObject({kind:z.enum(['product','cat
 
 export const ownReturnSummarySchema=z.strictObject({order_id:idSchema,return_id:idSchema.nullable(),currency_code:currencySchema,refund_amount:z.string().regex(/^[0-9]+(\.[0-9]{1,2})?$/).nullable(),status:customerReturnStatusSchema.nullable(),eligible:z.boolean(),review_note:z.string().nullable()}).refine(v=>v.eligible?(!v.return_id&&!v.status&&!!v.refund_amount):v.return_id?!!v.status&&!!v.refund_amount:!v.status&&!v.refund_amount);
 
-export const failedPrepaidRefundRowSchema=z.strictObject({order_id:idSchema,currency_code:currencySchema,amount:posPositiveAmountSchema,account_id:idSchema,account_label:z.string(),created_at:z.string(),status:z.enum(['pending','refunded']),reference:z.string().nullable()});
+// The subledger returns numeric(26,6) as text. Accept zero padding only.
+// Keep the two-decimal payment contract for real fractions and all write paths.
+const prepaidRefundAmountSchema = ledgerDecimal
+  .transform(value => value.replace(/(\.\d{2})0{1,4}$/, '$1'))
+  .pipe(posPositiveAmountSchema);
 
-export const ownFailedRefundSchema=z.strictObject({order_id:idSchema,currency_code:currencySchema,amount:posPositiveAmountSchema,status:z.enum(['pending','refunded'])});
+export const failedPrepaidRefundRowSchema=z.strictObject({order_id:idSchema,currency_code:currencySchema,amount:prepaidRefundAmountSchema,account_id:idSchema,account_label:z.string(),created_at:z.string(),status:z.enum(['pending','refunded']),reference:z.string().nullable()});
+
+export const ownFailedRefundSchema=z.strictObject({order_id:idSchema,currency_code:currencySchema,amount:prepaidRefundAmountSchema,status:z.enum(['pending','refunded'])});
 
 export const partialRestockLinesSchema=z.strictObject({lot_id:idSchema,quantity:z.number().int().min(1).max(99)}).array().max(100).refine(v=>new Set(v.map(l=>l.lot_id.toLowerCase())).size===v.length);
 export const partialReturnDetailSchema=z.strictObject({id:idSchema,lines:z.strictObject({variant_id:idSchema,quantity:z.number().int().min(1).max(99),product_name:z.string(),variant_name:z.string()}).array().min(1).max(30),lots:z.strictObject({lot_id:idSchema,variant_id:idSchema,lot_code:z.string(),quantity:z.number().int().min(1).max(99),expired:z.boolean()}).array().max(100)});
