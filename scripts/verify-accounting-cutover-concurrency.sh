@@ -2,7 +2,7 @@
 set -euo pipefail
 # Disposable local CI cluster only; no hosted credentials or inherited connection parameters.
 export PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGDATABASE=overback_accounting_qa PGPASSWORD=overback_local_qa
-unset PGSERVICE PGSERVICEFILE PGOPTIONS
+unset PGHOSTADDR PGSERVICE PGSERVICEFILE PGOPTIONS
 cd "$(git rev-parse --show-toplevel)"
 export QA_CUTOVER_DIR
 QA_CUTOVER_DIR="$(mktemp -d)"

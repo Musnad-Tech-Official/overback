@@ -1,47 +1,49 @@
-name: Overback foundation CI
+name: Overback public connectivity and preview audit
 on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: overback-verify-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
-  verify:
+  smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
-    env:
-      CI: "true"
-      EXPO_NO_TELEMETRY: "1"
-      NEXT_TELEMETRY_DISABLED: "1"
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - uses: actions/setup-node@v6
         with:
-          node-version: "24"
+          node-version: "24.22.0"
           package-manager-cache: false
-      - name: Install pinned pnpm
-        run: npm install --global pnpm@12.26.0
-      - name: Install dependencies
-        run: |
-          if [ -f pnpm-lock.yaml ]; then
-            pnpm install --frozen-lockfile
-          else
-            pnpm install --no-frozen-lockfile
-          fi
-      - name: Expo dependency compatibility
+      - run: npm install --global pnpm@12.26.0
+      - run: pnpm install --frozen-lockfile
+      - name: Check latest Expo compatibility online
         run: pnpm --filter @overback/app exec expo install --check
-      - name: TypeScript
-        run: pnpm typecheck
-      - name: Build dashboard and Expo Web
-        run: pnpm build
-      - name: Upload generated lockfile
-        if: always()
-        uses: actions/upload-artifact@v4
+      - name: Public catalog reads from both clients
+        env:
+          OVERBACK_SMOKE_URL: ${{ vars.OVERBACK_SMOKE_URL }}
+          OVERBACK_SMOKE_PUBLISHABLE_KEY: ${{ vars.OVERBACK_SMOKE_PUBLISHABLE_KEY }}
+        run: node scripts/supabase-smoke.mjs
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      OVERBACK_BROWSER_TOOL_DIR: /tmp/overback-browser-tools
+    steps:
+      - uses: actions/checkout@v6
         with:
-          name: foundation-lockfile
-          path: pnpm-lock.yaml
-          if-no-files-found: ignore
-          retention-days: 7
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24.22.0"
+          package-manager-cache: false
+      - run: |
+          npm install --prefix "$OVERBACK_BROWSER_TOOL_DIR" --ignore-scripts --no-audit --no-fund playwright@1.64.1
+          "$OVERBACK_BROWSER_TOOL_DIR/node_modules/.bin/playwright" install --with-deps chromium
+      - run: node scripts/live-preview-audit.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-preview-audit
+          path: /tmp/overback-live-preview-audit
+          retention-days: 3

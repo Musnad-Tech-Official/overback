@@ -15,7 +15,6 @@ const config=JSON.parse(readFileSync(configPath,'utf8'));
 if(config.expo.slug!=='overback'||config.expo.android.package!=='com.musnadtech.overback'||config.expo.ios.bundleIdentifier!=='com.musnadtech.overback')throw Error('Wrong Expo project');
 if(!depsOnly&&config.expo.extra?.eas?.projectId&&config.expo.extra.eas.projectId!==project)throw Error('Conflicting existing EAS project');
 const adapters=[
- ['src/components/push-controls.native.tsx','push-controls.native.tsx.txt'],
  ['src/lib/transfer-clipboard.native.ts','transfer-clipboard.native.ts.txt'],
  ['src/lib/native-receipt-image.native.ts','native-receipt-image.native.ts.txt'],
 ].map(([dest,src])=>({dest:resolve(app,dest),body:readFileSync(resolve(root,'scripts/native-bootstrap',src),'utf8')}));

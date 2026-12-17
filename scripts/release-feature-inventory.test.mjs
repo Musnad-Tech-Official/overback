@@ -31,3 +31,26 @@ test('unclassified names stay visible and are not treated as approved',()=>{
  assert.equal(e.productionNamePresent,false);
  assert.equal(e.activationStatus,'not-approved-by-inventory');
 });
+
+test('dashboard public flags are independent from server flags and share the policy suffix',()=>{
+ const report=collectInventory({
+  'apps/dashboard/src/app/page.tsx':'process.env.NEXT_PUBLIC_OVERBACK_PRODUCT_LIFECYCLE_ENABLED'
+ },snapshot,policy);
+ assert.equal(report.entries.length,1);
+ const [entry]=report.entries;
+ assert.equal(entry.name,'NEXT_PUBLIC_OVERBACK_PRODUCT_LIFECYCLE_ENABLED');
+ assert.equal(entry.policy.area,'catalog');
+ assert.equal(entry.productionNamePresent,false);
+});
+
+test('explicit wrapper contracts require migrations, not proposals alone',()=>{
+ const name='EXPO_PUBLIC_OTHER_ENABLED';
+ const contracts={[name]:{requires:['EXPO_PUBLIC_OVERBACK_PRODUCT_LIFECYCLE_ENABLED'],rpc:['overback_catalog_example']}};
+ const r=collectInventory(files,snapshot,policy,contracts);
+ const entry=r.entries.find(e=>e.name===name);
+ assert.deepEqual(entry.rpcCandidates,[]);
+ assert.deepEqual(entry.contract.migrations[0].paths,['supabase/migrations/20260101_example.sql']);
+ const proposalsOnly=Object.fromEntries(Object.entries(files).filter(([path])=>!path.startsWith('supabase/migrations/')));
+ assert.throws(()=>collectInventory(proposalsOnly,snapshot,policy,contracts),/Missing migration/);
+ assert.throws(()=>collectInventory(files,snapshot,policy,{[name]:{requires:['UNKNOWN'],rpc:[]}}),/Missing required flag/);
+});

@@ -21,3 +21,34 @@ test('receipt lookup is retriable without repeating send',()=>{
  assert.equal(classifyReceipt(false,null,receipt).outcome,'retry');
  assert.equal(classifyReceipt(true,{data:{[receipt]:{status:'error',details:{error:'DeviceNotRegistered'}}}},receipt).outcome,'unregistered');
 });
+
+import {registrationIds, replaceRegistration} from '../apps/mobile/src/lib/push-registration.ts';
+
+test('rotation retains the old registration on network failure and retries cleanup',async()=>{
+ let state=id,failed=true;
+ const removed=[];
+ const store={
+  save:async ids=>{state=ids.join(',')||null},
+  remove:async old=>{if(failed)throw Error('offline');removed.push(old)}
+ };
+ await assert.rejects(replaceRegistration(store,registrationIds(state),lease),/offline/);
+ assert.deepEqual(registrationIds(state),[lease,id]);
+ failed=false;
+ await replaceRegistration(store,registrationIds(state),lease);
+ assert.equal(state,lease);
+ await replaceRegistration(store,registrationIds(state),lease);
+ assert.deepEqual(removed,[id]);
+ await replaceRegistration(store,registrationIds(state),null);
+ assert.equal(state,null);
+ assert.deepEqual(removed,[id,lease]);
+ assert.throws(()=>registrationIds('bad-id'));
+});
+
+test('a failed secure write retires only the new device',async()=>{
+ const removed=[];
+ await assert.rejects(replaceRegistration({
+  save:async()=>{throw Error('storage unavailable')},
+  remove:async old=>removed.push(old)
+ },[id],lease),/storage unavailable/);
+ assert.deepEqual(removed,[lease]);
+});

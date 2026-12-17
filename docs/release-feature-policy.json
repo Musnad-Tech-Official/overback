@@ -212,6 +212,7 @@
         "NOTIFICATION_FILTERED_INBOX_ENABLED",
         "PAYMENT_NOTIFICATIONS_ENABLED",
         "PUSH_DELIVERY_ENABLED",
+        "PUSH_ENABLED",
         "NOTIFICATION_FILTERS_ENABLED",
         "SUPPORT_SUMMARIES_ENABLED"
       ],
@@ -220,6 +221,9 @@
         "supabase/migrations/20261208120009_qualified_customer_shopping_addresses_notification_controls.sql",
         "supabase/migrations/20261208121122_qualified_customer_review_and_support_controls.sql",
         "docs/native-push-ota-qualification.md",
+        "supabase/migrations/20261216191013_stage_17b_push_delivery.sql",
+        "supabase/tests/stage-17b-push-delivery-rollback.sql",
+        "scripts/push-protocol.test.mjs",
         "supabase/tests/customer-support-conversation-summary-rollback.sql",
         "supabase/tests/checkout-completion-rollback.sql"
       ],

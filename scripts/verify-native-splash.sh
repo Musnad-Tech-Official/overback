@@ -9,7 +9,10 @@ const styles=fs.readFileSync(dir+'/values/styles.xml','utf8');
 if(!/windowSplashScreenAnimatedIcon|Theme\.SplashScreen/.test(styles))throw Error('Native splash theme missing');
 const colors=fs.readFileSync(dir+'/values/colors.xml','utf8');
 if(!/#673DE6/i.test(colors))throw Error('Brand splash color missing');
-console.log('Android native splash resources verified');
+const manifest=fs.readFileSync('apps/mobile/android/app/src/main/AndroidManifest.xml','utf8');
+const channel=manifest.match(/<meta-data\b[^>]*android:name="com\.google\.firebase\.messaging\.default_notification_channel_id"[^>]*>/)?.[0];
+if(!channel?.includes('android:value="overback-updates"'))throw Error('Android default push channel missing');
+console.log('Android splash resources and notification channel metadata verified');
 NODE
 # Expo prebuild intentionally rewrites the two native launch commands in a
 # disposable checkout. Accept only that known change; never accept dependency drift.

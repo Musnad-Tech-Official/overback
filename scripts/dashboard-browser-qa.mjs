@@ -1120,6 +1120,8 @@ try{
  const catalogRegion=page.getByRole('region',{name:'سجلات الكتالوج'});
  const toolbar=catalogRegion.locator('.ob-page-toolbar').first();
  await toolbar.waitFor();
+ assert.equal(await toolbar.locator('h2').count(),0,'Products should have one page heading');
+ await page.getByRole('heading',{level:1,name:'المنتجات',exact:true}).waitFor();
  await record.locator('[data-record-id]').first().waitFor();
  for(const colorScheme of ['dark','light']){
   await page.emulateMedia({colorScheme});
@@ -1128,7 +1130,7 @@ try{
    await page.setViewportSize({width,height:844});
    await assertSingleResponsiveRecords(page,width);
    const g=await toolbar.evaluate(el=>{
-    const title=el.querySelector('.ob-page-toolbar-title h2').getBoundingClientRect();
+    const title=el.querySelector('.ob-page-toolbar-title p').getBoundingClientRect();
     const actions=el.querySelector('.ob-page-toolbar-actions').getBoundingClientRect();
     const area=document.querySelector('.ob-catalog-nav').getBoundingClientRect();
     const list=document.querySelector('.ob-records-list').getBoundingClientRect();
@@ -1345,8 +1347,8 @@ try{
 
  await page.goto(base+'/catalog?section=products',{waitUntil:'domcontentloaded'});await record.getByText('منشور',{exact:true}).waitFor();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Catalog actions mobile overflow');
- const metrics=page.getByRole('region',{name:'إحصائيات جميع المنتجات',exact:true});await metrics.waitFor();
- assert.equal(await metrics.locator('[data-slot=card]').filter({hasText:'إجمالي المنتجات'}).locator('strong').innerText(),'1');
+ const metrics=page.locator('dl[aria-label="إحصائيات جميع المنتجات"]');await metrics.waitFor();
+ assert.equal(await metrics.locator('div').filter({hasText:'إجمالي المنتجات'}).locator('dd').innerText(),'1');
  await page.getByRole('button',{name:'إجراءات جماعية',exact:true}).click();
  const batch=page.getByRole('form',{name:'إجراءات المنتجات الجماعية',exact:true});
  await batch.getByRole('checkbox',{name:qaProduct.name_ar,exact:true}).check();

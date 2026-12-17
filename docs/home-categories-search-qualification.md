@@ -21,6 +21,6 @@ This candidate is not deployed. Keep the existing stable preview aliases and act
 - Verify category widths 320/360/390, RTL, dark theme, search focus and keyboard behavior, empty/error states, category search scope, old query cancellation, saved history, filters and scroll restoration.
 - Verify long feeds past 145 products, no duplicated product cards, stable prices, actual end and next-page retry; measure native FlatList and web content-visibility performance separately (the web implementation is not DOM virtualization).
 - Verify guest/customer/admin isolation, brand search with real stored fields, ranking/typo scope, regional/currency/stock filtering, and old-price/stock-safe quick cart.
-- Native device checks remain necessary. Run exact active-branch CircleCI after authorized consolidation and verify exact SHA and both stable preview aliases; do not report a successful deployment before confirmation.
+- Native device checks remain necessary. Run exact active-branch GitHub Actions after authorized consolidation and verify exact SHA and both stable preview aliases; do not report a successful deployment before confirmation.
 
 Brand is an optional text field on individual product forms, not a separate brand directory. The export snapshot includes it when enabled; bulk draft import has not been extended with the brand field.

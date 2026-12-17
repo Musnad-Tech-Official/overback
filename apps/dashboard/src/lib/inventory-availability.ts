@@ -16,3 +16,18 @@ export async function loadInventoryAvailability(client:Awaited<ReturnType<typeof
  }
  return out;
 }
+
+// The list and availability RPC can observe different committed receipts.
+// Never attach a previous timestamp to changed quantities or valuations.
+export function balanceSnapshot(row: Record<string, unknown>, current?: Availability) {
+  const quantity = current?.physical ?? row.quantity;
+  const value = current?.stock_value_yer ?? row.stock_value_yer;
+  const changed = String(quantity) !== String(row.quantity) || String(value) !== String(row.stock_value_yer);
+  return {
+    quantity,
+    value,
+    updatedAt: changed ? '' : String(row.updated_at ?? ''),
+    depleted: /^0+$/.test(String(quantity)),
+    saleable: current ? BigInt(current.available) > BigInt(0) : null,
+  };
+}

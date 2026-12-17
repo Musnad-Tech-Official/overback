@@ -1,3 +1,5 @@
+> تعليمات CircleCI أدناه تاريخية. اتبع [بوابات GitHub Actions](release-12.md) للتحقق الحالي. لا يُنفذ النشر تلقائيًا.
+
 # Dashboard workspace V3 — approved direction and continuation
 Approved 2026-12-15 in chat. Base PR #2 head 6f2486be6f9ea63597f74b0e6a4bfd49d05439ac. Work in feat/dashboard-workspace-v3-redesign, not the deployment branch. No publication without user instruction.
  

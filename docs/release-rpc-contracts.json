@@ -1,0 +1,30 @@
+{
+  "EXPO_PUBLIC_OVERBACK_PUSH_ENABLED": {
+    "role": "authenticated customer, own live session",
+    "requires": ["EXPO_PUBLIC_OVERBACK_NOTIFICATIONS_ENABLED"],
+    "rpc": ["overback_register_push_device", "overback_unregister_push_device"],
+    "tests": ["supabase/tests/stage-17b-push-delivery-rollback.sql", "scripts/push-protocol.test.mjs"],
+    "remaining": "Verified EAS project, APNs/FCM, worker secrets, real Android and iOS delivery and revocation"
+  },
+  "EXPO_PUBLIC_OVERBACK_TRANSFER_CORRECTION_ENABLED": {
+    "role": "authenticated customer, own order",
+    "requires": ["EXPO_PUBLIC_OVERBACK_RECEIPT_REPLACEMENTS_ENABLED", "EXPO_PUBLIC_CHECKOUT_TEST_ENABLED"],
+    "rpc": ["overback_transfer_correction_status", "overback_reserve_corrected_receipt", "overback_submit_corrected_receipt"],
+    "tests": ["scripts/receipt-review-postgrest.cjs", "supabase/tests/corrected-transfer-refund.sql"],
+    "remaining": "Authorized paired environment and private storage verification"
+  },
+  "OVERBACK_TRANSFER_CORRECTION_ENABLED": {
+    "role": "staff with transfer review permission",
+    "requires": ["OVERBACK_RECEIPT_HASH_ENABLED"],
+    "rpc": ["overback_review_proofs", "overback_request_transfer_correction", "overback_reject_reviewed_transfer"],
+    "tests": ["scripts/receipt-review.test.mjs", "scripts/receipt-review-postgrest.cjs"],
+    "remaining": "Verify deployed snapshot contract and privileges in the selected environment"
+  },
+  "OVERBACK_RECEIPT_HASH_ENABLED": {
+    "role": "staff with transfer review permission",
+    "requires": [],
+    "rpc": ["overback_verify_transfer_with_hash"],
+    "tests": ["scripts/receipt-review.test.mjs", "supabase/tests/corrected-transfer-refund.sql"],
+    "remaining": "Storage permissions and deployed receipt hash verification"
+  }
+}

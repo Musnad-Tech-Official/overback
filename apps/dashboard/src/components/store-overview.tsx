@@ -22,8 +22,13 @@ type Task={label:string;href:string;value:string;icon:Action['icon']};
 const icons={product:Package,order:ShoppingCart,receipt:Truck,pos:Store,payment:Wallet,support:Headset,content:Image,staff:Users,settings:Settings,return:Undo2,report:ChartNoAxesCombined};
 const features=(name:string)=>process.env[name]==='true';
 const format=(v:number|null)=>v===null?'—':nf.format(v);
-async function exactCount(client:SupabaseClient,table:string,filter?:(q:any)=>any):Promise<number|null>{
- try{const query=client.from(table).select('*',{count:'exact',head:true});const {count,error}=await (filter?filter(query):query);return error?null:count??null}catch{return null}
+type CountTable = 'catalog_products' | 'inventory_balances' | 'customer_orders' | 'order_transfers';
+function countQuery(client: SupabaseClient, table: CountTable) {
+ return client.from(table).select('*', {count: 'exact', head: true});
+}
+type CountQuery = ReturnType<typeof countQuery>;
+async function exactCount(client:SupabaseClient,table:CountTable,filter?:(q:CountQuery)=>CountQuery):Promise<number|null>{
+ try{const query=countQuery(client, table);const {count,error}=await (filter?filter(query):query);return error?null:count??null}catch{return null}
 }
 function Loading({label,count=1}:{label:string;count?:number}){
  return <div role="status" aria-label={label} aria-busy="true" className={count>1?'ob-overview-metrics':'grid gap-2'}>{Array.from({length:count},(_,i)=><Skeleton key={i} className="h-24 w-full rounded-xl"/>)}</div>

@@ -1,3 +1,5 @@
+> تعليمات CircleCI أدناه تاريخية. اتبع [بوابات GitHub Actions](release-12.md) للتحقق الحالي. لا يُنفذ النشر تلقائيًا.
+
 # R0 release guard — 2026-12-16
 
 ## Verified baseline (read-only)

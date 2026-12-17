@@ -1,3 +1,5 @@
+> تعليمات CircleCI أدناه تاريخية. اتبع [بوابات GitHub Actions](release-12.md) للتحقق الحالي. لا يُنفذ النشر تلقائيًا.
+
 # Overback protected prototype previews
 
 User approved testing/building the prototype only, not commercial launch. Vercel Hobby remains restricted to personal/non-commercial use; prototype guidance in https://community.vercel.com/t/is-hobby-plan-suitable-for-a-saas-prototype/7205 and https://vercel.com/docs/limits/fair-use-guidelines. Do not take actual orders, payments or public commercial traffic. Before commercial use choose an eligible plan or provider with explicit approval. No upgrades authorized.

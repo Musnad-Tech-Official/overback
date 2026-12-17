@@ -1,5 +1,5 @@
 name: Dashboard diagnostic
-# Temporary diagnostic only; CircleCI remains the release gate.
+# Temporary diagnostic only; GitHub Actions remains the release gate.
 on:
   push:
     branches: [feat/03-auth-rbac]

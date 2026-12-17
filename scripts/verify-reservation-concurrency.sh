@@ -2,7 +2,7 @@
 set -euo pipefail
 # Never consume a hosted connection string or arbitrary inherited database settings.
 export PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGDATABASE=overback_qa PGPASSWORD=overback_local_qa
-unset PGSERVICE PGSERVICEFILE PGOPTIONS
+unset PGHOSTADDR PGSERVICE PGSERVICEFILE PGOPTIONS
 cd "$(git rev-parse --show-toplevel)"
 export QA_RACE_DIR
 QA_RACE_DIR="$(mktemp -d)"

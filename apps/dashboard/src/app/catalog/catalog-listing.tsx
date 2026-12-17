@@ -1,7 +1,7 @@
 import Form from 'next/form';
 import Link from '../../components/ui/pending-link';
 import { Button } from '../../components/ui/button';
-import { Card } from '../../components/ui/card';
+import { PageSummary } from '../../components/page-summary';
 import { CatalogFilter } from '../../components/catalog-filter';
 import { CatalogPageHeader } from '../../components/catalog-page-header';
 import { CatalogRecordMenu } from '../../components/catalog-record-menu';
@@ -58,6 +58,7 @@ export function CatalogListing({ model }: { model: CatalogModel }) {
     <>
       <section className="grid min-w-0 gap-3" aria-label="سجلات الكتالوج">
         <CatalogPageHeader
+          pageHeading={!archived && !(section === 'variants' && productFilter)}
           title={
             section === 'variants' && productFilter
               ? 'خيارات ' + (productRows.find((p) => p.id === productFilter)?.name_ar ?? 'المنتج')
@@ -282,25 +283,15 @@ export function CatalogListing({ model }: { model: CatalogModel }) {
         )}
         {section === 'rates' && <p>تحديث الصرف يسجل قيمة تاريخية جديدة دون تعديل السجل القديم.</p>}
         {metrics.length === 3 && (
-          <section
-            aria-label="إحصائيات جميع المنتجات"
-            className="grid grid-cols-2 gap-1.5 sm:grid-cols-4 sm:gap-3"
-          >
-            {[
-              ['إجمالي المنتجات', total],
-              ['منشورة', counts[0]],
-              ['غير منشورة', counts[1]],
-              ['مؤرشفة', counts[2]],
-            ].map(([label, count]) => (
-              <Card
-                key={String(label)}
-                className="!flex-row items-center justify-between !gap-1 !rounded-lg !px-2 !py-2 sm:!px-3"
-              >
-                <span className="text-xs text-muted-foreground sm:text-sm">{label}</span>
-                <strong className="text-base tabular-nums sm:text-xl">{count ?? '—'}</strong>
-              </Card>
-            ))}
-          </section>
+          <PageSummary
+            label="إحصائيات جميع المنتجات"
+            items={[
+              { label: 'إجمالي المنتجات', value: total ?? '—' },
+              { label: 'منشورة', value: counts[0] ?? '—' },
+              { label: 'غير منشورة', value: counts[1] ?? '—' },
+              { label: 'مؤرشفة', value: counts[2] ?? '—' },
+            ]}
+          />
         )}
         {lifecycleEnabled && rows.length > 0 && (
           <ProductBatch

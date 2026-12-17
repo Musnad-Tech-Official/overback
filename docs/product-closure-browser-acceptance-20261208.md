@@ -36,4 +36,4 @@ Before hard deletion, inspect non-FK references such as shopping-state JSON and 
 4. Dashboard and storefront redesign, accessibility, measured performance and mobile widths.
 5. Remaining features, push/OTA/native qualification, backup/security and release gate.
 
-Candidate must pass CircleCI and preview deployment gate before marking any code qualified. No final APK, production merge, or commercial launch authorized by this register.
+Candidate must pass GitHub Actions and preview deployment gate before marking any code qualified. No final APK, production merge, or commercial launch authorized by this register.

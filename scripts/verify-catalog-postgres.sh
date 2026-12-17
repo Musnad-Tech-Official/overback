@@ -8,6 +8,7 @@ node scripts/test-barcode-label.mjs
 cmp supabase/proposals/customer-receipt-replacements.sql supabase/migrations/20261208122659_qualified_customer_receipt_replacements.sql
 # Strictly local CI only. Never use a project/database URL from the environment.
 export PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGDATABASE=overback_qa PGPASSWORD=overback_local_qa
+unset PGHOSTADDR PGSERVICE PGSERVICEFILE PGOPTIONS
 if ! command -v psql >/dev/null; then
  sudo apt-get update -qq
  sudo apt-get install -y -qq --no-install-recommends postgresql-client

@@ -19,6 +19,8 @@ begin
   ('overback_account_erasure_avatar_present(uuid,uuid)','p_actor,p_request'),
   ('overback_own_support_conversation_summaries(uuid[])','p_ids'),
   ('overback_acknowledge_support_replies(uuid,uuid[])','p_ticket,p_messages'),
+  ('overback_register_push_device(uuid,text,text)','p_user,p_token,p_platform'),
+  ('overback_unregister_push_device(uuid,uuid)','p_user,p_device'),
   ('overback_review_proofs(uuid[])','p_orders'),
   ('overback_reject_reviewed_transfer(uuid,text,text,text)','p_order,p_path,p_state,p_note'),
   ('overback_store_overview(date,date)','p_from,p_to')

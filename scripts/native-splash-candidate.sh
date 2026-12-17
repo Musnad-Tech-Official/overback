@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Resolve and validate native splash in the disposable CircleCI checkout.
+# Resolve and validate native splash in the disposable GitHub Actions checkout.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 test -z "$(git status --porcelain --untracked-files=no)"

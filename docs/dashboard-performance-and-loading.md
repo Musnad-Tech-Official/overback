@@ -4,7 +4,7 @@ Shared native Button uses useFormStatus while preserving submitter name/value. L
 
 ## Follow-up: actual dashboard browser regression
 
-Production Next build/start in an isolated CircleCI job with synthetic loopback auth endpoint. Tests hydrated real login, held auth response and disabled/spinner state, invalid credential and HTTP 429 feedback, recovery, delayed RSC navigation and cleared pending indicator. Converts the two auth navigation anchors to real Next links. The job is required before preview approval. No real credentials, live customer data, successful authenticated dashboard workflow, or production latency measurement. Uses pinned pnpm and Chromium; extra CI build/download cost accepted for this regression.
+Production Next build/start in an isolated GitHub Actions job with synthetic loopback auth endpoint. Tests hydrated real login, held auth response and disabled/spinner state, invalid credential and HTTP 429 feedback, recovery, delayed RSC navigation and cleared pending indicator. Converts the two auth navigation anchors to real Next links. The job is required before preview approval. No real credentials, live customer data, successful authenticated dashboard workflow, or production latency measurement. Uses pinned pnpm and Chromium; extra CI build/download cost accepted for this regression.
 
 ## Authenticated overview streaming
 

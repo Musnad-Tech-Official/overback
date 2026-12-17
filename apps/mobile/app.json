@@ -7,6 +7,7 @@
     "userInterfaceStyle": "automatic",
     "plugins": [
       "expo-router",
+      ["expo-notifications", { "defaultChannel": "overback-updates" }],
       "expo-font",
       [
         "expo-splash-screen",

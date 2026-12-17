@@ -71,3 +71,13 @@ test('a correction request must reach an enabled proof picker',()=>{
  env.EXPO_PUBLIC_CHECKOUT_TEST_ENABLED='true';
  assert.deepEqual(validatePublicConfig('web',env),[]);
 });
+
+test('native push and filtered notifications require a reachable inbox',()=>{
+ for(const feature of ['PUSH','NOTIFICATION_FILTERS']){
+  const env={...config('EXPO_PUBLIC'),['EXPO_PUBLIC_OVERBACK_'+feature+'_ENABLED']:'true'};
+  assert.deepEqual(validatePublicConfig('web',env),[
+   'EXPO_PUBLIC_OVERBACK_'+feature+'_ENABLED requires EXPO_PUBLIC_OVERBACK_NOTIFICATIONS_ENABLED'
+  ]);
+  assert.deepEqual(validatePublicConfig('web',{...env,EXPO_PUBLIC_OVERBACK_NOTIFICATIONS_ENABLED:'true'}),[]);
+ }
+});

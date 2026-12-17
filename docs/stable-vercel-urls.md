@@ -1,3 +1,5 @@
+> تعليمات CircleCI أدناه تاريخية. اتبع [بوابات GitHub Actions](release-12.md) للتحقق الحالي. لا يُنفذ النشر تلقائيًا.
+
 # Stable Overback prototype URLs
 
 - Store: https://overback-web.vercel.app
