@@ -26,7 +26,7 @@ const labels={pending:'بانتظار المراجعة',approved:'منشورة',
 export default async function ReviewsPage({searchParams}:{searchParams:Promise<{status?:string;page?:string;result?:string}>}){
  if(!hasAuthConfig()||process.env.OVERBACK_REVIEWS_ENABLED!=='true')redirect('/content');
  const client=await serverAuth(),access=await resolveStaffAccess(client);if(access.kind!=='allowed'||!['owner','admin'].includes(access.role))redirect('/');
- return <AdminShell title="تقييمات المنتجات" role={access.role} owner={access.role==='owner'} catalog inventory orders active="content"><Suspense key={JSON.stringify(await searchParams)} fallback={<ModuleLoading/>}><ModuleBody client={client} searchParams={searchParams}/></Suspense></AdminShell>;
+ return <AdminShell title="تقييمات المنتجات" role={access.role} active="content"><Suspense key={JSON.stringify(await searchParams)} fallback={<ModuleLoading/>}><ModuleBody client={client} searchParams={searchParams}/></Suspense></AdminShell>;
 }
 async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeof serverAuth>>;searchParams:Parameters<typeof ReviewsPage>[0]['searchParams']}){
  const p=await searchParams,parsed=reviewStatusSchema.safeParse(p.status),status=parsed.success?parsed.data:'pending',page=/^[0-9]{1,4}$/.test(p.page??'')?Math.min(Number(p.page),1000):0;

@@ -30,7 +30,7 @@ export const dynamic='force-dynamic';
 const labels={awaiting_proof:'بانتظار الإيصال',submitted:'بانتظار المراجعة',verified:'تم التحقق',rejected:'مرفوض — لا أموال مستلمة'} as const;
 export default async function Payments({searchParams}:{searchParams:Promise<{tab?:string;new?:string;edit?:string;status?:string;result?:string;page?:string;order?:string;remove?:string;preview?:string;age?:string}>}){
  if(!hasAuthConfig())redirect('/');const client=await serverAuth(),access=await resolveStaffAccess(client);if(access.kind!=='allowed'||!['owner','admin','accountant'].includes(access.role))redirect('/');
- return <AdminShell title="المدفوعات والتحويلات" role={access.role} owner={access.role==='owner'} catalog={access.role!=='accountant'} inventory={access.role!=='accountant'} orders={access.role!=='accountant'} payments active="payments"><Suspense key={JSON.stringify(await searchParams)} fallback={<ModuleLoading/>}><ModuleBody client={client} searchParams={searchParams}/></Suspense></AdminShell>;
+ return <AdminShell title="المدفوعات والتحويلات" role={access.role} active="payments"><Suspense key={JSON.stringify(await searchParams)} fallback={<ModuleLoading/>}><ModuleBody client={client} searchParams={searchParams}/></Suspense></AdminShell>;
 }
 async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeof serverAuth>>;searchParams:Parameters<typeof Payments>[0]['searchParams']}){
  const p=await searchParams,review=p.tab==='review',page=/^\d{1,5}$/.test(p.page??'')?Math.min(Number(p.page),10000):0,filter=transferStatusSchema.safeParse(p.status),edit=idSchema.safeParse(p.edit),order=idSchema.safeParse(p.order);

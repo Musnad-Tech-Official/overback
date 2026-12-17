@@ -17,7 +17,7 @@ export default async function ReceiptPage({params}:{params:Promise<{id:string}>}
  if(access.kind!=='allowed'||!['owner','admin','sales'].includes(access.role))redirect('/');
  const id=idSchema.safeParse((await params).id);if(!id.success)redirect('/orders');
  const present=await manualReceiptPresent(client,id.data).catch(()=>null);
- return <AdminShell title="إيصال التحويل" role={access.role} owner={access.role==='owner'} catalog={access.role!=='sales'} inventory={access.role!=='sales'} orders active="orders">
+ return <AdminShell title="إيصال التحويل" role={access.role} active="orders">
  <PageToolbar title="إرفاق إيصال التحويل" description="أرفق إثبات التحويل لإرساله إلى المحاسب."><Button asChild size="sm" variant="outline"><Link href={'/orders?order='+id.data}><ArrowRight aria-hidden="true"/>العودة للطلب</Link></Button></PageToolbar>
  {present===null?<Notice error>لا يمكن إرفاق إيصال لهذا الطلب أو لا تملك الصلاحية.</Notice>:<ReceiptForm id={id.data} initialPresent={present}/>}
  </AdminShell>

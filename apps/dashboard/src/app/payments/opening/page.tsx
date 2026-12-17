@@ -33,7 +33,7 @@ const money=(v:string)=>ledgerDisplay(ledgerMicros(v));
 export default async function OpeningPage({searchParams}:{searchParams:Promise<{page?:string;new?:string;result?:string}>}){
  if(!hasAuthConfig())redirect('/');const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!['owner','admin','accountant'].includes(access.role))redirect('/');
- return <AdminShell title="التسويات الافتتاحية" role={access.role} owner={access.role==='owner'} catalog={access.role!=='accountant'} inventory={access.role!=='accountant'} orders={access.role!=='accountant'} payments active="payments"><Suspense key={JSON.stringify(await searchParams)} fallback={<ModuleLoading/>}><ModuleBody client={client} role={access.role} searchParams={searchParams}/></Suspense></AdminShell>;
+ return <AdminShell title="التسويات الافتتاحية" role={access.role} active="payments"><Suspense key={JSON.stringify(await searchParams)} fallback={<ModuleLoading/>}><ModuleBody client={client} role={access.role} searchParams={searchParams}/></Suspense></AdminShell>;
 }
 async function ModuleBody({client,role,searchParams}:{client:Awaited<ReturnType<typeof serverAuth>>;role:keyof typeof staffRoleLabels;searchParams:Parameters<typeof OpeningPage>[0]['searchParams']}){
  const p=await searchParams,page=/^\d{1,5}$/.test(p.page??'')?Math.min(Number(p.page),10000):0;

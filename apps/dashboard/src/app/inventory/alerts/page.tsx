@@ -28,7 +28,7 @@ export default async function InventoryAlerts({searchParams}:{searchParams:Promi
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!canManageInventory(access.role))redirect('/');
  const p=await searchParams,parsed=inventoryMonitorModeSchema.safeParse(p.mode),mode=parsed.success?parsed.data:'low',page=/^\d{1,5}$/.test(p.page??'')?Math.min(Number(p.page),10000):0,days=[7,30,60,90].includes(Number(p.days))?Number(p.days):30;
- return <AdminShell title="تنبيهات المخزون" role={access.role} owner={access.role==='owner'} inventory active="inventory">
+ return <AdminShell title="تنبيهات المخزون" role={access.role} active="inventory">
  <InventoryNavigation active="alerts"/><nav className="ob-workspace-modes" aria-label="تنبيهات المخزون">{Object.entries(labels).map(([key,label])=><Button key={key} asChild variant={mode===key?'default':'outline'}><Link href={'/inventory/alerts?mode='+key+'&days='+days} aria-current={mode===key?'page':undefined}>{label}</Link></Button>)}</nav>
  <CompactInfo>التنبيهات حسب الرصيد الفعلي قبل الحجوزات. حد إعادة الطلب اختياري ولا ينشئ شراءً أو حركة مخزون.</CompactInfo>
  {p.result==='saved'?<Notice>تم حفظ حد إعادة الطلب.</Notice>:p.result?<Notice error>{p.result==='stale'?'تغير الحد من جلسة أخرى. راجع القيمة الحالية.':'تعذر حفظ الحد.'}</Notice>:null}

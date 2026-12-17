@@ -92,6 +92,7 @@ const sql = (query) =>
     '1',
   );
   console.log('PASS one SAR 200 refund, shipping excluded, both customer and accountant see final status');
+  await require('./reconcile-reports.cjs')({staff, buyer, role, sql, order});
 })().catch((error) => {
   console.error(error);
   process.exitCode = 1;

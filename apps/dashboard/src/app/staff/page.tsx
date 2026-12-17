@@ -29,7 +29,7 @@ export default async function StaffPage({searchParams}:{searchParams:Promise<{st
  const client=await serverAuth();
  const access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||access.role!=='owner')redirect('/');
- return <AdminShell title="إدارة الموظفين" role={access.role} owner active="staff"><Suspense key={JSON.stringify(await searchParams)} fallback={<ModuleLoading/>}><ModuleBody client={client} searchParams={searchParams} access={access}/></Suspense></AdminShell>;
+ return <AdminShell title="إدارة الموظفين" role={access.role} active="staff"><Suspense key={JSON.stringify(await searchParams)} fallback={<ModuleLoading/>}><ModuleBody client={client} searchParams={searchParams} access={access}/></Suspense></AdminShell>;
 }
 async function ModuleBody({client,searchParams,access}:{access:StaffAccess;client:Awaited<ReturnType<typeof serverAuth>>;searchParams:Parameters<typeof StaffPage>[0]['searchParams']}){
  const directory=await readStaffDirectory(client,access),{status,new:formMode,edit,operation}=await searchParams;

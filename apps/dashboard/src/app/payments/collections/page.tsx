@@ -24,7 +24,7 @@ export const dynamic='force-dynamic';
 export default async function CollectionsPage({searchParams}:{searchParams:Promise<{settled?:string;page?:string;result?:string}>}){
  if(!hasAuthConfig())redirect('/');const client=await serverAuth(),access=await resolveStaffAccess(client);if(access.kind!=='allowed'||!['owner','admin','accountant'].includes(access.role))redirect('/');
  const p=await searchParams,settled=p.settled==='1',page=/^\d{1,5}$/.test(p.page??'')?Math.min(Number(p.page),10000):0,flagsEnabled=process.env.OVERBACK_DISPATCH_TEST_ENABLED==='true'&&process.env.OVERBACK_FINANCE_SETUP_ENABLED==='true';
- return <AdminShell title="تسوية تحصيل المندوبين" role={access.role} owner={access.role==='owner'} catalog={access.role!=='accountant'} inventory={access.role!=='accountant'} orders={access.role!=='accountant'} payments active="payments">
+ return <AdminShell title="تسوية تحصيل المندوبين" role={access.role} active="payments">
  <FinanceNavigation active="collections"/><PageToolbar title="تحصيل المندوبين" description="راجع العهدة وسجل النقد المستلم فعليًا."/><nav className="flex flex-wrap gap-2" aria-label="حالة التحصيل"><Button asChild variant={!settled?'secondary':'outline'}><Link href="/payments/collections" aria-current={!settled?'page':undefined}>بعهدة المندوب</Link></Button><Button asChild variant={settled?'secondary':'outline'}><Link href="/payments/collections?settled=1" aria-current={settled?'page':undefined}>تم الاستلام</Link></Button></nav>
  <Suspense key={String(settled)+':'+page+':'+(p.result??'')} fallback={<ModuleLoading/>}><Queue client={client} settled={settled} page={page} flagsEnabled={flagsEnabled} result={p.result}/></Suspense></AdminShell>;
 }

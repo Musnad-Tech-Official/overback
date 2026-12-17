@@ -48,7 +48,7 @@ export default async function ReturnsPage({searchParams}:{searchParams:Promise<R
  const exchangeView=exchangeEnabled&&p.view==='exchange'&&!creating;
  const view={manage,stock,finance,selected,creating,policyView,exchangeView};
  const navItems:WorkspaceLink[]=[{key:"list",label:"سجل المرتجعات",href:"/returns"},...(manage?[{key:"new",label:"مرتجع جديد",href:"/returns?new=1"}]:[]),...(exchangeEnabled?[{key:"exchange",label:"طلبات الاستبدال",href:"/returns?view=exchange"}]:[]),...(policy?[{key:"policy",label:"سياسات الإرجاع",href:"/returns?view=policy"}]:[])];
- return <AdminShell title={policyView?"سياسات الإرجاع":exchangeView?"طلبات الاستبدال":creating?"مرتجع جديد":"المرتجعات"} role={access.role} owner={access.role==='owner'} catalog={policy} inventory={stock} orders={manage} payments={finance} active={finance&&!manage?'payments':stock&&!manage?'inventory':'orders'}>
+ return <AdminShell title={policyView?"سياسات الإرجاع":exchangeView?"طلبات الاستبدال":creating?"مرتجع جديد":"المرتجعات"} role={access.role} active={finance&&!manage?'payments':stock&&!manage?'inventory':'orders'}>
  <WorkspaceNavigation label="المرتجعات" active={creating?"new":policyView?"policy":exchangeView?"exchange":"list"} items={navItems}/><Suspense key={JSON.stringify(p)} fallback={<ModuleLoading/>}><ReturnsBody client={client} userId={access.userId} p={p} view={view}/></Suspense></AdminShell>;
 }
 

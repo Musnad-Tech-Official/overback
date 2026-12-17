@@ -37,11 +37,6 @@ export default async function FailedRefunds({
     <AdminShell
       title="استرداد الطلبات غير المسلمة"
       role={access.role}
-      owner={access.role === 'owner'}
-      catalog={access.role !== 'accountant'}
-      inventory={access.role !== 'accountant'}
-      orders={access.role !== 'accountant'}
-      payments
       active="payments"
     >
       <FinanceNavigation active="refunds" />

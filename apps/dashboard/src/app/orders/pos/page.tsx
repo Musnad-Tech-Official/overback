@@ -23,7 +23,7 @@ export default async function PosHistory({searchParams}:{searchParams:Promise<{p
  if(access.kind!=='allowed'||!['owner','admin','sales'].includes(access.role))redirect('/');
  const p=await searchParams,page=/^\d{1,5}$/.test(p.page??'')?Math.min(10000,Number(p.page)):0;
  const enabled=process.env.OVERBACK_POS_ENABLED==='true';
- return <AdminShell title="نقاط البيع" role={access.role} owner={access.role==='owner'} catalog={access.role!=='sales'} inventory={access.role!=='sales'} orders active="orders">
+ return <AdminShell title="نقاط البيع" role={access.role} active="orders">
  <PageToolbar title="سجل مبيعات الكاشير" description="عرض الفواتير النقدية وإعادة طباعتها."><Button asChild size="sm" variant="outline"><Link href="/orders">طلبات التوصيل</Link></Button>{enabled&&<Button asChild size="sm"><Link href={root+'/new'}><Plus aria-hidden="true"/>بيع جديد</Link></Button>}</PageToolbar>
  {!enabled?<Notice>نقاط البيع غير متاحة حتى اعتماد المحاسبة ونشر المحرك.</Notice>:<Suspense key={page} fallback={<ModuleLoading/>}><History client={client} page={page}/></Suspense>}
  </AdminShell>;

@@ -24,7 +24,7 @@ export default async function Reconciliation({searchParams}:{searchParams:Promis
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!canManageInventory(access.role))redirect('/');
  const p=await searchParams,onlyDifferences=p.mode!=='all',page=/^\d{1,5}$/.test(p.page??'')?Math.min(Number(p.page),10000):0;
- return <AdminShell title="مطابقة المخزون" role={access.role} owner={access.role==='owner'} inventory active="inventory">
+ return <AdminShell title="مطابقة المخزون" role={access.role} active="inventory">
  <InventoryNavigation active="reconciliation"/><nav className="ob-workspace-modes" aria-label="مطابقة الأرصدة"><Button asChild variant={onlyDifferences?'default':'outline'}><Link href="/inventory/reconciliation" aria-current={onlyDifferences?"page":undefined}>الاختلافات فقط</Link></Button><Button asChild variant={!onlyDifferences?'default':'outline'}><Link href="/inventory/reconciliation?mode=all" aria-current={!onlyDifferences?"page":undefined}>كل الأرصدة المسجلة</Link></Button></nav>
  <CompactInfo>يقارن الرصيد بمجموع الدفعات والحركات دون تعديل تلقائي. لا يحسب الحجوزات أو القيمة المالية ولا يغني عن الجرد الفعلي.</CompactInfo>
  <Suspense key={String(onlyDifferences)+':'+page} fallback={<ModuleLoading/>}><Report client={client} page={page} onlyDifferences={onlyDifferences}/></Suspense></AdminShell>;

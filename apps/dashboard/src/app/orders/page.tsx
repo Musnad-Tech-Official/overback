@@ -31,7 +31,7 @@ export default async function OrdersPage({searchParams}:{searchParams:Promise<{s
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!['owner','admin','sales'].includes(access.role))redirect('/');
  const params=await searchParams;
- return <AdminShell title={idSchema.safeParse(params.order).success?"تفاصيل الطلب":"إدارة الطلبات"} role={access.role} owner={access.role==='owner'} catalog={access.role!=='sales'} inventory={access.role!=='sales'} orders active="orders"><Suspense key={JSON.stringify(params)} fallback={<ModuleLoading/>}><ModuleBody client={client} searchParams={searchParams} canReviewPayment={access.role==='owner'||access.role==='admin'} canOpenDispatch={access.role==='owner'||access.role==='admin'}/></Suspense></AdminShell>;
+ return <AdminShell title={idSchema.safeParse(params.order).success?"تفاصيل الطلب":"إدارة الطلبات"} role={access.role} active="orders"><Suspense key={JSON.stringify(params)} fallback={<ModuleLoading/>}><ModuleBody client={client} searchParams={searchParams} canReviewPayment={access.role==='owner'||access.role==='admin'} canOpenDispatch={access.role==='owner'||access.role==='admin'}/></Suspense></AdminShell>;
 }
 async function ModuleBody({client,searchParams,canReviewPayment,canOpenDispatch}:{client:Awaited<ReturnType<typeof serverAuth>>;searchParams:Parameters<typeof OrdersPage>[0]['searchParams'];canReviewPayment:boolean;canOpenDispatch:boolean}){
  const p=await searchParams,s=codOrderStatusSchema.safeParse(p.status),status=p.status==='confirmable'?'confirmable':s.success?s.data:undefined,page=/^\d{1,5}$/.test(p.page??'')?Math.min(10000,Number(p.page)):0;

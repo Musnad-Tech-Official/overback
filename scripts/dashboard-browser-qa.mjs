@@ -14,7 +14,7 @@ const output='/tmp/overback-dashboard-browser-qa';
 await mkdir(output,{recursive:true});
 let authRequests=0,releaseAuth,authStatus=400,logs='',child,browser;
 let membershipRole='owner';
-let reportFixture=false,reportReads=0,reportUnbalanced=false;
+let reportFixture=false,reportReads=0,reportUnbalanced=false,duplicateGroup=false;
 let inventoryExportFixture=false,inventoryExportReads=0,stockMovementFixture=false,stockMovementReads=0;
 let inventoryLookupFixture=false,inventoryLookupEmpty=false,receiptSearchFixture=false;const inventoryLookupReads=[],receiptSearchReads=[];
 const fixtureId=n=>'507eb380-0000-4000-8000-'+String(n).padStart(12,'0');
@@ -157,8 +157,10 @@ const auth=createServer(async(req,res)=>{
    return;
   }
   if(reportFixture&&['/rest/v1/rpc/overback_order_operations_report','/rest/v1/rpc/overback_period_finance_report'].includes(url.pathname)){
-   let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.ok(['owner','admin','accountant'].includes(membershipRole));assert.equal(p.p_from,'2026-12-01');assert.equal(p.p_to,'2026-12-07');reportReads++;
-   if(url.pathname.endsWith('overback_order_operations_report'))json(res,200,{from:p.p_from,to:p.p_to,rows:[{currency_code:'YER',status:'delivered',payment_method:'cash_on_delivery',order_count:'2',gross_order_value:'5000'},{currency_code:'SAR',status:'delivered',payment_method:'manual_transfer',order_count:'1',gross_order_value:'94.25'}]});
+   let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.ok(['owner','admin','accountant'].includes(membershipRole));if(p.p_from==='2024-01-01'){
+    assert.equal(p.p_to,'2024-12-31');assert.ok(url.pathname.endsWith('overback_period_finance_report'));
+   }else{assert.equal(p.p_from,'2026-12-01');assert.equal(p.p_to,'2026-12-07');}reportReads++;
+   if(url.pathname.endsWith('overback_order_operations_report'))json(res,200,{from:p.p_from,to:p.p_to,rows:[{currency_code:'YER',status:'delivered',payment_method:'cash_on_delivery',order_count:'2',gross_order_value:'5000'},{currency_code:duplicateGroup?'YER':'SAR',status:'delivered',payment_method:duplicateGroup?'cash_on_delivery':'manual_transfer',order_count:'1',gross_order_value:'94.25'}]});
    else json(res,200,{from:p.p_from,to:p.p_to,currency:'YER',journal_count:'1',balanced:!reportUnbalanced,accounts:[{code:'1000',name_ar:'=QA formula',class:'asset',debit_yer:'5000.123456',credit_yer:'0',balance_yer:'5000.123456'},{code:'4000',name_ar:'إيرادات الاختبار',class:'revenue',debit_yer:'0',credit_yer:reportUnbalanced?'5000':'5000.123456',balance_yer:reportUnbalanced?'-5000':'-5000.123456'}]});return;
   }
   if(manualFixture&&url.pathname==='/rest/v1/rpc/overback_manual_transfer_destinations'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_region,regionId);assert.equal(p.p_currency,'YER');json(res,200,[{...qaPayment,active:true,logo_path:null}]);return;}
@@ -860,7 +862,12 @@ try{
  await page.getByRole('button',{name:'إنشاء الطلب وحجز المخزون',exact:true}).click();
  await page.getByRole('heading',{name:'تم إنشاء الطلب وحجز المخزون',exact:true}).waitFor();
  await page.goto(base+'/orders/manual/receipt/'+manualTransfer.p_id,{waitUntil:'domcontentloaded'});
- await page.locator('input[type=file]').setInputFiles({name:'receipt.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lfsAAAAASUVORK5CYII=','base64')});
+ const receiptInput=page.locator('input[name=receipt]:enabled');
+ await receiptInput.setInputFiles({name:'empty.png',mimeType:'image/png',buffer:Buffer.alloc(0)});
+ await page.getByText('الصورة فارغة. اختر صورة أخرى.',{exact:true}).waitFor();
+ assert.ok(await page.getByRole('button',{name:'إرسال للمراجعة',exact:true}).isDisabled());
+ assert.equal(manualUploads,0);
+ await receiptInput.setInputFiles({name:'receipt.png',mimeType:'image/png',buffer:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lfsAAAAASUVORK5CYII=','base64')});
  await page.getByLabel('رقم مرجع الحوالة',{exact:true}).fill('QA-TRANSFER-1');
  await page.getByRole('button',{name:'إرسال للمراجعة',exact:true}).click();
  await page.getByText('تم إرسال الإيصال للمراجعة.',{exact:true}).waitFor();
@@ -878,7 +885,35 @@ try{
  await page.getByRole('link',{name:'تصدير ملخص الطلبات CSV',exact:true}).waitFor();const summaryExport=await page.request.get(base+'/reports/export?kind=order-summary'+period);assert.equal(summaryExport.status(),200);assert.match(summaryExport.headers()['cache-control'],/no-store/);const summaryCsv=await summaryExport.text();assert.ok(summaryCsv.includes('"YER",2,2,0,0,2,0,5000.00,5000.00,0.00'));assert.ok(summaryCsv.includes('"SAR",1,1,0,0,0,1,94.25,94.25,0.00'));
  const financeExport=await page.request.get(base+'/reports/export?kind=finance'+period);assert.equal(financeExport.status(),200);const financeCsv=await financeExport.text();assert.ok(financeCsv.includes('"\'=QA formula"'));assert.ok(financeCsv.includes('5000.123456'));assert.ok(financeCsv.includes('-5000.123456'));
  reportUnbalanced=true;const invalidLedger=await page.request.get(base+'/reports/export?kind=finance'+period);assert.equal(invalidLedger.status(),409);reportUnbalanced=false;
+ duplicateGroup=true;
+ for(const kind of ['orders','order-summary'])assert.equal((await page.request.get(base+'/reports/export?kind='+kind+period)).status(),503);
+ duplicateGroup=false;
+ const annual='&from=2024-01-01&to=2024-12-31';
+ membershipRole='accountant';
+ const inputFrom=page.locator('input[name=from]'),inputTo=page.locator('input[name=to]');
+ await inputFrom.fill('2024-01-01');await inputTo.fill('2024-12-31');
+ await page.getByRole('button',{name:'عرض التقرير',exact:true}).click();
+ await page.getByText(/يظهر التقرير المالي فقط/).waitFor();
+ const annualExport=page.getByRole('link',{name:'تصدير التقرير المالي CSV',exact:true});
+ await annualExport.waitFor();
+ assert.equal(await annualExport.getAttribute('href'),'/reports/export?kind=finance'+annual);
+ assert.equal(await page.getByRole('link',{name:'تصدير الطلبات CSV',exact:true}).count(),0);
+ assert.equal((await page.request.get(base+'/reports/export?kind=finance'+annual)).status(),200);
+ for(const colorScheme of ['light','dark']){
+  await page.emulateMedia({colorScheme});await page.locator('html.'+colorScheme).waitFor();
+  for(const width of [320,360,390,768,1440]){
+   await page.setViewportSize({width,height:844});
+   await page.evaluate(()=>document.fonts.ready);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Reports overflow '+width);
+   if(width===390||width===1440)await page.screenshot({path:join(output,'finance-'+colorScheme+'-'+width+'.png'),fullPage:true});
+  }
+ }
+ await page.emulateMedia({colorScheme:'light'});await page.setViewportSize({width:390,height:844});
  const previousReads=reportReads;
+ for(const invalid of ['orders'+annual,'order-summary'+annual,'finance&from=2023-12-31&to=2024-12-31','orders'+period+'&from=2024-01-01','finance'+period+'&kind=orders']){
+  assert.equal((await page.request.get(base+'/reports/export?kind='+invalid)).status(),400);
+ }
+ console.log('PASS separate annual finance and 90-day order ranges, duplicate rejection, RTL reports at five widths in both themes');
  assert.equal((await page.request.get(base+'/reports/export?kind=orders&from=2026-02-30&to=2026-03-01')).status(),400);assert.equal(reportReads,previousReads);
  membershipRole='sales';assert.equal((await page.request.get(base+'/reports/export?kind=finance'+period)).status(),403);assert.equal(reportReads,previousReads);
  membershipRole='owner';reportFixture=false;

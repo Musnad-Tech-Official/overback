@@ -34,7 +34,7 @@ export default async function Suppliers({searchParams}:{searchParams:Promise<Par
  if(!hasAuthConfig()||process.env.OVERBACK_SUPPLIER_SETTLEMENTS_ENABLED!=='true')redirect('/payments');
  const client=await serverAuth(),access=await resolveStaffAccess(client);if(access.kind!=='allowed'||!['owner','admin','accountant'].includes(access.role))redirect('/');
  const p=await searchParams,account=idSchema.safeParse(p.account);
- return <AdminShell title="حسابات الموردين" role={access.role} owner={access.role==='owner'} payments active="payments"><FinanceNavigation active="suppliers"/><Suspense key={JSON.stringify(p)} fallback={<ModuleLoading/>}>{account.success?<Statement client={client} account={account.data} p={p} owner={access.role==='owner'}/>:<SuppliersList client={client} p={p}/>}</Suspense></AdminShell>;
+ return <AdminShell title="حسابات الموردين" role={access.role} active="payments"><FinanceNavigation active="suppliers"/><Suspense key={JSON.stringify(p)} fallback={<ModuleLoading/>}>{account.success?<Statement client={client} account={account.data} p={p} owner={access.role==='owner'}/>:<SuppliersList client={client} p={p}/>}</Suspense></AdminShell>;
 }
 async function SuppliersList({client,p}:{client:Awaited<ReturnType<typeof serverAuth>>;p:Params}){
  const page=readPage(p.page),search=(p.search??'').slice(0,120),data=await loadSupplierFinanceOptions(client,'supplier',search,page).catch(()=>null);

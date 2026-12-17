@@ -17,7 +17,7 @@ export default async function NewPosPage(){
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!['owner','admin','sales'].includes(access.role))redirect('/');
  if(process.env.OVERBACK_POS_ENABLED!=='true')redirect('/orders/pos');
- return <AdminShell title="الكاشير" role={access.role} owner={access.role==='owner'} catalog={access.role!=='sales'} inventory={access.role!=='sales'} orders active="orders">
+ return <AdminShell title="الكاشير" role={access.role} active="orders">
  <PageToolbar title="بيع جديد" description="ابحث عن المنتج أو امسح الباركود، ثم أتمم البيع."><Button asChild size="sm" variant="outline"><Link href="/orders/pos"><ArrowRight aria-hidden="true"/>سجل المبيعات</Link></Button></PageToolbar>
  <Suspense key={access.userId} fallback={<ModuleLoading/>}><CashierBody client={client} userId={access.userId}/></Suspense>
  </AdminShell>

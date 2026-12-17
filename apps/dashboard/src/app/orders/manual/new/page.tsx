@@ -17,7 +17,7 @@ export default async function NewManualOrder(){
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!['owner','admin','sales'].includes(access.role))redirect('/');
  if(process.env.OVERBACK_MANUAL_ORDERS_ENABLED!=='true')redirect('/orders');
- return <AdminShell title="إنشاء طلب يدوي" role={access.role} owner={access.role==='owner'} catalog={access.role!=='sales'} inventory={access.role!=='sales'} orders active="orders">
+ return <AdminShell title="إنشاء طلب يدوي" role={access.role} active="orders">
  <PageToolbar title="طلب جديد" description="سجّل بيانات العميل والمنتجات والتوصيل."><Button asChild size="sm" variant="outline"><Link href="/orders"><ArrowRight aria-hidden="true"/>العودة للطلبات</Link></Button></PageToolbar>
  <Suspense key={access.userId} fallback={<ModuleLoading/>}><ManualOrderBody client={client} userId={access.userId}/></Suspense>
  </AdminShell>

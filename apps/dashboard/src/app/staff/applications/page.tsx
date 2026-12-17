@@ -25,7 +25,7 @@ export default async function StaffApplications({searchParams}:{searchParams:Pro
  if(!hasAuthConfig()||!staffApplicationsEnabled())redirect('/staff');
  const client=await serverAuth(),access=await resolveStaffAccess(client);if(access.kind!=='allowed'||access.role!=='owner')redirect('/');
  const p=await searchParams,page=/^\d{1,4}$/.test(p.page??'')?Math.min(Number(p.page),1000):0;
- return <AdminShell title="طلبات الانضمام" role="owner" owner active="staff">
+ return <AdminShell title="طلبات الانضمام" role="owner" active="staff">
  <PageToolbar title="طلبات الانضمام" pageHeading><Button asChild size="sm" variant="outline"><Link href="/staff">إدارة الموظفين</Link></Button></PageToolbar><Notice>راجع هوية الموظف قبل تحديد الدور. لا يمكن لأي متقدم منح نفسه صلاحيات.</Notice>
  {p.result==='saved'?<Notice>تم تسجيل القرار.</Notice>:p.result?<Notice error>تعذر حفظ القرار.</Notice>:null}
  <Suspense key={page+':'+(p.result??'')} fallback={<ModuleLoading/>}><ApplicationList client={client} page={page}/></Suspense></AdminShell>;

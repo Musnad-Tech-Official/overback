@@ -31,7 +31,7 @@ export default async function PlanHistory({params,searchParams}:{params:Promise<
  if(access.kind!=='allowed'||!canManageInventory(access.role))redirect('/');
  const id=idSchema.safeParse((await params).id),p=await searchParams;if(!id.success)redirect(root);
  const rp=pageNumber(p.receipts),vp=pageNumber(p.revisions);
- return <AdminShell title="تفاصيل أمر الشراء" role={access.role} owner={access.role==='owner'} inventory active="inventory"><PageToolbar title="سجل أمر الشراء" description="الفواتير وتغييرات التكلفة والقرارات المرتبطة بالأمر."><Button asChild size="sm" variant="outline"><Link href={root}><ArrowRight aria-hidden="true"/>العودة إلى أوامر الشراء</Link></Button></PageToolbar><Suspense key={id.data+':'+rp+':'+vp} fallback={<ModuleLoading/>}><History client={client} id={id.data} rp={rp} vp={vp}/></Suspense></AdminShell>;
+ return <AdminShell title="تفاصيل أمر الشراء" role={access.role} active="inventory"><PageToolbar title="سجل أمر الشراء" description="الفواتير وتغييرات التكلفة والقرارات المرتبطة بالأمر."><Button asChild size="sm" variant="outline"><Link href={root}><ArrowRight aria-hidden="true"/>العودة إلى أوامر الشراء</Link></Button></PageToolbar><Suspense key={id.data+':'+rp+':'+vp} fallback={<ModuleLoading/>}><History client={client} id={id.data} rp={rp} vp={vp}/></Suspense></AdminShell>;
 }
 async function History({client,id,rp,vp}:{client:Awaited<ReturnType<typeof serverAuth>>;id:string;rp:number;vp:number}){
  const d=await loadPurchasePlanHistory(client,id,rp,vp).catch(()=>undefined);

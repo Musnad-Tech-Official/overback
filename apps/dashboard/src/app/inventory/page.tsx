@@ -51,7 +51,7 @@ export default async function InventoryPage({searchParams}:{searchParams:Promise
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!canManageInventory(access.role))redirect('/');
  const activeTab=inventoryTab((await searchParams).tab);
- return <AdminShell title={titles[activeTab]===titles.lots?"الدفعات والجرد":titles[activeTab]} role={access.role} owner={access.role==='owner'} catalog={['owner','admin'].includes(access.role)} inventory orders={["owner","admin"].includes(access.role)} active="inventory" activeSection={activeTab}><InventoryNavigation active={activeTab}/><Suspense key={JSON.stringify(await searchParams)} fallback={<ModuleLoading/>}><ModuleBody client={client} searchParams={searchParams} allowDelete={['owner','admin'].includes(access.role)&&process.env.OVERBACK_WORKSPACE_CONTRACTS_ENABLED==='true'}/></Suspense></AdminShell>;
+ return <AdminShell title={titles[activeTab]===titles.lots?"الدفعات والجرد":titles[activeTab]} role={access.role} active="inventory" activeSection={activeTab}><InventoryNavigation active={activeTab}/><Suspense key={JSON.stringify(await searchParams)} fallback={<ModuleLoading/>}><ModuleBody client={client} searchParams={searchParams} allowDelete={['owner','admin'].includes(access.role)&&process.env.OVERBACK_WORKSPACE_CONTRACTS_ENABLED==='true'}/></Suspense></AdminShell>;
 }
 async function ModuleBody({client,searchParams,allowDelete}:{client:Awaited<ReturnType<typeof serverAuth>>;searchParams:Parameters<typeof InventoryPage>[0]['searchParams'];allowDelete:boolean}){
  const params=await searchParams,tab=inventoryTab(params.tab),page=/^\d{1,5}$/.test(params.page??'')?Math.min(Number(params.page),10000):0;

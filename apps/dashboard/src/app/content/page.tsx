@@ -31,7 +31,7 @@ export default async function ContentPage({searchParams}:{searchParams:Promise<{
  if(!hasAuthConfig())redirect('/');
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!(['owner','admin'].includes(access.role)||access.role==='content'&&process.env.OVERBACK_SPECIALIST_ROLES_ENABLED==='true'))redirect('/');
- return <AdminShell title="المحتوى التسويقي" role={access.role} owner={access.role==='owner'} catalog={access.role!=='content'} inventory={access.role!=='content'} orders={access.role!=='content'} active="content"><Suspense key={JSON.stringify(await searchParams)} fallback={<ModuleLoading/>}><ModuleBody client={client} searchParams={searchParams} admin={access.role!=='content'}/></Suspense></AdminShell>;
+ return <AdminShell title="المحتوى التسويقي" role={access.role} active="content"><Suspense key={JSON.stringify(await searchParams)} fallback={<ModuleLoading/>}><ModuleBody client={client} searchParams={searchParams} admin={access.role!=='content'}/></Suspense></AdminShell>;
 }
 async function ModuleBody({client,searchParams,admin}:{admin:boolean;client:Awaited<ReturnType<typeof serverAuth>>;searchParams:Parameters<typeof ContentPage>[0]['searchParams']}){
  const p=await searchParams,page=/^\d{1,5}$/.test(p.page??'')?Math.min(Number(p.page),10000):0,edit=idSchema.safeParse(p.edit);

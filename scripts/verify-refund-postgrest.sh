@@ -17,6 +17,7 @@ initdb --no-locale --encoding=UTF8 -U postgres -D "$D/data" --auth-local=trust -
 pg_ctl -D "$D/data" -l "$D/pglog" -o "-k $D -h '' -c jit=off" start
 case "${1:-}" in
  partial-return)
+  command -v python3 >/dev/null
   source scripts/commerce-fixture.sh partial-return
   args+=(-c 'create table public.qa_target as select id from qa_partial_online')
   test_file=scripts/partial-return-postgrest.cjs

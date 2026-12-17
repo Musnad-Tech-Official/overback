@@ -27,7 +27,7 @@ export default async function StoreInformationPage({searchParams}:{searchParams:
  if(access.kind!=='allowed'||!['owner','admin'].includes(access.role))redirect('/');
  const p=await searchParams,parsed=storePageSlugSchema.safeParse(p.slug),slug=parsed.success?parsed.data:'about';
  const prefsEnabled=process.env.OVERBACK_STORE_PUBLIC_PREFERENCES_ENABLED==='true';
- return <AdminShell title="صفحات المتجر والسياسات" role={access.role} owner={access.role==='owner'} catalog inventory orders active="content">
+ return <AdminShell title="صفحات المتجر والسياسات" role={access.role} active="content">
  <MarketingNavigation active="information"/><PageToolbar title="صفحات المتجر" description="إدارة المعلومات والسياسات المنشورة للعملاء."/><Suspense key={slug+':'+(p.result??'')} fallback={<ModuleLoading/>}><Information client={client} userId={access.userId} slug={slug} result={p.result} prefsEnabled={prefsEnabled}/></Suspense></AdminShell>;
 }
 async function Information({client,userId,slug,result,prefsEnabled}:{client:Awaited<ReturnType<typeof serverAuth>>;userId:string;slug:keyof typeof labels;result?:string;prefsEnabled:boolean}){

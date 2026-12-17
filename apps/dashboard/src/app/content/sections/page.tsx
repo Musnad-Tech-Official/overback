@@ -26,7 +26,7 @@ export default async function HomeSectionsPage({searchParams}:{searchParams:Prom
  if(access.kind!=='allowed'||!['owner','admin'].includes(access.role))redirect('/');
  const extended=process.env.OVERBACK_HOME_SECTIONS_V2_ENABLED==='true';
  const p=await searchParams,slot=/^[1-8]$/.test(p.slot??'')?Number(p.slot):1;
- return <AdminShell title="أقسام منتجات الرئيسية" role={access.role} owner={access.role==='owner'} catalog inventory orders active="content">
+ return <AdminShell title="أقسام منتجات الرئيسية" role={access.role} active="content">
  <MarketingNavigation active="sections"/><PageToolbar title="أقسام منتجات الرئيسية" pageHeading description="رتّب الأقسام وحدد المنتجات التي تظهر للعملاء."/><Suspense key={slot+':'+(p.result??'')} fallback={<ModuleLoading/>}><Sections client={client} userId={access.userId} slot={slot} result={p.result} extended={extended}/></Suspense></AdminShell>;
 }
 async function Sections({client,userId,slot,result,extended}:{client:Awaited<ReturnType<typeof serverAuth>>;userId:string;slot:number;result?:string;extended:boolean}){

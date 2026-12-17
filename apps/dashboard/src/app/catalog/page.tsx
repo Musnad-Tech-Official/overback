@@ -76,10 +76,6 @@ export default async function CatalogPage({ searchParams }: { searchParams: Prom
     <AdminShell
       title={sectionLabels[activeSection]}
       role={access.role}
-      owner={access.role === 'owner'}
-      catalog
-      inventory
-      orders
       active={isPricingSetting(activeSection) ? 'settings' : 'catalog'}
       activeSection={activeSection}
     >

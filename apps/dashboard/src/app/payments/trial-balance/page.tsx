@@ -17,7 +17,7 @@ export default async function TrialBalancePage(){
  if(!hasAuthConfig())redirect('/');
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!['owner','admin','accountant'].includes(access.role))redirect('/');
- return <AdminShell title="ميزان المراجعة" role={access.role} owner={access.role==='owner'} catalog={access.role!=='accountant'} inventory={access.role!=='accountant'} orders={access.role!=='accountant'} payments active="payments">
+ return <AdminShell title="ميزان المراجعة" role={access.role} active="payments">
  <FinanceNavigation active="trial"/><PageToolbar title="ميزان المراجعة" pageHeading description="عرض القيود المحاسبية المرحلة بالريال اليمني."/><Suspense fallback={<ModuleLoading/>}><Balance client={client}/></Suspense></AdminShell>;
 }
 async function Balance({client}:{client:Awaited<ReturnType<typeof serverAuth>>}){

@@ -44,7 +44,7 @@ export default async function PromotionsPage({searchParams}:{searchParams:Promis
  if(!hasAuthConfig()||process.env.OVERBACK_PROMOTIONS_DRAFTS_ENABLED!=='true')redirect('/content');
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!['owner','admin'].includes(access.role))redirect('/');
- return <AdminShell title="العروض والكوبونات" role={access.role} owner={access.role==='owner'} catalog inventory orders active="content"><Suspense key={JSON.stringify(await searchParams)} fallback={<ModuleLoading/>}><ModuleBody client={client} searchParams={searchParams}/></Suspense></AdminShell>;
+ return <AdminShell title="العروض والكوبونات" role={access.role} active="content"><Suspense key={JSON.stringify(await searchParams)} fallback={<ModuleLoading/>}><ModuleBody client={client} searchParams={searchParams}/></Suspense></AdminShell>;
 }
 async function ModuleBody({client,searchParams}:{client:Awaited<ReturnType<typeof serverAuth>>;searchParams:Parameters<typeof PromotionsPage>[0]['searchParams']}){
  const p=await searchParams,n=/^[0-9]{1,4}$/.test(p.page??'')?Number(p.page):0,edit=idSchema.safeParse(p.edit);

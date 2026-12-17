@@ -34,7 +34,7 @@ export default async function FinanceDetails({searchParams}:{searchParams:Promis
  if(!hasAuthConfig())redirect('/');
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!['owner','admin','accountant'].includes(access.role))redirect('/');
- return <AdminShell title="الأرصدة وربط الدفع" role={access.role} owner={access.role==='owner'} catalog={access.role!=='accountant'} inventory={access.role!=='accountant'} orders={access.role!=='accountant'} payments active="payments">
+ return <AdminShell title="الأرصدة وربط الدفع" role={access.role} active="payments">
  <FinanceNavigation active="details"/><PageToolbar title="الأرصدة وربط الدفع" pageHeading description="راجع حالة الحسابات والأرصدة وربط وجهات التحويل."/><Suspense key={JSON.stringify(await searchParams)} fallback={<ModuleLoading/>}><Details client={client} owner={access.role==='owner'} searchParams={searchParams}/></Suspense></AdminShell>;
 }
 async function Details({client,owner,searchParams}:{client:Awaited<ReturnType<typeof serverAuth>>;owner:boolean;searchParams:Parameters<typeof FinanceDetails>[0]['searchParams']}){

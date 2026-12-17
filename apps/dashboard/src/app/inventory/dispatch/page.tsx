@@ -25,7 +25,7 @@ export const dynamic='force-dynamic';
 export default async function DispatchPage({searchParams}:{searchParams:Promise<{status?:string;page?:string;result?:string}>}){
  if(!hasAuthConfig())redirect('/');const client=await serverAuth(),access=await resolveStaffAccess(client);if(access.kind!=='allowed'||!canManageInventory(access.role))redirect('/');
  const p=await searchParams,s=dispatchStatusSchema.safeParse(p.status),status=s.success?s.data:'ready_for_dispatch',page=/^\d{1,5}$/.test(p.page??'')?Math.min(Number(p.page),10000):0,enabled=process.env.OVERBACK_DISPATCH_TEST_ENABLED==='true';
- return <AdminShell title="تسليم واستلام الطلبات" role={access.role} owner={access.role==='owner'} catalog={access.role!=='inventory'} inventory orders={access.role!=='inventory'} active="inventory" activeSection="dispatch">
+ return <AdminShell title="تسليم واستلام الطلبات" role={access.role} active="inventory" activeSection="dispatch">
  <InventoryNavigation active="dispatch"/><PageToolbar title="تسليم واستلام الطلبات" pageHeading description="تحقق من البضاعة والمندوب قبل تسجيل حركة المخزون."/>
  <nav className="ob-workspace-modes" aria-label="حالة الشحن">{dispatchStatusSchema.options.map(v=><Button key={v} asChild variant={v===status?'default':'outline'}><Link href={'/inventory/dispatch?status='+v} aria-current={v===status?'page':undefined}>{orderStatusLabels[v]}</Link></Button>)}</nav>
  {!enabled&&<Notice>الشحن الفعلي غير مفعّل. هذه واجهة تجهيز للاختبار بعد اكتمال التسليم والتسوية.</Notice>}

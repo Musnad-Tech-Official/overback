@@ -20,9 +20,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{status?
   const access = await resolveStaffAccess(client);
   if(access.kind==='allowed'){
    if(access.role==='courier')redirect('/courier');
-   const catalog=['owner','admin'].includes(access.role),inventory=['owner','admin','inventory'].includes(access.role),orders=['owner','admin','sales'].includes(access.role);
-   const finance=['owner','admin','accountant'].includes(access.role);
-   return <AdminShell title="نظرة عامة" role={access.role} owner={access.role==='owner'} catalog={catalog} inventory={inventory} orders={orders} payments={finance} active="home">
+   return <AdminShell title="نظرة عامة" role={access.role} active="home">
     <StoreOverview client={client} role={access.role} period={period} readiness={readiness==='1'}/>
    </AdminShell>;
   }
