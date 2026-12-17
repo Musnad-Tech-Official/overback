@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import {createServer} from 'node:http';
 import {createRequire} from 'node:module';
 import {readFile,stat,mkdir} from 'node:fs/promises';
@@ -45,6 +46,7 @@ let passed=0;
 async function visible(page,text){
  await page.getByText(text,{exact:true}).first().waitFor({state:'visible',timeout:20000});
 }
+async function buttonReady(page,text){await page.getByRole('button',{name:text,exact:true}).waitFor({state:'visible',timeout:10000});}
 async function button(page,text){await page.getByRole('button',{name:text,exact:true}).click({timeout:15000});}
 async function completed(page){return page.evaluate(k=>JSON.parse(localStorage.getItem(k)??'null')?.state?.completed===true,key);}
 async function noOverflow(page){assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Horizontal overflow');}
@@ -65,6 +67,21 @@ const fixtureRegion=fid(1),fixtureUser=fid(2),fixtureArea=fid(3),fixtureAddress=
 const fixtureCategories=[1,2,3].map((n,i)=>({id:fid(10+n),name_ar:'قسم الاختبار '+n,sort_order:i,image_url:null}));
 const fixtureOffers=[1,2,3,4].map(n=>({variant_id:fid(20+n),product_id:fid(30+n),category_id:fixtureCategories[(n-1)%3].id,category_name:fixtureCategories[(n-1)%3].name_ar,product_name:'منتج الاختبار '+n,variant_name:'قياسي',description:'',image_url:null,region_id:fixtureRegion,currency_code:'YER',price_yer:'1000',display_price:'1000',rate_id:null,in_stock:true}));
 const fixtureBanners=[1,2].map(n=>({id:fid(60+n),title:'حملة الاختبار '+n,subtitle:'عرض تجريبي معزول',image_url:'https://overback-qa.invalid/qa-banner.png',desktop_image_url:null,cta:'استكشف القسم '+n,target_kind:'category',product_id:null,category_id:fixtureCategories[n-1].id,region_id:null,sort_order:n,active:true,starts_at:null,ends_at:null}));
+const samplePng=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lfsAAAAASUVORK5CYII=','base64');
+const sampleImage={name:'test.png',mimeType:'image/png',buffer:samplePng};
+async function openReceipt(page,state,capture=false){
+  await page.goto(base+'/cart');await button(page,'إتمام الطلب');await page.waitForURL('**/checkout');
+  await visible(page,'عنوان التوصيل');await page.getByRole('radio',{name:/مستلم الاختبار/}).click();
+  await visible(page,'مراجعة المبلغ');await noOverflow(page);
+  await page.screenshot({path:join(artifacts,'checkout-price-review-360.png')});
+  await button(page,'متابعة إلى الدفع');await visible(page,'اختر طريقة الدفع');
+  await page.getByRole('radio',{name:/بنك الاختبار المعزول/}).click();await noOverflow(page);
+  if(capture)await page.screenshot({path:join(artifacts,'checkout-transfer-confirm-360.png')});
+  await button(page,'تأكيد الطلب');await page.waitForURL(/\/checkout-result\?order=/);assert.equal(new URL(page.url()).searchParams.get('order'),state.orderId);
+  await visible(page,'بانتظار الإيصال');await page.getByRole('button',{name:'اختيار لقطة شاشة الإيصال',exact:true}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'إرسال إثبات الدفع',exact:true}).isEnabled(),false);
+  await noOverflow(page);if(capture)await page.screenshot({path:join(artifacts,'checkout-transfer-receipt-360.png')});
+}
 async function installCommerceFixture(context,firstGuest=false){
  const expires_at=Math.floor(Date.now()/1000)+3600;
  const orderId=fid(50),holdId=fid(51),destinationId=fid(52);
@@ -94,14 +111,29 @@ async function installCommerceFixture(context,firstGuest=false){
   const body=route.request().postData();
   const respond=(data,status=200)=>route.fulfill({status,headers,body:JSON.stringify(data)});
   const fail=message=>{state.violations.push(message);return respond({message,code:'QA_INVALID_REQUEST'},400)};
+  if(url.pathname==='/storage/v1/object/list/customer-avatars'&&method==='POST'){
+   if(JSON.parse(body).prefix!==fixtureUser)return fail('avatar owner mismatch');
+   return respond([]);
+  }
+  if(endpoint==='overback_support_image_ids'){
+   if(JSON.parse(body).p_ticket!==ticket.id)return fail('attachment ticket mismatch');
+   return respond(state.attachment?[fid(82)]:[]);
+  }
+  if(url.pathname==='/storage/v1/object/support-images/'+ticket.id+'/'+fid(82)+'/image'){
+   if(method!=='POST'||!state.openThread||state.attachment||!route.request().postDataBuffer()?.equals(samplePng))return fail('unexpected attachment');
+   state.attachment=true;return respond({Key:'support-images/'+ticket.id+'/'+fid(82)+'/image'});
+  }
   if(url.pathname.startsWith('/storage/v1/object/payment-receipts/')){
    if(method!=='POST'||!state.order||state.order.payment_method!=='manual_transfer'||state.proof||url.pathname!=='/storage/v1/object/payment-receipts/'+orderId+'/receipt')return fail('invalid receipt upload');
    const bytes=route.request().postDataBuffer();
-   if(!bytes||bytes.length<8||!bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))return fail('expected PNG receipt bytes');
+   if(!bytes||bytes.length>2*1024*1024)return fail('invalid receipt size');
+   if(state.previewHash){
+    if(route.request().headers()['content-type']!=='image/jpeg'||createHash('sha256').update(bytes).digest('hex')!==state.previewHash)return fail('receipt differs from approved JPEG');
+   }else if(!bytes.equals(samplePng))return fail('expected unchanged PNG receipt bytes');
    state.proof=true;state.calls.push('upload');return respond({Key:'payment-receipts/'+orderId+'/receipt'});
   }
   if(endpoint==='overback_support_ticket_page'){state.supportReads++;return respond([ticket]);}
-  if(endpoint==='overback_support_ticket_thread'){const p=JSON.parse(body??'{}');if(p.p_ticket!==ticket.id||p.p_staff!==false)return fail('support thread mismatch');state.threadReads++;return respond({...ticket,messages:[{id:fid(82),sender:'staff',body:'رد الاختبار',created_at:ticket.created_at}]});}
+  if(endpoint==='overback_support_ticket_thread'){const p=JSON.parse(body??'{}');if(p.p_ticket!==ticket.id||p.p_staff!==false)return fail('support thread mismatch');state.threadReads++;if(state.openThread)return respond({...ticket,state:'open',messages:[{id:fid(82),sender:'customer',body:'رسالة تجريبية',created_at:ticket.created_at}]});return respond({...ticket,messages:[{id:fid(82),sender:'staff',body:'رد الاختبار',created_at:ticket.created_at}]});}
   if(endpoint==='overback_notification_inbox')return respond(state.inbox);
   if(endpoint==='overback_read_notification'){const p=JSON.parse(body??'{}');if(p.p_key!==state.inbox[0]?.event_key)return fail('notification key mismatch');state.notificationReads++;state.inbox=state.inbox.map(n=>({...n,is_read:true}));return respond(true);}
   if(endpoint==='overback_my_return_summaries'){
@@ -731,20 +763,71 @@ try{
   assert.equal(state.shoppingWrites.length,2);assert.equal(state.shoppingWrites[0].p_operation,state.shoppingWrites[1].p_operation);
   assert.equal(state.shopping.cart[0].quantity,2);assert.deepEqual(state.violations,[]);
  },true);
+ await run('profile-picture-review',{width:320,height:760},async(page,state)=>{
+  await page.goto(base+'/my-shop');await page.getByRole('button',{name:'عرض الملف الشخصي',exact:true}).click();
+  await button(page,'إضافة صورة');await buttonReady(page,'اختيار صورة شخصية');
+  await page.locator('input[type=file]').setInputFiles(sampleImage);
+  await visible(page,'راجع الصورة قبل حفظها في حسابك.');
+  assert.equal(await page.getByText(/تاريخ التحويل/).count(),0);await noOverflow(page);
+  await page.screenshot({path:join(artifacts,'profile-picture-review-320.png')});
+  await button(page,'إزالة الصورة المختارة');await buttonReady(page,'اختيار صورة شخصية');
+  assert.deepEqual(state.violations,[]);
+ },true);
+ await run('support-image-review',{width:360,height:800},async(page,state)=>{
+  state.openThread=true;
+  await page.goto(base+'/my-shop?section=support&target='+fid(81));await button(page,'إرفاق صورة بهذه الرسالة');
+  await buttonReady(page,'اختيار صورة للمحادثة');
+  await page.locator('input[type=file]').setInputFiles(sampleImage);
+  await visible(page,'تأكد من وضوح الصورة وعدم احتوائها على بيانات حساسة.');
+  assert.equal(await page.getByText(/تاريخ التحويل/).count(),0);await noOverflow(page);assert.ok(!state.attachment);
+  await page.screenshot({path:join(artifacts,'support-image-review-360.png')});
+  await button(page,'رفع هذه الصورة');await buttonReady(page,'عرض الصورة المرفقة');
+  assert.ok(state.attachment);assert.deepEqual(state.violations,[]);
+ },true);
+ await run('checkout-transfer-compressed-preview',{width:320,height:800},async(page,state)=>{
+  await openReceipt(page,state);
+  const picker=page.locator('input[type=file]');
+  await picker.setInputFiles(sampleImage);await buttonReady(page,'رفع هذه الصورة');
+  await picker.setInputFiles({...sampleImage,buffer:samplePng.subarray(0,10)});
+  await page.getByText(/تعذر تجهيز الصورة/).waitFor();
+  assert.equal(await page.getByRole('button',{name:'رفع هذه الصورة'}).count(),0);
+  assert.equal(state.proof,false);
+  // Opaque noise makes a genuine PNG above 2 MiB without a large binary fixture.
+  const originalSize=await page.locator('input[type=file]').evaluate(async input=>{
+   const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=880;
+   const ctx=canvas.getContext('2d'),pixels=ctx.createImageData(canvas.width,canvas.height);
+   for(let i=0;i<pixels.data.length;i+=65536)crypto.getRandomValues(pixels.data.subarray(i,i+65536));
+   for(let i=3;i<pixels.data.length;i+=4)pixels.data[i]=255;
+   ctx.putImageData(pixels,0,0);
+   ctx.fillStyle='#3b206a';ctx.fillRect(0,310,1024,250);
+   ctx.fillStyle='white';ctx.font='bold 66px sans-serif';ctx.textAlign='center';
+   ctx.fillText('صورة اختبار',512,423);ctx.font='38px sans-serif';ctx.fillText('OVERBACK  •  QA',512,495);
+   const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/png'));
+   const files=new DataTransfer();files.items.add(new File([blob],'large.png',{type:'image/png'}));
+   input.files=files.files;input.dispatchEvent(new Event('change',{bubbles:true}));return blob.size;
+  });
+  assert.ok(originalSize>2*1024*1024);
+
+  await page.getByText(/تم ضغط الصورة/).waitFor();
+  const previewImage=page.locator('img[src^="blob:"]').first();
+  const initialWidth=await previewImage.evaluate(img=>img.parentElement.getBoundingClientRect().width);
+  await button(page,'معاينة بحجم أكبر');await buttonReady(page,'تصغير المعاينة');
+  assert.ok(initialWidth>0);assert.ok(await previewImage.evaluate(img=>img.parentElement.getBoundingClientRect().width)>=initialWidth*1.9);
+  const preview=await previewImage.evaluate(async image=>{
+   const file=await (await fetch(image.src)).blob();
+   const hash=await crypto.subtle.digest('SHA-256',await file.arrayBuffer());
+   return {type:file.type,size:file.size,hash:Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('')};
+  });
+  assert.equal(preview.type,'image/jpeg');assert.ok(preview.size>0&&preview.size<=2*1024*1024);
+  state.previewHash=preview.hash;assert.equal(state.proof,false);await noOverflow(page);
+  await button(page,'تصغير المعاينة');await previewImage.evaluate(img=>img.scrollIntoView({block:'center'}));
+  await page.screenshot({path:join(artifacts,'compressed-receipt-320.png')});
+  await button(page,'رفع هذه الصورة');await visible(page,'تم رفع الصورة. أدخل مرجع التحويل وأرسل الإيصال للمراجعة.');
+  assert.deepEqual(state.calls,['quote','reserve','place-transfer','upload']);assert.deepEqual(state.violations,[]);
+ },true);
  await run('checkout-transfer-receipt-from-cart',{width:360,height:800},async(page,state)=>{
-  await page.goto(base+'/cart');await button(page,'إتمام الطلب');await page.waitForURL('**/checkout');
-  await visible(page,'عنوان التوصيل');await page.getByRole('radio',{name:/مستلم الاختبار/}).click();
-  await visible(page,'مراجعة المبلغ');await noOverflow(page);
-  await page.screenshot({path:join(artifacts,'checkout-price-review-360.png')});
-  await button(page,'متابعة إلى الدفع');await visible(page,'اختر طريقة الدفع');
-  await page.getByRole('radio',{name:/بنك الاختبار المعزول/}).click();await noOverflow(page);
-  await page.screenshot({path:join(artifacts,'checkout-transfer-confirm-360.png')});
-  await button(page,'تأكيد الطلب');await page.waitForURL(/\/checkout-result\?order=/);assert.equal(new URL(page.url()).searchParams.get('order'),state.orderId);
-  await visible(page,'بانتظار الإيصال');await page.getByRole('button',{name:'اختيار لقطة شاشة الإيصال',exact:true}).waitFor();
-  assert.equal(await page.getByRole('button',{name:'إرسال إثبات الدفع',exact:true}).isEnabled(),false);
-  await noOverflow(page);await page.screenshot({path:join(artifacts,'checkout-transfer-receipt-360.png')});
-  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lfsAAAAASUVORK5CYII=','base64');
-  await page.locator('input[type=file]').setInputFiles({name:'qa-receipt.png',mimeType:'image/png',buffer:png});
+  await openReceipt(page,state,true);
+  await page.locator('input[type=file]').setInputFiles({name:'qa-receipt.png',mimeType:'image/png',buffer:samplePng});
   await button(page,'رفع هذه الصورة');await visible(page,'تم رفع الصورة. أدخل مرجع التحويل وأرسل الإيصال للمراجعة.');
   await page.getByLabel('مرجع التحويل (مطلوب)',{exact:true}).fill('QA-123');
   await button(page,'إرسال إثبات الدفع');await visible(page,'بانتظار مراجعة التحويل');
