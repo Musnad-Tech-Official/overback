@@ -1,0 +1,128 @@
+name: Dashboard Android internal APK
+on:
+  push:
+    branches: [build/dashboard-android]
+    paths: ['.github/workflows/dashboard-android.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Generate isolated Android TWA wrapper
+        shell: bash
+        run: |
+          mkdir -p /tmp/dashboard-android/app/src/main/java/com/musnadtech/overback/dashboard
+          mkdir -p /tmp/dashboard-android/app/src/main/res/drawable
+          cd /tmp/dashboard-android
+          cat > settings.gradle <<'EOF'
+          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+          dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+          rootProject.name = 'OverbackDashboard'
+          include ':app'
+          EOF
+          cat > app/build.gradle <<'EOF'
+          plugins { id 'com.android.application' version '8.9.2' }
+          android {
+            namespace 'com.musnadtech.overback.dashboard'
+            compileSdk 35
+            defaultConfig {
+              applicationId 'com.musnadtech.overback.dashboard'
+              minSdk 23
+              targetSdk 35
+              versionCode 1
+              versionName '0.0.1'
+            }
+          }
+          dependencies { implementation 'androidx.browser:browser:1.8.0' }
+          EOF
+          cat > gradle.properties <<'EOF'
+          android.useAndroidX=true
+          EOF
+          cat > app/src/main/AndroidManifest.xml <<'EOF'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+            <queries><intent><action android:name="android.support.customtabs.action.CustomTabsService"/></intent></queries>
+            <application android:label="إدارة أوفر باك" android:icon="@drawable/icon" android:theme="@android:style/Theme.Material.Light.NoActionBar">
+              <meta-data android:name="asset_statements" android:resource="@string/asset_statements"/>
+              <activity android:name=".MainActivity" android:exported="true">
+                <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+              </activity>
+            </application>
+          </manifest>
+          EOF
+          mkdir -p app/src/main/res/values
+          cat > app/src/main/res/values/strings.xml <<'EOF'
+          <resources><string name="asset_statements" translatable="false">[{&quot;relation&quot;:[&quot;delegate_permission/common.handle_all_urls&quot;],&quot;target&quot;:{&quot;namespace&quot;:&quot;web&quot;,&quot;site&quot;:&quot;https://overback-dashboard.vercel.app&quot;}}]</string></resources>
+          EOF
+          cat > app/src/main/java/com/musnadtech/overback/dashboard/MainActivity.java <<'EOF'
+          package com.musnadtech.overback.dashboard;
+          import android.app.Activity;
+          import android.os.Bundle;
+          import android.net.Uri;
+          import android.content.Intent;
+          import android.content.ComponentName;
+          import androidx.browser.customtabs.CustomTabsClient;
+          import androidx.browser.customtabs.CustomTabsServiceConnection;
+          import androidx.browser.customtabs.CustomTabsSession;
+          import androidx.browser.trusted.TrustedWebActivityIntentBuilder;
+          public class MainActivity extends Activity {
+            private final Uri url = Uri.parse("https://overback-dashboard.vercel.app/");
+            private CustomTabsServiceConnection connection;
+            private boolean launched;
+            private void fallback() {
+              if (launched) return;
+              launched = true;
+              try { startActivity(new Intent(Intent.ACTION_VIEW, url)); } finally { finish(); }
+            }
+            @Override public void onCreate(Bundle state) {
+              super.onCreate(state);
+              String provider = CustomTabsClient.getPackageName(this, null);
+              if (provider == null) { fallback(); return; }
+              connection = new CustomTabsServiceConnection() {
+                @Override public void onCustomTabsServiceConnected(ComponentName name, CustomTabsClient client) {
+                  if (launched) return;
+                  CustomTabsSession session = client.newSession(null);
+                  if (session == null) { fallback(); return; }
+                  try {
+                    new TrustedWebActivityIntentBuilder(url).build(session).launchTrustedWebActivity(MainActivity.this);
+                    launched = true;
+                    finish();
+                  } catch (RuntimeException ex) { fallback(); }
+                }
+                @Override public void onServiceDisconnected(ComponentName name) { fallback(); }
+              };
+              if (!CustomTabsClient.bindCustomTabsService(this, provider, connection)) { connection = null; fallback(); }
+              else new android.os.Handler(getMainLooper()).postDelayed(() -> { if (!isFinishing()) fallback(); }, 5000);
+            }
+            @Override protected void onDestroy() {
+              if (connection != null) { try { unbindService(connection); } catch (IllegalArgumentException ignored) {} }
+              super.onDestroy();
+            }
+          }
+          EOF
+          python -m pip install --quiet cairosvg
+          python -c "import cairosvg; cairosvg.svg2png(url='$GITHUB_WORKSPACE/apps/dashboard/public/courier-icon-512.svg',write_to='app/src/main/res/drawable/icon.png',output_width=192,output_height=192)"
+      - name: Build and verify internal APK
+        run: |
+          cd /tmp/dashboard-android
+          gradle :app:assembleDebug --no-daemon
+          mkdir -p "$GITHUB_WORKSPACE/dashboard-apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$GITHUB_WORKSPACE/dashboard-apk/Overback-Dashboard-internal.apk"
+          signer="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          "$signer" verify --print-certs "$GITHUB_WORKSPACE/dashboard-apk/Overback-Dashboard-internal.apk" > "$GITHUB_WORKSPACE/dashboard-apk/signing-certificate.txt"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: overback-dashboard-internal-apk
+          path: dashboard-apk/
+          if-no-files-found: error
+          retention-days: 14
