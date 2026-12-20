@@ -10,7 +10,8 @@ import {join} from 'node:path';
 
 const requireTool=createRequire(join(process.env.OVERBACK_BROWSER_TOOL_DIR,'package.json'));
 const {chromium}=requireTool('playwright');
-const output='/tmp/overback-dashboard-browser-qa';
+const alertsOffReceiptOnly=process.env.OVERBACK_QA_RECEIPT_ALERTS_OFF==='true';
+const output=alertsOffReceiptOnly?'/tmp/overback-receipt-alerts-off-qa':'/tmp/overback-dashboard-browser-qa';
 await mkdir(output,{recursive:true});
 let authRequests=0,releaseAuth,authStatus=400,logs='',child,browser;
 let membershipRole='owner';
@@ -50,6 +51,10 @@ let promotionRegionReads=0;
 let holdMetrics=false,releaseMetrics,metricsGate,metricRequests=0;
 let holdCatalog=false,releaseCatalog,catalogGate,catalogRequests=0,catalogMetricRequests=0;
 let lifecycleFixture=false,visibilityChanges=0;
+const fixedReceiptId=fixtureId(987),fixedReceiptRequests=[];
+let fixedReceiptMode=false, failProductStock=false, renameProductFixture=false;
+const quickProductId=fixtureId(988),quickVariantId=fixtureId(989);
+let quickCreateFixture=false,quickProduct=null,quickOptionCalls=0,quickPriceCalls=0;
 let initialCreateFixture=false,initialCreatedProduct=null,initialCreatedVariants=[],initialSavedPrices=[];
 let customTransferFixture=false,customImportCalls=0;
 const initialProductId=fixtureId(950),initialVariantIds=[fixtureId(951),fixtureId(952)];
@@ -100,6 +105,58 @@ const auth=createServer(async(req,res)=>{
    assert.ok(url.searchParams.get('select').includes('custom_attributes'));
    json(res,200,[{...initialCreatedProduct,catalog_variants:initialCreatedVariants}]);return;
   }
+  if(fixedReceiptMode&&url.pathname==='/rest/v1/rpc/overback_post_inventory'){
+   let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);
+   assert.equal(body.p_operation,'receive');
+   assert.match(body.p_request_id,/^[0-9a-f-]{36}$/i);
+   assert.equal(body.p_payload.supplier_id,qaSupplier.id);
+   assert.equal(body.p_payload.supplier_reference,'QA-FIX-987');
+   fixedReceiptRequests.push(body);
+   if(fixedReceiptRequests.length===1){json(res,503,{message:'Fixture connection loss',code:'08006'});return;}
+   assert.equal(fixedReceiptRequests.length,2);assert.deepEqual(body,fixedReceiptRequests[0]);
+   json(res,200,{receipt_id:fixedReceiptId});return;
+  }
+  if(alertsOffReceiptOnly&&fixedReceiptMode&&req.method==='GET'&&url.pathname==='/rest/v1/purchase_receipts'){
+   json(res,200,[{id:fixedReceiptId,supplier_id:qaSupplier.id,supplier_reference:'QA-FIX-987',total_yer:'1000',received_at:'2026-12-19T00:00:00Z'}]);return;
+  }
+  if(fixedReceiptMode&&url.pathname==='/rest/v1/rpc/overback_inventory_receipt_detail'){
+   let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);
+   assert.deepEqual(body,{p_receipt:fixedReceiptId,p_page:0});
+   json(res,200,{id:fixedReceiptId,supplier_name:qaSupplier.name_ar,supplier_reference:'QA-FIX-987',received_at:'2026-12-19T00:00:00Z',total_yer:'1000',lot_count:'1',lots:[{id:fixtureId(986),sku:'QA-HISTORIC',name_ar:'قياسي',product_name:'منتج اختبار الاستلام',lot_code:'QA-FIX-LOT',expires_on:'2099-12-31',received_quantity:'2',current_quantity:'2',unit_cost_yer:'500',received_cost_yer:'1000'}]});return;
+  }
+  if(renameProductFixture&&req.method==='PATCH'&&url.pathname==='/rest/v1/catalog_products'){
+   let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);
+   assert.equal(url.searchParams.get('id'),'eq.'+initialProductId);
+   assert.equal(body.name_ar,'QA تعديل رغم تعذر المخزون');assert.equal('active' in body,false);
+   initialCreatedProduct={...initialCreatedProduct,...body};json(res,200,initialCreatedProduct);return;
+  }
+  if(quickCreateFixture&&url.pathname==='/rest/v1/rpc/overback_save_product_prices'){
+   let raw='';for await(const chunk of req)raw+=chunk;
+   const body=JSON.parse(raw);
+   assert.equal(body.p_product,quickProductId);
+   assert.deepEqual(body.p_rows,[{variant_id:quickVariantId,region_id:regionId,price:'7500',expected:null,expected_active:null}]);
+   quickPriceCalls++;json(res,200,1);return;
+  }
+  if(quickCreateFixture&&req.method==='POST'&&url.pathname==='/rest/v1/catalog_products'){
+   let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);
+   assert.equal(body.name_ar,'QA مسودة سريعة');assert.equal(body.category_id,qaCategory.id);assert.equal(body.active,false);
+   assert.equal(quickProduct,null,'Only one quick draft insert');
+   quickProduct={...body,id:quickProductId,archived_at:null,cleanup_eligible:true};json(res,201,quickProduct);return;
+  }
+  if(quickCreateFixture&&url.pathname==='/rest/v1/rpc/overback_generate_product_options'){
+   let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);
+   assert.ok(quickProduct);assert.deepEqual(body,{p_product:quickProductId,p_simple:true,p_rows:[]});
+   quickOptionCalls++;json(res,200,1);return;
+  }
+  if(quickCreateFixture&&req.method==='GET'&&url.pathname==='/rest/v1/catalog_products'&&url.searchParams.get('id')==='eq.'+quickProductId){
+   json(res,200,quickProduct?[quickProduct]:[]);return;
+  }
+  if(quickCreateFixture&&req.method==='GET'&&url.pathname==='/rest/v1/catalog_variants'&&url.searchParams.get('product_id')==='eq.'+quickProductId){
+   json(res,200,quickOptionCalls?[{id:quickVariantId,product_id:quickProductId,name_ar:'قياسي',sku:'QA-QUICK',barcode:null,active:true,color_ar:null,size_ar:null,capacity_ar:null,material_ar:null}]:[]);return;
+  }
+  if(quickCreateFixture&&req.method==='GET'&&['/rest/v1/catalog_prices','/rest/v1/inventory_balances'].includes(url.pathname)&&url.searchParams.get('variant_id')==='in.('+quickVariantId+')'){
+   json(res,200,quickPriceCalls&&url.pathname.endsWith('/catalog_prices')?[{variant_id:quickVariantId,region_id:regionId,price_yer:'7500',active:true,pricing_regions:{name_ar:'عدن',active:true}}]:[]);return;
+  }
   if(initialCreateFixture&&req.method==='POST'&&url.pathname==='/rest/v1/catalog_products'){
    let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);
    assert.equal(body.name_ar,'QA أسعار مستقلة');assert.equal(body.category_id,qaCategory.id);assert.equal(body.active,false);
@@ -117,6 +174,10 @@ const auth=createServer(async(req,res)=>{
    let raw='';for await(const chunk of req)raw+=chunk;const body=JSON.parse(raw);assert.equal(body.p_product,initialProductId);assert.equal(body.p_rows.length,2);
    const mapped=Object.fromEntries(body.p_rows.map(p=>[p.variant_id,p.price]));assert.deepEqual(mapped,{[initialVariantIds[0]]:'12000',[initialVariantIds[1]]:'13500'});
    assert.ok(body.p_rows.every(p=>p.region_id===regionId&&p.expected===null&&p.expected_active===null));initialSavedPrices=body.p_rows;json(res,200,2);return;
+  }
+  if(failProductStock&&req.method==='GET'&&url.pathname==='/rest/v1/inventory_balances'
+    &&url.searchParams.get('select')==='variant_id,quantity'){
+   json(res,503,{message:'QA stock read failed',code:'08006'});return;
   }
   if(initialCreateFixture&&req.method==='GET'&&url.pathname==='/rest/v1/inventory_balances'){
    assert.equal(url.searchParams.get('select'),'variant_id,quantity');
@@ -359,10 +420,38 @@ await listen(auth);
 const reservation=createServer();await listen(reservation);const port=reservation.address().port;
 await new Promise(resolve=>reservation.close(resolve));
 const base='http://127.0.0.1:'+port;
-const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_PRODUCT_LIFECYCLE_ENABLED:'true',OVERBACK_CATEGORY_MANAGEMENT_ENABLED:'true',OVERBACK_PRODUCT_OPTION_BUILDER_ENABLED:'true',OVERBACK_CUSTOM_OPTIONS_ENABLED:'true',OVERBACK_CATALOG_IMPORT_ENABLED:'true',OVERBACK_PRODUCT_PRICE_MATRIX_ENABLED:'true',OVERBACK_BULK_PRICES_ENABLED:'true',OVERBACK_SESSION_LIST_ENABLED:'true',OVERBACK_ERASURE_PREFLIGHT_ENABLED:'true',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'true',OVERBACK_DISPATCH_TEST_ENABLED:'true',OVERBACK_PAYMENT_LOGOS_ENABLED:'true',OVERBACK_RECEIPT_HASH_ENABLED:'true',OVERBACK_TRANSFER_CORRECTION_ENABLED:'true',OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED:'true',OVERBACK_SPECIALIST_ROLES_ENABLED:'true',OVERBACK_PROMOTIONS_DRAFTS_ENABLED:'true',OVERBACK_PROMOTION_RESTORE_ENABLED:'true',OVERBACK_GROUP_COUPONS_ENABLED:'true',OVERBACK_AUTOMATIC_COUPONS_ENABLED:'true',OVERBACK_LIVE_COUPONS_ENABLED:'true',OVERBACK_REFERRALS_ENABLED:'true',OVERBACK_FAILED_PREPAID_REFUNDS_ENABLED:'true',OVERBACK_RETURNS_ENABLED:'true',OVERBACK_WORKSPACE_CONTRACTS_ENABLED:'true',OVERBACK_EXCHANGES_ENABLED:'true',OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED:'true',OVERBACK_STORE_INFORMATION_ENABLED:'true',OVERBACK_HOME_SECTIONS_ENABLED:'true',OVERBACK_POS_ENABLED:'true',OVERBACK_MANUAL_ORDERS_ENABLED:'true',OVERBACK_MANUAL_TRANSFERS_ENABLED:'true',OVERBACK_REPORTS_ENABLED:'true',OVERBACK_INVENTORY_ALERTS_ENABLED:'true',OVERBACK_PURCHASE_PLANS_ENABLED:'true',OVERBACK_INVENTORY_RECONCILIATION_ENABLED:'true',OVERBACK_PARTIAL_RETURNS_ENABLED:'true',OVERBACK_SUPPORT_ENABLED:'true',OVERBACK_REVIEWS_ENABLED:'true',OVERBACK_REVIEW_CONTROLS_ENABLED:'true',OVERBACK_FINANCE_SETUP_ENABLED:'true',OVERBACK_FINANCE_POSTING_ENABLED:'false',OVERBACK_ACCOUNTING_ACTIVATION_ENABLED:'false',NEXT_TELEMETRY_DISABLED:'1'};
+const env={...process.env,NEXT_PUBLIC_SUPABASE_URL:'http://127.0.0.1:'+auth.address().port,NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'sb_publishable_local_qa_only',OVERBACK_EMAIL_OTP_ENABLED:'false',OVERBACK_PRODUCT_LIFECYCLE_ENABLED:'true',OVERBACK_CATEGORY_MANAGEMENT_ENABLED:'true',OVERBACK_PRODUCT_OPTION_BUILDER_ENABLED:'true',OVERBACK_CUSTOM_OPTIONS_ENABLED:'true',OVERBACK_CATALOG_IMPORT_ENABLED:'true',OVERBACK_PRODUCT_PRICE_MATRIX_ENABLED:'true',OVERBACK_BULK_PRICES_ENABLED:'true',OVERBACK_SESSION_LIST_ENABLED:'true',OVERBACK_ERASURE_PREFLIGHT_ENABLED:'true',OVERBACK_STAFF_APPLICATIONS_ENABLED:'true',OVERBACK_COURIER_WORKSPACE_ENABLED:'true',OVERBACK_DISPATCH_TEST_ENABLED:'true',OVERBACK_PAYMENT_LOGOS_ENABLED:'true',OVERBACK_RECEIPT_HASH_ENABLED:'true',OVERBACK_TRANSFER_CORRECTION_ENABLED:'true',OVERBACK_PAYMENT_DESTINATION_DELETE_ENABLED:'true',OVERBACK_SPECIALIST_ROLES_ENABLED:'true',OVERBACK_PROMOTIONS_DRAFTS_ENABLED:'true',OVERBACK_PROMOTION_RESTORE_ENABLED:'true',OVERBACK_GROUP_COUPONS_ENABLED:'true',OVERBACK_AUTOMATIC_COUPONS_ENABLED:'true',OVERBACK_LIVE_COUPONS_ENABLED:'true',OVERBACK_REFERRALS_ENABLED:'true',OVERBACK_FAILED_PREPAID_REFUNDS_ENABLED:'true',OVERBACK_RETURNS_ENABLED:'true',OVERBACK_WORKSPACE_CONTRACTS_ENABLED:'true',OVERBACK_EXCHANGES_ENABLED:'true',OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED:'true',OVERBACK_STORE_INFORMATION_ENABLED:'true',OVERBACK_HOME_SECTIONS_ENABLED:'true',OVERBACK_POS_ENABLED:'true',OVERBACK_MANUAL_ORDERS_ENABLED:'true',OVERBACK_MANUAL_TRANSFERS_ENABLED:'true',OVERBACK_REPORTS_ENABLED:'true',OVERBACK_INVENTORY_ALERTS_ENABLED:alertsOffReceiptOnly?'false':'true',OVERBACK_PURCHASE_PLANS_ENABLED:'true',OVERBACK_INVENTORY_RECONCILIATION_ENABLED:'true',OVERBACK_PARTIAL_RETURNS_ENABLED:'true',OVERBACK_SUPPORT_ENABLED:'true',OVERBACK_REVIEWS_ENABLED:'true',OVERBACK_REVIEW_CONTROLS_ENABLED:'true',OVERBACK_FINANCE_SETUP_ENABLED:'true',OVERBACK_FINANCE_POSTING_ENABLED:'false',OVERBACK_ACCOUNTING_ACTIVATION_ENABLED:'false',NEXT_TELEMETRY_DISABLED:'1'};
 function start(args){return spawn('pnpm',['--filter','@overback/dashboard','exec','next',...args],{env,stdio:['ignore','pipe','pipe'],detached:true});}
 function capture(proc){for(const stream of [proc.stdout,proc.stderr])stream.on('data',chunk=>{logs=(logs+String(chunk)).slice(-200000)});}
 async function until(fn,label,timeout=30000){const end=Date.now()+timeout;while(Date.now()<end){if(await fn())return;await sleep(100)}throw Error(label+' timed out');}
+async function assertReceiptRetry(page){
+ // Regression: an ambiguous error leaves the same receipt and request key in place.
+ fixedReceiptMode=true;
+ const receiptLine=page.locator('[data-slot=purchase-line]').first();
+ await page.getByLabel('رقم فاتورة المورد',{exact:true}).fill('QA-FIX-987');
+ await receiptLine.getByLabel('الكمية',{exact:true}).fill('2');
+ await receiptLine.getByLabel('تكلفة الوحدة بالريال اليمني',{exact:true}).fill('500');
+ await receiptLine.getByLabel('رقم الدفعة',{exact:true}).fill('QA-FIX-LOT');
+ await receiptLine.getByLabel('انتهاء الصلاحية (اختياري)',{exact:true}).fill('2099-12-31');
+ const receiptSubmit=page.getByRole('button',{name:'تأكيد استلام المشتريات',exact:true});
+ await receiptSubmit.click();
+ const receiptError=page.getByText(/تعذر تأكيد الحفظ/);await receiptError.waitFor();
+ await receiptError.scrollIntoViewIfNeeded();
+ assert.equal(await page.getByLabel('رقم فاتورة المورد',{exact:true}).inputValue(),'QA-FIX-987');
+ assert.equal(await page.getByLabel('المورد',{exact:true}).inputValue(),qaSupplier.id);
+ assert.equal(await page.getByLabel('متغير المنتج',{exact:true}).inputValue(),variantId);
+ assert.equal(await receiptLine.getByLabel('الكمية',{exact:true}).inputValue(),'2');
+ assert.equal(await receiptLine.getByLabel('تكلفة الوحدة بالريال اليمني',{exact:true}).inputValue(),'500');
+ assert.equal(await receiptLine.getByLabel('رقم الدفعة',{exact:true}).inputValue(),'QA-FIX-LOT');
+ assert.equal(await receiptLine.getByLabel('انتهاء الصلاحية (اختياري)',{exact:true}).inputValue(),'2099-12-31');
+ await page.screenshot({path:join(output,'screenfix-preserved-receipt.png')});
+ await receiptSubmit.click();await page.waitForURL(base+'/inventory/receipts/'+fixedReceiptId);
+ await page.getByText('QA-FIX-987',{exact:true}).waitFor();
+ await page.screenshot({path:join(output,'screenfix-receipt-detail.png')});
+ assert.equal(fixedReceiptRequests.length,2);
+ fixedReceiptMode=false;
+ console.log('PASS screenfix receipt: errors retain all fields, replay keeps request ID and exact payload, and success opens its receipt.');
+}
 try{
  // Independently exercise the actual network-only worker source, without browser install heuristics.
  const listeners=new Map();let networkFail=false,fetches=0;
@@ -379,7 +468,7 @@ try{
  assert.equal(code,0,'Dashboard production build failed');
  child=start(['start','--hostname','127.0.0.1','--port',String(port)]);capture(child);
  await until(async()=>{try{return (await fetch(base,{signal:AbortSignal.timeout(2000)})).ok}catch{return false}},'Next startup',90000);
- browser=await chromium.launch({headless:true,args:['--no-sandbox']});
+ browser=await chromium.launch({headless:true,args:['--no-sandbox'],...(process.env.OVERBACK_BROWSER_EXECUTABLE?{executablePath:process.env.OVERBACK_BROWSER_EXECUTABLE}:{})});
  const context=await browser.newContext({viewport:{width:390,height:844}});
  await context.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
  const page=await context.newPage();
@@ -449,6 +538,26 @@ try{
  await page.getByRole('heading',{name:'نظرة عامة',exact:true}).waitFor();
  await page.locator('.admin-metric-value').first().waitFor();
  await until(async()=>await page.getByRole('status',{name:'جارٍ تحميل الإحصائيات'}).count()===0,'First metrics loaded');
+ if(alertsOffReceiptOnly){
+  fixedReceiptMode=true;inventoryLookupFixture=true;
+  await page.goto(base+'/inventory?tab=receipts',{waitUntil:'domcontentloaded'});
+  await page.getByRole('link',{name:'QA-FIX-987',exact:true}).click();
+  await page.waitForURL(base+'/inventory/receipts/'+fixedReceiptId);
+  await page.getByText('QA-FIX-987',{exact:true}).waitFor();
+  await page.screenshot({path:join(output,'screenfix-alerts-off.png')});
+  receiptSearchFixture=true;
+  await page.goto(base+'/inventory?tab=receipts&new=1&variant='+variantId,{waitUntil:'domcontentloaded'});
+  await page.getByRole('button',{name:'بحث عن المورد',exact:true}).click();
+  await page.getByLabel('المورد',{exact:true}).selectOption(qaSupplier.id);
+  await assertReceiptRetry(page);
+  receiptSearchFixture=false;fixedReceiptMode=true;
+  membershipRole='sales';
+  await page.goto(base+'/inventory/receipts/'+fixedReceiptId,{waitUntil:'domcontentloaded'});
+  await page.waitForURL(base+'/');
+  assert.equal(await page.getByText('QA-FIX-987',{exact:true}).count(),0);
+  assert.deepEqual(errors,[]);
+  console.log('PASS receipt without inventory alerts: authorized list links to receipt; sales direct access is rejected.');
+ }else{
  // React server rendering drops multi-child <title> values. Inspect the HTML before hydration too.
  const overviewHTML=await (await context.request.get(base+'/')).text();
  for(const currency of ['YER','SAR']){
@@ -1085,6 +1194,7 @@ try{
  assert.equal((await page.request.get(base+'/inventory/receipt-lookup?kind=variant&field=sku&page=0')).status(),400);
  membershipRole='sales';assert.equal((await page.request.get(base+'/inventory/receipt-lookup?kind=supplier&field=name&page=0')).status(),403);
  assert.equal(receiptSearchReads.length,countBefore);membershipRole='owner';
+ await assertReceiptRetry(page);
  // Purchase order creation must reuse bounded search, not preload all suppliers/variants.
  const beforePlanLookup=receiptSearchReads.length,beforePlanBulk=inventoryLookupReads.length;
  await page.goto(base+'/inventory/purchase-plans?new=1',{waitUntil:'domcontentloaded'});
@@ -1210,6 +1320,28 @@ try{
  await page.getByRole('button',{name:/منتج بسيط/}).click();
  await page.getByRole('button',{name:'تجهيز المنتج البسيط',exact:true}).waitFor();
  await page.getByRole('link',{name:'إضافة خيار',exact:true}).click();const optionForm=page.getByRole('dialog',{name:'إضافة خيار'});await optionForm.waitFor();assert.equal(await optionForm.locator('input[name=product_id]').inputValue(),qaProduct.id);
+ quickCreateFixture=true;
+ await page.goto(base+'/catalog?section=products&new=1',{waitUntil:'domcontentloaded'});
+ const quickSave=page.getByRole('button',{name:'حفظ مسودة بسيطة',exact:true});
+ await quickSave.click();
+ await page.getByRole('alert').filter({hasText:/الحقول المطلوبة|قيمة الحقل المطلوب/}).waitFor();
+ assert.equal(quickProduct,null);
+ await page.locator('input[name=name_ar]').fill('QA مسودة سريعة');
+ await page.getByRole('combobox',{name:'التصنيف',exact:true}).click();
+ await page.getByRole('option',{name:qaCategory.name_ar,exact:true}).click();
+ const fastPrice=page.locator('input[name="initial_price_'+regionId+'"]');
+ await fastPrice.fill('٧٥٠٠');assert.equal(await fastPrice.inputValue(),'7500');
+ for(const width of [320,360,390]){
+  await page.setViewportSize({width,height:844});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Quick product fits '+width);
+ }
+ await page.screenshot({path:join(output,'screenfix-quick-product.png')});
+ await quickSave.click();await page.waitForURL(new RegExp('/catalog/products/'+quickProductId));
+ await page.getByRole('heading',{name:'قياسي',exact:true}).waitFor();
+ assert.equal(quickProduct.active,false);assert.equal(quickOptionCalls,1);assert.equal(quickPriceCalls,1);
+ assert.equal(await page.locator('[data-slot=product-next-step] a').getAttribute('href'),'/inventory?tab=receipts&new=1&variant='+quickVariantId);
+ quickCreateFixture=false;
+ console.log('PASS screenfix quick draft: required fields are checked; one inactive product gets one standard option from the first screen.');
  await page.goto(base+'/catalog?section=products&new=1',{waitUntil:'domcontentloaded'});
  await page.getByRole('heading',{name:'إضافة منتج جديد',exact:true}).waitFor();
  await page.screenshot({path:join(output,'catalog-product-create-390.png')});
@@ -1248,6 +1380,13 @@ try{
  await page.getByRole('button',{name:'تحديد الخيارات لاحقاً',exact:true}).click();
  assert.equal(await page.locator('input[name=custom_option]').count(),0);
  assert.equal(await page.locator('input[name=initial_price_region]').count(),0);
+ await page.getByRole('button',{name:'السابق',exact:true}).click();
+ assert.equal(await quickSave.count(),0,'Returning from advanced setup must not expose simple draft again');
+ await page.getByRole('button',{name:'التالي',exact:true}).click();
+ await page.getByRole('button',{name:'التالي',exact:true}).click();
+ assert.equal(await page.locator('.ob-wizard').getAttribute('data-step'),'3','Deferring options skips the price step');
+ await page.getByRole('button',{name:'السابق',exact:true}).click();
+ assert.equal(await page.locator('.ob-wizard').getAttribute('data-step'),'1','Returning from review skips the price step');
  await page.getByRole('button',{name:'السابق',exact:true}).click();
  assert.equal(await page.getByRole('dialog').count(),0,'Product creation should be a full-page editor');
  const mainUrl='https://overback-qa.invalid/main.png',otherUrl='https://overback-qa.invalid/other.png';
@@ -1336,6 +1475,22 @@ try{
  await correction.getByRole('button',{name:'حفظ تصحيح الخيار',exact:true}).click();
  await page.getByText('تم تصحيح قيم الخيار مع الاحتفاظ بمعرّفه ورمزه.',{exact:true}).waitFor();
  assert.equal(initialCreatedVariants.find(v=>v.id===initialVariantIds[0]).sku,'QA-INITIAL-0');
+ failProductStock=true;
+ await page.goto(base+'/catalog/products/'+initialProductId,{waitUntil:'domcontentloaded'});
+ await page.getByText(/تعذر تحميل بعض بيانات المخزون/).waitFor();
+ assert.ok(await page.getByText('غير متاح',{exact:true}).first().isVisible());
+ assert.equal(await page.getByRole('button',{name:'إجراءات المنتج',exact:true}).count(),0);
+ assert.equal(await page.getByRole('link',{name:'استلام مخزون',exact:true}).first().getAttribute('href'),'/inventory?tab=receipts&new=1&variant='+initialCreatedVariants[0].id);
+ await page.screenshot({path:join(output,'screenfix-product-stock-warning.png')});
+ renameProductFixture=true;
+ await page.getByRole('link',{name:'البيانات والصور',exact:true}).click();
+ await page.locator('input[name=name_ar]').fill('QA تعديل رغم تعذر المخزون');
+ await page.getByRole('button',{name:'حفظ التغييرات',exact:true}).click();
+ await page.getByText('تم الحفظ.',{exact:true}).waitFor();
+ assert.equal(initialCreatedProduct.name_ar,'QA تعديل رغم تعذر المخزون');
+ assert.equal(initialCreatedProduct.active,false);
+ failProductStock=false;renameProductFixture=false;
+ console.log('PASS screenfix product: failed stock read keeps draft editable, stock unknown, contextual receipt link and guarded publishing.');
  initialSavedPrices=savedPriceFixture;
  initialCreateFixture=false;
  customTransferFixture=true;
@@ -1675,6 +1830,7 @@ try{
  releaseDecision();await page.getByText('تم تسجيل القرار.',{exact:true}).waitFor();await page.getByText('لا توجد طلبات معلقة.',{exact:true}).waitFor();
  assert.deepEqual(errors,[]);
  console.log('PASS: actual Next dashboard login pending, error recovery, rate-limit feedback, delayed navigation and authorized shell streaming before metrics.');
+ }
 }catch(error){await writeFile(join(output,'failure.txt'),String(error.stack??error));throw error;}
 finally{
  releaseAuth?.();releaseMetrics?.();releaseUser?.();releaseDecision?.();releaseCatalog?.();releaseCourier?.();

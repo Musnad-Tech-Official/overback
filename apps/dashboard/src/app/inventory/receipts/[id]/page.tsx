@@ -25,7 +25,7 @@ import {idSchema} from '@overback/validation';
 import {loadInventoryReceiptDetail,loadSupplierReturns} from '@overback/api';
 export const dynamic='force-dynamic';
 export default async function ReceiptDetails({params,searchParams}:{params:Promise<{id:string}>;searchParams:Promise<{page?:string;returnsPage?:string;returnResult?:string}>}){
- if(!hasAuthConfig()||process.env.OVERBACK_INVENTORY_ALERTS_ENABLED!=='true')redirect('/inventory?tab=receipts');
+ if(!hasAuthConfig())redirect('/inventory?tab=receipts');
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!canManageInventory(access.role))redirect('/');
  const id=idSchema.safeParse((await params).id),p=await searchParams,page=/^\d{1,5}$/.test(p.page??'')?Math.min(Number(p.page),10000):0,returnsPage=/^\d{1,5}$/.test(p.returnsPage??'')?Math.min(Number(p.returnsPage),10000):0;

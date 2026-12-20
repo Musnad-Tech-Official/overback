@@ -19,14 +19,26 @@ export async function saveSupplier(form:FormData){
  }catch{}
  redirect(url+'&status='+status);
 }
-export async function postReceipt(form:FormData){
- const client=await inventoryClient(),parsed=parseReceipt(form),url='/inventory?tab=receipts';
- if(!parsed)redirect(url+'&status=invalid');
- let status='failed';try{
- const r=await client.rpc('overback_post_inventory',{p_operation:'receive',p_request_id:parsed.request_id,p_payload:parsed.payload});
- if(!r.error&&idSchema.safeParse(r.data?.receipt_id).success)status='saved';else if(r.error?.code==='23505')status='duplicate';else if(r.error?.message==='inventory_request_conflict')status='request-conflict';else if(r.error?.message==='supplier_unavailable'||r.error?.message==='variant_unavailable')status='record-unavailable';
- }catch{}
- redirect(url+'&status='+status);
+export type ReceiptSubmissionState='invalid'|'duplicate'|'request-conflict'|'record-unavailable'|'failed'|null;
+
+export async function postReceipt(_previous:ReceiptSubmissionState,form:FormData):Promise<ReceiptSubmissionState>{
+ const client=await inventoryClient(),parsed=parseReceipt(form);
+ if(!parsed)return 'invalid';
+ let receiptId:string|undefined;
+ try {
+  const {data,error}=await client.rpc('overback_post_inventory',{p_operation:'receive',p_request_id:parsed.request_id,p_payload:parsed.payload});
+  if(error?.code==='23505')return 'duplicate';
+  if(error?.message==='invalid_receipt'||error?.message==='invalid_receipt_line')return 'invalid';
+  if(error?.message==='inventory_request_conflict')return 'request-conflict';
+  if(error?.message==='supplier_unavailable'||error?.message==='variant_unavailable')return 'record-unavailable';
+  if(error)return 'failed';
+  const id=idSchema.safeParse(data?.receipt_id);
+  if(id.success)receiptId=id.data;
+ }catch{
+  return 'failed';
+ }
+ if(!receiptId)return 'failed';
+ redirect('/inventory/receipts/'+encodeURIComponent(receiptId));
 }
 export async function postCount(form:FormData){
  const client=await inventoryClient(),parsed=parseCount(form),url='/inventory?tab=lots';

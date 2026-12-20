@@ -9,9 +9,9 @@ export function AppText({style,...props}:TextProps){
  const loaded=useContext(FontContext);
  const weight=StyleSheet.flatten(style)?.fontWeight;
  const bold=weight==='bold'||Number(weight)>=600;
- return <Text {...props} style={[Platform.OS==='web'?{direction:'rtl'}:undefined,style,loaded?{fontFamily:bold?'Tajawal_700Bold':'Tajawal_400Regular',fontWeight:'normal'}:undefined]}/>;
+ return <Text {...props} style={[Platform.OS==='web'?{direction:'rtl'}:{writingDirection:'rtl',...(!props.className?.includes('text-center')&&!props.className?.includes('text-left')?{textAlign:'right' as const}:{})},style,loaded?{fontFamily:bold?'Tajawal_700Bold':'Tajawal_400Regular',fontWeight:'normal'}:undefined]}/>;
 }
 export function AppTextInput({style,...props}:TextInputProps){
  const fontFamily=useAppFont();
- return <TextInput {...props} style={[style,fontFamily?{fontFamily}:undefined]}/>;
+ return <TextInput {...props} style={[Platform.OS!=='web'&&!props.className?.includes('text-center')?{writingDirection:'rtl',textAlign:'right'}:undefined,style,fontFamily?{fontFamily}:undefined]}/>;
 }

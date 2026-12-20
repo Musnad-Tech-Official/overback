@@ -1,0 +1,117 @@
+name: Overback Android internal APK and unsigned bundle
+on:
+  push:
+    branches: [fix/store-operations-rtl]
+    paths: ['.github/workflows/android-apk.yml', 'apps/mobile/**', 'packages/**', 'scripts/check-bundle.py', 'pnpm-lock.yaml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      CI: 'true'
+      EXPO_PUBLIC_SUPABASE_URL: https://johhgogrpfauevaqjbbk.supabase.co
+      EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_FJDWGe-7qPfuKnq41qRNOA_gjqq9jKu
+      EXPO_PUBLIC_OVERBACK_PUSH_ENABLED: 'false'
+      EXPO_PUBLIC_OVERBACK_ADDRESS_EDIT_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_ADDRESS_DEFAULT_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_NOTIFICATION_CONTROLS_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_REVIEW_CONTROLS_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_SUPPORT_ARCHIVE_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_RECEIPT_REPLACEMENTS_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_ACCOUNT_DELETION_REQUESTS_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_SESSION_LIST_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_LIVE_COUPONS_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_AUTOMATIC_COUPONS_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_REFERRALS_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_EXCHANGES_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_STORE_INFORMATION_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_HOME_SECTIONS_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_COMPARISON_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_NOTIFICATIONS_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_REVIEWS_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_SUPPORT_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_PARTIAL_RETURNS_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_FAILED_PREPAID_REFUNDS_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_RETURNS_ENABLED: 'true'
+      EXPO_PUBLIC_CHECKOUT_TEST_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_COUPON_PREVIEW_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_VARIANT_ATTRIBUTES_ENABLED: 'true'
+      EXPO_PUBLIC_EMAIL_OTP_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_ADDRESS_KINDS_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_AVATARS_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_BROWSE_V3_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_CUSTOM_OPTIONS_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_DELIVERY_CONTACT_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_HOME_SECTIONS_V2_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_NOTIFICATION_FILTERS_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_ORDER_DISPLAY_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_ORDER_HISTORICAL_MEDIA_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_ORDER_TIMELINE_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_PASSWORD_CAPABILITY_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_PAYMENT_NOTIFICATIONS_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_PRODUCT_INFORMATION_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_SEARCH_V2_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_SHORT_REFERRALS_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_STORE_PUBLIC_PREFERENCES_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_SUPPORT_IMAGES_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_SUPPORT_SUMMARIES_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_TRANSFER_CORRECTION_ENABLED: 'true'
+      EXPO_PUBLIC_OVERBACK_VARIANT_PRESENTATION_ENABLED: 'true'
+      EXPO_PUBLIC_NATIVE_TRANSFER_TEST_ENABLED: 'true'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24.22.0'
+          package-manager-cache: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install locked dependencies
+        run: |
+          npm install --global --no-audit --no-fund pnpm@12.26.0
+          pnpm install --frozen-lockfile
+      - name: Generate Android project
+        working-directory: apps/mobile
+        run: pnpm exec expo prebuild --platform android --clean --no-install
+      - name: Build internal test APK and unsigned upload candidate
+        working-directory: apps/mobile/android
+        shell: bash
+        run: |
+          set -eu
+          # Never produce an upload bundle with Android's development key.
+          python3 - <<'PYTHON'
+          from pathlib import Path
+          p=Path('app/build.gradle')
+          s=p.read_text()
+          head,release=s.rsplit('signingConfig signingConfigs.debug',1)
+          p.write_text(head+"if (!project.hasProperty('overbackUnsigned')) { signingConfig signingConfigs.debug }"+release)
+          PYTHON
+          bash gradlew :app:assembleRelease --no-daemon --max-workers=2
+          bash gradlew :app:bundleRelease -PoverbackUnsigned=true --no-daemon --max-workers=2
+      - name: Check application ID, SDK, native alignment and signing
+        run: |
+          set -eu
+          apk=apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          bundle=apps/mobile/android/app/build/outputs/bundle/release/app-release.aab
+          tools="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          "$tools" verify "$apk"
+          "$(dirname "$tools")/aapt" dump badging "$apk" > /tmp/apkinfo
+          python3 scripts/check-bundle.py "$bundle" /tmp/apkinfo
+          mkdir -p packages-out
+          cp "$apk" packages-out/Overback-internal.apk
+          cp "$bundle" packages-out/Overback-unsigned.aab
+          cd packages-out
+          sha256sum *.apk *.aab > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: overback-android-internal
+          path: packages-out/
+          if-no-files-found: error
+          retention-days: 14
