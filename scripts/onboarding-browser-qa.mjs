@@ -217,6 +217,13 @@ async function installCommerceFixture(context,firstGuest=false){
    state.shopping={revision:p.p_operation,cart:p.p_cart,favorites:p.p_favorites};if(state.dropShoppingReply){state.dropShoppingReply=false;return route.abort('failed');}return respond({status:'applied',state:state.shopping});
   }
   if(endpoint==='overback_active_checkout_v2'){const p=JSON.parse(body??'{}');if(p.p_user!==fixtureUser)return fail('active checkout actor');return respond(state.hold);}
+  if(endpoint==='overback_store_pickup'){
+   const i=JSON.parse(body).p_input,point={location:'موقع الاستلام للاختبار',hours:'09–18'};
+   if(i.action==='mine')return respond([]);
+   if(i.action==='point')return respond(point);
+   if(i.action==='quote')return respond({...point,request:fid(97),quote:{total_display:'100',lines:i.lines.map(l=>({...l,unit_display:'100',product_name:'منتج الاختبار',variant_name:'قياسي'}))}});
+   return fail('unexpected pickup action');
+  }
   if(endpoint==='overback_automatic_coupon_quote'){const p=JSON.parse(body??'{}');if(p.p_user!==fixtureUser||p.p_address!==fixtureAddress||p.p_currency!=='YER'||JSON.stringify(p.p_lines)!==JSON.stringify([{variant_id:fixtureOffers[0].variant_id,quantity:1}]))return fail('automatic coupon quote identity');if(!state.automaticCoupon)return respond(null);state.calls.push('automatic-quote');return respond({code:'QA10',quote:{base_quote:quote,preview:couponPreview,net_quote:netQuote}});}
   if(endpoint==='overback_live_coupon_quote'){const p=JSON.parse(body??'{}');if(p.p_user!==fixtureUser||p.p_address!==fixtureAddress||p.p_currency!=='YER'||p.p_lines?.length!==1||p.p_lines[0].variant_id!==fixtureOffers[0].variant_id||p.p_lines[0].quantity!==1)return fail('coupon quote identity');if(p.p_code!=='QA10')return respond({code:'22023',message:'coupon_unavailable'},400);state.calls.push('coupon-quote');return respond({base_quote:quote,preview:couponPreview,net_quote:netQuote});}
   if(endpoint==='overback_reserve_live_coupon'){const p=JSON.parse(body??'{}');if(state.hold||state.order||p.p_user!==fixtureUser||p.p_address!==fixtureAddress||p.p_currency!=='YER'||p.p_code!=='QA10'||p.p_base?.total_yer!=='1500'||p.p_preview?.net_total_yer!=='1400'||p.p_lines?.[0]?.variant_id!==fixtureOffers[0].variant_id)return fail('coupon reservation mismatch');if(state.couponReservationChanged){state.couponReservationChanged=false;return respond({message:'coupon_quote_changed',code:'22023'},400);}state.hold={hold_id:holdId,expires_at:new Date(Date.now()+600000).toISOString(),quote:netQuote,coupon:{code:'QA10',base_quote:quote},active:true};state.calls.push('coupon-reserve');return respond(state.hold);}
@@ -396,6 +403,7 @@ try{
    await page.screenshot({path:join(artifacts,'favorites-'+width+'.png')});
    await page.goto(base+'/checkout');await visible(page,'عنوان التوصيل');await page.getByRole('radio',{name:/مستلم الاختبار/}).waitFor();assert.equal(await page.getByRole('tablist').count(),0,'checkout has no shop tabs');await noOverflow(page);
    await page.screenshot({path:join(artifacts,'checkout-'+width+'.png')});
+   await button(page,'استلام من المتجر');await visible(page,'موقع الاستلام للاختبار');await noOverflow(page);await button(page,'العودة إلى التوصيل');await visible(page,'عنوان التوصيل');
   },true);
  }
  await run('product-unavailable-saved-variant',{width:360,height:800},async(page,state)=>{

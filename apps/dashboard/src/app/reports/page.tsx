@@ -35,6 +35,7 @@ export default async function Reports({
   return (
     <AdminShell title="التقارير التشغيلية" role={access.role} active="home">
       <PageToolbar title="التقارير" description="تقارير الطلبات والقيود المالية بحسب الفترة.">
+        {access.role==='owner'&&<Button asChild size="sm"><Link href="/reports/expenses">مصروفات التشغيل</Link></Button>}
         <Button asChild variant="outline" size="sm">
           <Link href="/payments/trial-balance">ميزان المراجعة</Link>
         </Button>

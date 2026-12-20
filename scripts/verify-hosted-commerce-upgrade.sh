@@ -51,6 +51,8 @@ args+=(
  -f supabase/tests/stage-08-delivery-quote-rollback.sql
  -f supabase/tests/stage-11d2a-clean-cutover-rollback.sql
  -f supabase/tests/stage-11d2b-owner-cutover-rollback.sql
+ -f supabase/tests/owner-expenses-rollback.sql
+ -f supabase/tests/pickup-rollback.sql
  -f supabase/tests/stage-12a-pos-cash-sale-rollback.sql
  -c 'reset role; set constraints all immediate'
  -f supabase/migrations/20261208190719_qualified_manual_orders_live_coupons_referrals.sql

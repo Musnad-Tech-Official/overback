@@ -1,3 +1,4 @@
+import {PickupHistory} from './store-pickup';
 import {useState,useRef,useEffect} from 'react';
 import {ScrollView,View} from 'react-native';
 import {Icon} from './icons';
@@ -68,6 +69,7 @@ export function CustomerOrders({userId,orderId,onOpenOrder,onSupport,onCart,onCh
  const [searchFeedback,setSearchFeedback]=useState('');
  const submitSearch=()=>{const value=search.trim();if(!value||value.replace(/[\\%_*]/g,'').trim().length>=2){setSearchFeedback('');setReference(value)}else setSearchFeedback('أدخل حرفين على الأقل للبحث.')};
  return <View className="gap-3">
+ {!orderId&&<PickupHistory user={userId}/>}
  {!orderId&&<><View className="gap-1"><SearchField value={search} onChange={v=>{setSearch(v);setSearchFeedback('');if(!v)setReference('')}} onSubmit={submitSearch} placeholder="رقم الطلب أو اسم المنتج"/>{!!searchFeedback&&<AppText className="text-right text-xs" style={{color:colors.danger}}>{searchFeedback}</AppText>}<Toolbar><Button icon="filter" label="فلترة" size="small" variant="outline" onPress={()=>setFiltersOpen(true)}/><Button icon="sort" label="ترتيب" size="small" variant="outline" onPress={()=>setSortOpen(true)}/></Toolbar></View>
  <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerClassName="flex-row-reverse gap-1 py-1">{([['الكل','all'],['الجارية','active'],['المكتملة','done'],['الملغاة والمعادة','cancelled']] as const).map(([name,value])=><Chip key={value} label={name} selected={!filter&&group===value} onPress={()=>{setFilter(undefined);setGroup(value)}}/>)}</ScrollView>
  <Toolbar>{filter&&<Chip label={'الحالة: '+orderStatusLabels[filter]+' ×'} selected onPress={()=>setFilter(undefined)}/>} {reference&&<Chip label={'بحث: '+reference+' ×'} selected onPress={()=>{setSearch('');setReference('')}}/>}<AppText className="text-xs" style={{color:colors.muted}}>{sort==='newest'?'الأحدث أولاً':'الأقدم أولاً'}</AppText></Toolbar>
