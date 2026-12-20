@@ -1,5 +1,8 @@
-import {Brand} from './desk'
-import styles from './desk.module.css'
-export default function Loading(){
- return <div className={styles.entry} data-workspace="loading"><div role="status" className="grid gap-3 text-center"><Brand/>جارٍ التحميل…</div></div>
+import { Brand } from '@/console/shell/brand'
+import { Spinner } from '@/components/ui/spinner'
+
+export default function Loading() {
+  return <div className="grid min-h-dvh place-items-center" data-workspace="loading">
+    <div role="status" className="grid justify-items-center gap-4"><Brand /><Spinner /><span className="sr-only">جارٍ التحميل</span></div>
+  </div>
 }
