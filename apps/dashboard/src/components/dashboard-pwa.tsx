@@ -13,7 +13,7 @@ export function DashboardPwaProvider({children}:{children:ReactNode}){
   const prompt=(e:Event)=>{e.preventDefault();event.current=e as InstallEvent;setCanPrompt(true)};
   const done=()=>{event.current=null;setCanPrompt(false);setInstalled(true)};
   update();mode.addEventListener('change',update);window.addEventListener('beforeinstallprompt',prompt);window.addEventListener('appinstalled',done);
-  if('serviceWorker' in navigator&&window.isSecureContext)void navigator.serviceWorker.register('/dashboard-sw.js',{scope:'/'}).catch(()=>{});
+  if('serviceWorker' in navigator&&window.isSecureContext)void navigator.serviceWorker.register('/dashboard-sw.js',{scope:'/',updateViaCache:'none'}).catch(()=>{});
   return()=>{mode.removeEventListener('change',update);window.removeEventListener('beforeinstallprompt',prompt);window.removeEventListener('appinstalled',done)};
  },[]);
  const install=async()=>{if(lock.current)return true;const e=event.current;if(!e)return false;lock.current=true;setBusy(true);event.current=null;setCanPrompt(false);try{await e.prompt();const choice=await e.userChoice;return choice.outcome==='accepted'}catch{return false}finally{lock.current=false;setBusy(false)}};

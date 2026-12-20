@@ -454,14 +454,20 @@ async function assertReceiptRetry(page){
 }
 try{
  // Independently exercise the actual network-only worker source, without browser install heuristics.
- const listeners=new Map();let networkFail=false,fetches=0;
- runInNewContext(await readFile('apps/dashboard/public/dashboard-sw.js','utf8'),{self:{location:{origin:base},addEventListener:(name,handler)=>listeners.set(name,handler)},URL,Response,fetch:async(request,options)=>{fetches++;assert.equal(options.cache,'no-store');if(networkFail)throw Error('offline');return new Response('network response')}});
+ const listeners=new Map();let failures=0,fetches=0;
+ runInNewContext(await readFile('apps/dashboard/public/dashboard-sw.js','utf8'),{self:{location:{origin:base},addEventListener:(name,handler)=>listeners.set(name,handler)},URL,Response,AbortController,setTimeout,clearTimeout,fetch:async(request,options)=>{fetches++;assert.equal(options.cache,'no-store');if(failures>0){failures--;throw Error('network');}return new Response('network response')}});
  const swFetch=listeners.get('fetch');
  const request={method:'GET',mode:'navigate',url:base+'/'};
  const dispatch=r=>{let response;swFetch({request:r,respondWith:v=>{response=v}});return response};
  assert.equal(await (await dispatch(request)).text(),'network response');
- networkFail=true;const offline=await dispatch(request);assert.equal(offline.status,503);assert.equal(offline.headers.get('Cache-Control'),'no-store');assert.match(await offline.text(),/لا يوجد اتصال بالإنترنت/);
- assert.equal(dispatch({...request,method:'POST'}),undefined);assert.equal(dispatch({...request,mode:'cors'}),undefined);assert.equal(dispatch({...request,url:'https://example.invalid/'}),undefined);assert.equal(fetches,2);
+ failures=1;assert.equal(await (await dispatch(request)).text(),'network response');
+ assert.equal(fetches,3,'Retry a transient failure exactly once');
+ failures=2;const offline=await dispatch(request);assert.equal(offline.status,503);assert.equal(offline.headers.get('Cache-Control'),'no-store');const fallback=await offline.text();
+ assert.match(fallback,/تعذر الوصول إلى أوفر باك/);assert.doesNotMatch(fallback,/لا يوجد اتصال بالإنترنت/);
+ assert.equal(fetches,5);
+ failures=2;assert.equal((await dispatch({...request,url:base+'/auth/callback'})).status,503);
+ assert.equal(failures,1,'Do not replay authentication callbacks');
+ assert.equal(dispatch({...request,method:'POST'}),undefined);assert.equal(dispatch({...request,mode:'cors'}),undefined);assert.equal(dispatch({...request,url:'https://example.invalid/'}),undefined);assert.equal(fetches,6);
  // Build and run the actual production Next.js dashboard with loopback-only Auth.
  const build=start(['build']);capture(build);
  const code=await new Promise((resolve,reject)=>{build.once('error',reject);build.once('exit',resolve)});
