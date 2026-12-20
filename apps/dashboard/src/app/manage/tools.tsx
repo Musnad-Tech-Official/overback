@@ -5,7 +5,7 @@ import {Printer,ScanLine} from 'lucide-react'
 import {Button} from '@/components/ui/button'
 
 type Scanner={detect:(source:HTMLVideoElement)=>Promise<{rawValue:string}[]>}
-export function Scan(){
+export function Scan({scope}:{scope:string}){
  const router=useRouter()
  const [open,setOpen]=useState(false),[message,setMessage]=useState('')
  const video=useRef<HTMLVideoElement>(null)
@@ -28,7 +28,7 @@ export function Scan(){
      try{
       const match=(await detector.detect(el)).find(x=>/^[a-zA-Z0-9_-]{1,64}$/.test(x.rawValue))
       if(done)return
-      if(match){close();setOpen(false);router.push('/manage?q='+encodeURIComponent(match.rawValue));return}
+      if(match){close();setOpen(false);router.push('/manage?'+scope+'&q='+encodeURIComponent(match.rawValue));return}
       timer=window.setTimeout(tick,250)
      }catch{close();setMessage('تعذر قراءة الكاميرا. أدخل الرمز في البحث.')}
     }

@@ -476,14 +476,14 @@ try{
  await page.goto(base,{waitUntil:'networkidle'});
  const manifest=await (await fetch(base+'/dashboard.webmanifest')).json();assert.equal(manifest.id,'/');assert.equal(manifest.start_url,'/');assert.equal(manifest.display,'standalone');
  assert.equal(await page.locator('link[rel=manifest]').getAttribute('href'),'/dashboard.webmanifest');
- await page.getByRole('heading',{name:'تسجيل الدخول',exact:true}).waitFor();
+ await page.getByRole('heading',{name:'إدارة المتجر',exact:true}).waitFor();
  await page.getByRole('link',{name:'إنشاء حساب موظف'}).waitFor();
  assert.equal(await page.getByRole('button',{name:'تثبيت تطبيق الإدارة'}).count(),0,'Login is single-purpose');
  assert.equal(await page.locator('[aria-label="مظهر لوحة الإدارة"]').count(),0,'No theme control on login');
  for(const [width,height] of [[320,640],[390,844],[768,1024],[1440,900]]){
   await page.setViewportSize({width,height});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Login overflow '+width);
-  const panel=await page.locator('.login-panel').boundingBox();assert.ok(panel&&panel.width>=Math.min(280,width-40)&&panel.width<=424,'Login panel width '+width);
+  const panel=await page.locator('[data-workspace=sign-in] [data-slot=card]').boundingBox();assert.ok(panel&&panel.width>=Math.min(280,width-40)&&panel.width<=424,'Login panel width '+width);
   const submitBox=await page.getByRole('button',{name:'تسجيل الدخول',exact:true}).boundingBox();assert.ok(submitBox&&submitBox.height>=44&&submitBox.width>=240,'Login touch target '+width);
   await page.screenshot({path:join(output,'login-'+width+'.png')});
  }
@@ -536,7 +536,7 @@ try{
  await submit.click();await until(()=>authRequests===3&&typeof releaseAuth==='function','Successful password request');
  releaseAuth();
  await page.getByRole('heading',{name:'نظرة عامة',exact:true}).waitFor();
- await page.locator('.admin-metric-value').first().waitFor();
+ await page.locator('[data-metric]').first().waitFor();
  await until(async()=>await page.getByRole('status',{name:'جارٍ تحميل الإحصائيات'}).count()===0,'First metrics loaded');
  if(alertsOffReceiptOnly){
   fixedReceiptMode=true;inventoryLookupFixture=true;
@@ -561,7 +561,7 @@ try{
  // React server rendering drops multi-child <title> values. Inspect the HTML before hydration too.
  const overviewHTML=await (await context.request.get(base+'/')).text();
  for(const currency of ['YER','SAR']){
-  const chart=page.getByRole('img',{name:new RegExp('مخطط قيمة الطلبات المسلمة '+currency)});
+  const chart=page.getByRole('img',{name:new RegExp('حركة المبيعات '+currency)});
   await chart.waitFor();
   assert.equal(await chart.locator('circle').count(),7);
   const labels=await chart.locator('circle title').allTextContents();
@@ -571,13 +571,18 @@ try{
    assert.ok(overviewHTML.includes('<title>'+label+'</title>'),'Server and browser must agree on sales point labels');
   }
  }
- assert.equal(readinessRequests,0,'Collapsed readiness must not trigger backend requests');
- await page.getByRole('link',{name:'عرض تفاصيل الجاهزية'}).click();
- await page.getByText('تعذر التحقق',{exact:true}).waitFor();
- assert.equal(readinessRequests,2,'Both readiness requests are explicit');
- await page.getByRole('link',{name:'إخفاء تفاصيل الجاهزية'}).click();
- await page.getByRole('link',{name:'عرض تفاصيل الجاهزية'}).waitFor();
- assert.equal(readinessRequests,2,'Closing readiness must not fetch again');
+ assert.equal(readinessRequests,0,'Store summary does not query setup tools');
+ const desk=page.getByRole('navigation',{name:'أقسام المتجر'});
+ assert.equal(await page.locator('.admin-shell').count(),0,'Store home is independent');
+ assert.deepEqual(await desk.getByRole('link').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href'))),['/','/?view=orders','/manage','/manage?view=store']);
+ assert.equal(await page.getByRole('link',{name:'إضافة صنف'}).getAttribute('href'),'/manage?new=1');
+ for(const width of [320,390,768,1440]){
+  await page.setViewportSize({width,height:844});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Store overflow '+width);
+  const bounds=await desk.boundingBox();
+  assert.ok(width<761?bounds.y>700:bounds.x>=width-216,'Store navigation placement '+width);
+ }
+ await page.setViewportSize({width:390,height:844});
  await page.goto(base+'/account');
  // Streamed route fragments can temporarily duplicate text outside the active main.
  const sessionSection=page.locator('#admin-main:visible section').filter({
@@ -590,9 +595,9 @@ try{
  const previousUsers=userRequests;holdUser=true;userGate=new Promise(resolve=>{releaseUser=resolve});
  await page.reload({waitUntil:'commit'});
  await until(()=>userRequests>previousUsers,'Held membership request');
- const loader=page.locator('main.ob-page-loading');await loader.waitFor({timeout:20000});
+ const loader=page.locator('[data-workspace=loading]');await loader.waitFor({timeout:20000});
  const bounds=await loader.boundingBox();assert.ok(bounds&&bounds.width>=389&&bounds.height>=840,'Loader fills viewport');
- const mark=await loader.locator('.ob-loading-mark').boundingBox();assert.ok(mark&&Math.abs(mark.width-mark.height)<1&&mark.width>=60,'Branded loader geometry');
+ await loader.getByText('أوفر باك',{exact:true}).waitFor();
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Loader overflow');
  await page.screenshot({path:join(output,'branded-loading.png')});
  holdUser=false;releaseUser();
@@ -603,21 +608,23 @@ try{
  const reload=page.reload({waitUntil:'commit'});
  await reload;
  await until(()=>metricRequests>previous,'Held metrics requests');
- await page.getByRole('heading',{name:'نظرة عامة',exact:true}).waitFor();
- await page.getByRole('heading',{name:'إجراءات سريعة',exact:true}).waitFor();
+ await desk.waitFor();
+ assert.equal(await desk.getByRole('link',{name:'المخزون'}).getAttribute('href'),'/manage');
  await page.getByRole('status',{name:'جارٍ تحميل الإحصائيات'}).waitFor();
- assert.equal(await page.locator('.admin-metric-value').count(),0);
+ assert.equal(await page.locator('[data-metric]').count(),0);
  await page.screenshot({path:join(output,'staff-metrics-pending.png')});
  holdMetrics=false;releaseMetrics();
- await until(async()=>await page.locator('.admin-metric-value').count()===4,'All metrics visible');
+ await until(async()=>await page.locator('[data-metric]').count()===4,'All metrics visible');
  await until(async()=>await page.getByRole('status',{name:'جارٍ تحميل الإحصائيات'}).count()===0,'Metrics pending clears');
  const recentCard=page.locator('[data-slot=card]').filter({has:page.getByRole('heading',{name:'آخر الطلبات',exact:true})});
  await recentCard.getByRole('link',{name:/طلب /}).first().waitFor();
- assert.equal(await recentCard.locator('a[href^="/orders?order="]').count(),qaOrders.length);
- assert.ok(await recentCard.locator('a[href="/orders?order='+preparingId+'"]').isVisible());
+ assert.equal(await recentCard.locator('a[href^="/?view=orders&order="]').count(),qaOrders.length);
+ assert.ok(await recentCard.locator('a[href="/?view=orders&order='+preparingId+'"]').isVisible());
  const recentQueries=orderQueries.filter(q=>/^id,status,created_at(?:,order_number)?$/.test(q.select??''));
  assert.ok(recentQueries.length>0,'Overview fetches only recent order summary columns');
  assert.ok(recentQueries.every(q=>q.limit==='4'&&q.order==='created_at.desc,id.desc'),'Overview request bounded to four newest rows');
+ // Exercise the separate staff navigation on its own account route.
+ await page.goto(base+'/account');
  await page.getByRole('button',{name:'بحث في لوحة الإدارة'}).click();
  const command=page.getByRole('dialog',{name:'بحث في لوحة الإدارة'});await command.waitFor();
  await command.getByRole('combobox',{name:'البحث عن قسم'}).fill('الموردون');await command.getByRole('option',{name:/الموردون/}).waitFor();
@@ -1740,13 +1747,19 @@ try{
  await page.setViewportSize({width:390,height:844});
  for(const role of ['admin','accountant','inventory','sales','support','content']){
   membershipRole=role;await page.goto(base,{waitUntil:'domcontentloaded'});
-  await page.getByRole('heading',{name:'نظرة عامة',exact:true}).waitFor();
+  if(role==='admin')await desk.waitFor();
+  else {
+   await page.getByRole('heading',{name:'حساب الموظف',exact:true}).waitFor();
+   assert.equal(await desk.count(),0,'Store tools are not exposed to '+role);
+   assert.equal(await page.getByRole('link',{name:'فتح مساحة العمل'}).getAttribute('href'),({accountant:'/payments',inventory:'/inventory',sales:'/orders',support:'/support',content:'/content'})[role]);
+  }
+  await page.goto(base+'/account');
   const quick=page.getByRole('navigation',{name:'التنقل السريع'});await quick.waitFor();assert.ok(await quick.getByRole('link',{name:'الرئيسية'}).isVisible());
   assert.equal(await quick.getByRole('link',{name:'الموظفون',exact:true}).count(),0,'Non-owner staff shortcut');
   if(role==='sales')assert.ok(await quick.getByRole('link',{name:'الطلبات',exact:true}).isVisible());
   if(role==='accountant'){assert.ok(await quick.getByRole('link',{name:'المالية',exact:true}).isVisible());assert.ok(await quick.getByRole('link',{name:'التحصيل',exact:true}).isVisible());}
   if(role==='inventory')assert.ok(await quick.getByRole('link',{name:'الموردون',exact:true}).isVisible());
-  if(role==='support'||role==='content'){assert.ok(await quick.getByRole('link',{name:'حسابي',exact:true}).isVisible());assert.equal(await quick.getByRole('link',{name:'الكتالوج',exact:true}).count(),0);const label=role==='support'?'خدمة العملاء':'المحتوى التسويقي';await quick.getByRole('link',{name:label,exact:true}).click();await page.getByRole('heading',{name:label,exact:true}).waitFor();await page.goto(base+'/payments',{waitUntil:'domcontentloaded'});await page.getByRole('heading',{name:'نظرة عامة',exact:true}).waitFor();}
+  if(role==='support'||role==='content'){assert.ok(await quick.getByRole('link',{name:'حسابي',exact:true}).isVisible());assert.equal(await quick.getByRole('link',{name:'الكتالوج',exact:true}).count(),0);const label=role==='support'?'خدمة العملاء':'المحتوى التسويقي';await quick.getByRole('link',{name:label,exact:true}).click();await page.getByRole('heading',{name:label,exact:true}).waitFor();await page.goto(base+'/payments',{waitUntil:'domcontentloaded'});await page.getByRole('heading',{name:'حساب الموظف',exact:true}).waitFor();}
   assert.equal(await page.locator('link[rel=manifest]').getAttribute('href'),'/dashboard.webmanifest');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Role overflow '+role);
  }
