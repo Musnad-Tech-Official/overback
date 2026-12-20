@@ -126,6 +126,11 @@ const auth=createServer(async(req,res)=>{
   }
   if(initialCreateFixture&&req.method==='GET'&&url.pathname==='/rest/v1/catalog_prices'&&url.searchParams.get('region_id')==='eq.'+regionId){json(res,200,initialSavedPrices.map(p=>({variant_id:p.variant_id,region_id:p.region_id,price_yer:p.price,active:true,catalog_variants:{name_ar:initialCreatedVariants.find(v=>v.id===p.variant_id).name_ar,sku:initialCreatedVariants.find(v=>v.id===p.variant_id).sku,catalog_products:{name_ar:initialCreatedProduct.name_ar}}})));return;}
   if(initialCreateFixture&&req.method==='GET'&&url.pathname==='/rest/v1/catalog_prices'&&url.searchParams.has('variant_id')){json(res,200,initialSavedPrices.map(p=>({variant_id:p.variant_id,region_id:p.region_id,price_yer:p.price,active:true,pricing_regions:{name_ar:'منطقة التسعير التجريبية',active:true}})));return;}
+  if(url.pathname==='/rest/v1/rpc/overback_dispatch_queue'){
+   let raw='';for await(const chunk of req)raw+=chunk;const args=JSON.parse(raw);
+   const row={order_id:preparingId,status:args.p_status,area_name:'عدن',created_at:'2026-12-07T00:00:00Z',courier_id:null,courier_label:null,courier_available:false,lines:[{variant_id:fixtureId(411),product_name:'منتج',variant_name:'صغير',sku:'TEST',quantity:1}]};
+   json(res,200,[row,{...row,order_id:fixtureId(412),courier_id:qaCouriers[0].user_id,courier_label:'مندوب نشط',courier_available:true}]);return;
+  }
   if(url.pathname==='/rest/v1/rpc/overback_prepare_order'){preparationRequests++;let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_order,preparingId);assert.equal(p.p_action,'assign');assert.ok(qaCouriers.some(c=>c.user_id===p.p_courier));assignmentRequests++;if(assignmentFailure){json(res,400,{message:'courier_unavailable',code:'22023'});return;}assigned=p.p_courier;json(res,200,'preparing');return;}
   if(url.pathname==='/rest/v1/rpc/overback_account_erasure_preflight'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_actor,qaUser.id);assert.equal(p.p_request,qaDeletion.id);assert.equal(membershipRole,'owner');assert.equal(qaDeletion.state,'reviewing');json(res,200,{request_id:qaDeletion.id,review_only:true,orders:true,holds:true,coupon_history:false,exchange_history:false,reviews:false,support:true,staff_history:false,profile:true,addresses:true,shopping:true,notifications:false,referrals:false,sessions:true});return;}
   if(url.pathname==='/rest/v1/rpc/overback_own_account_sessions'){let raw='';for await(const chunk of req)raw+=chunk;const p=JSON.parse(raw);assert.equal(p.p_actor,qaUser.id);assert.equal(p.p_page,0);json(res,200,[{id:fixtureId(191),current:true,platform:'windows',created_at:'2026-12-08T10:00:00Z',updated_at:null}]);return;}
@@ -1559,6 +1564,23 @@ try{
  assert.equal(assignmentRequests,2);assert.equal(assigned,qaCouriers[1].user_id);assignmentFailure=false;
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Experience mobile overflow');
  await page.screenshot({path:join(output,'experience-courier-picker.png')});
+ // An unassigned order must not offer stock issue or expose sales access to inventory staff.
+ for(const role of ['owner','inventory']){
+  membershipRole=role;
+  await page.goto(base+'/inventory/dispatch',{waitUntil:'domcontentloaded'});
+  await page.getByText('تسجيل خروج المخزون',{exact:true}).first().waitFor();
+  assert.equal(await page.getByRole('button',{name:'تسجيل خروج المخزون'}).count(),1);
+  const assign=page.getByRole('link',{name:'تعيين مندوب',exact:true});
+  if(role==='owner')assert.equal(await assign.getAttribute('href'),'/orders?order='+preparingId+'#order-actions');
+  else {assert.equal(await assign.count(),0);await page.getByText(/اطلب من مسؤول الطلبات/).waitFor();}
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+ }
+ await page.goto(base+'/inventory/dispatch?status=delivery_failed&page=2',{waitUntil:'domcontentloaded'});
+ await page.getByRole('button',{name:'تسجيل الإرجاع الكامل'}).first().waitFor();
+ assert.equal(await page.locator('form input[name=page]').first().inputValue(),'2');
+ assert.equal(await page.getByRole('button',{name:'تسجيل خروج المخزون'}).count(),0);
+ console.log('PASS dispatch assignment, warehouse role isolation and return context');
+ membershipRole='owner';
  // Same install identity and role-specific navigation for every authorized staff role.
  await page.setViewportSize({width:390,height:844});
  for(const role of ['admin','accountant','inventory','sales','support','content']){
