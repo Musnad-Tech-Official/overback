@@ -163,10 +163,10 @@ export const orderStatusLabels={pending_confirmation:'بانتظار التأك�
 /** Overview projection only: no address, quote, customer identity, or order-line joins. RLS is unchanged. */
 export async function loadRecentOrderSummaries(client:SupabaseClient,includeReference:boolean,signal?:AbortSignal){
  const columns='id,status,created_at'+(includeReference?',order_number':'');
- let q=client.from('customer_orders').select(columns).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(4);
+ let q=client.from('customer_orders').select(columns).order('created_at',{ascending:false}).order('id',{ascending:false}).limit(5);
  if(signal)q=q.abortSignal(signal);
  const {data,error}=await q;if(error)throw error;
- return recentOrderSummarySchema.array().max(4).parse(data??[]);
+ return recentOrderSummarySchema.array().max(5).parse(data??[]);
 }
 export async function loadOrders(client:SupabaseClient,options:{userId?:string;page:number;status?:ReturnType<typeof codOrderStatusSchema.parse>;confirmable?:boolean;includeSource?:boolean;includeReference?:boolean;includeHistoricalMedia?:boolean;orderId?:string;staffSearch?:string;customerStatuses?:ReturnType<typeof codOrderStatusSchema.parse>[];customerReference?:string;customerProduct?:string;customerSort?:'newest'|'oldest'},signal?:AbortSignal){
  const page=Math.max(0,Math.min(10000,Math.trunc(options.page)));
