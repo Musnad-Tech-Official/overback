@@ -2,18 +2,19 @@
 import {redirect} from 'next/navigation'
 import {revalidatePath} from 'next/cache'
 import {validId} from '@/lib/catalog-admin'
-import {manager} from './access'
+import {requireManager} from '../access'
 
 import {catalogImageUrlSchema,productGallerySchema,productSpecsSchema,wholeYER,receiptFormSchema} from '@overback/validation'
 import type {Product,Variant,Price} from './model'
 
 export async function saveItem(form:FormData):Promise<string>{
- const db=await manager()
+ const {db}=await requireManager()
  const field=(key:string)=>String(form.get(key)??'').trim()
  const list=(key:string)=>field(key).split(/\r?\n/).map(v=>v.trim()).filter(Boolean)
  const token=field('token'),name=field('name'),category=field('category'),supplier=field('supplier'),description=field('description')
  const brand=field('brand')||null, specs=productSpecsSchema.safeParse(list('specs')),gallery=productGallerySchema.safeParse(list('gallery'))
  const image=field('image_url')||null, intent=field('intent'), publish=intent==='publish'
+ if(!['save','list','media','publish'].includes(intent))return 'عملية غير صالحة.'
  if(!validId(token)||!validId(category)||!name||name.length>180||description.length>4000||(brand&&brand.length>100))return 'راجع الاسم والتصنيف والوصف والعلامة التجارية.'
  if(!specs.success)return 'اكتب كل مواصفة في سطر على شكل «المادة: قطن».'
  if(!gallery.success||(image&&!catalogImageUrlSchema.safeParse(image).success))return 'راجع الصور وتأكد من عدم تكرارها.'
@@ -22,7 +23,7 @@ export async function saveItem(form:FormData):Promise<string>{
  try{
   const before=JSON.parse(field('before')) as Product|null
   const id=before?.id??null
-  if(id&&!validId(id))return 'الصنف غير صالح.'
+  if((!id&&(publish||intent==='media'))||(id&&!validId(id)))return 'الصنف غير صالح.'
   const indexes=form.getAll('row').map(String)
   const regions=form.getAll('region').map(String)
   if(!indexes.length||indexes.length>50||new Set(indexes).size!==indexes.length||!regions.every(validId))return 'راجع الخيارات والمناطق.'
@@ -67,15 +68,16 @@ export async function saveItem(form:FormData):Promise<string>{
   if(error||typeof data!=='string'||!validId(data))return 'تعذر تأكيد الحفظ. تحقق من المخزون قبل إعادة المحاولة.'
   pid=data
  }catch{return 'تعذر تأكيد العملية. راجع اتصالك والمخزون.'}
- revalidatePath('/manage')
- redirect(intent==='list'?'/manage?edit='+pid+'&listing=1':'/manage?status='+(publish?'publish':'saved')+'&focus='+pid)
+ revalidatePath('/admin', 'layout')
+ const page = intent==='list'||intent==='media'||publish ? '/admin/products/' : '/admin/inventory/'
+ redirect(page+pid+'?status='+(publish?'published':'saved'))
 }
 export async function visibility(form:FormData){
-  const db=await manager()
+  const {db}=await requireManager()
   const id=String(form.get('id')),action=String(form.get('action'))
-  if(!validId(id)||!['publish','unpublish'].includes(action)||process.env.OVERBACK_PRODUCT_LIFECYCLE_ENABLED!=='true') redirect('/manage?status=invalid')
+  if(!validId(id)||!['publish','unpublish'].includes(action)||process.env.OVERBACK_PRODUCT_LIFECYCLE_ENABLED!=='true') redirect('/admin/products?status=invalid')
   const {data,error}=await db.rpc('overback_product_lifecycle',{p_id:id,p_action:action,p_expected_active:action==='unpublish',p_expected_archive:null})
-  revalidatePath('/manage')
+  revalidatePath('/admin', 'layout')
   const status=error?.message==='product_not_ready'?'incomplete':error||data!==action+'ed'?'failed':action
-  redirect('/manage?status='+status)
+  redirect('/admin/products?status='+status)
 }
