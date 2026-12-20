@@ -80,9 +80,15 @@ export async function saveDestination(form: FormData) {
     '/payments?result=' + (ok ? 'saved' : reason) + (!ok && id ? '&edit=' + encodeURIComponent(id) : ''),
   );
 }
+function returnToOrder(form: FormData, result: string) {
+  if (form.get('origin') !== 'admin-order') return
+  const id = idSchema.safeParse(form.get('order_id'))
+  if (id.success) redirect('/admin/orders/' + id.data + '?result=' + result)
+}
+
 export async function reviewPayment(form: FormData) {
   const client = await authorized();
-  if (form.get('confirmed') !== 'yes') redirect('/payments?tab=review&result=invalid');
+  if (form.get('confirmed') !== 'yes') { returnToOrder(form, 'invalid'); redirect('/payments?tab=review&result=invalid'); }
   const v = transferReviewSchema.safeParse({
     action: form.get('action'),
     order_id: form.get('order_id'),
@@ -90,7 +96,7 @@ export async function reviewPayment(form: FormData) {
     amount: form.get('amount'),
     note: form.get('note'),
   });
-  if (!v.success) redirect('/payments?tab=review&result=invalid');
+  if (!v.success) { returnToOrder(form, 'invalid'); redirect('/payments?tab=review&result=invalid'); }
   const hashEnabled = process.env.OVERBACK_RECEIPT_HASH_ENABLED === 'true',
     correctionsEnabled = process.env.OVERBACK_TRANSFER_CORRECTION_ENABLED === 'true';
   let outcome = 'failed';
@@ -182,6 +188,7 @@ export async function reviewPayment(form: FormData) {
     else if (code === 'verification_configuration' || code === 'receipt_hash_required')
       outcome = 'verification-configuration';
   }
+  returnToOrder(form, outcome);
   redirect('/payments?tab=review&order=' + v.data.order_id + '&result=' + outcome);
 }
 
@@ -217,7 +224,7 @@ export async function requestTransferCorrection(form: FormData) {
     note.length > 500 ||
     form.get('confirmed') !== 'yes'
   )
-    redirect('/payments?tab=review&result=invalid');
+    { returnToOrder(form, 'invalid'); redirect('/payments?tab=review&result=invalid'); }
   let ok = false;
   try {
     const { data, error } = await client.rpc('overback_request_transfer_correction', {
@@ -226,5 +233,6 @@ export async function requestTransferCorrection(form: FormData) {
     });
     ok = !error && data === true;
   } catch {}
+  returnToOrder(form, ok ? 'saved' : 'failed');
   redirect('/payments?tab=review&order=' + id.data + '&result=' + (ok ? 'saved' : 'failed'));
 }
