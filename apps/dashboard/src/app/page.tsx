@@ -21,6 +21,7 @@ export default async function Home({searchParams}:{searchParams:Promise<{status?
   if(access.kind==='allowed'){
    if(access.role==='courier')redirect('/courier');
    return <AdminShell title="نظرة عامة" role={access.role} active="home">
+    {["owner","admin"].includes(access.role)&&<Button asChild variant="outline"><Link href="/manage">المخزون والمنتجات</Link></Button>}
     <StoreOverview client={client} role={access.role} period={period} readiness={readiness==='1'}/>
    </AdminShell>;
   }
