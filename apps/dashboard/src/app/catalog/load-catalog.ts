@@ -341,7 +341,7 @@ export async function loadCatalog(client: Awaited<ReturnType<typeof serverAuth>>
       lo = rowText(data, 'price_min'),
       hi = rowText(data, 'price_max');
     if (!data) return '—';
-    if (!lo) return 'غير مسعّر';
+    if (!lo) return data.price_min === null ? 'غير مسعّر' : '—';
     return (
       Number(lo).toLocaleString('en-US') +
       (hi !== lo ? ' – ' + Number(hi).toLocaleString('en-US') : '') +
@@ -350,7 +350,8 @@ export async function loadCatalog(client: Awaited<ReturnType<typeof serverAuth>>
   };
   const summaryStock = (r: Row) => {
     const data = summaries.get(rowText(r, 'id'));
-    return data ? Number(rowText(data, 'available')).toLocaleString('en-US') : '—';
+    const amount = rowText(data, 'available');
+    return /^\d+$/.test(amount) ? BigInt(amount).toLocaleString('en-US') : '—';
   };
   let existing = isRecord(productEditResult?.data)
     ? productEditResult.data

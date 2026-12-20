@@ -10,6 +10,7 @@ for(const route of ['index','login','account-access','account','browse','favorit
   assert.ok(path,'Missing static route '+route);
   const html=readFileSync(path,'utf8');
   assert.match(html,/<html\b[^>]*\blang=["']ar["']/i);
+  assert.match(html,/<html\b[^>]*\bdir=["']rtl["']/i);
   assert.match(html,/<div\b[^>]*\bid=["']root["']/i);
   assert.match(html,/<script\b[^>]*\bsrc=["'][^"']*\/_expo\/static\/js\//i);
   assert.match(html,/<link\b[^>]*\bhref=["'][^"']*favicon/i);

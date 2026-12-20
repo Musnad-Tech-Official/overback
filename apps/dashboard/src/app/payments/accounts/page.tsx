@@ -20,12 +20,12 @@ import {SubmitButton} from '../../../components/ui/submit-button';
 import {serverAuth,hasAuthConfig} from '../../../lib/server-auth';
 import {resolveStaffAccess,staffRoleLabels} from '../../../lib/staff-access';
 import {loadFinanceSubaccounts,loadOpeningPreview,searchFinanceSuppliers} from '@overback/api';
-import {financeKindSchema,currencyOptionSchema,ledgerMicros,ledgerDisplay} from '@overback/validation';
+import {idSchema,financeKindSchema,currencyOptionSchema,ledgerMicros,ledgerDisplay} from '@overback/validation';
 import {createFinanceAccount,prepareDraftAccounts} from './actions';
 export const dynamic='force-dynamic';
 const labels={cash:'صندوق نقدي',bank:'بنك',wallet:'محفظة إلكترونية',supplier:'مورد'} as const;
 const root='/payments/accounts';
-export default async function FinanceAccounts({searchParams}:{searchParams:Promise<{page?:string;kind?:string;q?:string;result?:string}>}){
+export default async function FinanceAccounts({searchParams}:{searchParams:Promise<{page?:string;kind?:string;q?:string;result?:string;currency?:string;link?:string;dest?:string}>}){
  if(!hasAuthConfig())redirect('/');
  const client=await serverAuth(),access=await resolveStaffAccess(client);
  if(access.kind!=='allowed'||!['owner','admin','accountant'].includes(access.role))redirect('/');
@@ -42,6 +42,8 @@ async function AccountsBody({client,role,p}:{client:Awaited<ReturnType<typeof se
  enabled?client.from('currencies').select('code,name_ar').eq('enabled',true).order('code'):Promise.resolve({data:[],error:null}),
  enabled&&kind.success&&kind.data==='supplier'?searchFinanceSuppliers(client,q).catch(()=>null):Promise.resolve(null)]);
  const currenciesParsed=currencyOptionSchema.array().safeParse(currencies.data);
+ const destination=idSchema.safeParse(p.link);
+ const matching=destination.success&&(kind.data==='bank'||kind.data==='wallet');
  const options=currenciesParsed.success&&!currencies.error?currenciesParsed.data:[];
  return <>
  {!enabled&&<Notice>إعداد الحسابات غير مفعّل في هذه النسخة حتى اعتماد المسار. المعاينة للقراءة فقط.</Notice>}
@@ -56,8 +58,9 @@ async function AccountsBody({client,role,p}:{client:Awaited<ReturnType<typeof se
  <PagePagination page={page} previousHref={page>0?root+'?page='+(page-1):undefined} nextHref={accounts?.more&&page<10000?root+'?page='+(page+1):undefined}/></Card>
  {enabled&&accounts&&options.length>0&&kind.success&&<RouteDialog title={'إضافة '+labels[kind.data]} closeHref={root}>
  {kind.data==='supplier'&&<form action={root} method="get" className="grid gap-2"><input type="hidden" name="kind" value="supplier"/><label>البحث عن المورد<Input name="q" defaultValue={q} maxLength={100}/></label><Button type="submit" variant="outline">بحث</Button></form>}
- <form action={createFinanceAccount} className="grid gap-3"><input type="hidden" name="id" value={randomUUID()}/><input type="hidden" name="kind" value={kind.data}/>
+ <form action={createFinanceAccount} className="grid gap-3">
+ {matching&&destination.success&&<><input type="hidden" name="link" value={destination.data}/><input type="hidden" name="dest" value={p.dest??'0'}/></>}<input type="hidden" name="id" value={randomUUID()}/><input type="hidden" name="kind" value={kind.data}/>
  {kind.data==='supplier'&&<><label>المورد<Select name="supplier_id" required><option value="">اختر المورد</option>{suppliers?.rows.map(s=><option key={s.id} value={s.id}>{s.name_ar}</option>)}</Select></label>{suppliers?.more&&<Notice>توجد نتائج إضافية؛ ابحث باسم المورد.</Notice>}{!suppliers&&<Notice error>تعذر تحميل الموردين.</Notice>}</>}
- <label>اسم الحساب<Input name="label" required maxLength={160}/></label><p className="text-sm text-[var(--muted)]">يُنشأ الرمز الداخلي للحساب تلقائياً عند الحفظ.</p><label>العملة<Select name="currency_code" required>{options.map(c=><option key={c.code} value={c.code}>{c.name_ar}</option>)}</Select></label><Notice>إنشاء هوية الحساب لا يضيف رصيداً ولا يفعّل التحويلات. لا تدخل كلمات مرور أو مفاتيح أو بيانات سرية في الرمز.</Notice><SubmitButton disabled={kind.data==='supplier'&&!suppliers?.rows.length}>تسجيل الحساب</SubmitButton></form></RouteDialog>}
+ <label>اسم الحساب<Input name="label" required maxLength={160}/></label><p className="text-sm text-[var(--muted)]">يُنشأ الرمز الداخلي للحساب تلقائياً عند الحفظ.</p><label>العملة<Select name="currency_code" required defaultValue={matching?p.currency:undefined}>{matching&&<option disabled value="">اختر العملة المطابقة</option>}{options.filter(c=>!matching||c.code===p.currency).map(c=><option key={c.code} value={c.code}>{c.name_ar}</option>)}</Select></label><Notice>إنشاء هوية الحساب لا يضيف رصيداً ولا يفعّل التحويلات. لا تدخل كلمات مرور أو مفاتيح أو بيانات سرية في الرمز.</Notice><SubmitButton disabled={(kind.data==='supplier'&&!suppliers?.rows.length)||(matching&&!options.some(c=>c.code===p.currency))}>تسجيل الحساب</SubmitButton>{matching&&!options.some(c=>c.code===p.currency)&&<Notice error>عملة وجهة التحويل غير متاحة. راجع إعدادات العملات أولاً.</Notice>}</form></RouteDialog>}
  </>
 }

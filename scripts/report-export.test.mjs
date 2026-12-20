@@ -196,3 +196,35 @@ test('finance export preserves offsetting activity, exact balances and refuses a
   assert.doesNotMatch(csv, /"1001"/);
   assert.throws(() => financeFile({ ...r, balanced: false }), /Unbalanced/);
 });
+
+import { periodResult } from '../apps/dashboard/src/lib/period-result.ts';
+import { orderReturnPath } from '../apps/dashboard/src/lib/order-return.ts';
+
+test('Period result keeps six decimals, separates delivery, excludes assets and respects reversals', () => {
+  const values = periodResult([
+    {code:'4100',class:'revenue',balance_yer:'-1000.000001'},
+    {code:'4110',class:'revenue',balance_yer:'-50'},
+    {code:'5100',class:'expense',balance_yer:'1100'},
+    {code:'5200',class:'expense',balance_yer:'-10.000001'},
+    {code:'1200',class:'asset',balance_yer:'999999999999.999999'},
+  ]);
+  assert.deepEqual(values,{revenue:1050000001n,delivery:50000000n,cost:1100000000n,otherExpenses:-10000001n,net:-39999998n});
+  assert.equal(periodResult([]).net,0n);
+});
+
+test('Order mutations retain validated filters only', () => {
+  const form = new FormData();
+  form.set('list_q','  اسم &result=other ');
+  form.set('list_page','2');
+  form.set('list_status','confirmable');
+  const url = new URL(orderReturnPath(form,'id','saved'),'https://qa.invalid');
+  assert.equal(url.pathname,'/orders');
+  assert.equal(url.searchParams.get('q'),'اسم &result=other');
+  assert.deepEqual(url.searchParams.getAll('result'),['saved']);
+  assert.equal(url.searchParams.get('status'),'confirmable');
+  assert.equal(url.searchParams.get('page'),'2');
+  form.delete('list_q');
+  form.set('list_status','unknown');
+  form.set('list_page','10001');
+  assert.equal(orderReturnPath(form,'id','saved'),'/orders?order=id&result=saved');
+});

@@ -154,9 +154,15 @@ export function CartItemCard({
           </AppText>
         </View>
       )}
-      {quoted && subtotal === null && <Notice tone="warning">غير متاح للشراء حالياً</Notice>}
-      {stockChecked && offer && line.quantity > limit && (
-        <Notice tone="warning">{'الكمية المتاحة: ' + limit + '، عدّل الكمية قبل المتابعة.'}</Notice>
+      {quoted && (subtotal === null || (stockChecked && limit === 0)) && <Notice tone="warning">غير متاح للشراء حالياً</Notice>}
+      {stockChecked && quoted && subtotal !== null && offer && limit > 0 && line.quantity > limit && (
+        <Button
+          label={'تعديل الكمية إلى المتاح (' + limit + ')'}
+          variant="outline"
+          size="compact"
+          disabled={disabled || selecting}
+          onPress={() => onQuantity(limit)}
+        />
       )}
     </View>
   );

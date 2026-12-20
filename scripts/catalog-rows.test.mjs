@@ -28,3 +28,14 @@ test('catalog confirmation shows the correct product, option and region for both
   assert.equal(rowLabel(prices[1],'prices',regions,variants),'— / عدن');
   assert.deepEqual(records([null,[],false,prices[0]]),[prices[0]]);
 });
+
+import {catalogBlocker} from '../apps/dashboard/src/app/catalog/catalog-row.ts';
+test('Missing summary is unknown, not zero. Price and availability can be independently missing',()=>{
+  assert.equal(catalogBlocker(undefined),null);
+  assert.equal(catalogBlocker({}),null);
+  assert.equal(catalogBlocker({option_count:0,available:'0',price_min:null}),'أضف خيار بيع');
+  assert.equal(catalogBlocker({option_count:1,available:'0',price_min:null}),'أضف سعرًا وراجع المخزون');
+  assert.equal(catalogBlocker({option_count:1,available:'0',price_min:'100'}),'راجع توفر المخزون');
+  assert.equal(catalogBlocker({option_count:1,available:'1',price_min:null}),'أضف سعر بيع');
+  assert.equal(catalogBlocker({option_count:2,available:'1',price_min:'100'}),null);
+});

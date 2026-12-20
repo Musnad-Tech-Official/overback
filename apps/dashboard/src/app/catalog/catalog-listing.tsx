@@ -66,7 +66,9 @@ export function CatalogListing({ model }: { model: CatalogModel }) {
                 ? 'أرشيف المنتجات'
                 : sectionLabels[section]
           }
-          description={rows.length + ' سجل في الصفحة'}
+          description={metrics.length === 3 && !term && !filterCount
+            ? (archived ? 'الأرشيف' : 'قائمة المنتجات')
+            : rows.length + ' سجل في الصفحة'}
         >
           {section === 'categories' ? (
             <AddCategoryButton comparisonEnabled={process.env.OVERBACK_COMPARISON_ENABLED === 'true'} />

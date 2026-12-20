@@ -52,7 +52,7 @@ export function catalogActions(model: CatalogModel) {
           ? [
               {
                 label: 'إدارة الأسعار',
-                href: '/catalog/products/' + rowText(r, 'id') + '#prices',
+                href: '/catalog/products/' + rowText(r, 'id') + '#options',
                 icon: 'price' as const,
               },
             ]

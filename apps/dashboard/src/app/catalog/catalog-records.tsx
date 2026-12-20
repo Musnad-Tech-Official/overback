@@ -7,7 +7,7 @@ import { ImageOff, Tag } from 'lucide-react';
 import { ResponsiveRecords } from '../../components/responsive-records';
 import { Badge } from '../../components/ui/badge';
 import { sectionLabels } from '../../lib/catalog-admin';
-import { groupVariantPrices, rowText, optionText, productName, rowKey, rowLabel } from './catalog-row';
+import { catalogBlocker, groupVariantPrices, rowText, optionText, productName, rowKey, rowLabel } from './catalog-row';
 import { type CatalogModel } from './load-catalog';
 import { catalogActions } from './catalog-actions';
 
@@ -68,7 +68,7 @@ export function CatalogRecords({ model }: { model: CatalogModel }) {
                     ))}
                     {variant && process.env.OVERBACK_PRODUCT_LIFECYCLE_ENABLED === 'true' && (
                       <Button asChild variant="ghost" size="sm">
-                        <Link href={'/catalog/products/' + rowText(variant, 'product_id') + '#prices'}>
+                        <Link href={'/catalog/products/' + rowText(variant, 'product_id') + '#options'}>
                           تعديل أسعار المناطق
                         </Link>
                       </Button>
@@ -98,6 +98,8 @@ export function CatalogRecords({ model }: { model: CatalogModel }) {
             ]}
             rows={rows.map((r) => {
               const active = section === 'currencies' ? r.enabled : r.active;
+              const blocker = summariesEnabled && !r.archived_at
+                ? catalogBlocker(summaries.get(rowText(r, 'id'))) : null;
               const detail =
                 section === 'rates'
                   ? rowText(r, 'yer_per_unit') + ' ر.ي'
@@ -189,7 +191,11 @@ export function CatalogRecords({ model }: { model: CatalogModel }) {
                 detailHref: recordHref(r),
                 detailLabel: section === 'products' && lifecycleEnabled ? 'إدارة المنتج' : 'عرض / تعديل',
                 footerActions:
-                  section === 'regions' ? (
+                  blocker ? (
+                    <Button asChild size="sm" variant="outline">
+                      <Link href={recordHref(r) + '#options'}>{blocker}</Link>
+                    </Button>
+                  ) : section === 'regions' ? (
                     <Button asChild size="sm" variant="outline">
                       <Link href={'/catalog?section=delivery&region=' + encodeURIComponent(rowText(r, 'id'))}>
                         مناطق التوصيل

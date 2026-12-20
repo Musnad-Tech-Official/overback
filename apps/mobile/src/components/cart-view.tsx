@@ -1,3 +1,4 @@
+import { liveCouponEnabled } from '../lib/checkout-config';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuthStore } from '../state/app-state';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -110,7 +111,7 @@ export function CartView({
   const hold = useQuery({
     queryKey: orderKeys.hold(userId ?? ''),
     enabled: !!userId,
-    queryFn: ({ signal }) => loadActiveCheckout(getAuthClient(), signal),
+    queryFn: ({ signal }) => loadActiveCheckout(getAuthClient(), signal, liveCouponEnabled ? userId : undefined),
     staleTime: 0,
     gcTime: 0,
   });
@@ -315,13 +316,13 @@ export function CartView({
       </View>
     ) : null;
   const refreshCart = async () => {
-    if (refreshing) return;
+    if (refreshing || busy) return;
     setRefreshing(true);
     try {
       await Promise.all([
         shopping.refresh(),
-        regionId && ids.length ? quote.refetch() : Promise.resolve(),
-        userId ? hold.refetch() : Promise.resolve(),
+        regionId && ids.length ? quote.refetch({throwOnError:true}) : Promise.resolve(),
+        userId ? hold.refetch({throwOnError:true}) : Promise.resolve(),
       ]);
     } catch {
       toast({ message: 'تعذر تحديث السلة.', tone: 'warning', placement: 'top' });
@@ -329,6 +330,22 @@ export function CartView({
       setRefreshing(false);
     }
   };
+  // Make a blocked checkout actionable even if the affected item is above the viewport.
+  const cartReason = !regionId || busy || quote.isFetching || hold.isError
+    ? null
+    : quote.fetchStatus === 'paused' || hold.fetchStatus === 'paused' || stock.fetchStatus === 'paused'
+      ? 'تحقق من الاتصال لتحديث السلة.'
+      : priceChanged
+        ? 'اعتمد الأسعار الجديدة للمتابعة.'
+        : quote.isError
+          ? 'أعد تحميل الأسعار للمتابعة.'
+          : quote.isSuccess && !totals.complete
+            ? 'عدّل المنتجات غير المتاحة أو أزلها.'
+            : quantityContractEnabled && stock.isError
+              ? 'أعد التحقق من الكميات.'
+              : overStock
+                ? 'خفّض الكمية إلى المتاح للمتابعة.'
+                : null;
   const pendingHold = !!userId && (hold.isPending || hold.isFetching || hold.isError || !!hold.data);
   const footer =
     hydrated && lines.length > 0 && !hold.data ? (
@@ -340,6 +357,7 @@ export function CartView({
             </AppText>
             <Price size={21} label={totals.complete ? formatCatalogPrice(totals.display, currency) : '—'} />
           </View>
+          {cartReason && <AppText accessibilityLiveRegion="polite" className="text-right text-xs" style={{color: colors.muted}}>{cartReason}</AppText>}
           <Button
             icon="bag"
             label={
@@ -510,10 +528,10 @@ export function CartView({
                     <AmountRow label="التوصيل" value="يُحسب حسب العنوان" />
                     {!regionId
                       ? label('اختر المنطقة لحساب إجمالي السلة.')
-                      : !totals.complete
+                      : quote.isSuccess && !totals.complete
                         ? label('حدّث الأسعار وتحقق من توفر المنتجات.')
                         : null}
-                    {!!regionId && !totals.complete && (
+                    {!!regionId && quote.isSuccess && !totals.complete && (
                       <Button
                         label="تحديث الأسعار"
                         variant="outline"

@@ -51,3 +51,16 @@ export function groupVariantPrices(prices: Row[], variants: Row[]) {
   }
   return Array.from(groups, ([id, group]) => ({ id, variant: byId.get(id), group }));
 }
+
+// A summary is aggregated across variants. It can identify blockers but cannot
+// establish that a specific variant is purchasable in the customer's region.
+export function catalogBlocker(summary: Row | undefined) {
+  if (!summary) return null;
+  if (summary.option_count === 0) return 'أضف خيار بيع';
+  const noPrice = summary.price_min === null;
+  const noStock = summary.available === '0';
+  if (noPrice && noStock) return 'أضف سعرًا وراجع المخزون';
+  if (noPrice) return 'أضف سعر بيع';
+  if (noStock) return 'راجع توفر المخزون';
+  return null;
+}

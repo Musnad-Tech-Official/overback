@@ -937,6 +937,8 @@ try{
  await page.getByRole('link',{name:'تصدير الطلبات CSV',exact:true}).waitFor();
  const quickPeriods=page.getByRole('navigation',{name:'فترات التقرير السريعة'});assert.equal(await quickPeriods.getByRole('link').count(),5);assert.match(await quickPeriods.getByRole('link',{name:'اليوم',exact:true}).getAttribute('href'),/from=(\d{4}-\d{2}-\d{2})&to=\1$/);
  await page.getByRole('link',{name:'تصدير التقرير المالي CSV',exact:true}).waitFor();
+ await page.getByText('صافي الربح',{exact:true}).waitFor();
+ await page.getByText('تكلفة البضاعة المباعة',{exact:true}).waitFor();
  const orderExport=await page.request.get(base+'/reports/export?kind=orders'+period);
  assert.equal(orderExport.status(),200);assert.match(orderExport.headers()['cache-control'],/no-store/);assert.match(orderExport.headers()['content-disposition'],/overback-orders-2026-12-01-2026-12-07.csv/);
  const orderCsv=await orderExport.text();assert.match(orderCsv,/"YER".*,2,5000/);assert.match(orderCsv,/"SAR".*,1,94\.25/);
@@ -1225,7 +1227,7 @@ try{
  assert.equal(await page.locator('input[name=mode]').inputValue(),'simple');
  await page.getByRole('button',{name:'التالي',exact:true}).click();
  const initialPrice=page.locator('input[name="initial_price_'+regionId+'"]');
- await initialPrice.fill('12500');assert.equal(await initialPrice.inputValue(),'12500');
+ await initialPrice.fill('١٢٥٠٠');assert.equal(await initialPrice.inputValue(),'12500');
  assert.equal(await initialPrice.getAttribute('inputmode'),'numeric');
  assert.equal(await page.locator('input[name=initial_price_region]').inputValue(),regionId);
  await page.getByRole('button',{name:'السابق',exact:true}).click();
@@ -1363,6 +1365,11 @@ try{
  }
 
  await page.goto(base+'/staff',{waitUntil:'domcontentloaded'});
+ await page.getByRole('link',{name:'إضافة مندوب',exact:true}).click();
+ const createCourier=page.getByRole('dialog',{name:'إضافة أو تعديل عضوية'});
+ await createCourier.waitFor();
+ assert.equal(await createCourier.locator('select[name=role]').inputValue(),'courier');
+ await page.goto(base+'/staff',{waitUntil:'domcontentloaded'});
  const staffRecord=page.locator('.ob-records-list table[aria-label="الموظفون"] [data-record-id]').filter({has:page.getByRole('heading',{name:qaStaff.email,exact:true})});
  await staffRecord.waitFor();assert.equal(await staffRecord.count(),1,'Exactly one mobile staff record for the selected employee');
  await staffRecord.getByRole('link',{name:'إدارة العضوية',exact:true}).click();
@@ -1372,7 +1379,13 @@ try{
  assert.equal(await staffEdit.locator('select[name=active]').inputValue(),'true');
  assert.ok(await staffEdit.locator('input[name=email]').getAttribute('readonly')!==null);
  await page.goto(base+'/inventory?tab=suppliers',{waitUntil:'domcontentloaded'});
+ const supplierViewport=page.viewportSize();
+ await page.getByRole('heading',{level:1,name:'الموردون',exact:true}).waitFor();
+ await page.setViewportSize({width:390,height:844});
+ assert.equal(await page.locator('[data-slot=breadcrumb]').isVisible(),false,'No duplicate mobile breadcrumb');
+ await page.setViewportSize({width:1440,height:900});
  await page.getByRole('navigation',{name:'مسار الصفحة'}).getByText('الموردون',{exact:true}).waitFor();
+ await page.setViewportSize(supplierViewport);
  const suppliers=page.locator('.ob-records-list');
  await suppliers.getByRole('button',{name:'إيقاف المورد',exact:true}).click();
  const stopSupplier=page.getByRole('dialog',{name:'إيقاف المورد'});await stopSupplier.waitFor();
@@ -1473,6 +1486,9 @@ try{
   });
   assert.ok(geometry.titleWidth>=65&&!geometry.overlap&&geometry.scrollWidth<=geometry.viewport+1,'Orders toolbar geometry '+width+': '+JSON.stringify(geometry));
   await assertSingleResponsiveRecords(page,width);
+  const inputBounds=await page.locator('#order-search').boundingBox();
+  const buttonBounds=await page.getByRole('button',{name:'بحث عن طلب'}).boundingBox();
+  assert.ok(Math.abs(inputBounds.y-buttonBounds.y)<5,'Order search stays on one line');
   await page.screenshot({path:join(output,'orders-list-'+width+'.png')});
  }
  if(originalOrderViewport)await page.setViewportSize(originalOrderViewport);
@@ -1511,7 +1527,7 @@ try{
  assert.equal(await page.getByRole('button',{name:'تسجيل طلب الإرجاع'}).count(),1);
  await page.screenshot({path:join(output,'experience-return-partial.png')});
  await page.getByRole('button',{name:'أقسام المرتجعات',exact:true}).click();await page.getByRole('menuitem',{name:'سياسات الإرجاع',exact:true}).click();await page.getByRole('heading',{name:'السياسات المحفوظة'}).waitFor();await page.getByText('QA policy category',{exact:true}).waitFor();assert.equal(await page.locator('input[name=order]').count(),0);await page.getByRole('button',{name:'تعديل السياسة',exact:true}).click();const policyDialog=page.getByRole('dialog',{name:'تعديل السياسة'});await policyDialog.waitFor();assert.equal(await policyDialog.getByLabel('مدة الإرجاع بالأيام').inputValue(),'14');await policyDialog.getByLabel('الإرجاع',{exact:true}).selectOption('false');assert.equal(await policyDialog.getByLabel('مدة الإرجاع بالأيام').count(),0);await page.keyboard.press('Escape');await policyDialog.waitFor({state:'hidden'});
- await page.goto(base+'/orders?order='+preparingId,{waitUntil:'domcontentloaded'});
+ await page.goto(base+'/orders?order='+preparingId+'&page=2&status=preparing&q=777',{waitUntil:'domcontentloaded'});
  const preparationBeforeDismiss=preparationRequests;
  await page.getByRole('button',{name:'جاهز للشحن',exact:true}).click();
  const readinessDialog=page.getByRole('alertdialog',{name:'تأكيد جاهزية الطلب'});
@@ -1524,6 +1540,9 @@ try{
  await courierSearch.fill('مندوب الاختبار 2');await picker.getByRole('radio',{name:'مندوب الاختبار 2'}).check();
  const assignment=page.locator('form').filter({has:picker});await assignment.locator('[data-slot=checkbox][data-field-name=confirmed]').check();await assignment.getByRole('button',{name:'حفظ التعيين'}).click();
  await page.getByText('تم تحديث الطلب.',{exact:true}).waitFor();assert.equal(assignmentRequests,1);assert.equal(assigned,qaCouriers[1].user_id);
+ const afterAssignment=new URL(page.url());
+ for(const [param,value] of Object.entries({page:'2',status:'preparing',q:'777'}))assert.equal(afterAssignment.searchParams.get(param),value);
+ await page.getByRole('link',{name:'العودة لنتائج البحث',exact:true}).waitFor();
  // Independent preparation remains available if courier lookup is unavailable.
  courierLookupFailure=true;
  await page.goto(base+'/orders?order='+preparingId,{waitUntil:'domcontentloaded'});

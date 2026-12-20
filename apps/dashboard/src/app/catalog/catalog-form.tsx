@@ -165,7 +165,9 @@ export function CatalogForm({ model }: { model: CatalogModel }) {
             }
             pricesHref={
               editing && section === 'products'
-                ? '/catalog?section=prices&q=' + encodeURIComponent(rowText(existing, 'name_ar'))
+                ? lifecycleEnabled
+                    ? '/catalog/products/' + rowText(existing, 'id') + '#options'
+                    : '/catalog?section=prices&q=' + encodeURIComponent(rowText(existing, 'name_ar'))
                 : undefined
             }
             wizard={

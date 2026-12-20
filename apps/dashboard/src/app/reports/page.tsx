@@ -92,6 +92,9 @@ export default async function Reports({
           <p className="text-sm font-medium">
             الفترة المعروضة من <bdi>{from}</bdi> إلى <bdi>{to}</bdi>
           </p>
+          <Suspense key={'finance:' + from + ':' + to} fallback={<ModuleLoading />}>
+            <FinanceBody client={client} from={from} to={to} />
+          </Suspense>
           {!orders ? (
             <Notice>يظهر التقرير المالي فقط. اختر 90 يومًا أو أقل لعرض الطلبات.</Notice>
           ) : (
@@ -99,9 +102,6 @@ export default async function Reports({
               <ReportBody client={client} from={from} to={to} />
             </Suspense>
           )}
-          <Suspense key={'finance:' + from + ':' + to} fallback={<ModuleLoading />}>
-            <FinanceBody client={client} from={from} to={to} />
-          </Suspense>
         </>
       )}
     </AdminShell>

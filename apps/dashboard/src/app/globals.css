@@ -555,3 +555,13 @@ body [data-slot=input-group]:focus-within{box-shadow:0 0 0 2px color-mix(in srgb
  .ob-records-list .ob-record-actions>div{justify-content:flex-end}
  .ob-records-list .ob-record-actions [data-slot=button]{min-height:44px}
 }
+
+.admin-content form.ob-order-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+.ob-order-search [data-slot=input] { min-width: 0; }
+.ob-order-search [data-slot=input]::placeholder { font-size: 13px; }
+#order-actions { scroll-margin-top: 5rem; }

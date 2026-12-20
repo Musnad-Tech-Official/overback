@@ -30,7 +30,7 @@ function checkoutFailure(error:unknown){
   default:return 'لم نتأكد من نتيجة إرسال الطلب. حدّث الحجز وراجع طلباتي قبل إعادة الطلب.';
  }
 }
-const liveCouponEnabled=process.env.EXPO_PUBLIC_OVERBACK_LIVE_COUPONS_ENABLED==='true';
+import {liveCouponEnabled} from '../lib/checkout-config';
 export function ActiveCheckout({userId,quoteContent,header}:{userId:string;quoteContent:(notice:ReactNode)=>ReactNode;header:ReactNode}){
  const router=useRouter(),qc=useQueryClient(),[completed,setCompleted]=useState<string|null>(null),[confirm,setConfirm]=useState<string|null>(null),[cancelHold,setCancelHold]=useState<string|null>(null),[destinationId,setDestinationId]=useState<string|null>(null);
  const readiness=useCheckoutReadiness(userId),shopping=useShopping(),toast=useToast();

@@ -1,5 +1,6 @@
+import { periodResult } from '../../lib/period-result';
 import type { serverAuth } from '../../lib/server-auth';
-import { Card, CardHeader, CardTitle, CardDescription } from '../../components/ui/card';
+import { Card } from '../../components/ui/card';
 import { ResponsiveRecords } from '../../components/responsive-records';
 import { Download } from 'lucide-react';
 import { Button } from '../../components/ui/button';
@@ -19,18 +20,19 @@ export async function FinanceBody({
   const result = await loadPeriodFinanceReport(client, from, to).catch(() => null);
   if (!result) return <Notice error>تعذر تحميل التقرير المالي للفترة.</Notice>;
   if (!result.balanced) return <Notice error>القيود غير متوازنة. لا تعتمد التقرير قبل المراجعة.</Notice>;
-  const revenue = result.accounts
-    .filter((a) => a.class === 'revenue')
-    .reduce((s, a) => s - ledgerMicros(a.balance_yer), BigInt(0));
-  const expense = result.accounts
-    .filter((a) => a.class === 'expense')
-    .reduce((s, a) => s + ledgerMicros(a.balance_yer), BigInt(0));
+  const { revenue, delivery, cost, otherExpenses, net } = periodResult(result.accounts);
+  const breakdown = [
+    ['صافي الإيرادات', revenue],
+    ['منها إيرادات التوصيل', delivery],
+    ['تكلفة البضاعة المباعة', cost],
+    ['المصروفات الأخرى', otherExpenses],
+  ] as const;
   const movement = activeAccounts(result);
   return (
     <>
       <Card className="grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-bold">القيود المالية للفترة — ريال يمني</h2>
+          <h2 className="font-bold">الأرباح والتكاليف</h2>
           <Button asChild variant="outline">
             <a href={'/reports/export?kind=finance&from=' + from + '&to=' + to} download>
               <Download aria-hidden="true" />
@@ -38,32 +40,27 @@ export async function FinanceBody({
             </a>
           </Button>
         </div>
-        <Notice>
-          يعتمد التقرير على تاريخ ترحيل القيود ويشمل قيود العكس. راجع التسويات قبل اعتماد الأرباح.
-        </Notice>
         {result.journal_count === '0' ? (
           <Notice>لا توجد قيود في الفترة.</Notice>
         ) : (
-          <p>
-            عدد القيود <bdi>{result.journal_count}</bdi> · متوازنة
-          </p>
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted p-3">
+              <h3 className="font-semibold">{net < BigInt(0) ? 'صافي الخسارة' : net > BigInt(0) ? 'صافي الربح' : 'نتيجة الفترة'}</h3>
+              <bdi dir="ltr" className="break-all text-xl font-bold tabular-nums">{ledgerDisplay(net < BigInt(0) ? -net : net)} ر.ي</bdi>
+            </div>
+            <dl className="grid gap-2">
+              {breakdown.map(([label, value]) => (
+                <div key={label} className={'flex flex-wrap justify-between gap-2 ' + (label.startsWith('منها') ? 'ps-4 text-xs text-muted-foreground' : 'text-sm')}>
+                  <dt>{label}</dt>
+                  <dd className="break-all font-medium tabular-nums"><bdi dir="ltr">{ledgerDisplay(value)}</bdi> ر.ي</dd>
+                </div>
+              ))}
+            </dl>
+            <p className="text-xs leading-5 text-muted-foreground">
+              حسب <bdi>{result.journal_count}</bdi> قيدًا مرحّلًا بتوقيت عدن، بما فيها القيود العكسية. لا تشمل النتيجة أي تكلفة أو مصروف لم يُسجّل.
+            </p>
+          </>
         )}
-        <div className="grid gap-3 sm:grid-cols-3">
-          {[
-            ['صافي الإيرادات المرحلة', revenue],
-            ['صافي المصروفات المرحلة', expense],
-            ['الفرق المحاسبي للفترة', revenue - expense],
-          ].map(([label, v]) => (
-            <Card key={String(label)}>
-              <CardHeader>
-                <CardDescription>{String(label)}</CardDescription>
-                <CardTitle className="text-xl tabular-nums">
-                  <bdi>{ledgerDisplay(v as bigint)} ر.ي</bdi>
-                </CardTitle>
-              </CardHeader>
-            </Card>
-          ))}
-        </div>
       </Card>
       {movement.length > 0 && (
         <Card className="grid gap-3">

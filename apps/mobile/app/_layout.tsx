@@ -24,7 +24,9 @@ function AppNavigator(){
  const slidesCompleted=useIntroStore(s=>s.slidesCompleted);
  const policy=routePolicy(hydrated,completed,ready,!!session,slidesCompleted);
  useEffect(()=>{if(Platform.OS==='web'||!hydrated)return;const frame=requestAnimationFrame(()=>{void SplashScreen.hideAsync().catch(()=>{});});return ()=>cancelAnimationFrame(frame);},[hydrated]);
- return <View style={{flex:1}}><StatusBar style={mode==='dark'?'light':'dark'}/><Stack screenOptions={{headerShown:false,contentStyle:{backgroundColor:colors.background}}}>
+ // NativeWind rows already use row-reverse for Arabic. Keep Expo's layout axis stable
+ // on the web so the document's RTL text direction doesn't reverse them a second time.
+ return <View style={{flex:1,...(Platform.OS==='web'?{direction:'ltr' as const}:{})}}><StatusBar style={mode==='dark'?'light':'dark'}/><Stack screenOptions={{headerShown:false,contentStyle:{backgroundColor:colors.background}}}>
  <Stack.Protected guard={policy.shop} redirectTo={slidesCompleted?"/welcome":"/onboarding"}>
  <Stack.Screen name="(shop)"/><Stack.Screen name="product"/>
  <Stack.Protected guard={policy.guest} redirectTo="/account"><Stack.Screen name="login"/><Stack.Screen name="account-access"/></Stack.Protected>
