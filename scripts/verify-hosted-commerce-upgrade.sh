@@ -52,6 +52,7 @@ args+=(
  -f supabase/tests/stage-11d2a-clean-cutover-rollback.sql
  -f supabase/tests/stage-11d2b-owner-cutover-rollback.sql
  -f supabase/tests/owner-expenses-rollback.sql
+ -f supabase/tests/console-payment-method-rollback.sql
  -f supabase/tests/pickup-rollback.sql
  -f supabase/tests/stage-12a-pos-cash-sale-rollback.sql
  -c 'reset role; set constraints all immediate'
@@ -167,6 +168,9 @@ args+=(
  -c 'reset role; set constraints all immediate'
  -f supabase/migrations/20261216191017_customer_support_conversation_summary.sql
  -f supabase/tests/customer-support-conversation-summary-rollback.sql
+ -c "savepoint manage_test"
+ -f supabase/tests/manage-item-rollback.sql
+ -c "rollback to manage_test"
  -c rollback)
 psql "${args[@]}"
 echo 'Hosted-order migration replay and manual/coupon/legacy transfer regressions passed; rolled back.'
