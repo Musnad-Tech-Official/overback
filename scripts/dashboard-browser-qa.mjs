@@ -565,7 +565,7 @@ try{
   console.log('PASS receipt without inventory alerts: authorized list links to receipt; sales direct access is rejected.');
  }else{
  // React server rendering drops multi-child <title> values. Inspect the HTML before hydration too.
- const overviewHTML=await (await context.request.get(base+'/')).text();
+ const overviewHTML=await (await context.request.get(base+'/admin')).text();
  for(const currency of ['YER','SAR']){
   const chart=page.getByRole('img',{name:new RegExp('حركة المبيعات '+currency)});
   await chart.waitFor();
@@ -578,15 +578,19 @@ try{
   }
  }
  assert.equal(readinessRequests,0,'Store summary does not query setup tools');
- const desk=page.getByRole('navigation',{name:'أقسام المتجر'});
+ const desk=page.getByRole('navigation',{name:'التنقل السريع'});
  assert.equal(await page.locator('.admin-shell').count(),0,'Store home is independent');
- assert.deepEqual(await desk.getByRole('link').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href'))),['/','/?view=orders','/manage','/manage?view=store']);
- assert.equal(await page.getByRole('link',{name:'إضافة صنف'}).getAttribute('href'),'/manage?new=1');
+ assert.deepEqual(await desk.getByRole('link').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('href'))),['/admin','/admin/orders','/admin/products','/admin/inventory']);
+ assert.equal(await page.getByRole('link',{name:'إضافة صنف'}).getAttribute('href'),'/admin/inventory/new');
  for(const width of [320,390,768,1440]){
   await page.setViewportSize({width,height:844});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Store overflow '+width);
-  const bounds=await desk.boundingBox();
-  assert.ok(width<761?bounds.y>700:bounds.x>=width-216,'Store navigation placement '+width);
+  const nav=width<=820?desk:page.getByRole('navigation',{name:'أقسام المتجر'});
+  await nav.waitFor();
+  await page.waitForTimeout(200);
+  const bounds=await nav.boundingBox();
+  await page.screenshot({path:join(output,'console-'+width+'.png'),fullPage:true});
+  assert.ok(width<=820?bounds.y>700:bounds.x>=width-260,'Store navigation placement '+width);
  }
  await page.setViewportSize({width:390,height:844});
  await page.goto(base+'/account');
@@ -615,7 +619,7 @@ try{
  await reload;
  await until(()=>metricRequests>previous,'Held metrics requests');
  await desk.waitFor();
- assert.equal(await desk.getByRole('link',{name:'المخزون'}).getAttribute('href'),'/manage');
+ assert.equal(await desk.getByRole('link',{name:'المخزون'}).getAttribute('href'),'/admin/inventory');
  await page.getByRole('status',{name:'جارٍ تحميل الإحصائيات'}).waitFor();
  assert.equal(await page.locator('[data-metric]').count(),0);
  await page.screenshot({path:join(output,'staff-metrics-pending.png')});
@@ -624,11 +628,59 @@ try{
  await until(async()=>await page.getByRole('status',{name:'جارٍ تحميل الإحصائيات'}).count()===0,'Metrics pending clears');
  const recentCard=page.locator('[data-slot=card]').filter({has:page.getByRole('heading',{name:'آخر الطلبات',exact:true})});
  await recentCard.getByRole('link',{name:/طلب /}).first().waitFor();
- assert.equal(await recentCard.locator('a[href^="/?view=orders&order="]').count(),qaOrders.length);
- assert.ok(await recentCard.locator('a[href="/?view=orders&order='+preparingId+'"]').isVisible());
+ assert.equal(await recentCard.locator('a[href^="/admin/orders/"]').count(),qaOrders.length);
+ assert.ok(await recentCard.locator('a[href="/admin/orders/'+preparingId+'"]').isVisible());
  const recentQueries=orderQueries.filter(q=>/^id,status,created_at(?:,order_number)?$/.test(q.select??''));
  assert.ok(recentQueries.length>0,'Overview fetches only recent order summary columns');
- assert.ok(recentQueries.every(q=>q.limit==='4'&&q.order==='created_at.desc,id.desc'),'Overview request bounded to four newest rows');
+ assert.ok(recentQueries.every(q=>q.limit==='5'&&q.order==='created_at.desc,id.desc'),'Overview request bounded to five newest rows');
+ await recentCard.locator('a[href="/admin/orders/'+preparingId+'"]').click();
+ await page.getByRole('heading',{name:'إدارة الطلب'}).waitFor();
+ await page.getByText('عميل التجهيز',{exact:true}).waitFor();
+ assert.equal(await page.locator('.admin-shell').count(),0);
+ await desk.getByRole('link',{name:'الطلبات'}).click();
+ await page.getByRole('searchbox').or(page.getByLabel('اسم العميل أو الهاتف أو رقم الطلب')).first().waitFor();
+ await desk.getByRole('button',{name:'المزيد'}).click();
+ const mobileMenu=page.getByRole('dialog',{name:'قائمة الإدارة'});
+ await mobileMenu.waitFor();
+ await mobileMenu.getByRole('link',{name:'الرئيسية'}).click();
+ await page.locator('[data-metric]').first().waitFor();
+ await mobileMenu.waitFor({state:'hidden'});
+ await page.goto(base+'/admin/payments');
+ await page.getByRole('button',{name:'إضافة وسيلة'}).click();
+ const method=page.getByRole('dialog',{name:'إضافة وسيلة دفع'});
+ await method.getByLabel('اسم البنك أو المحفظة').fill('QA Bank');
+ await method.getByLabel('رقم الحساب أو المحفظة').fill('0123456');
+ await method.getByLabel('اسم صاحب الحساب').fill('QA Customer');
+ await method.getByRole('button',{name:'حفظ',exact:true}).click();
+ await method.getByText('ارفع الشعار قبل تفعيل الوسيلة.').waitFor();
+ assert.equal(await method.getByLabel('رقم الحساب أو المحفظة').inputValue(),'0123456');
+ await page.screenshot({path:join(output,'console-payment.png')});
+ await page.keyboard.press('Escape');
+ await method.waitFor({state:'hidden'});
+ await page.getByRole('button',{name:'إجراءات QA wallet'}).click();
+ await page.getByRole('menuitem',{name:'تعديل'}).click();
+ const editMethod=page.getByRole('dialog',{name:'تعديل وسيلة الدفع'});
+ await editMethod.waitFor();
+ assert.equal(await editMethod.getByLabel('رقم الحساب أو المحفظة').inputValue(),qaPayment.account_number);
+ assert.equal(await editMethod.getByLabel('رقم الحساب أو المحفظة').isEditable(),false);
+ await page.keyboard.press('Escape');
+ lifecycleFixture=true;
+ await page.goto(base+'/admin/inventory/new');
+ await page.getByLabel('اسم الصنف',{exact:true}).fill('صنف تجريبي');
+ await page.getByText('إنشاء خيارات حسب اللون أو المقاس',{exact:true}).click();
+ await page.getByPlaceholder('أسود، أبيض').fill('أسود، أبيض');
+ await page.getByRole('button',{name:'توليد الخيارات (2)'}).click();
+ await page.getByRole('button',{name:'تأكيد استبدال الخيارات ومدخلاتها'}).click();
+ await page.locator('input[name="1_label"]').waitFor();
+ assert.equal(await page.locator('input[name="1_label"]').inputValue(),'أبيض');
+ await page.locator('input[name="0_qty"]').fill('3');
+ await page.getByRole('heading',{name:'تسجيل شراء آجل'}).waitFor();
+ await page.locator('input[name="0_qty"]').fill('');
+ await page.getByRole('heading',{name:'تسجيل شراء آجل'}).waitFor({state:'hidden'});
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'New stock form overflow');
+ await page.screenshot({path:join(output,'console-inventory.png')});
+ lifecycleFixture=false;
+ console.log('PASS new console, charts, RTL, orders and sidebar');
  // Exercise the separate staff navigation on its own account route.
  await page.goto(base+'/account');
  await page.getByRole('button',{name:'بحث في لوحة الإدارة'}).click();
