@@ -33,9 +33,9 @@ export function MethodDialog({method:m,currencies,removable}:Props) {
       </DropdownMenuContent>
     </DropdownMenu> : <Button type="button" onClick={() => show('edit')}><Plus />إضافة وسيلة</Button>}
     <Dialog open={!!mode} onOpenChange={open => {if (!open) show(null)}}>
-      <DialogContent dir="rtl" aria-describedby={undefined} showCloseButton={!pending} className="max-h-[90dvh] overflow-y-auto bg-card p-4 sm:p-6">
+      <DialogContent dir="rtl" aria-describedby={undefined} showCloseButton={!pending} className="max-h-[92dvh] grid-rows-[auto_minmax(0,1fr)] overflow-hidden bg-card p-4 sm:p-6">
         <DialogTitle className="text-start">{deleting?'حذف الوسيلة':m?'تعديل وسيلة الدفع':'إضافة وسيلة دفع'}</DialogTitle>
-        <form onSubmit={e => {
+        <form className="min-h-0 !grid-rows-[minmax(0,1fr)_auto]" onSubmit={e => {
           e.preventDefault()
           if (pending) return
           if (e.currentTarget.querySelector('[data-media-busy=true]')) return setError('انتظر اكتمال رفع الشعار.')
@@ -50,7 +50,7 @@ export function MethodDialog({method:m,currencies,removable}:Props) {
           })
         }}>
           {deleting ? <p>هل تريد حذف وسيلة الدفع «{m?.provider}»؟</p> :
-          <fieldset disabled={pending} className="grid min-w-0 gap-3 text-sm sm:grid-cols-2">
+          <fieldset disabled={pending} className="grid min-h-0 min-w-0 gap-3 overflow-y-auto px-1 py-1 text-sm sm:grid-cols-2">
             {m && <>
               <input type="hidden" name="id" value={m.id}/>
               <input type="hidden" name="before" value={JSON.stringify({active:m.active,instructions:m.instructions,logo_path:m.logo_path ?? null})}/>
@@ -74,10 +74,12 @@ export function MethodDialog({method:m,currencies,removable}:Props) {
               <Switch name="active" id="method-active" defaultChecked={m?.active ?? true} />
             </div>
           </fieldset>}
-          {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+          <div className="grid gap-2 border-t border-border pt-3">
+            {error && <p role="alert" className="!text-sm !text-destructive">{error}</p>}
           <div className="flex gap-2">
             <Button type="submit" disabled={pending} variant={deleting?'destructive':'default'}>{pending?'جارٍ التنفيذ…':deleting?'تأكيد الحذف':'حفظ'}</Button>
             <Button type="button" variant="outline" disabled={pending} onClick={() => show(null)}>إلغاء</Button>
+          </div>
           </div>
         </form>
       </DialogContent>

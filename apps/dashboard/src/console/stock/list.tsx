@@ -5,6 +5,7 @@ import { Card } from '@/components/ui/card'
 import { Notice } from '@/components/ui/notice'
 import { read, pageNumber, type Query } from '../params'
 import { SearchBar, Pager } from '../shell/list'
+import { ScanCode } from './scan'
 import { stockPage } from './data'
 
 export async function StockList({query,store=false}:{query:Query;store?:boolean}) {
@@ -21,7 +22,7 @@ export async function StockList({query,store=false}:{query:Query;store?:boolean}
     </div>
     {query.status && <Notice error={query.status!=='unpublish'}>{query.status==='unpublish'?'تم إيقاف العرض واحتفظنا بالصنف في المخزون.':'تعذر تغيير حالة العرض. راجع بيانات المنتج.'}</Notice>}
     <Card>
-      <SearchBar path={path} q={q} filters={filters} label="اسم الصنف أو الرمز" />
+      <SearchBar path={path} q={q} filters={filters} label="اسم الصنف أو الرمز"><ScanCode path={path} filters={filters}/></SearchBar>
       {!items.length && <p className="py-8 text-center">{q?'لا توجد نتائج مطابقة.':pick?'لا توجد أصناف غير منشورة.':store?'لا توجد منتجات منشورة.':'لا توجد أصناف في المخزون.'}</p>}
       <div className="divide-y">{items.map(item => <Link key={item.id} href={path+'/'+item.id} prefetch={false}
         className="flex items-center gap-3 py-4 hover:text-primary">

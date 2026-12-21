@@ -654,6 +654,9 @@ try{
  await method.getByRole('button',{name:'حفظ',exact:true}).click();
  await method.getByText('ارفع الشعار قبل تفعيل الوسيلة.').waitFor();
  assert.equal(await method.getByLabel('رقم الحساب أو المحفظة').inputValue(),'0123456');
+ const saveBounds=await method.getByRole('button',{name:'حفظ',exact:true}).boundingBox();
+ const modalBounds=await method.boundingBox();
+ assert.ok(saveBounds && modalBounds && saveBounds.y+saveBounds.height<=modalBounds.y+modalBounds.height,'Save stays inside payment dialog');
  await page.screenshot({path:join(output,'console-payment.png')});
  await page.keyboard.press('Escape');
  await method.waitFor({state:'hidden'});
@@ -1038,7 +1041,7 @@ try{
  // Exercise the POS basket without submitting a financial transaction.
  await page.goto(base+'/orders/pos/new',{waitUntil:'domcontentloaded'});
  await page.getByRole('heading',{name:'بيع جديد',exact:true}).waitFor();
- await page.getByLabel('البحث عن المنتج',{exact:true}).fill('QA manual');
+ await page.getByRole('textbox',{name:'البحث عن المنتج',exact:true,disabled:false}).fill('QA manual');
  await page.getByRole('button',{name:'بحث',exact:true}).click();
  await page.getByRole('button',{name:'إضافة للسلة',exact:true}).click();
  const cashierBasket=page.locator('[data-slot=sale-basket]');

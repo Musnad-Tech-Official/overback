@@ -32,7 +32,7 @@ export default async function PaymentMethods({searchParams}:PageProps) {
             src={db.storage.from('catalog-media').getPublicUrl(m.logo_path).data.publicUrl} /> : <Icon size={22}/>}
           <div className="min-w-0 flex-1">
             <b className="block truncate">{m.provider}</b>
-            <bdi dir="ltr" className="block truncate text-start text-xs text-muted-foreground" style={{textAlign:'right'}}>{m.account_number} · {m.currency_code}</bdi>
+            <bdi dir="ltr" className="block truncate text-right text-xs text-muted-foreground">{m.account_number} · {m.currency_code}</bdi>
           </div>
           <span className={m.active?'text-xs text-[var(--success)]':'text-xs text-muted-foreground'}>{m.active?'مفعّلة':'متوقفة'}</span>
           <MethodDialog method={m} currencies={currencies} removable={removable}/>
