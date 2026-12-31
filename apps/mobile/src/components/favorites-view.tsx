@@ -17,6 +17,7 @@ import {Chip,Skeleton} from './design-primitives';
 import {BottomSheet,ConfirmDialog,useToast} from './overlays';
 import {ChoiceCard} from './commerce-primitives';
 import {AppText} from '../theme/typography';
+import {compareDecimalAmounts} from '@overback/utils';
 import {useTheme} from '../theme/theme-provider';
 type Props={client:SupabaseClient|null;region:string|null;currency:Currency;header:ReactNode;overlays:ReactNode;chooseRegion:()=>void;chooseCurrency:()=>void;onOpen:(offer:Offer)=>void;continueShopping:()=>void};
 export function FavoritesView({client,region,currency,header,overlays,chooseRegion,chooseCurrency,onOpen,continueShopping}:Props){
@@ -32,7 +33,7 @@ export function FavoritesView({client,region,currency,header,overlays,chooseRegi
  useEffect(()=>{if(sort!=='saved'||filter!=='all')fetchMore()},[sort,filter,q.hasNextPage,q.isFetching,q.isFetchNextPageError]);
  const rows=useMemo(()=>{const byId=new Map(offers.map(o=>[o.variant_id,o]));let items=ids.filter(id=>loadedIds.includes(id)||!client||(!q.data&&(q.isError||q.fetchStatus==='paused'))).map(id=>({id,offer:byId.get(id)}));
  if(filter!=='all')items=items.filter(r=>filter==='available'?r.offer?.in_stock===true:!!region&&loadedIds.includes(r.id)&&r.offer?.in_stock!==true);
- if(sort!=='saved')items.sort((a,b)=>!a.offer?b.offer?1:0:!b.offer?-1:(sort==='low'?1:-1)*(Number(a.offer.display_price)-Number(b.offer.display_price)));
+ if(sort!=='saved')items.sort((a,b)=>!a.offer?b.offer?1:0:!b.offer?-1:(sort==='low'?1:-1)*compareDecimalAmounts(a.offer.display_price,b.offer.display_price));
  return items},[ids,q.data,q.isError,q.fetchStatus,client,region,filter,sort]);
  const unavailable=region&&complete?ids.filter(id=>!offers.some(o=>o.variant_id===id)).length:0;
  const chosen=selected.filter(id=>ids.includes(id)),disabled=busy||!shopping.canWrite;

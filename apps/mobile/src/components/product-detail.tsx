@@ -7,6 +7,7 @@ import {loadProductDetail,productDetailKeys,loadProductReviewSummary,loadHomePri
 import {useAuthStore} from '../state/app-state';
 import {useCatalogState} from '../state/catalog-state';
 import type {Offer} from '@overback/types';
+import {discountPercent} from '@overback/utils';
 import {useTheme} from '../theme/theme-provider';
 import {AppText} from '../theme/typography';
 import {useShopping} from './shopping-provider';
@@ -44,7 +45,7 @@ export function ProductDetail({initial,client,regionName,favorites,onFavorite,on
  const summary=useQuery({queryKey:['product-reviews',display.product_id,'summary'],enabled:!!client&&process.env.EXPO_PUBLIC_OVERBACK_REVIEWS_ENABLED==='true',queryFn:({signal})=>loadProductReviewSummary(client!,display.product_id,signal)});
  const reductions=useQuery({queryKey:['catalog','price-reductions',display.region_id],enabled:!!client&&display.currency_code==='YER'&&process.env.EXPO_PUBLIC_OVERBACK_HOME_SIGNALS_ENABLED==='true',queryFn:({signal})=>loadHomePriceReductions(client!,display.region_id,signal),staleTime:30000});
  const previous=selected&&reductions.isSuccess&&!reductions.isError?reductions.data.find(r=>r.offer.variant_id===selected.variant_id&&r.offer.display_price===selected.display_price&&r.offer.region_id===selected.region_id)?.previousYER:undefined;
- const discount=previous&&selected?Math.floor((Number(previous)-Number(selected.display_price))*100/Number(previous)):0;
+ const discount=previous&&selected?discountPercent(previous,selected.display_price):0;
  const related=useQuery({queryKey:['catalog','related',display.category_id,display.product_id,display.region_id,display.currency_code],enabled:!!client&&!!onRelated,queryFn:({signal})=>loadOffers(client!,{regionId:display.region_id,currency:display.currency_code,category:display.category_id,search:'',sort:'new',inStock:true,favorites:null},0,signal),staleTime:60000});
  const relatedOffers=[...new Map((related.data?.rows??[]).filter(o=>o.product_id!==display.product_id&&o.category_id===display.category_id&&o.region_id===display.region_id&&o.currency_code===display.currency_code&&o.in_stock).map(o=>[o.product_id,o])).values()].slice(0,6);
  const [adding,setAdding]=useState(false),addLock=useRef(false);

@@ -1,0 +1,47 @@
+version: 2.1
+
+jobs:
+  verify:
+    docker:
+      - image: cimg/node:24.22.0
+    resource_class: medium
+    environment:
+      CI: "true"
+      EXPO_NO_TELEMETRY: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - checkout
+      - run:
+          name: Install pinned pnpm
+          command: |
+            export PATH="$HOME/.overback-ci-tools/bin:$PATH"
+            npm install --global --prefix "$HOME/.overback-ci-tools" --no-audit --no-fund pnpm@12.26.0
+            test "$(pnpm --version)" = "12.26.0"
+      - run:
+          name: Install dependencies with frozen lockfile
+          command: |
+            export PATH="$HOME/.overback-ci-tools/bin:$PATH"
+            test -s pnpm-lock.yaml
+            pnpm install --frozen-lockfile
+            git diff --exit-code -- pnpm-lock.yaml
+      - run:
+          name: Verify Expo SDK dependency compatibility
+          command: |
+            export PATH="$HOME/.overback-ci-tools/bin:$PATH"
+            pnpm --filter @overback/app exec expo install --check
+      - run:
+          name: Run workspace TypeScript check
+          command: |
+            export PATH="$HOME/.overback-ci-tools/bin:$PATH"
+            pnpm typecheck
+      - run:
+          name: Build dashboard and Expo Web
+          no_output_timeout: 15m
+          command: |
+            export PATH="$HOME/.overback-ci-tools/bin:$PATH"
+            pnpm build
+
+workflows:
+  verify:
+    jobs:
+      - verify

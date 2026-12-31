@@ -7,7 +7,6 @@ import { parseReturnQuantities as quantities } from '../../lib/return-quantities
 import {
   requestCustomerReturn,
   changeCustomerReturn,
-  saveReturnPolicy,
   requestPartialReturn,
   inspectPartialReturn,
   loadPartialReturnDetails,
@@ -108,20 +107,18 @@ export async function updateReturnPolicy(form: FormData) {
   try {
     if (form.get('confirmed') === 'yes' && parsed.success) {
       const v = parsed.data;
-      if (process.env.OVERBACK_WORKSPACE_CONTRACTS_ENABLED === 'true') {
-        const expected = String(form.get('expected') ?? '');
-        if (expected && !Number.isFinite(Date.parse(expected))) throw Error('invalid revision');
-        const r = await client.rpc('overback_save_return_policy_guarded', {
-          p_kind: v.kind,
-          p_target: v.target,
-          p_allowed: v.allowed,
-          p_days: v.days,
-          p_delivery: v.refund_delivery,
-          p_expected: expected || null,
-        });
-        if (r.error) throw r.error;
-        idSchema.parse(r.data);
-      } else await saveReturnPolicy(client, v);
+      const expected = String(form.get('expected') ?? '');
+      if (expected && !Number.isFinite(Date.parse(expected))) throw Error('invalid revision');
+      const r = await client.rpc('overback_save_return_policy_guarded', {
+        p_kind: v.kind,
+        p_target: v.target,
+        p_allowed: v.allowed,
+        p_days: v.days,
+        p_delivery: v.refund_delivery,
+        p_expected: expected || null,
+      });
+      if (r.error) throw r.error;
+      idSchema.parse(r.data);
       result = 'saved';
     }
   } catch (e) {

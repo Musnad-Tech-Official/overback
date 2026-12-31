@@ -2,7 +2,7 @@ import {browseCatalogResultSchema,homePriceReductionSchema} from '@overback/vali
 import type {SupabaseClient} from '@supabase/supabase-js';
 import type {Currency,CartLine} from '@overback/types';
 import {manualOrderQuoteInputSchema,manualOrderInputSchema,posSearchInputSchema,posSearchRowSchema,posQuoteInputSchema,posQuoteSchema,posSaleInputSchema,posCashOptionsSchema,posReceiptSchema,posReceiptRowSchema,posPageSchema} from '@overback/validation';
-import {courierWorkspaceSummarySchema,accountingReadinessSchema,accountingEnableSchema,openingPostSchema,financeAccountTransitionSchema,accountedSettlementInputSchema,settlementCashOptionsSchema,financeAccountDetailSchema,financeDestinationLinkSchema,financeLinkInputSchema,openingRateOptionSchema,openingProposalSchema,openingPrepareSchema,openingDecisionSchema,openingRevokeSchema,financeSubaccountSchema,financeSubaccountInputSchema,openingPreviewSchema,financeSupplierSchema,trialBalanceSchema,courierQueueRowSchema,deliveryInputSchema,deliveryOutcomeSchema,collectionQueueRowSchema,settlementInputSchema,dispatchStatusSchema,dispatchQueueRowSchema,dispatchActionSchema,courierOptionSchema,preparationActionSchema,deliveryAssignmentSchema,paymentDestinationSchema,transferViewSchema,transferStatusSchema,transferReviewSchema,homeBannerSchema,productContentSchema,deliveryAreaFeeSchema,orderViewSchema,recentOrderSummarySchema,codOrderStatusSchema,orderActionSchema,checkoutHoldSchema,categorySchema,regionSchema,currencyOptionSchema,offerSchema,currencySchema,deliveryAreaSchema,customerAddressSchema,addressInputSchema,quoteSchema,checkoutLinesSchema,idSchema} from '@overback/validation';
+import {courierWorkspaceSummarySchema,accountingReadinessSchema,accountingEnableSchema,openingPostSchema,financeAccountTransitionSchema,accountedSettlementInputSchema,settlementCashOptionsSchema,financeAccountDetailSchema,financeDestinationLinkSchema,financeLinkInputSchema,openingRateOptionSchema,openingProposalSchema,openingPrepareSchema,openingDecisionSchema,openingRevokeSchema,financeSubaccountSchema,financeSubaccountInputSchema,openingPreviewSchema,financeSupplierSchema,trialBalanceSchema,courierQueueRowSchema,deliveryInputSchema,deliveryOutcomeSchema,collectionQueueRowSchema,dispatchStatusSchema,dispatchQueueRowSchema,dispatchActionSchema,courierOptionSchema,preparationActionSchema,deliveryAssignmentSchema,paymentDestinationSchema,transferViewSchema,transferStatusSchema,transferReviewSchema,homeBannerSchema,productContentSchema,deliveryAreaFeeSchema,orderViewSchema,recentOrderSummarySchema,codOrderStatusSchema,orderActionSchema,checkoutHoldSchema,categorySchema,regionSchema,currencyOptionSchema,offerSchema,currencySchema,deliveryAreaSchema,customerAddressSchema,addressInputSchema,quoteSchema,checkoutLinesSchema,idSchema} from '@overback/validation';
 export const PAGE_SIZE=24;
 export const OFFER_FIELDS='variant_id,product_id,category_id,category_name,product_name,variant_name,description,image_url,region_id,currency_code,price_yer,display_price,rate_id,in_stock';
 export const catalogKeys={meta:['catalog','meta'] as const,rates:(region:string|null)=>['catalog','rates',region] as const,offers:(options:unknown)=>['catalog','offers',options] as const,cart:(region:string|null,currency:Currency,ids:string[])=>['catalog','cart',region,currency,ids] as const};
@@ -212,11 +212,6 @@ export async function loadHomeBanners(client:SupabaseClient,regionId:string|null
  if(error)throw error;
  return homeBannerSchema.array().parse(data??[]);
 }
-export async function loadBannerProduct(client:SupabaseClient,productId:string,regionId:string,currency:Currency,signal:AbortSignal){
- const {data,error}=await client.from('catalog_offers').select(OFFER_FIELDS).eq('product_id',idSchema.parse(productId)).eq('region_id',idSchema.parse(regionId)).eq('currency_code',currencySchema.parse(currency)).order('in_stock',{ascending:false}).order('price_sort').order('variant_id').limit(1).abortSignal(signal);
- if(error)throw error;
- return data?.length?offerSchema.parse(data[0]):null;
-}
 
 export const transferKeys={own:(userId:string,orderId:string)=>['payments',userId,orderId] as const,destinations:(userId:string,regionId:string,currency:Currency)=>['payments','destinations',userId,regionId,currency] as const};
 export async function loadPaymentDestinations(client:SupabaseClient,regionId:string,currency:Currency,signal:AbortSignal){
@@ -281,7 +276,6 @@ export async function loadCourierWorkspaceQueue(client:SupabaseClient,view:'all'
 export async function loadCourierQueue(client:SupabaseClient,page:number){const {data,error}=await client.rpc('overback_courier_queue',{p_page:Math.max(0,Math.min(10000,Math.trunc(page)))});if(error)throw error;const rows=courierQueueRowSchema.array().parse(data);return {rows:rows.slice(0,20),more:rows.length>20}}
 export async function recordDelivery(client:SupabaseClient,input:unknown){const v=deliveryInputSchema.parse(input);const {data,error}=await client.rpc('overback_record_delivery',{p_order:v.order_id,p_outcome:v.outcome,p_amount:v.amount,p_note:v.note});if(error)throw error;return deliveryOutcomeSchema.parse(data)}
 export async function loadCollectionQueue(client:SupabaseClient,settled:boolean,page:number){const {data,error}=await client.rpc('overback_collection_queue',{p_settled:settled,p_page:Math.max(0,Math.min(10000,Math.trunc(page)))});if(error)throw error;const rows=collectionQueueRowSchema.array().parse(data);return {rows:rows.slice(0,20),more:rows.length>20}}
-export async function settleCollection(client:SupabaseClient,input:unknown){const v=settlementInputSchema.parse(input);const {data,error}=await client.rpc('overback_settle_collection',{p_order:v.order_id,p_amount:v.amount,p_note:v.note});if(error||data!=='settled')throw Error('settlement failed');return data}
 
  
 export async function loadTrialBalance(client:SupabaseClient){
@@ -345,7 +339,6 @@ export async function loadAccountingReadiness(client:SupabaseClient){const {data
 export async function enableAccounting(client:SupabaseClient,input:unknown){const v=accountingEnableSchema.parse(input);const {data,error}=await client.rpc('overback_enable_accounting',{p_proposal:v.proposal_id});if(error||data!==true)throw Error('accounting activation failed');return true;}
 
  
-export const posKeys={options:['pos','cash-options'] as const,receipts:(page:number)=>['pos','receipts',page] as const,receipt:(id:string)=>['pos','receipt',id] as const};
 export async function requestPosQuote(client:SupabaseClient,input:unknown){
  const v=posQuoteInputSchema.parse(input);const {data,error}=await client.rpc('overback_pos_quote',{p_region:v.region_id,p_currency:v.currency,p_lines:v.lines});if(error)throw error;
  const q=posQuoteSchema.parse(data);
@@ -400,10 +393,9 @@ export async function submitManualTransfer(client:SupabaseClient,id:string,refer
 
 export async function loadManualTransferDestinations(client:SupabaseClient,region:string,currency:Currency){const {data,error}=await client.rpc('overback_manual_transfer_destinations',{p_region:idSchema.parse(region),p_currency:currencySchema.parse(currency)});if(error)throw error;const rows=paymentDestinationSchema.array().max(101).parse(data);if(rows.length>100)throw Error('too many destinations');return rows;}
 
-import {customerReturnRowSchema,customerReturnStatusSchema,returnPolicyInputSchema} from '@overback/validation';
+import {customerReturnRowSchema,customerReturnStatusSchema} from '@overback/validation';
 export async function loadCustomerReturns(client:SupabaseClient,page:number,mine:boolean){if(!Number.isInteger(page)||page<0||page>10000)throw Error('invalid page');const {data,error}=await client.rpc('overback_customer_return_queue',{p_page:page,p_mine:mine});if(error)throw error;const rows=customerReturnRowSchema.array().max(21).parse(data);return {rows:rows.slice(0,20),more:rows.length>20}}
 export async function requestCustomerReturn(client:SupabaseClient,id:string,order:string,reason:string){const {data,error}=await client.rpc('overback_request_customer_return',{p_id:idSchema.parse(id),p_order:idSchema.parse(order),p_reason:reason.trim()});if(error)throw error;const result=idSchema.parse(data);if(result!==id)throw Error('return identity mismatch');return result;}
-export async function saveReturnPolicy(client:SupabaseClient,input:unknown){const v=returnPolicyInputSchema.parse(input);const {data,error}=await client.rpc('overback_save_return_policy',{p_kind:v.kind,p_target:v.target,p_allowed:v.allowed,p_days:v.days,p_delivery:v.refund_delivery});if(error)throw error;return idSchema.parse(data);}
 export async function changeCustomerReturn(client:SupabaseClient,id:string,action:'approve'|'reject'|'restock'|'discard'|'refund',note:string,account?:string,reference?:string){const p_id=idSchema.parse(id),p_note=note.trim();let name:string,params:Record<string,unknown>={p_id,p_note};if(action==='approve'||action==='reject'){name='overback_review_customer_return';params.p_approve=action==='approve'}else if(action==='restock'||action==='discard'){name='overback_inspect_customer_return';params.p_restock=action==='restock'}else if(action==='refund'){name='overback_refund_customer_return';params.p_account=idSchema.parse(account);params.p_reference=reference?.trim()}else throw Error('invalid action');const {data,error}=await client.rpc(name,params);if(error)throw error;return customerReturnStatusSchema.parse(data);}
 
 import {ownReturnSummarySchema} from '@overback/validation';
